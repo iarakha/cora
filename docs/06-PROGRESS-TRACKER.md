@@ -1,0 +1,201 @@
+# Cora Browser — Progress Tracker
+
+Last updated: 2026-12-03 | Owner: Kay | Single source of truth for status. Update this file at the end of every work session.
+Related: 02-PRD.md (scope, IDs), 04-TEST-PLAN-FUNCTIONAL.md, 05-TEST-PLAN-UIUX.md, 03-TECH-ARCHITECTURE.md
+
+Status legend: `TODO` not started | `DOING` in progress | `BLOCKED` waiting (state why) | `DONE` implemented and its P0 TCs pass | `DROPPED` removed from scope (state why)
+Design status legend: `NONE` no Figma | `DRAFT` Figma exists, audit defects open | `READY` design signed off
+Test status legend: `-` not run | `PASS` | `FAIL` | `PART` some TCs pass
+
+## 1. Dashboard
+
+Counts are produced by `docs/tools/tracker_stats.py` (run it; do not edit by hand).
+
+| Metric | Value |
+|---|---|
+| Overall phase | Pre-build: design + documentation |
+| Active milestone | M0 Foundation (not started) |
+| FR rows | 65 (P0 29, P1 29, P2 7); 1 DROPPED (FR-ADV-02), 64 active |
+| NFR rows | 10 |
+| FR DONE | 0 |
+| Open blockers and decisions | 1 OPEN: B-02 (decision). Closed: B-01, B-03, B-04, B-06, B-07, B-08 |
+
+## 2. Milestones
+
+| ID | Milestone | Scope | Target date | Status | Exit criteria |
+|---|---|---|---|---|---|
+| M0 | Foundation | Install Rust toolchain (done), git repo (done), workspace skeleton (done), window + WebView, CI, 6 spikes S1-S6 from 03-TECH-ARCHITECTURE.md section 9 | not set until spike results | IN PROGRESS | All spikes pass/fail recorded; ADR-001 and ADR-002 confirmed |
+| M1 | Core browsing | NAV basics, TAB basics, FIND, ERR, FR-SEC-05, native menu | not set | TODO | All M1 P0 TCs pass |
+| M2 | Sidebar + palette | Pinned, context menu, collapse/peek, command palette, new tab page | not set | TODO | All M2 P0 TCs pass |
+| M3 | Data + privacy | History, bookmarks, downloads, site info, permissions, settings, session restore | not set | TODO | All M3 P0 TCs pass; NFR-REL-01 pass |
+| M4 | Polish + release | Onboarding, private window, split view, tab overview, PiP, a11y, signing/notarization | not set | TODO | All P0 pass; NFR targets verified; signed build |
+
+Dates stay "not set" until M0 spikes finish; do not guess dates.
+
+## 3. Pre-build workstreams (completed so far)
+
+| ID | Task | Status | Evidence |
+|---|---|---|---|
+| W-01 | Figma tokens: variable collection `Cora` (32 vars), 6 text styles | DONE | Figma file o58WEkUowypEyP3zud1UU5, page Design System |
+| W-02 | Figma icon set: 70 Lucide icons as components | DONE | frame `Icons` |
+| W-03 | Figma base components (buttons, tab, pinned tab, address bar) | DONE | frame `Components` |
+| W-04 | Figma screens: Core (5), Panels (9), Advanced (9), Settings (10) | DONE (DRAFT quality, see design gaps) | 4 sections on page Design System |
+| W-05 | Frame layout cleanup (no overlaps) | DONE | verified by script, 0 overlaps, 0 broken instances |
+| W-06 | Logo exploration (retired, all exploration frames deleted from Figma) | DONE | superseded by W-07 |
+| W-07 | Final logo `cora-crescent` applied in Figma: components `Brand/Symbol|Wordmark|Logo|AppIcon`, board `Logo`, old logos removed, all icon instances replaced | DONE | Figma page Design System, frame `Logo`; assets in `cora-browser/cora-crescent/` |
+| W-12 | Font switched SF Pro -> SF Pro Rounded to match wordmark (6 `Cora/*` text styles, 1002 texts) | DONE | Typography frame header updated |
+| W-08 | Design audit defects fix (see section 5) | TODO | - |
+| W-09 | Documents: PRD | DONE | 02-PRD.md |
+| W-10 | Documents: BRD, TRD, test plans, tracker | DONE (drafts, pending Kay review) | 01, 03, 04, 05, 06 |
+| W-11 | Hermes tooling: figma-console MCP fixed (cache npm clean, v2.5.1) | DONE | hermes mcp test passes |
+| W-16 | Spike S1 PARTIAL: tao 0.38.0 + wry 0.58.2 pinned (`=`); window 1200x800 (min 900x600) with 2 child WebViews via `build_as_child` (260px sidebar with inline HTML, content loads example.com); resize via `set_bounds`. Observed: builds, process alive after 6 s, no panic, window listed by CGWindowList, `scripts/check.sh` passes, no `unsafe`. NOT observed: render, example.com load, resize flicker, `cora://` scheme, release size, cold start to first paint (debug build 1.585 s to webviews created, not comparable to target). Screen capture fails (`could not create image from display`), likely missing Screen Recording permission | PARTIAL | `crates/cora-app`, `crates/cora-platform-macos`; ADR-001/002 not yet confirmed |
+| W-15 | Figma: frame `Error · Tab crashed` (FR-ERR-03); AI panel frame, Summarize text and sparkles icon removed (DD-09); token `color/border/control #6C6C70` applied to 30 form-control sources; set `color/hc/*` added for increased contrast (Starter plan allows 1 mode, so a second mode is impossible); content card radius 14/16 -> `radius/lg` 12 bound to variable (GAP-09 recommended default) | DONE | Design System page, UI · Advanced; icons 70 -> 69 |
+| W-14 | Rust 1.100.1 installed via rustup (minimal profile + rustfmt + clippy); Cargo workspace skeleton: 4 crates, `rust-toolchain.toml`, `.gitignore`, `scripts/check.sh`; `cora-core::resolve_input` has 1 unit test; `scripts/check.sh` (fmt, clippy -D warnings, test) passes | DONE | `Cargo.toml`, `crates/*`; no deps yet, wry/tao pinned in spike S1 |
+| W-13 | git init (branch main), local identity set | DONE | git init (branch main), local identity set; no commits yet |
+
+## 4. Blockers and open decisions
+
+| ID | Type | Item | Needed from | Impact | Status |
+|---|---|---|---|---|---|
+| B-01 | Blocker | Rust toolchain: rustup stable (rustc/cargo 1.100.1, rustfmt, clippy) installed 2026-12-04 | Kay approved | - | CLOSED 2026-12-04 |
+| B-02 | Decision | Engine: Wry + WKWebView (recommended) vs CEF vs Servo | Kay, after spike | Blocks M0 exit | OPEN |
+| B-03 | Decision | Final logo | Kay | - | CLOSED (cora-crescent) |
+| B-04 | Decision | AI assistant panel: DROPPED by Kay 2026-12-03 (no AI features; PRD A5, BRD OD-04) | Kay | - | CLOSED (dropped) |
+| B-05 | Constraint | Figma Starter plan: max 3 pages, UI frames are Sections on page Design System | Kay (upgrade or new file) | Cosmetic | ACCEPTED |
+| B-06 | Decision | Minimum macOS version (PRD A3): macOS 14+ on Apple Silicon, recommendation accepted | Kay | Build target | CLOSED 2026-12-03 |
+| B-07 | Decision | Shortcuts confirmed by Kay: palette Cmd+K, sidebar toggle Cmd+Shift+S, Cmd+T new tab, Cmd+S Save page | Kay | FR-TAB-08, FR-CMD-01, tests 04/05 | CLOSED 2026-12-03 (confirmed) |
+| B-08 | Blocker | Cora Figma file must be open with Desktop Bridge plugin to continue Figma work. Bridge currently connected to another file ('cemat cemot'); Cora file not open. Blocks FR-ERR-03 frame, GAP-12 tokens, DD-09 | Kay (open Cora file, run bridge) | Design work | CLOSED 2026-12-04 (Cora file connected) |
+
+## 5. Design audit defects (must close before design sign-off)
+
+| ID | Defect | Frames | Status |
+|---|---|---|---|
+| DD-01 | Empty favicon squares | Tab and PinnedTab components; mock screens | FIXED IN FIGMA: Lucide globe fallback |
+| DD-02 | Address bar URL wraps | Shared AddressBar variants and instances | FIXED IN FIGMA: single-line end ellipsis |
+| DD-03 | Hero image looks broken | Main frames | FIXED IN FIGMA: editorial illustration |
+| DD-04 | Excess blank space and unloaded-looking content | Settings, New Tab, Split view | UPDATED IN FIGMA: balanced Settings margins, centered New Tab with shortcut icons, loaded content in both split panes |
+| DD-05 | Active tab relies on fill alone | Shared Tab/active and instances | FIXED IN FIGMA: 2 px accent indicator |
+| DD-06 | Collapsed peek looks like expanded sidebar | Main / Sidebar Collapsed + Peek | FIXED IN FIGMA: floating compact panel and visible edge affordance; runtime behavior untested |
+| DD-07 | New Tab favorite tiles have no icons | New Tab page | FIXED IN FIGMA: six distinct Lucide glyphs |
+| DD-08 | App icon off-center and instances not scaling | Logo, Settings / About, Onboarding | FIXED IN FIGMA: all 8 app icon instances centered and proportional; source ICO at 16/32/48 px shown on Logo board |
+| DD-09 | Remove AI assistant panel (FR-ADV-02 dropped 2026-12-03): AI assistant panel frame, Summarize chip, sparkles icon | AI assistant panel frame; Summarize chip and sparkles icon wherever used | FIXED IN FIGMA 2026-12-04: AI frame, Summarize text and sparkles icon removed (update banner now uses refresh-cw)|
+
+Design gap GAP-09 (content card radius): RESOLVED 2026-12-04, radius 12 (`radius/lg`) applied in Figma (recommended default; Kay may still override).
+
+## 6. Requirement tracker (generated from PRD)
+
+Columns: Milestone is the planned delivery; Design = Figma status; Build = implementation; Test = result of its test cases (see 04/05); Notes = blockers, PR/commit, date done.
+
+| ID | Requirement | Pri | Milestone | Design | Build | Test | Notes |
+|---|---|---|---|---|---|---|---|
+| FR-NAV-01 | Enter URL or search text in address bar; Enter navigates; invalid URL falls back to def... | P0 | M1 | DRAFT | TODO | - | |
+| FR-NAV-02 | Back, Forward, Reload (Stop while loading) controls with correct enabled/disabled state | P0 | M1 | DRAFT | TODO | - | |
+| FR-NAV-03 | Address bar shows lock icon for HTTPS, warning for HTTP/invalid cert; click opens site... | P0 | M1 | DRAFT | TODO | - | |
+| FR-NAV-04 | Cmd+L focuses address bar and selects all; Esc restores URL | P0 | M1 | DRAFT | TODO | - | |
+| FR-NAV-05 | Inline autocomplete from history/bookmarks/open tabs | P1 | M2 | DRAFT | TODO | - | |
+| FR-NAV-06 | Loading indicator for the active tab; title and favicon update after load | P0 | M1 | DRAFT | TODO | - | |
+| FR-NAV-07 | HTTPS-first: try https before http when scheme omitted; interstitial before http-only load | P1 | M3 | DRAFT | TODO | - | |
+| FR-NAV-08 | Link hover shows destination URL in status pill | P2 | M4 | DRAFT | TODO | - | |
+| FR-TAB-01 | Open new tab (Cmd+T), close tab (Cmd+W), reopen closed tab (Cmd+Shift+T) | P0 | M1 | DRAFT | TODO | - | |
+| FR-TAB-02 | Vertical tab list in sidebar; click to switch; active tab visually distinct (contrast AA) | P0 | M1 | DRAFT | TODO | - | |
+| FR-TAB-03 | Pinned tabs grid (one level) above tab list; pin/unpin from context menu or drag | P0 | M2 | DRAFT | TODO | - | |
+| FR-TAB-04 | Tab states: loading spinner, audio playing, muted, hover with close button, unread dot... | P1 | M2 | DRAFT | TODO | - | |
+| FR-TAB-05 | Tab context menu: Pin/Unpin, Duplicate, Mute/Unmute, Copy link, Move to new window, Clo... | P1 | M2 | DRAFT | TODO | - | |
+| FR-TAB-06 | Drag to reorder tabs; drag between pinned and normal area | P1 | M2 | DRAFT | TODO | - | |
+| FR-TAB-07 | Cmd+1..9 jump to tab; Cmd+Shift+[ / ] prev/next | P1 | M2 | DRAFT | TODO | - | |
+| FR-TAB-08 | Sidebar collapse/expand (Cmd+Shift+S or toggle button); collapsed shows top toolbar; hover left edge... | P0 | M2 | DRAFT | TODO | - | |
+| FR-TAB-09 | Sidebar width fixed 260px (resizable 220-360 in P2); persisted | P1 | M2 | DRAFT | TODO | - | |
+| FR-TAB-10 | Session restore: reopen last tabs, pinned tabs, order, active tab after quit/crash | P0 | M3 | DRAFT | TODO | - | |
+| FR-TAB-11 | Tab overview grid with search (Cmd+Shift+A) | P1 | M2 | DRAFT | TODO | - | |
+| FR-TAB-12 | Tab discard of inactive tabs under memory pressure (setting) | P2 | M4 | NONE | TODO | - | |
+| FR-CMD-01 | Cmd+K opens palette over scrim (Cmd+T = new tab); Esc closes | P0 | M2 | DRAFT | TODO | - | |
+| FR-CMD-02 | Result groups: Search, Open tabs, History, Bookmarks, Commands, ranked, keyboard naviga... | P0 | M2 | DRAFT | TODO | - | |
+| FR-CMD-03 | Commands: toggle sidebar, open settings, clear data, toggle private window, etc. with s... | P1 | M2 | DRAFT | TODO | - | |
+| FR-CMD-04 | Enter on tab result switches to the tab instead of opening a duplicate | P1 | M2 | DRAFT | TODO | - | |
+| FR-FIND-01 | Cmd+F opens find bar; incremental match highlight; count "n of m"; Enter/Shift+Enter ne... | P0 | M1 | DRAFT | TODO | - | |
+| FR-FIND-02 | Case-sensitive toggle | P2 | M4 | DRAFT | TODO | - | |
+| FR-DL-01 | Downloads start from links; progress, pause/resume/cancel; default folder ~/Downloads | P0 | M3 | DRAFT | TODO | - | |
+| FR-DL-02 | Downloads popover: active (progress bar), completed, failed with Retry; Show in Finder;... | P0 | M3 | DRAFT | TODO | - | |
+| FR-DL-03 | Filename collisions get numeric suffix; no overwrite | P0 | M3 | DRAFT | TODO | - | |
+| FR-DL-04 | Warn before opening executables; quarantine attribute set | P1 | M3 | DRAFT | TODO | - | |
+| FR-HIS-01 | Record visited pages (title, URL, time) except private window | P0 | M3 | DRAFT | TODO | - | |
+| FR-HIS-02 | History page: search, group by Today/Yesterday/date, remove single entry | P0 | M3 | DRAFT | TODO | - | |
+| FR-HIS-03 | Clear browsing data: range (hour/day/week/all) and types (history, cache, cookies) | P0 | M3 | DRAFT | TODO | - | |
+| FR-HIS-04 | Cmd+Y opens history | P2 | M4 | DRAFT | TODO | - | |
+| FR-BKM-01 | Add bookmark (Cmd+D) popover with name and folder; Save/Cancel/Remove | P0 | M3 | DRAFT | TODO | - | |
+| FR-BKM-02 | Bookmarks page: folder list with counts, rows, search, edit/delete | P1 | M3 | DRAFT | TODO | - | |
+| FR-BKM-03 | Import bookmarks/history from Chrome/Safari/Arc during onboarding or settings | P2 | M4 | DRAFT | TODO | - | |
+| FR-SEC-01 | Site info popover: connection secure/not, certificate details, cookies count, site sett... | P0 | M3 | DRAFT | TODO | - | |
+| FR-SEC-02 | Per-site permissions (camera, microphone, location, notifications): ask/allow/block, pe... | P1 | M3 | DRAFT | TODO | - | |
+| FR-SEC-03 | Permission request prompt with device selection and Allow/Block/Dismiss | P1 | M3 | DRAFT | TODO | - | |
+| FR-SEC-04 | Tracker/ad-content blocking default on, per-site toggle | P1 | M3 | DRAFT | TODO | - | |
+| FR-SEC-05 | Certificate error interstitial: Go back (primary), Advanced (ghost) | P0 | M1 | DRAFT | TODO | - | |
+| FR-SEC-06 | Private window: no history/cookie persistence, distinct banner, closes wipes data | P1 | M4 | DRAFT | TODO | - | |
+| FR-SEC-07 | Saved passwords via macOS Keychain (autofill) | P2 | M4 | DRAFT | TODO | - | |
+| FR-MENU-01 | Page actions (...) menu with items and shortcuts (zoom, print, save, view source, etc.) | P1 | M3 | DRAFT | TODO | - | |
+| FR-MENU-02 | Share menu: Copy link, Copy as Markdown link, AirDrop, Mail, Messages, Print, QR code | P1 | M3 | DRAFT | TODO | - | |
+| FR-MENU-03 | Toasts (success, info, warning, error) and update banner; auto-dismiss rules | P1 | M3 | DRAFT | TODO | - | |
+| FR-MENU-04 | Page zoom (Cmd +/-/0) persisted per site | P1 | M3 | DRAFT | TODO | - | |
+| FR-MENU-05 | Native macOS menu bar with all shortcuts | P0 | M1 | NONE | TODO | - | |
+| FR-SET-01 | Settings window with nav: General, Appearance, Privacy & Security, Search, Sidebar & Ta... | P0 | M3 | DRAFT | TODO | - | |
+| FR-SET-02 | General: default browser, startup behavior, home page, open links in, language, spellch... | P0 | M3 | DRAFT | TODO | - | |
+| FR-SET-03 | Appearance: dark-only note, sidebar width/position, density; accent not selectable | P1 | M3 | DRAFT | TODO | - | |
+| FR-SET-04 | Search: default engine list (add custom), suggestions toggle | P0 | M3 | DRAFT | TODO | - | |
+| FR-SET-05 | Sidebar and Tabs: auto-hide, pinned behavior, tab close behavior | P1 | M3 | DRAFT | TODO | - | |
+| FR-SET-06 | Shortcuts: view list of shortcuts (P1); remap (P2) | P1 | M3 | DRAFT | TODO | - | |
+| FR-SET-07 | About: logo, version, check for update | P1 | M3 | DRAFT | TODO | - | |
+| FR-SET-08 | Settings persisted in a local file; schema versioned | P0 | M3 | NONE | TODO | - | |
+| FR-ONB-01 | First-run flow: Welcome, Import, Choose search engine + set default browser; skippable | P1 | M4 | DRAFT | TODO | - | |
+| FR-ADV-01 | Split view: two pages side by side, draggable divider, focus ring on active pane | P1 | M4 | DRAFT | TODO | - | |
+| FR-ADV-02 | DROPPED (Kay, 2026-12-03): no AI features. Former: AI assistant side panel (summary chip, chat, attach) | P2 | M4 | DROPPED | DROPPED | DROPPED (N/A) | B-04 closed; Figma removal DD-09 (BLOCKED B-08) |
+| FR-ADV-03 | Picture-in-picture for video | P1 | M4 | DRAFT | TODO | - | |
+| FR-ADV-04 | New tab page: clock, greeting, search field, 6 favorite tiles (editable) | P1 | M2 | DRAFT | TODO | - | |
+| FR-ERR-01 | No internet page with Retry | P0 | M1 | DRAFT | TODO | - | |
+| FR-ERR-02 | 404 / unreachable host page with Retry and Go back | P0 | M1 | DRAFT | TODO | - | |
+| FR-ERR-03 | Crashed-tab page with Reload | P1 | M3 | DONE (Figma `Error · Tab crashed`) | TODO | - | Design done 2026-12-04 |
+
+## 7. NFR tracker
+
+| ID | Requirement | Verified how | Build | Test | Notes |
+|---|---|---|---|---|---|
+| NFR-PERF-01 | Cold start to interactive window <= 1.0 s on Apple Silicon (M-series), warm <= 0.5 s. | see 04/05 test plans | TODO | - | |
+| NFR-PERF-02 | UI interaction (tab switch, palette open) <= 100 ms; 60 fps sidebar animation. | see 04/05 test plans | TODO | - | |
+| NFR-PERF-03 | Browser shell idle RAM <= 250 MB with 1 tab (measured, excluding page content); target set after... | see 04/05 test plans | TODO | - | |
+| NFR-SEC-01 | No unsafe Rust in app code without `// SAFETY:` justification; cargo audit clean at release. | see 04/05 test plans | TODO | - | |
+| NFR-SEC-02 | No telemetry in MVP; any network call besides user navigation (update check) is opt-in and docume... | see 04/05 test plans | TODO | - | |
+| NFR-A11Y-01 | Full keyboard operation; VoiceOver labels on all icon-only controls; contrast WCAG 2.2 AA (text 4... | see 04/05 test plans | TODO | - | Tokens in Figma 2026-12-04: `border/control` #6C6C70, `color/hc/*` set; focus/ring and text/disabled already exist |
+| NFR-UX-01 | Dark only; all colors from `Cora` variables; SF Pro Rounded only; Lucide icons 1.5 stroke. | see 04/05 test plans | TODO | - | |
+| NFR-REL-01 | Session restore after force-quit; no data loss of bookmarks/history on crash (atomic writes). | see 04/05 test plans | TODO | - | |
+| NFR-PLAT-01 | macOS (Apple Silicon); universal binary P2. | see 04/05 test plans | TODO | - | |
+| NFR-DIST-01 | Signed and notarized .app/.dmg for release. | see 04/05 test plans | TODO | - | |
+
+## 8. Test execution summary
+
+| Date | Build | Suite | Run | Pass | Fail | Blocked | Notes |
+|---|---|---|---|---|---|---|---|
+| (none yet) | | | | | | | |
+
+## 9. Defect log
+
+| ID | Date | Severity S1-S4 | FR/NFR | Summary | Status | Fix ref |
+|---|---|---|---|---|---|---|
+| (none yet) | | | | | | |
+
+## 10. Change log
+
+| Date | Change |
+|---|---|
+| 2026-12-03 | Tracker created from PRD v0.1; pre-build workstreams W-01..W-11 recorded |
+| 2026-12-03 | Kay decisions applied: B-06/OD-03 macOS 14+ confirmed; B-07 shortcuts confirmed; B-04/OD-04/A5 FR-ADV-02 DROPPED (no AI); M0 spikes fixed to 6 (S1-S6); W-13 git init; B-08 Figma bridge blocker; DD-09 added |
+
+## 11. Session log
+
+Append one line per working session: date, what moved, what is next.
+
+- 2026-12-03: Figma design system + 33 screens done (draft), docs 01-06 written. Next: Kay approves Rust install (B-01), then M0 spikes.
+- 2026-12-03 (later): all docs 01-06 written and cross-checked: 240 functional TCs, 129 UI TCs, 75/75 PRD IDs traced. Shortcut conflicts in PRD resolved (B-07). Next: Kay reviews docs, decides B-01..B-07.
+- 2026-12-03 (decisions): Kay confirmed shortcuts (B-07), macOS 14+ (B-06), dropped AI (B-04). Git init done (W-13). Next: Kay opens Cora Figma file for B-08 (FR-ERR-03 frame, GAP-12 tokens, DD-09, GAP-09 radius); B-01 Rust install still pending.
+- 2026-12-03 (later): logo replaced by `cora-crescent` (single logo family in Figma), font changed to SF Pro Rounded. Open: favicon fallback, 16px logo check, contrast fixes (tertiary text).
+- 2026-12-04: Rust 1.100.1 installed, workspace skeleton added and passing `scripts/check.sh`; B-01 closed. Next: spike S1 (tao window + wry WebView), then S2-S6. Figma tasks blocked by B-08.
+- 2026-12-04 (later): B-08 closed. Figma: crash page, DD-09, GAP-12 tokens, GAP-09 radius 12 applied. Next: S1 result, then S2-S6.
+- 2026-12-04 (S1): window + 2 child WebViews run without panic; render unverified (no screen capture permission). Next: grant Screen Recording to terminal, re-capture, test resize, release build + first-paint measure, then S2-S6.
