@@ -1,0 +1,17 @@
+[package]
+name = "cora-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# ponytail: add cora-core/cora-store/cora-platform-macos as path deps when spike S1 uses them.
+[dependencies]
+anyhow.workspace = true
+tao.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+cora-platform-macos.workspace = true
