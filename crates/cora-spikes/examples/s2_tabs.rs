@@ -106,6 +106,26 @@ let __n=0;const __loop=()=>{{__n++;if(__n<=5)window.ipc.postMessage('chain|'+TAB
     )
 }
 
+/// AppKit window state, copied from s3_ipc win_diag. occlusion bit 2 = visible to AppKit.
+fn win_diag(win: &Window) -> String {
+    let w = win.ns_window() as *mut AnyObject;
+    if w.is_null() {
+        return "ns_window=null".into();
+    }
+    // SAFETY: non-null NSWindow, main thread, plain getter messages.
+    unsafe {
+        let occ: usize = msg_send![w, occlusionState];
+        let vis: bool = msg_send![w, isVisible];
+        let key: bool = msg_send![w, isKeyWindow];
+        let main: bool = msg_send![w, isMainWindow];
+        let space: bool = msg_send![w, isOnActiveSpace];
+        format!(
+            "occlusion={occ} (visible-bit={}) isVisible={vis} key={key} main={main} activeSpace={space}",
+            occ & 2 != 0
+        )
+    }
+}
+
 fn rect(w: f64, h: f64) -> Rect {
     Rect {
         position: LogicalPosition::new(0.0, 0.0).into(),
@@ -317,7 +337,10 @@ impl App {
         if let Some((seq, tab, t0, is_switch)) = self.pending {
             let waited = now.duration_since(t0);
             if waited > Duration::from_secs(5) {
-                self.reason.push(format!("no ack from tab {tab} in 5s"));
+                let diag = win_diag(self.win2.as_ref().unwrap_or(&self._win1));
+                error!("rAF timeout tab {tab} seq {seq}: {diag}");
+                self.reason
+                    .push(format!("no ack from tab {tab} in 5s | {diag}"));
                 self.finish(1);
                 return;
             }
@@ -326,6 +349,11 @@ impl App {
             if waited > due {
                 self.retries_for_pending += 1;
                 self.retries_total += 1;
+                info!(
+                    "win_diag at retry {}: {}",
+                    self.retries_total,
+                    win_diag(self.win2.as_ref().unwrap_or(&self._win1))
+                );
                 info!(
                     "no rAF ack tab {tab} seq {seq} after {:?}; re-requesting (is_switch={is_switch})",
                     waited
