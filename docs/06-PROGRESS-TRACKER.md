@@ -1,6 +1,6 @@
 # Cora Browser — Progress Tracker
 
-Last updated: 2026-12-03 | Owner: Kay | Single source of truth for status. Update this file at the end of every work session.
+Last updated: 2026-12-04 | Owner: Kay | Single source of truth for status. Update this file at the end of every work session.
 Related: 02-PRD.md (scope, IDs), 04-TEST-PLAN-FUNCTIONAL.md, 05-TEST-PLAN-UIUX.md, 03-TECH-ARCHITECTURE.md
 
 Status legend: `TODO` not started | `DOING` in progress | `BLOCKED` waiting (state why) | `DONE` implemented and its P0 TCs pass | `DROPPED` removed from scope (state why)
@@ -13,11 +13,12 @@ Counts are produced by `docs/tools/tracker_stats.py` (run it; do not edit by han
 
 | Metric | Value |
 |---|---|
-| Overall phase | Pre-build: design + documentation |
-| Active milestone | M0 Foundation (not started) |
+| Overall phase | M0 spikes (design + docs done) |
+| Active milestone | M0 Foundation (IN PROGRESS: S1-S6 run, none fully PASS) |
 | FR rows | 65 (P0 29, P1 29, P2 7); 1 DROPPED (FR-ADV-02), 64 active |
 | NFR rows | 10 |
 | FR DONE | 0 |
+| Spikes (M0) | S1 PARTIAL, S2 PARTIAL (leak criterion FAIL), S3 PARTIAL, S4 PARTIAL, S5 PARTIAL, S6 PARTIAL (find, private PASS; cert flow not built); see section 3a |
 | Open blockers and decisions | 1 OPEN: B-02 (decision). Closed: B-01, B-03, B-04, B-06, B-07, B-08 |
 
 ## 2. Milestones
@@ -43,20 +44,57 @@ Dates stay "not set" until M0 spikes finish; do not guess dates.
 | W-05 | Frame layout cleanup (no overlaps) | DONE | verified by script, 0 overlaps, 0 broken instances |
 | W-06 | Logo exploration (retired, all exploration frames deleted from Figma) | DONE | superseded by W-07 |
 | W-07 | Final logo `cora-crescent` applied in Figma: components `Brand/Symbol|Wordmark|Logo|AppIcon`, board `Logo`, old logos removed, all icon instances replaced | DONE | Figma page Design System, frame `Logo`; assets in `cora-browser/cora-crescent/` |
-| W-12 | Font switched SF Pro -> SF Pro Rounded to match wordmark (6 `Cora/*` text styles, 1002 texts) | DONE | Typography frame header updated |
-| W-08 | Design audit defects fix (see section 5) | TODO | - |
+| W-08 | Design audit defects fix (see section 5) | DONE | DD-01..DD-09 fixed in Figma 2026-12-03/04; `check.sh`-style audit: 0 overlaps, 0 broken instances, 8 app icon instances centered |
 | W-09 | Documents: PRD | DONE | 02-PRD.md |
 | W-10 | Documents: BRD, TRD, test plans, tracker | DONE (drafts, pending Kay review) | 01, 03, 04, 05, 06 |
 | W-11 | Hermes tooling: figma-console MCP fixed (cache npm clean, v2.5.1) | DONE | hermes mcp test passes |
+| W-12 | Font switched SF Pro -> SF Pro Rounded to match wordmark (6 `Cora/*` text styles, 1002 texts) | DONE | Typography frame header updated |
+| W-13 | git init (branch main), local identity (`iarakha <indra.rakha16@gmail.com>`) | DONE | 17+ commits, one per task (see section 3b) |
+| W-14 | Rust 1.100.1 installed via rustup (minimal profile + rustfmt + clippy); Cargo workspace skeleton: 4 crates, `rust-toolchain.toml`, `.gitignore`, `scripts/check.sh`; `cora-core::resolve_input` has 1 unit test; `scripts/check.sh` (fmt, clippy -D warnings, test) passes | DONE | `Cargo.toml`, `crates/*`; wry/tao pinned in W-16 |
+| W-15 | Figma: frame `Error · Tab crashed` (FR-ERR-03); AI panel frame, Summarize text and sparkles icon removed (DD-09); token `color/border/control #6C6C70` applied to 30 form-control sources; set `color/hc/*` added for increased contrast (Starter plan allows 1 mode, so a second mode is impossible); content card radius 14/16 -> `radius/lg` 12 bound to variable (GAP-09 recommended default) | DONE | Design System page, UI · Advanced; icons 70 -> 69 |
+| W-16 | Spike S1 (log evidence, no screenshots): tao 0.38.0 + wry 0.58.2 (pinned `=`); 2 child WebViews via `build_as_child`; `cora://chrome/index.html` custom protocol served and loaded in sidebar; `window.ipc.postMessage` works; example.com loaded (`probe title=Example Domain`); programmatic resize to 1000x700 and 1400x900 fires `Resized` and `set_bounds`; clean exit 0; no unsafe. Release binary 2.6 MB. Cold start (sidebar Finished) by subagent: 1409 / 478 / 757 ms; lead rerun first launch after build: 1994 ms. Peak RSS ~85-89 MB main process. NOT proven: visible render, resize flicker (no Screen Recording permission), macOS 14, true first paint (Finished is a proxy), content has no `window.ipc` (S3). Cold-start target 1.0 s not shown on first launch | PARTIAL | `crates/cora-app`, `crates/cora-platform-macos`; ADR-001/002 not yet confirmed |
+| W-17 | Spike S4 (headless): `cora-store` with rusqlite =0.43.0 (bundled), WAL, `foreign_keys=ON`, `synchronous=FULL` (per doc 03 / NFR-REL-01; subagent first used NORMAL, corrected by lead), `user_version` migration 1, `save_session`/`load_session`/`integrity_check`; 5 unit tests pass; `scripts/s4_kill.sh` 20/20 PASS (kill -9 at 0.05-1.04 s; integrity ok; 5 tabs, 2 pinned, active, blob intact; restore 2-6 ms, outliers 366-454 ms on some runs, cause not investigated). NOT proven: `interaction_state` restore (needs real WKWebView), power loss, 500 ms debounce, store thread (ADR-004) | PARTIAL | `crates/cora-store`, `scripts/s4_kill.sh`; `id UNIQUE` column now also in doc 03 schema |
 | W-18 | Spike S2 (tabs as child WebViews; `crates/cora-spikes/examples/s2_tabs.rs`): 10 child WebViews via `build_as_child` + `set_visible`/`set_bounds`. 100 round-robin switches, latency to rAF ack: subagent p95 17.8-25.3 ms (median 14-15), lead rerun min 0.6 / median 16.3 / p95 33.3 / max 82.1 ms (target p95 <= 100 ms: PASS). State preserved after 100 switches (scroll + typed input, 3 tabs). Reparent: wry has NO macOS API; works via raw `removeFromSuperview`/`addSubview` on `WebViewExtMacOS::webview()` (window, bounds, scroll, input OK). RSS leak criterion FAIL as measured: main process +99.8% vs base on lead run (subagent +280% to +730%); plateaus across 3 cycles (looks like one-time WebKit init, not per-tab growth, but not proven). 10 tabs = ~270-330 MB WebKit RSS system-wide (13-14 processes). One unexplained missed rAF ack in 1 of ~9 runs. NOT proven: compositor present/flicker, focused window, real pages | PARTIAL | RESULT: FAIL on leak criterion only; fallback per doc 03: explicit removeFromSuperview + drop delegates (already done); needs longer soak. FR-TAB-05 feasible with unsafe AppKit in `cora-platform-macos` |
 | W-19 | Spike S5 (downloads; `s5_download.rs`): started/complete/no-overwrite (`dup (1).txt`)/cancel at ~52% with resume data (7123 B)/progress via `WKDownload.progress` (23-40 samples, monotonic)/resume with Range header, 50 MB byte-exact/quarantine `com.apple.quarantine` set natively by WebKit on 4/4 files (set_by_us=0). Lead reran: PARTIAL, same checks pass. FINDINGS: pause is not public API (FR-DL-01 partial: ship cancel + resume-from-data); wry gives no completed path on macOS (compute in started handler); wry only starts a WKDownload for `<a download>` clicks, plain navigation to an attachment hangs; `download_did_finish` unwraps nil `originalRequest` for resumed downloads and aborts (spike swizzles it; real build must patch wry or own the WKDownload delegate); cancel emits no completed callback | PARTIAL | ADR needed: own download delegate in `cora-platform-macos` |
 | W-20 | Spike S6 (`s6_find_private.rs`): FIND PASS (lead 3 runs): wry has no find API; `WKWebView.findString:withConfiguration:` via objc2 works; case-insensitive 30 matches, case-sensitive 20; n-of-m from injected script matches WebKit distinct count; next/prev/wrap ok. PRIVATE PASS: `with_incognito(true)` = nonPersistent data store; after close 0 cookie/host:port hits in `~/Library/{WebKit,Caches,HTTPStorages,Cookies}`; control (normal webview) 2 cookie + 3 host:port hits, so the check is meaningful. CERT PARTIAL (not built): wry has no auth-challenge hook, load of `expired.badssl.com` gives no error page; needs custom `WKNavigationDelegate` (didReceiveAuthenticationChallenge, didFailProvisionalNavigation) in `cora-platform-macos`. NOT proven: cert page, proceed-once-per-host flow, macOS 14, residue outside Library | PARTIAL | find + private fit ADR; cert flow needs M1 delegate |
-| W-16 | Spike S1 (log evidence, no screenshots): tao 0.38.0 + wry 0.58.2 (pinned `=`); 2 child WebViews via `build_as_child`; `cora://chrome/index.html` custom protocol served and loaded in sidebar; `window.ipc.postMessage` works; example.com loaded (`probe title=Example Domain`); programmatic resize to 1000x700 and 1400x900 fires `Resized` and `set_bounds`; clean exit 0; no unsafe. Release binary 2.6 MB. Cold start (sidebar Finished) by subagent: 1409 / 478 / 757 ms; lead rerun first launch after build: 1994 ms. Peak RSS ~85-89 MB main process. NOT proven: visible render, resize flicker (no Screen Recording permission), macOS 14, true first paint (Finished is a proxy), content has no `window.ipc` (S3). Cold-start target 1.0 s not shown on first launch | PARTIAL | `crates/cora-app`, `crates/cora-platform-macos`; ADR-001/002 not yet confirmed |
-| W-17 | Spike S4 (headless): `cora-store` with rusqlite =0.43.0 (bundled), WAL, `foreign_keys=ON`, `synchronous=FULL` (per doc 03 / NFR-REL-01; subagent first used NORMAL, corrected by lead), `user_version` migration 1, `save_session`/`load_session`/`integrity_check`; 5 unit tests pass; `scripts/s4_kill.sh` 20/20 PASS (kill -9 at 0.05-1.04 s; integrity ok; 5 tabs, 2 pinned, active, blob intact; restore 2-6 ms, outliers 366-454 ms on some runs, cause not investigated). NOT proven: `interaction_state` restore (needs real WKWebView), power loss, 500 ms debounce, store thread (ADR-004) | PARTIAL | `crates/cora-store`, `scripts/s4_kill.sh`; adds `id UNIQUE` column vs doc 03 schema (update doc 03) |
-| W-15 | Figma: frame `Error · Tab crashed` (FR-ERR-03); AI panel frame, Summarize text and sparkles icon removed (DD-09); token `color/border/control #6C6C70` applied to 30 form-control sources; set `color/hc/*` added for increased contrast (Starter plan allows 1 mode, so a second mode is impossible); content card radius 14/16 -> `radius/lg` 12 bound to variable (GAP-09 recommended default) | DONE | Design System page, UI · Advanced; icons 70 -> 69 |
 | W-21 | Spike S3 (`crates/cora-spikes/examples/s3_ipc.rs`): on macOS 26.7.1, chrome IPC callback ran on the main thread; 3 batches of 200 round trips, p95 1 ms (target ≤5 ms). rAF ≈60 fps during resizing (not compositor FPS). DOM and AppKit hit tests select the expanded chrome overlay. Content fixture exposes neither IPC object; CSP blocked inline JS and eval; URI guard rejected the HTTP fixture | PARTIAL | Real click and Esc not tested (`AXIsProcessTrusted=false`); macOS 14 untested. ADR-002 remains open; no measured latency or hit-test failure requiring fallback B |
-| W-14 | Rust 1.100.1 installed via rustup (minimal profile + rustfmt + clippy); Cargo workspace skeleton: 4 crates, `rust-toolchain.toml`, `.gitignore`, `scripts/check.sh`; `cora-core::resolve_input` has 1 unit test; `scripts/check.sh` (fmt, clippy -D warnings, test) passes | DONE | `Cargo.toml`, `crates/*`; no deps yet, wry/tao pinned in spike S1 |
-| W-13 | git init (branch main), local identity set | DONE | git init (branch main), local identity set; no commits yet |
+
+### 3a. M0 spike status (docs/03 section 9)
+
+| Spike | Result | Passed | Open / NOT proven | Task |
+|---|---|---|---|---|
+| S1 window + WebView | PARTIAL | window + 2 child WebViews, `cora://` protocol, ipc, example.com loaded, resize via `set_bounds`, release 2.6 MB | render/flicker (no Screen Recording), first-paint 1.0 s target (first launch 1409-1994 ms), macOS 14 | W-16 |
+| S2 tabs | PARTIAL | switch p95 18-33 ms (<=100), state kept, reparent via raw AppKit | RSS after close +99.8% (criterion <=10%: FAIL; plateau, needs soak), one missed rAF ack | W-18 |
+| S3 chrome IPC | PARTIAL | RTT p95 1 ms (<=5), rAF 60 fps, overlay hit test, content has no `window.ipc`, CSP, origin guard | real click/Esc (`AXIsProcessTrusted=false`), compositor FPS, macOS 14 | W-21 |
+| S4 session restore | PARTIAL | kill -9 20/20, integrity ok, 5 tabs order/pin/active/blob | `interaction_state` restore, power loss, store thread | W-17 |
+| S5 downloads | PARTIAL | start, progress, complete, cancel + resume, no overwrite, quarantine native | pause (not public API), wry abort on resumed downloads (needs own delegate) | W-19 |
+| S6 find/private/cert | PARTIAL | find 20/30 matches, private no residue (control shows residue) | cert error page + proceed-per-host (needs custom `WKNavigationDelegate`) | W-20 |
+
+M0 exit rule (doc 03 section 9): all spikes pass or each failure has an accepted fallback in ADR text. Not met yet. B-02 stays OPEN.
+
+### 3b. Commits by task
+
+| Task | Commit |
+|---|---|
+| Toolchain pin + gitignore | `6105c36` |
+| Brand assets (W-07) | `4d56a7f` |
+| BRD, PRD, architecture (W-09, W-10) | `853a6a3` |
+| Test plans | `c0cdb23` |
+| Tracker + tooling | `7107b2a` |
+| Workspace + S1 skeleton (W-14) | `b337b9a` |
+| Empty asset dirs | `5a2e3b8` |
+| S1 protocol, logging, resize (W-16) | `f76e04d` |
+| S4 session store (W-17) | `d94615b` |
+| Tracker S1/S4 | `8b6c756` |
+| `cora-spikes` crate | `eaf93b0` |
+| S2 tabs (W-18) | `e0367ca` |
+| S5 downloads (W-19) | `6944888` |
+| S6 find/private (W-20) | `a44fc89` |
+| Tracker S2/S5/S6 | `23ed7b9` |
+| S3 IPC (W-21) | `39b7200` |
+| Tracker + doc 03 S3 | `c5e8ab4` |
+
+Figma work (W-01..W-08, W-12, W-15) lives in the Figma file, not in git.
 
 ## 4. Blockers and open decisions
 
@@ -69,7 +107,7 @@ Dates stay "not set" until M0 spikes finish; do not guess dates.
 | B-05 | Constraint | Figma Starter plan: max 3 pages, UI frames are Sections on page Design System | Kay (upgrade or new file) | Cosmetic | ACCEPTED |
 | B-06 | Decision | Minimum macOS version (PRD A3): macOS 14+ on Apple Silicon, recommendation accepted | Kay | Build target | CLOSED 2026-12-03 |
 | B-07 | Decision | Shortcuts confirmed by Kay: palette Cmd+K, sidebar toggle Cmd+Shift+S, Cmd+T new tab, Cmd+S Save page | Kay | FR-TAB-08, FR-CMD-01, tests 04/05 | CLOSED 2026-12-03 (confirmed) |
-| B-08 | Blocker | Cora Figma file must be open with Desktop Bridge plugin to continue Figma work. Bridge currently connected to another file ('cemat cemot'); Cora file not open. Blocks FR-ERR-03 frame, GAP-12 tokens, DD-09 | Kay (open Cora file, run bridge) | Design work | CLOSED 2026-12-04 (Cora file connected) |
+| B-08 | Blocker | Cora Figma file must be open with Desktop Bridge plugin to continue Figma work. Blocks FR-ERR-03 frame, GAP-12 tokens, DD-09 | Kay (open Cora file, run bridge) | Design work | CLOSED 2026-12-04 (Cora file connected) |
 
 ## 5. Design audit defects (must close before design sign-off)
 
