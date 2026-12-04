@@ -17,6 +17,17 @@ fn main() -> anyhow::Result<()> {
         .ok()
         .and_then(|v| v.parse::<u64>().ok())
         .map(|ms| t0 + Duration::from_millis(ms));
+    // Opt-in benchmark (docs/03 10): about:blank content, plain-stderr timestamps.
+    let bench = std::env::var_os("CORA_BENCH").is_some_and(|v| v == "1");
+    let mark = move |ev: &str| {
+        if bench {
+            eprintln!(
+                "CORA_BENCH event={ev} ms={:.1}",
+                t0.elapsed().as_secs_f64() * 1e3
+            );
+        }
+    };
+    mark(&format!("main_entry pid={}", std::process::id()));
     let event_loop = EventLoopBuilder::<Ev>::with_user_event().build();
     let window = WindowBuilder::new()
         .with_title("Cora")
@@ -25,10 +36,15 @@ fn main() -> anyhow::Result<()> {
         .build(&event_loop)?;
     let views = cora_platform_macos::Views::new(
         &window,
-        "https://example.com",
+        if bench {
+            "about:blank"
+        } else {
+            "https://example.com"
+        },
         t0,
         event_loop.create_proxy(),
     )?;
+    mark("window_created");
     tracing::info!(
         ms = t0.elapsed().as_millis() as u64,
         "window+webviews created"
@@ -40,8 +56,10 @@ fn main() -> anyhow::Result<()> {
         let next = steps.first().map(|s| s.0).into_iter().chain(exit_at).min();
         *flow = next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil);
         match event {
+            Event::UserEvent(Ev::ChromeReady) => mark("chrome_ready_ipc"),
             Event::UserEvent(Ev::Finished(p)) => {
-                if let Err(e) = views.probe(p) {
+                mark(&format!("page_finished pane={p:?}"));
+                if !bench && let Err(e) = views.probe(p) {
                     tracing::error!(%e, "probe failed");
                 }
                 loaded += 1;

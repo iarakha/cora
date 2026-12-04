@@ -26,6 +26,8 @@ input{box-sizing:border-box;width:calc(100% - 16px);margin:8px;padding:6px 8px;b
 #[derive(Debug, Clone, Copy)]
 pub enum Ev {
     Finished(Pane),
+    /// Chrome page script ran and posted its ready IPC (not first paint).
+    ChromeReady,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,6 +60,7 @@ fn builder(
     tx: EventLoopProxy<Ev>,
     pane: Pane,
 ) -> WebViewBuilder<'static> {
+    let ipc_tx = tx.clone();
     WebViewBuilder::new()
         .with_custom_protocol("cora".into(), |_id, req| {
             tracing::info!(uri = %req.uri(), "cora protocol request");
@@ -74,6 +77,9 @@ fn builder(
         })
         .with_ipc_handler(move |req| {
             tracing::info!(pane = name, ms = t0.elapsed().as_millis() as u64, msg = %req.body(), "ipc");
+            if pane == Pane::Sidebar && req.body().starts_with("chrome ") {
+                let _ = ipc_tx.send_event(Ev::ChromeReady);
+            }
         })
         .with_on_page_load_handler(move |ev, url| {
             let ms = t0.elapsed().as_millis() as u64;
