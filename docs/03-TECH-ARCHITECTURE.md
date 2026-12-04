@@ -338,6 +338,7 @@ CREATE TABLE session_tabs (                        -- replaced atomically on eac
   url               TEXT    NOT NULL,
   title             TEXT    NOT NULL DEFAULT '',
   interaction_state BLOB,                          -- WKWebView interactionState [U exact API]
+  id                INTEGER NOT NULL UNIQUE,       -- added in spike S4: callers address tabs; duplicate ids roll the save back
   PRIMARY KEY (position)
 );
 
