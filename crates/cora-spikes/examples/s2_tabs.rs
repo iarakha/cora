@@ -625,14 +625,18 @@ impl App {
         }
         let base = self.base.pid_kb.max(1) as f64;
         let delta = (self.final_snap.pid_kb as f64 - base) / base;
-        info!(
-            "RSS pid KB: base={} after10={} after8closed={} afterAllClosed={} delta_vs_base={:+.1}%",
-            self.base.pid_kb,
-            self.after10.pid_kb,
-            self.after_close.pid_kb,
-            self.final_snap.pid_kb,
-            delta * 100.0
-        );
+        if self.final_snap.pid_kb == 0 {
+            info!("RSS delta unavailable: no teardown sample");
+        } else {
+            info!(
+                "RSS pid KB: base={} after10={} after8closed={} afterAllClosed={} delta_vs_base={:+.1}%",
+                self.base.pid_kb,
+                self.after10.pid_kb,
+                self.after_close.pid_kb,
+                self.final_snap.pid_kb,
+                delta * 100.0
+            );
+        }
         info!(
             "RSS webkit KB (system-wide, noisy): base={} ({}) after10={} ({}) after8closed={} ({}) afterAllClosed={} ({})",
             self.base.webkit_kb,
@@ -657,7 +661,7 @@ impl App {
                 }
             }
         }
-        if delta.abs() > LEAK_TOLERANCE {
+        if self.final_snap.pid_kb != 0 && delta.abs() > LEAK_TOLERANCE {
             verdict = "FAIL";
             reasons.push(format!(
                 "RSS after all closed {:+.1}% vs base (>10%)",
