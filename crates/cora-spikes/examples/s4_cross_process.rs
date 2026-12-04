@@ -1,0 +1,246 @@
+//! S4 cross-process: parent spawns `save` child (captures state, writes temp DB, SIGKILLed by parent), then `restore` child
+//! (fresh OS process, new WebView, same loopback port) and checks url/history/scroll. Single tab only.
+//! Run: `cargo run -p cora-spikes --example s4_cross_process`. Exit 0 PASS, 1 FAIL. Bounded: 30 s per child.
+//! (derived from s4_interaction_state)
+//!
+//! Local loopback fixture: /p1 -> /p2 (tall page, input). Sets scroll+input, captures state, saves via
+//! Store, drops view, loads, restores into a NEW webview, verifies url/history/scroll/input.
+//! Run: `cargo run -p cora-spikes --example s4_interaction_state`. Exit 0 PASS, 1 FAIL.
+
+use std::io::{Read, Write};
+use std::net::TcpListener;
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use cora_store::{SessionTab, Store};
+use objc2::rc::Retained;
+use objc2::runtime::AnyObject;
+use objc2_foundation::NSData;
+use tao::event::{Event, WindowEvent};
+use tao::event_loop::{ControlFlow, EventLoop};
+use tao::window::WindowBuilder;
+use wry::{PageLoadEvent, WebView, WebViewBuilder, WebViewExtMacOS};
+
+type Log = Arc<Mutex<Vec<String>>>;
+
+fn serve(port: u16) -> u16 {
+    let l = TcpListener::bind(("127.0.0.1", port)).expect("bind");
+    let port = l.local_addr().map(|a| a.port()).unwrap_or(0);
+    thread::spawn(move || {
+        for s in l.incoming().flatten() {
+            let mut s = s;
+            let mut b = [0u8; 2048];
+            let n = s.read(&mut b).unwrap_or(0);
+            let req = String::from_utf8_lossy(&b[..n]);
+            let body = if req.starts_with("GET /p2") {
+                "<!doctype html><title>p2</title><body style='margin:0'><input id=i><div style='height:5000px'>tall</div></body>"
+            } else {
+                "<!doctype html><title>p1</title><body>p1</body>"
+            };
+            let _ = write!(
+                s,
+                "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+        }
+    });
+    port
+}
+
+fn build(win: &tao::window::Window, url: Option<&str>, log: &Log) -> WebView {
+    let l = log.clone();
+    let mut b = WebViewBuilder::new().with_on_page_load_handler(move |ev, u| {
+        if matches!(ev, PageLoadEvent::Finished) {
+            if let Ok(mut g) = l.lock() {
+                g.push(u);
+            }
+        }
+    });
+    if let Some(u) = url {
+        b = b.with_url(u);
+    }
+    b.build(win).expect("webview")
+}
+
+fn fail(m: &str) -> ! {
+    println!("SPIKE S4 RESULT: FAIL {m}");
+    std::process::exit(1)
+}
+
+fn main() {
+    let a: Vec<String> = std::env::args().collect();
+    match a.get(1).map(String::as_str) {
+        Some("save") => child(true, &a[2]),
+        Some("restore") => child(false, &a[2]),
+        _ => parent(),
+    }
+}
+
+fn parent() {
+    use std::io::{BufRead, BufReader};
+    use std::process::{Command, Stdio};
+    let db = std::env::temp_dir().join(format!("s4x_{}.db", std::process::id()));
+    let exe = std::env::current_exe().expect("exe");
+    let _ = std::fs::remove_file(&db);
+    // save child: wait for SAVED line (bounded), then SIGKILL own child.
+    let mut c = Command::new(&exe)
+        .args(["save", db.to_str().unwrap_or("")])
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("spawn save");
+    let save_pid = c.id();
+    let out = c.stdout.take().expect("stdout");
+    let (tx, rx) = std::sync::mpsc::channel();
+    thread::spawn(move || {
+        for l in BufReader::new(out).lines().map_while(Result::ok) {
+            println!("[save] {l}");
+            if l.starts_with("SAVED") {
+                let _ = tx.send(());
+            }
+        }
+    });
+    if rx.recv_timeout(Duration::from_secs(30)).is_err() {
+        let _ = c.kill();
+        fail("save child never reported SAVED")
+    }
+    use std::os::unix::process::ExitStatusExt;
+    c.kill().expect("kill save child"); // SIGKILL, own child only
+    if c.wait().expect("wait for save child").signal() != Some(9) {
+        fail("save child did not exit via SIGKILL");
+    }
+    println!("PARENT save pid={save_pid} killed -9");
+    let mut r = Command::new(&exe)
+        .args(["restore", db.to_str().unwrap_or("")])
+        .stdout(Stdio::inherit())
+        .spawn()
+        .expect("spawn restore");
+    println!("PARENT restore pid={}", r.id());
+    let t = Instant::now();
+    let code = loop {
+        if let Some(s) = r.try_wait().expect("wait") {
+            break s.code().unwrap_or(1);
+        }
+        if t.elapsed() > Duration::from_secs(30) {
+            let _ = r.kill();
+            let _ = r.wait();
+            break 1;
+        }
+        thread::sleep(Duration::from_millis(50));
+    };
+    for e in ["", "-wal", "-shm"] {
+        let _ = std::fs::remove_file(format!("{}{e}", db.display()));
+    }
+    std::process::exit(code)
+}
+
+fn child(save: bool, dbp: &str) {
+    let db = std::path::PathBuf::from(dbp);
+    let port;
+    let loaded;
+    if save {
+        port = serve(0);
+        loaded = None
+    } else {
+        let s = Store::open(&db).unwrap_or_else(|e| fail(&format!("open {e}")));
+        if let Err(e) = s.integrity_check() {
+            fail(&format!("integrity {e}"))
+        }
+        let l = s
+            .load_session()
+            .unwrap_or_else(|e| fail(&format!("load {e}")));
+        let u = l.first().map(|t| t.url.clone()).unwrap_or_default();
+        port = u
+            .split(':')
+            .nth(2)
+            .and_then(|p| p.split('/').next())
+            .and_then(|p| p.parse().ok())
+            .unwrap_or_else(|| fail("no port in stored url"));
+        serve(port);
+        loaded = Some(l);
+    }
+    println!(
+        "{} pid={} port={port}",
+        if save { "SAVECHILD" } else { "RESTORECHILD" },
+        std::process::id()
+    );
+    let base = format!("http://127.0.0.1:{port}");
+    let el = EventLoop::new();
+    let win = WindowBuilder::new()
+        .with_title("S4x")
+        .build(&el)
+        .expect("win");
+    let log: Log = Arc::default();
+    let mut wv: Option<WebView> = None;
+    let (mut stage, mut seen, mut t) = (if save { 0u8 } else { 3 }, 0usize, Instant::now());
+    if save {
+        wv = Some(build(&win, Some(&format!("{base}/p1")), &log))
+    } else {
+        let tabs = loaded.as_ref().unwrap_or_else(|| fail("no session"));
+        if tabs.len() != 1 {
+            fail("expected 1 tab")
+        }
+        let got = tabs[0]
+            .interaction_state
+            .clone()
+            .unwrap_or_else(|| fail("no blob"));
+        let nv = build(&win, None, &log);
+        let obj: Retained<NSData> = NSData::with_bytes(&got);
+        let any: &AnyObject = &obj;
+        // SAFETY: main thread; NSData produced by WebKit interactionState in another process.
+        unsafe { nv.webview().setInteractionState(Some(any)) };
+        wv = Some(nv);
+        t = Instant::now();
+    }
+    let res: Arc<Mutex<Vec<String>>> = Arc::default();
+    let deadline = Instant::now() + Duration::from_secs(25);
+    el.run(move |ev, _, cf| {
+        *cf = ControlFlow::Poll;
+        if let Event::WindowEvent { event: WindowEvent::CloseRequested, .. } = ev { *cf = ControlFlow::Exit; }
+        if Instant::now() > deadline { fail(&format!("timeout stage={stage}")); }
+        let n = log.lock().map(|g| g.len()).unwrap_or(0);
+        let fresh = n > seen;
+        let Some(w) = wv.as_ref() else { return };
+        match stage {
+            0 if fresh => { seen = n; let _ = w.evaluate_script(&format!("location.href='{base}/p2'")); stage = 1; }
+            1 if fresh => {
+                seen = n;
+                let _ = w.evaluate_script("document.getElementById('i').value='typed';window.scrollTo(0,700)");
+                t = Instant::now(); stage = 2;
+            }
+            2 if t.elapsed() > Duration::from_millis(800) => {
+                let wk = w.webview();
+                // SAFETY: main thread; read-only property.
+                let Some(st) = (unsafe { wk.interactionState() }) else { fail("interactionState nil") };
+                let Ok(data) = st.downcast::<NSData>() else { fail("state not NSData") };
+                let bytes = data.to_vec();
+                // SAFETY: read-only property.
+                let url = unsafe { wk.URL() }.and_then(|u| u.absoluteString()).map(|s| s.to_string()).unwrap_or_default();
+                let mut s = Store::open(&db).unwrap_or_else(|e| fail(&format!("open {e}")));
+                let tab = SessionTab { id: 1, url, title: "p2".into(), pinned: false, position: 0, active: true, interaction_state: Some(bytes.clone()) };
+                s.save_session(&[tab]).unwrap_or_else(|e| fail(&format!("save {e}")));
+                println!("SAVED {} bytes", bytes.len());
+                stage = 9; // wait for parent SIGKILL
+            }
+            3 if t.elapsed() > Duration::from_millis(1500) => {
+                let r = res.clone();
+                let _ = w.evaluate_script_with_callback(
+                    "JSON.stringify({u:location.href,y:Math.round(scrollY),v:document.getElementById('i')&&document.getElementById('i').value,h:history.length})",
+                    move |s| { if let Ok(mut g) = r.lock() { g.push(s) } },
+                );
+                stage = 4;
+            }
+            4 => {
+                let Some(js) = res.lock().ok().and_then(|g| g.first().cloned()) else { return };
+                // SAFETY: read-only property.
+                let back = unsafe { w.webview().canGoBack() };
+                println!("S4X restored js={js} canGoBack={back} restore_ms={}", t.elapsed().as_millis());
+                let ok = js.contains("/p2") && back && js.contains("\\\"h\\\":2}") && js.contains("\\\"y\\\":700");
+                println!("S4X form={}", js.contains("typed"));
+                if ok { println!("SPIKE S4X RESULT: PASS cross-process url+history+scroll (1 tab)"); std::process::exit(0) }
+                fail("url/history/scroll not restored");
+            }
+            _ => {}
+        }
+    });
+}
