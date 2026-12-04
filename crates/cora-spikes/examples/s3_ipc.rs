@@ -259,6 +259,27 @@ fn native_hit(views: &[(&str, &WebView)], x: f64, y: f64) -> String {
     }
 }
 
+/// Window state at stall time, to test the rAF-throttling hypothesis.
+/// occlusion bit 2 (NSWindowOcclusionStateVisible) set = window counts as visible to AppKit.
+fn win_diag(win: &Window) -> String {
+    use tao::platform::macos::WindowExtMacOS;
+    let w = win.ns_window() as *mut AnyObject;
+    if w.is_null() {
+        return "ns_window=null".into();
+    }
+    unsafe {
+        let occ: usize = msg_send![w, occlusionState];
+        let vis: bool = msg_send![w, isVisible];
+        let key: bool = msg_send![w, isKeyWindow];
+        let main: bool = msg_send![w, isMainWindow];
+        let onscreen: bool = msg_send![w, isOnActiveSpace];
+        format!(
+            "occlusion={occ} (visible-bit={}) isVisible={vis} key={key} main={main} activeSpace={onscreen}",
+            occ & 2 != 0
+        )
+    }
+}
+
 fn post_click(win: &Window) {
     win.set_focus();
     let sf = win.scale_factor();
@@ -564,7 +585,8 @@ impl App {
         }
         if self.phase != Phase::Done && now > self.deadline {
             let ph = format!("{:?}", self.phase);
-            self.rec("TIMEOUT", "FAIL", format!("stuck in phase {ph}"));
+            let diag = win_diag(&self.win);
+            self.rec("TIMEOUT", "FAIL", format!("stuck in phase {ph} | {diag}"));
             self.finalize();
         }
     }
