@@ -76,6 +76,8 @@ Follow-up (2026-12-04, release builds): S3 animation cadence passed in 4/5 runs 
 
 S2 repeatability check: both follow-up runs stopped before the first of 100 switches (`no ack from tab 0 in 5s`), so neither produced a teardown RSS sample. The reported −100% was a missing-sample artifact, corrected in `2ac441c`. The completed 30-cycle run remains the only run in this follow-up with teardown RSS samples. A debug rerun and a rerun under `caffeinate -di` both reproduced the first ACK timeout; tabs 0–2 reported `document.visibilityState=hidden`, versus `visible` in the completed soak. Keeping the display awake did not resolve it; AppKit occlusion was not measured in S2, so the specific cause remains open. Separately, `cargo test -p cora-store` passed all 5 S4 unit tests; that rerun did not cover live WKWebView restoration.
 
+S4 live WebView follow-up: `cargo run -p cora-spikes --example s4_interaction_state` captured a 784-byte `WKWebView.interactionState` blob and loaded it byte-for-byte after reopening SQLite. A fresh WebView restored `/p2`, two history entries (`canGoBack=true`), and `scrollY=700`; the input value was empty. Single-tab, in-process proof only; full relaunch, five-tab/pin restoration, and timing remain unverified in this probe.
+
 ### 3b. Commits by task
 
 | Task | Commit |
