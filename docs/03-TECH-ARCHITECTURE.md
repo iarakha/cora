@@ -154,9 +154,9 @@ Threading rules:
 #### 2.4.1 Chrome <-> core IPC
 
 Transport:
-- Chrome to core: `window.ipc.postMessage(String)` handled by wry `with_ipc_handler` [V wry docs]. Handler runs on the main thread [U, S3].
+- Chrome to core: `window.ipc.postMessage(String)` handled by wry `with_ipc_handler`. S3 observed the callback on the main thread on macOS 26.7.1 with wry 0.58.2.
 - Core to chrome: `WebView::evaluate_script(js)`; payload is `serde_json::to_string(&event)` embedded as a JSON literal. Never build JS by string concatenation of user data.
-- Only the chrome WebView gets the IPC handler. Content WebViews must not expose `window.ipc` (verify in S3 and S6).
+- Only the chrome WebView gets the IPC handler. S3 found `window.ipc` and `window.webkit.messageHandlers.ipc` undefined in its content WebView without a handler. Its URI guard accepted `cora://chrome/index.html` and rejected the loopback HTTP fixture; this is not a general proof of sender isolation.
 
 Schema (sketch, Rust serde types in `cora-core::ipc`):
 
