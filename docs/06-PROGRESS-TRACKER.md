@@ -72,6 +72,8 @@ Dates stay "not set" until M0 spikes finish; do not guess dates.
 
 M0 exit rule (doc 03 section 9): all spikes pass or each failure has an accepted fallback in ADR text. Not met yet. B-02 stays OPEN.
 
+Follow-up (2026-12-04, release builds): S3 animation cadence passed in 4/5 runs (60.0–60.3 fps with `set_bounds`); one occluded run timed out (`NOT-PROVEN`). All five overall results were PARTIAL, with real click/Esc still unverified. No visible-window failure reproduced. S2 completed the main scenario plus 30 extra create/close cycles. Main-process RSS after close was 78,160 KB at sample 1, 54,848 KB at sample 10, 54,960 KB at sample 20, and 56,736 KB at sample 31. No sustained growth evident in this run, but final RSS was +488.1% vs the pre-WebKit baseline, so the existing ≤10% criterion still FAILS. Extra cycles did not repeat tab switching or reparenting; this does not rule out leaks in those paths.
+
 ### 3b. Commits by task
 
 | Task | Commit |
