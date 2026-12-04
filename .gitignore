@@ -1,0 +1,5 @@
+/target
+*.dmg
+*.zip
+.DS_Store
+docs/html/
