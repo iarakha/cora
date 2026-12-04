@@ -19,7 +19,7 @@ Counts are produced by `docs/tools/tracker_stats.py` (run it; do not edit by han
 | NFR rows | 10 |
 | FR DONE | 0 |
 | Spikes (M0) | S1 PARTIAL, S2 PARTIAL (leak criterion FAIL), S3 PARTIAL, S4 PARTIAL, S5 PARTIAL, S6 PARTIAL (find, private PASS; cert flow not built); see section 3a |
-| Open blockers and decisions | 1 OPEN: B-02 (decision). Closed: B-01, B-03, B-04, B-06, B-07, B-08 |
+| Open blockers and decisions | No open decisions listed. Closed: B-01, B-02, B-03, B-04, B-06, B-07, B-08; M0 verification remains open |
 
 ## 2. Milestones
 
@@ -70,7 +70,7 @@ Dates stay "not set" until M0 spikes finish; do not guess dates.
 | S5 downloads | PARTIAL | start, progress, complete, cancel + resume, no overwrite, quarantine native | pause (not public API), wry abort on resumed downloads (needs own delegate) | W-19 |
 | S6 find/private/cert | PARTIAL | find 20/30 matches, private no residue (control shows residue) | cert error page + proceed-per-host (needs custom `WKNavigationDelegate`) | W-20 |
 
-M0 exit rule (doc 03 section 9): all spikes pass or each failure has an accepted fallback in ADR text. Not met yet. B-02 stays OPEN.
+M0 exit rule (doc 03 section 9): all spikes pass or each failure has an accepted fallback in ADR text. Not met yet. B-02 selects the MVP direction only; remaining spike gaps and fallback approvals still gate M0 exit.
 
 Follow-up (2026-12-04, release builds): S3 animation cadence passed in 4/5 runs (60.0–60.3 fps with `set_bounds`); one occluded run timed out (`NOT-PROVEN`). All five overall results were PARTIAL, with real click/Esc still unverified. No visible-window failure reproduced. S2 completed the main scenario plus 30 extra create/close cycles. Main-process RSS after close was 78,160 KB at sample 1, 54,848 KB at sample 10, 54,960 KB at sample 20, and 56,736 KB at sample 31. No sustained growth evident in this run, but final RSS was +488.1% vs the pre-WebKit baseline, so the existing ≤10% criterion still FAILS. Extra cycles did not repeat tab switching or reparenting; this does not rule out leaks in those paths.
 
@@ -111,7 +111,7 @@ Figma work (W-01..W-08, W-12, W-15) lives in the Figma file, not in git.
 | ID | Type | Item | Needed from | Impact | Status |
 |---|---|---|---|---|---|
 | B-01 | Blocker | Rust toolchain: rustup stable (rustc/cargo 1.100.1, rustfmt, clippy) installed 2026-12-04 | Kay approved | - | CLOSED 2026-12-04 |
-| B-02 | Decision | Engine: Wry + WKWebView (recommended) vs CEF vs Servo | Kay, after spike | Blocks M0 exit | OPEN |
+| B-02 | Decision | Wry + WKWebView with HTML chrome for macOS MVP (ADR-001/002) | Kay | Engine and chrome selected; M0 gates unchanged | CLOSED |
 | B-03 | Decision | Final logo | Kay | - | CLOSED (cora-crescent) |
 | B-04 | Decision | AI assistant panel: DROPPED by Kay 2026-12-03 (no AI features; PRD A5, BRD OD-04) | Kay | - | CLOSED (dropped) |
 | B-05 | Constraint | Figma Starter plan: max 3 pages, UI frames are Sections on page Design System | Kay (upgrade or new file) | Cosmetic | ACCEPTED |

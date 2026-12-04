@@ -42,7 +42,7 @@ Legend
 
 ### ADR-001 Browser engine
 
-Status: Proposed (recommend Accept after spike S1 passes).
+Status: Accepted by Kay for the macOS MVP (Wry + WKWebView). Acceptance selects the engine; it does not waive the M0 exit criteria.
 Decision: Wry (tauri-apps) on WKWebView for MVP. CEF and Servo rejected for MVP.
 
 | Criterion | Wry + WKWebView | CEF (`cef` crate) | Servo (embedding) |
@@ -106,7 +106,7 @@ Options:
 | Extra memory | One extra WebKit WebContent process for chrome [I] | Lowest | Low to medium |
 | Engine coupling | Uses the same IPC channel as content | None | None |
 
-Recommendation: A. HTML/CSS chrome WKWebView.
+Decision: Kay accepted A (HTML/CSS in a dedicated chrome WKWebView) for the macOS MVP. Keep one chrome WebView per window and lazy-create content WebViews; do not instantiate all restored tabs at startup. Verify §10 budgets before claiming a lightweight browser. Report cold-baseline RSS and warmed-cycle RSS separately; neither replaces the S2 gate.
 Reasons:
 - Fastest path to the Figma design; design tokens convert to CSS variables directly (NFR-UX-01).
 - Command palette, find bar, popovers, and settings pages are web-like UI; one renderer covers them.
