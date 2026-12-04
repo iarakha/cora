@@ -1,27 +1,69 @@
+use cora_platform_macos::Ev;
+use std::time::{Duration, Instant};
 use tao::{
     dpi::LogicalSize,
-    event::{Event, WindowEvent},
-    event_loop::{ControlFlow, EventLoop},
+    event::{Event, StartCause, WindowEvent},
+    event_loop::{ControlFlow, EventLoopBuilder},
     window::WindowBuilder,
 };
 
 fn main() -> anyhow::Result<()> {
-    tracing_subscriber::fmt::init();
-    let t0 = std::time::Instant::now();
-    let event_loop = EventLoop::new();
+    let t0 = Instant::now();
+    tracing_subscriber::fmt()
+        .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
+        .init();
+    // Spike S1: opt-in auto resize + exit, for log-only verification.
+    let exit_at = std::env::var("CORA_SPIKE_AUTOEXIT_MS")
+        .ok()
+        .and_then(|v| v.parse::<u64>().ok())
+        .map(|ms| t0 + Duration::from_millis(ms));
+    let event_loop = EventLoopBuilder::<Ev>::with_user_event().build();
     let window = WindowBuilder::new()
         .with_title("Cora")
         .with_inner_size(LogicalSize::new(1200.0, 800.0))
         .with_min_inner_size(LogicalSize::new(900.0, 600.0))
         .build(&event_loop)?;
-    let views = cora_platform_macos::Views::new(&window, "https://example.com")?;
+    let views = cora_platform_macos::Views::new(
+        &window,
+        "https://example.com",
+        t0,
+        event_loop.create_proxy(),
+    )?;
     tracing::info!(
         ms = t0.elapsed().as_millis() as u64,
         "window+webviews created"
     );
+    let mut loaded = 0;
+    // pending programmatic resizes: (when, w, h)
+    let mut steps: Vec<(Instant, f64, f64)> = vec![];
     event_loop.run(move |event, _, flow| {
-        *flow = ControlFlow::Wait;
+        let next = steps.first().map(|s| s.0).into_iter().chain(exit_at).min();
+        *flow = next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil);
         match event {
+            Event::UserEvent(Ev::Finished(p)) => {
+                if let Err(e) = views.probe(p) {
+                    tracing::error!(%e, "probe failed");
+                }
+                loaded += 1;
+                if loaded == 2 && exit_at.is_some() {
+                    let n = Instant::now();
+                    steps = vec![
+                        (n + Duration::from_millis(500), 1000.0, 700.0),
+                        (n + Duration::from_millis(1500), 1400.0, 900.0),
+                    ];
+                }
+            }
+            Event::NewEvents(StartCause::ResumeTimeReached { .. }) => {
+                let now = Instant::now();
+                if exit_at.is_some_and(|t| now >= t) {
+                    tracing::info!(ms = t0.elapsed().as_millis() as u64, "autoexit");
+                    *flow = ControlFlow::Exit;
+                } else if steps.first().is_some_and(|s| now >= s.0) {
+                    let (_, w, h) = steps.remove(0);
+                    tracing::info!(w, h, "set_inner_size");
+                    window.set_inner_size(LogicalSize::new(w, h));
+                }
+            }
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
                 ..

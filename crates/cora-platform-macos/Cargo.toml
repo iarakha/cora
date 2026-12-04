@@ -12,3 +12,4 @@ workspace = true
 tao.workspace = true
 wry.workspace = true
 thiserror.workspace = true
+tracing.workspace = true

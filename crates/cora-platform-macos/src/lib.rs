@@ -1,19 +1,38 @@
 //! wry/WKWebView host. The only crate allowed to use unsafe (docs/03 7.1), with SAFETY notes.
 // ponytail: S1 needs no unsafe; add #![allow(unsafe_code)] here once objc2 is needed.
+use std::{borrow::Cow, time::Instant};
 use tao::{
     dpi::{LogicalPosition, LogicalSize},
+    event_loop::EventLoopProxy,
     window::Window,
 };
-use wry::{Rect, WebView, WebViewBuilder};
+use wry::{
+    PageLoadEvent, Rect, WebView, WebViewBuilder,
+    http::{Response, header::CONTENT_TYPE},
+};
 
 pub const SIDEBAR_W: f64 = 260.0;
 
+// ponytail: embedded string; swap for rust-embed/include_dir when chrome has real assets.
 const CHROME_HTML: &str = r#"<!doctype html><meta charset=utf-8><style>
 body{margin:0;font:13px -apple-system,sans-serif;background:#f3f3f5;color:#222}
 input{box-sizing:border-box;width:calc(100% - 16px);margin:8px;padding:6px 8px;border:1px solid #ccc;border-radius:6px}
 .t{padding:8px 12px;margin:2px 8px;border-radius:6px}.a{background:#dde}</style>
 <input value="https://example.com"><div class="t a">Example Domain</div>
-<div class="t">Tab two</div><div class="t">Tab three</div>"#;
+<div class="t">Tab two</div><div class="t">Tab three</div>
+<script>window.ipc.postMessage("chrome readyState=" + document.readyState + " href=" + location.href)</script>"#;
+
+/// Sent to the app loop when a pane finished loading.
+#[derive(Debug, Clone, Copy)]
+pub enum Ev {
+    Finished(Pane),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pane {
+    Sidebar,
+    Content,
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -33,25 +52,82 @@ fn rect(x: f64, w: f64, h: f64) -> Rect {
     }
 }
 
+fn builder(
+    name: &'static str,
+    t0: Instant,
+    tx: EventLoopProxy<Ev>,
+    pane: Pane,
+) -> WebViewBuilder<'static> {
+    WebViewBuilder::new()
+        .with_custom_protocol("cora".into(), |_id, req| {
+            tracing::info!(uri = %req.uri(), "cora protocol request");
+            let (status, body): (u16, Cow<'static, [u8]>) = if req.uri().path() == "/index.html" {
+                (200, Cow::Borrowed(CHROME_HTML.as_bytes()))
+            } else {
+                (404, Cow::Borrowed(b"not found"))
+            };
+            Response::builder()
+                .status(status)
+                .header(CONTENT_TYPE, "text/html; charset=utf-8")
+                .body(body)
+                .unwrap_or_default()
+        })
+        .with_ipc_handler(move |req| {
+            tracing::info!(pane = name, ms = t0.elapsed().as_millis() as u64, msg = %req.body(), "ipc");
+        })
+        .with_on_page_load_handler(move |ev, url| {
+            let ms = t0.elapsed().as_millis() as u64;
+            match ev {
+                PageLoadEvent::Started => tracing::info!(pane = name, ms, %url, "page load Started"),
+                PageLoadEvent::Finished => {
+                    tracing::info!(pane = name, ms, %url, "page load Finished");
+                    let _ = tx.send_event(Ev::Finished(pane));
+                }
+            }
+        })
+}
+
 impl Views {
-    pub fn new(window: &Window, url: &str) -> Result<Self, Error> {
+    pub fn new(
+        window: &Window,
+        url: &str,
+        t0: Instant,
+        tx: EventLoopProxy<Ev>,
+    ) -> Result<Self, Error> {
         let s = window.inner_size().to_logical::<f64>(window.scale_factor());
-        let sidebar = WebViewBuilder::new()
+        let sidebar = builder("sidebar", t0, tx.clone(), Pane::Sidebar)
             .with_bounds(rect(0.0, SIDEBAR_W, s.height))
-            .with_html(CHROME_HTML)
+            .with_url("cora://chrome/index.html")
             .build_as_child(window)?;
-        let content = WebViewBuilder::new()
+        let content = builder("content", t0, tx, Pane::Content)
             .with_bounds(rect(SIDEBAR_W, (s.width - SIDEBAR_W).max(0.0), s.height))
             .with_url(url)
             .build_as_child(window)?;
         Ok(Self { sidebar, content })
     }
 
+    /// Result comes back through the pane's IPC handler.
+    pub fn probe(&self, pane: Pane) -> Result<(), Error> {
+        let js =
+            r#"window.ipc.postMessage("probe title=" + document.title + " href=" + location.href)"#;
+        match pane {
+            Pane::Sidebar => self.sidebar.evaluate_script(js)?,
+            Pane::Content => self.content.evaluate_script(js)?,
+        }
+        Ok(())
+    }
+
     pub fn resize(&self, window: &Window) -> Result<(), Error> {
         let s = window.inner_size().to_logical::<f64>(window.scale_factor());
+        let w = (s.width - SIDEBAR_W).max(0.0);
+        tracing::info!(
+            win_w = s.width,
+            win_h = s.height,
+            content_w = w,
+            "resize: new bounds"
+        );
         self.sidebar.set_bounds(rect(0.0, SIDEBAR_W, s.height))?;
-        self.content
-            .set_bounds(rect(SIDEBAR_W, (s.width - SIDEBAR_W).max(0.0), s.height))?;
+        self.content.set_bounds(rect(SIDEBAR_W, w, s.height))?;
         Ok(())
     }
 }

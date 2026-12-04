@@ -15,6 +15,7 @@ tracing = "0.1"
 tracing-subscriber = "0.3"
 anyhow = "1"
 thiserror = "2"
+rusqlite = { version = "=0.43.0", features = ["bundled"] }
 cora-platform-macos = { path = "crates/cora-platform-macos" }
 
 [workspace.lints.rust]
