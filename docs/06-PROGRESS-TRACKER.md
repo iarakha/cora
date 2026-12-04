@@ -78,7 +78,7 @@ S2 repeatability check: both follow-up runs stopped before the first of 100 swit
 
 S4 live WebView follow-up: `cargo run -p cora-spikes --example s4_interaction_state` captured a 784-byte `WKWebView.interactionState` blob and loaded it byte-for-byte after reopening SQLite. A fresh WebView restored `/p2`, two history entries (`canGoBack=true`), and `scrollY=700`; the input value was empty. Single-tab, in-process proof only; full relaunch, five-tab/pin restoration, and timing remain unverified in this probe.
 
-S4 cross-process follow-up: `cargo run -q -p cora-spikes --example s4_cross_process` verified the save child exited by SIGKILL after saving a 784-byte blob. A fresh process reopened SQLite and restored `/p2`, two history entries (`canGoBack=true`), and `scrollY=700`; the input was empty. Still one tab. The probe waits a fixed 1.5 s before checking state, so its elapsed time does not verify the 1 s target.
+S4 cross-process follow-up: `cargo run -q -p cora-spikes --example s4_cross_process` verified the save child exited by SIGKILL after saving a 784-byte blob. A fresh process reopened SQLite and restored `/p2`, two history entries (`canGoBack=true`), and `scrollY=700`; the input was empty. Still one tab. The probe polls for restored state instead of using a fixed sleep. Four single-tab runs measured 253–468 ms from the start of WebView restore (431 ms on independent rerun), excluding process startup. The full five-tab relaunch target remains unverified.
 
 ### 3b. Commits by task
 

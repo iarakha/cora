@@ -1,6 +1,6 @@
 //! S4 cross-process: parent spawns `save` child (captures state, writes temp DB, SIGKILLed by parent), then `restore` child
 //! (fresh OS process, new WebView, same loopback port) and checks url/history/scroll. Single tab only.
-//! Run: `cargo run -p cora-spikes --example s4_cross_process`. Exit 0 PASS, 1 FAIL. Bounded: 30 s per child.
+//! Run: `cargo run -p cora-spikes --example s4_cross_process`. Exit 0 PASS, 1 FAIL. Bounded: 30 s per child; restore polls real state (<=5 s), reports restore_ms vs 1000 ms target.
 //! (derived from s4_interaction_state)
 //!
 //! Local loopback fixture: /p1 -> /p2 (tall page, input). Sets scroll+input, captures state, saves via
@@ -192,6 +192,7 @@ fn child(save: bool, dbp: &str) {
         wv = Some(nv);
         t = Instant::now();
     }
+    let t0 = t; // restore start (webview build + state set); excludes process spawn
     let res: Arc<Mutex<Vec<String>>> = Arc::default();
     let deadline = Instant::now() + Duration::from_secs(25);
     el.run(move |ev, _, cf| {
@@ -222,7 +223,10 @@ fn child(save: bool, dbp: &str) {
                 println!("SAVED {} bytes", bytes.len());
                 stage = 9; // wait for parent SIGKILL
             }
-            3 if t.elapsed() > Duration::from_millis(1500) => {
+            3 if t.elapsed() > Duration::from_millis(25) => {
+                // Poll actual state (bounded by 5 s and the 25 s deadline) instead of a fixed sleep.
+                if let Ok(mut g) = res.lock() { g.clear() }
+                t = Instant::now();
                 let r = res.clone();
                 let _ = w.evaluate_script_with_callback(
                     "JSON.stringify({u:location.href,y:Math.round(scrollY),v:document.getElementById('i')&&document.getElementById('i').value,h:history.length})",
@@ -231,14 +235,25 @@ fn child(save: bool, dbp: &str) {
                 stage = 4;
             }
             4 => {
-                let Some(js) = res.lock().ok().and_then(|g| g.first().cloned()) else { return };
+                let Some(js) = res.lock().ok().and_then(|g| g.first().cloned()) else {
+                    // No callback yet (script may be dropped mid-load): re-query after 200 ms, bounded by 5 s.
+                    if t0.elapsed() > Duration::from_secs(5) { fail("no state callback within 5 s"); }
+                    if t.elapsed() > Duration::from_millis(200) { stage = 3; }
+                    return;
+                };
                 // SAFETY: read-only property.
                 let back = unsafe { w.webview().canGoBack() };
-                println!("S4X restored js={js} canGoBack={back} restore_ms={}", t.elapsed().as_millis());
                 let ok = js.contains("/p2") && back && js.contains("\\\"h\\\":2}") && js.contains("\\\"y\\\":700");
+                let ms = t0.elapsed().as_millis();
+                if !ok {
+                    if ms > 5000 { println!("S4X last js={js} canGoBack={back}"); fail("url/history/scroll not restored within 5 s"); }
+                    stage = 3; // retry
+                    return;
+                }
+                println!("S4X restored js={js} canGoBack={back} restore_ms={ms} target_ms=1000 within_target={}", ms <= 1000);
                 println!("S4X form={}", js.contains("typed"));
-                if ok { println!("SPIKE S4X RESULT: PASS cross-process url+history+scroll (1 tab)"); std::process::exit(0) }
-                fail("url/history/scroll not restored");
+                println!("SPIKE S4X RESULT: PASS cross-process url+history+scroll (1 tab)");
+                std::process::exit(0)
             }
             _ => {}
         }
