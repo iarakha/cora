@@ -1,5 +1,5 @@
 //! S4 cross-process: parent spawns `save` child (captures state, writes temp DB, SIGKILLed by parent), then `restore` child
-//! (fresh OS process, new WebView, same loopback port) and checks url/history/scroll. Single tab only.
+//! (fresh OS process, new WebView, same loopback port) and checks url/history/scroll. Five tabs (2 pinned, tab 3 active): checks order, pin, active, urls, history, scroll after SIGKILL.
 //! Run: `cargo run -p cora-spikes --example s4_cross_process`. Exit 0 PASS, 1 FAIL. Bounded: 30 s per child; restore polls real state (<=5 s), reports restore_ms vs 1000 ms target.
 //! (derived from s4_interaction_state)
 //!
@@ -134,6 +134,10 @@ fn parent() {
     std::process::exit(code)
 }
 
+const N: usize = 5;
+const PINNED: [bool; N] = [true, true, false, false, false];
+const ACTIVE: usize = 3;
+
 fn child(save: bool, dbp: &str) {
     let db = std::path::PathBuf::from(dbp);
     let port;
@@ -170,89 +174,135 @@ fn child(save: bool, dbp: &str) {
         .with_title("S4x")
         .build(&el)
         .expect("win");
-    let log: Log = Arc::default();
-    let mut wv: Option<WebView> = None;
-    let (mut stage, mut seen, mut t) = (if save { 0u8 } else { 3 }, 0usize, Instant::now());
+    let logs: Vec<Log> = (0..N).map(|_| Log::default()).collect();
+    let mut wvs: Vec<WebView> = Vec::new();
+    let (mut stage, mut seen, mut t) = (if save { 0u8 } else { 3 }, [0usize; N], Instant::now());
+    let mut expect: Vec<SessionTab> = Vec::new();
     if save {
-        wv = Some(build(&win, Some(&format!("{base}/p1")), &log))
-    } else {
-        let tabs = loaded.as_ref().unwrap_or_else(|| fail("no session"));
-        if tabs.len() != 1 {
-            fail("expected 1 tab")
+        for (i, l) in logs.iter().enumerate() {
+            wvs.push(build(&win, Some(&format!("{base}/p1?t={i}")), l));
         }
-        let got = tabs[0]
-            .interaction_state
-            .clone()
-            .unwrap_or_else(|| fail("no blob"));
-        let nv = build(&win, None, &log);
-        let obj: Retained<NSData> = NSData::with_bytes(&got);
-        let any: &AnyObject = &obj;
-        // SAFETY: main thread; NSData produced by WebKit interactionState in another process.
-        unsafe { nv.webview().setInteractionState(Some(any)) };
-        wv = Some(nv);
-        t = Instant::now();
+    } else {
+        let tabs = loaded.unwrap_or_else(|| fail("no session"));
+        // Exact order/pin/active/no-duplicate check on the stored rows, before any WebView work.
+        let ids: Vec<i64> = tabs.iter().map(|x| x.id).collect();
+        let pins: Vec<bool> = tabs.iter().map(|x| x.pinned).collect();
+        let act: Vec<usize> = (0..tabs.len()).filter(|&i| tabs[i].active).collect();
+        let mut urls: Vec<&str> = tabs.iter().map(|x| x.url.as_str()).collect();
+        urls.sort();
+        urls.dedup();
+        if ids != [10, 11, 12, 13, 14] || pins != PINNED || act != [ACTIVE] || urls.len() != N {
+            fail(&format!(
+                "stored order/pin/active/dup mismatch ids={ids:?} pins={pins:?} active={act:?} unique_urls={}",
+                urls.len()
+            ))
+        }
+        if !tabs
+            .iter()
+            .enumerate()
+            .all(|(i, x)| x.position == i as i64 && x.url.ends_with(&format!("/p2?t={i}")))
+        {
+            fail("position/url order mismatch")
+        }
+        println!(
+            "S4X stored ids={ids:?} pinned={pins:?} active={act:?} unique_urls={}",
+            urls.len()
+        );
+        t = Instant::now(); // restore start (all WebView builds + state sets); excludes spawn, SQLite open, window
+        for (x, l) in tabs.iter().zip(&logs) {
+            let got = x
+                .interaction_state
+                .clone()
+                .unwrap_or_else(|| fail("no blob"));
+            let nv = build(&win, None, l);
+            let obj: Retained<NSData> = NSData::with_bytes(&got);
+            let any: &AnyObject = &obj;
+            // SAFETY: main thread; NSData produced by WebKit interactionState in another process.
+            unsafe { nv.webview().setInteractionState(Some(any)) };
+            wvs.push(nv);
+        }
+        expect = tabs;
     }
-    let t0 = t; // restore start (webview build + state set); excludes process spawn
-    let res: Arc<Mutex<Vec<String>>> = Arc::default();
+    let t0 = t;
+    let res: Vec<Arc<Mutex<Vec<String>>>> = (0..N).map(|_| Arc::default()).collect();
     let deadline = Instant::now() + Duration::from_secs(25);
     el.run(move |ev, _, cf| {
         *cf = ControlFlow::Poll;
         if let Event::WindowEvent { event: WindowEvent::CloseRequested, .. } = ev { *cf = ControlFlow::Exit; }
         if Instant::now() > deadline { fail(&format!("timeout stage={stage}")); }
-        let n = log.lock().map(|g| g.len()).unwrap_or(0);
-        let fresh = n > seen;
-        let Some(w) = wv.as_ref() else { return };
+        let ns: Vec<usize> = logs.iter().map(|l| l.lock().map(|g| g.len()).unwrap_or(0)).collect();
+        let all_fresh = (0..N).all(|i| ns[i] > seen[i]);
         match stage {
-            0 if fresh => { seen = n; let _ = w.evaluate_script(&format!("location.href='{base}/p2'")); stage = 1; }
-            1 if fresh => {
-                seen = n;
-                let _ = w.evaluate_script("document.getElementById('i').value='typed';window.scrollTo(0,700)");
+            0 if all_fresh => {
+                seen.copy_from_slice(&ns);
+                for (i, w) in wvs.iter().enumerate() { let _ = w.evaluate_script(&format!("location.href='{base}/p2?t={i}'")); }
+                stage = 1;
+            }
+            1 if all_fresh => {
+                seen.copy_from_slice(&ns);
+                for (i, w) in wvs.iter().enumerate() {
+                    let _ = w.evaluate_script(&format!("document.getElementById('i').value='typed';window.scrollTo(0,{})", 100 + 100 * i));
+                }
                 t = Instant::now(); stage = 2;
             }
             2 if t.elapsed() > Duration::from_millis(800) => {
-                let wk = w.webview();
-                // SAFETY: main thread; read-only property.
-                let Some(st) = (unsafe { wk.interactionState() }) else { fail("interactionState nil") };
-                let Ok(data) = st.downcast::<NSData>() else { fail("state not NSData") };
-                let bytes = data.to_vec();
-                // SAFETY: read-only property.
-                let url = unsafe { wk.URL() }.and_then(|u| u.absoluteString()).map(|s| s.to_string()).unwrap_or_default();
+                let mut tabs = Vec::new();
+                for (i, w) in wvs.iter().enumerate() {
+                    let wk = w.webview();
+                    // SAFETY: main thread; read-only property.
+                    let Some(st) = (unsafe { wk.interactionState() }) else { fail("interactionState nil") };
+                    let Ok(data) = st.downcast::<NSData>() else { fail("state not NSData") };
+                    let bytes = data.to_vec();
+                    // SAFETY: read-only property.
+                    let url = unsafe { wk.URL() }.and_then(|u| u.absoluteString()).map(|s| s.to_string()).unwrap_or_default();
+                    println!("SAVE tab={i} {} bytes url={url}", bytes.len());
+                    tabs.push(SessionTab { id: 10 + i as i64, url, title: format!("p2-{i}"), pinned: PINNED[i], position: i as i64, active: i == ACTIVE, interaction_state: Some(bytes) });
+                }
                 let mut s = Store::open(&db).unwrap_or_else(|e| fail(&format!("open {e}")));
-                let tab = SessionTab { id: 1, url, title: "p2".into(), pinned: false, position: 0, active: true, interaction_state: Some(bytes.clone()) };
-                s.save_session(&[tab]).unwrap_or_else(|e| fail(&format!("save {e}")));
-                println!("SAVED {} bytes", bytes.len());
+                s.save_session(&tabs).unwrap_or_else(|e| fail(&format!("save {e}")));
+                println!("SAVED {} tabs", tabs.len());
                 stage = 9; // wait for parent SIGKILL
             }
             3 if t.elapsed() > Duration::from_millis(25) => {
                 // Poll actual state (bounded by 5 s and the 25 s deadline) instead of a fixed sleep.
-                if let Ok(mut g) = res.lock() { g.clear() }
+                for (w, r) in wvs.iter().zip(&res) {
+                    if let Ok(mut g) = r.lock() { g.clear() }
+                    let r = r.clone();
+                    let _ = w.evaluate_script_with_callback(
+                        "JSON.stringify({u:location.href,y:Math.round(scrollY),v:document.getElementById('i')&&document.getElementById('i').value,h:history.length})",
+                        move |s| { if let Ok(mut g) = r.lock() { g.push(s) } },
+                    );
+                }
                 t = Instant::now();
-                let r = res.clone();
-                let _ = w.evaluate_script_with_callback(
-                    "JSON.stringify({u:location.href,y:Math.round(scrollY),v:document.getElementById('i')&&document.getElementById('i').value,h:history.length})",
-                    move |s| { if let Ok(mut g) = r.lock() { g.push(s) } },
-                );
                 stage = 4;
             }
             4 => {
-                let Some(js) = res.lock().ok().and_then(|g| g.first().cloned()) else {
+                let js: Vec<Option<String>> = res.iter().map(|r| r.lock().ok().and_then(|g| g.first().cloned())).collect();
+                if js.iter().any(Option::is_none) {
                     // No callback yet (script may be dropped mid-load): re-query after 200 ms, bounded by 5 s.
                     if t0.elapsed() > Duration::from_secs(5) { fail("no state callback within 5 s"); }
                     if t.elapsed() > Duration::from_millis(200) { stage = 3; }
                     return;
-                };
-                // SAFETY: read-only property.
-                let back = unsafe { w.webview().canGoBack() };
-                let ok = js.contains("/p2") && back && js.contains("\\\"h\\\":2}") && js.contains("\\\"y\\\":700");
+                }
+                let js: Vec<String> = js.into_iter().flatten().collect();
                 let ms = t0.elapsed().as_millis();
-                if !ok {
-                    if ms > 5000 { println!("S4X last js={js} canGoBack={back}"); fail("url/history/scroll not restored within 5 s"); }
+                let mut bad = Vec::new();
+                for (i, j) in js.iter().enumerate() {
+                    // SAFETY: read-only property.
+                    let back = unsafe { wvs[i].webview().canGoBack() };
+                    // JSON arrives string-escaped: u is an escaped-quote string; match the path via contains.
+                    let ok = j.contains(&format!("/p2?t={i}")) && j.contains(&expect[i].url[expect[i].url.find("/p2").unwrap_or(0)..]) && back && j.contains("\\\"h\\\":2}") && j.contains(&format!("\\\"y\\\":{}", 100 + 100 * i));
+                    if !ok { bad.push(format!("tab{i} js={j} canGoBack={back}")); }
+                }
+                if !bad.is_empty() {
+                    if ms > 5000 { for b in &bad { println!("S4X last {b}"); } fail("url/history/scroll not restored within 5 s"); }
                     stage = 3; // retry
                     return;
                 }
-                println!("S4X restored js={js} canGoBack={back} restore_ms={ms} target_ms=1000 within_target={}", ms <= 1000);
-                println!("S4X form={}", js.contains("typed"));
-                println!("SPIKE S4X RESULT: PASS cross-process url+history+scroll (1 tab)");
+                println!("S4X restored {N} tabs restore_ms={ms} (WebView build+state set to verified; excludes process spawn, SQLite open, window) target_ms=1000 within_target={}", ms <= 1000);
+                // Known limitation: form input is not restored by interactionState; reported, not asserted.
+                for (i, j) in js.iter().enumerate() { println!("S4X tab={i} form={} js={j}", j.contains("typed")); }
+                println!("SPIKE S4X RESULT: PASS cross-process order+pin+active+url+history+scroll (5 tabs, 2 pinned)");
                 std::process::exit(0)
             }
             _ => {}
