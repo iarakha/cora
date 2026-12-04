@@ -459,6 +459,8 @@ impl App {
                     format!("ms {} worst_p95={worst:.2} target<=5", ev.join(" ")),
                 );
                 let _ = self.chrome.evaluate_script("window.__cora_anim('base')");
+                // control sample: window state at anim start, printed for every run
+                println!("S3 WINDIAG: {}", win_diag(&self.win));
                 self.go(Phase::AnimBase);
             }
             "AnimResult" => {
@@ -586,7 +588,19 @@ impl App {
         if self.phase != Phase::Done && now > self.deadline {
             let ph = format!("{:?}", self.phase);
             let diag = win_diag(&self.win);
-            self.rec("TIMEOUT", "FAIL", format!("stuck in phase {ph} | {diag}"));
+            // ponytail: 60-run batch (4 Dec 2026): 9 of 10 stalls had visible-bit=false at stall time, 1 did not.
+            // Occluded window => WKWebView likely throttles rAF, so that stall is an environment fault,
+            // not a spike verdict: NOT-PROVEN instead of FAIL. Hypothesis, not proven: no control that stays
+            // visible until the end of a PASS run. Upgrade path: sample win_diag at end of every run.
+            if diag.contains("visible-bit=false") {
+                self.rec(
+                    "TIMEOUT",
+                    "NOT-PROVEN",
+                    format!("ENV-INVALID window occluded at stall, rAF throttled; rerun with window visible | phase {ph} | {diag}"),
+                );
+            } else {
+                self.rec("TIMEOUT", "FAIL", format!("stuck in phase {ph} | {diag}"));
+            }
             self.finalize();
         }
     }
