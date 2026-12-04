@@ -226,6 +226,7 @@ fn child(save: bool, dbp: &str) {
     let t0 = t;
     let res: Vec<Arc<Mutex<Vec<String>>>> = (0..N).map(|_| Arc::default()).collect();
     let deadline = Instant::now() + Duration::from_secs(25);
+    let mut active_ms: Option<u128> = None; // diagnostic only
     el.run(move |ev, _, cf| {
         *cf = ControlFlow::Poll;
         if let Event::WindowEvent { event: WindowEvent::CloseRequested, .. } = ev { *cf = ControlFlow::Exit; }
@@ -278,21 +279,22 @@ fn child(save: bool, dbp: &str) {
             }
             4 => {
                 let js: Vec<Option<String>> = res.iter().map(|r| r.lock().ok().and_then(|g| g.first().cloned())).collect();
-                if js.iter().any(Option::is_none) {
-                    // No callback yet (script may be dropped mid-load): re-query after 200 ms, bounded by 5 s.
-                    if t0.elapsed() > Duration::from_secs(5) { fail("no state callback within 5 s"); }
-                    if t.elapsed() > Duration::from_millis(200) { stage = 3; }
-                    return;
-                }
-                let js: Vec<String> = js.into_iter().flatten().collect();
                 let ms = t0.elapsed().as_millis();
                 let mut bad = Vec::new();
                 for (i, j) in js.iter().enumerate() {
+                    let Some(j) = j else { continue };
                     // SAFETY: read-only property.
                     let back = unsafe { wvs[i].webview().canGoBack() };
                     // JSON arrives string-escaped: u is an escaped-quote string; match the path via contains.
                     let ok = j.contains(&format!("/p2?t={i}")) && j.contains(&expect[i].url[expect[i].url.find("/p2").unwrap_or(0)..]) && back && j.contains("\\\"h\\\":2}") && j.contains(&format!("\\\"y\\\":{}", 100 + 100 * i));
                     if !ok { bad.push(format!("tab{i} js={j} canGoBack={back}")); }
+                    if i == ACTIVE && ok && active_ms.is_none() { active_ms = Some(ms); }
+                }
+                if js.iter().any(Option::is_none) {
+                    // Retry scripts dropped mid-load without delaying the active-tab timestamp.
+                    if t0.elapsed() > Duration::from_secs(5) { fail("no state callback within 5 s"); }
+                    if t.elapsed() > Duration::from_millis(200) { stage = 3; }
+                    return;
                 }
                 if !bad.is_empty() {
                     if ms > 5000 { for b in &bad { println!("S4X last {b}"); } fail("url/history/scroll not restored within 5 s"); }
@@ -300,8 +302,10 @@ fn child(save: bool, dbp: &str) {
                     return;
                 }
                 println!("S4X restored {N} tabs restore_ms={ms} (WebView build+state set to verified; excludes process spawn, SQLite open, window) target_ms=1000 within_target={}", ms <= 1000);
+                println!("S4X diag active_tab={ACTIVE} active_ready_ms={} all_{N}_ready_ms={ms} (same restore clock; excludes process spawn, SQLite load and window creation; not a gate)", active_ms.expect("active tab verified"));
+                let js = js.into_iter().flatten();
                 // Known limitation: form input is not restored by interactionState; reported, not asserted.
-                for (i, j) in js.iter().enumerate() { println!("S4X tab={i} form={} js={j}", j.contains("typed")); }
+                for (i, j) in js.enumerate() { println!("S4X tab={i} form={} js={j}", j.contains("typed")); }
                 println!("SPIKE S4X RESULT: PASS cross-process order+pin+active+url+history+scroll (5 tabs, 2 pinned)");
                 std::process::exit(0)
             }
