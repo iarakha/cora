@@ -705,6 +705,27 @@ impl App {
                 sn.webkit_procs
             );
         }
+        // Diagnostic only: index 0 is the initial switching/reparent scenario, so skip it.
+        let extra = self.cycle_snaps.get(1..).unwrap_or(&[]);
+        if let (Some(f), Some(l), true) = (extra.first(), extra.last(), extra.len() >= 2) {
+            let (lo, hi) = extra.iter().fold((u64::MAX, 0), |(lo, hi), s| {
+                (lo.min(s.pid_kb), hi.max(s.pid_kb))
+            });
+            info!(
+                "extra-cycle pid RSS: samples={} first={} KB final={} KB delta={:+} KB range={}..{} KB",
+                extra.len(),
+                f.pid_kb,
+                l.pid_kb,
+                l.pid_kb as i64 - f.pid_kb as i64,
+                lo,
+                hi
+            );
+        } else {
+            info!(
+                "extra-cycle pid RSS: unavailable ({} comparable samples, need 2)",
+                extra.len()
+            );
+        }
         info!("raf re-requests total: {}", self.retries_total);
         if self.reparent_ms.is_some() && verdict == "PASS" {
             reasons.push("reparent via raw NSView (no wry API)".into());
