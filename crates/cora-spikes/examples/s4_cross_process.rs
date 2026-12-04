@@ -110,7 +110,13 @@ fn parent() {
         fail("save child did not exit via SIGKILL");
     }
     println!("PARENT save pid={save_pid} killed -9");
+    // E2E clock start: wall-clock ns taken just before spawn; child reads it at verification (teardown excluded).
+    let spawn_ns = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
     let mut r = Command::new(&exe)
+        .env("S4X_SPAWN_NS", spawn_ns.to_string())
         .args(["restore", db.to_str().unwrap_or("")])
         .stdout(Stdio::inherit())
         .spawn()
@@ -303,6 +309,10 @@ fn child(save: bool, dbp: &str) {
                 }
                 println!("S4X restored {N} tabs restore_ms={ms} (WebView build+state set to verified; excludes process spawn, SQLite open, window) target_ms=1000 within_target={}", ms <= 1000);
                 println!("S4X diag active_tab={ACTIVE} active_ready_ms={} all_{N}_ready_ms={ms} (same restore clock; excludes process spawn, SQLite load and window creation; not a gate)", active_ms.expect("active tab verified"));
+                // E2E: pre-spawn (parent) -> state verified; includes process start, SQLite open+integrity+load, window, WebViews.
+                // Observation overhead included: <=25 ms initial poll delay, JS poll round-trips, 200 ms retry cadence.
+                let e2e_ms = std::env::var("S4X_SPAWN_NS").ok().and_then(|v| v.parse::<u128>().ok()).and_then(|n0| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_nanos().saturating_sub(n0) / 1_000_000));
+                println!("S4X e2e_ms={} (pre-spawn to verified; includes process/SQLite/window startup and observation overhead: 25 ms poll delay, JS polls, 200 ms retries; excludes teardown) target_ms=1000 within_target={}", e2e_ms.map_or("n/a".into(), |v| v.to_string()), e2e_ms.is_some_and(|v| v <= 1000));
                 let js = js.into_iter().flatten();
                 // Known limitation: form input is not restored by interactionState; reported, not asserted.
                 for (i, j) in js.enumerate() { println!("S4X tab={i} form={} js={j}", j.contains("typed")); }
