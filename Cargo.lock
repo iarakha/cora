@@ -225,6 +225,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "cora-spikes"
+version = "0.0.1"
+dependencies = [
+ "anyhow",
+ "tao",
+ "tracing",
+ "tracing-subscriber",
+ "wry",
+]
+
+[[package]]
 name = "cora-store"
 version = "0.0.1"
 dependencies = [

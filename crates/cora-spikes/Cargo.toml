@@ -1,0 +1,15 @@
+[package]
+name = "cora-spikes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Throwaway M0 spike binaries (docs/03 section 9). Not shipped."
+
+# ponytail: spikes may use unsafe/objc2 freely; the shipped crates keep their own lint rules.
+[dependencies]
+tao.workspace = true
+wry.workspace = true
+tracing.workspace = true
+tracing-subscriber = { workspace = true, features = ["env-filter"] }
+anyhow.workspace = true
