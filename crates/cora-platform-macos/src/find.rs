@@ -76,6 +76,15 @@ pub(crate) fn clear_find(wv: &WebView) -> Result<(), Error> {
     Ok(())
 }
 
+/// Stop an in-flight navigation on `wv`.
+pub(crate) fn stop_loading(wv: &WebView) -> Result<(), Error> {
+    MainThreadMarker::new().ok_or(Error::NotMainThread)?;
+    let wk = wv.webview();
+    // SAFETY: Running on the main thread; `wk` is a valid `WKWebView` owned by `wv`.
+    unsafe { wk.stopLoading() };
+    Ok(())
+}
+
 /// Compute `n of m` count in `wv` using a TreeWalker scan and report via `Ev::FindMatch`.
 pub(crate) fn count_matches(
     wv: &WebView,

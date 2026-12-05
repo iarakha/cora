@@ -43,6 +43,7 @@ pub enum Command {
     NavBack,
     NavForward,
     Reload,
+    Stop,
     FindQuery { query: String, case_sensitive: bool },
     FindNext,
     FindPrev,

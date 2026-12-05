@@ -3,7 +3,7 @@ use cora_core::{
     ipc::{Command, ErrorInfo, Event, Request, TabId},
     tabs::TabManager,
 };
-use cora_platform_macos::{Ev, MenuAction, Views};
+use cora_platform_macos::{Ev, MenuAction, MenuHandle, Views};
 use std::time::{Duration, Instant};
 use tao::{
     dpi::LogicalSize,
@@ -17,6 +17,7 @@ const DEFAULT_HOME_URL: &str = "https://example.com/";
 struct AppState {
     tabs: TabManager,
     views: Views,
+    menu: MenuHandle,
     chrome_ready: bool,
     bench: bool,
     initial_url: &'static str,
@@ -26,6 +27,16 @@ struct AppState {
 
 impl AppState {
     fn sync_chrome(&self) {
+        let (can_back, can_forward) = self
+            .tabs
+            .active()
+            .map_or((false, false), |t| (t.can_back, t.can_forward));
+        self.menu.sync(
+            can_back,
+            can_forward,
+            self.tabs.has_closed_tabs(),
+            !self.find_query.is_empty(),
+        );
         if !self.chrome_ready {
             return;
         }
@@ -253,12 +264,23 @@ impl AppState {
                     error = Some(err_info("reload_failed", e));
                 }
             }
+            Command::Stop => {
+                if let Some(active) = self.tabs.active_id() {
+                    if let Err(e) = self.views.stop_tab(active) {
+                        error = Some(err_info("stop_failed", e));
+                    } else {
+                        self.tabs.set_loading(active, false, None);
+                        self.sync_chrome();
+                    }
+                }
+            }
             Command::FindQuery {
                 query,
                 case_sensitive,
             } => {
                 self.find_query = query;
                 self.find_case_sensitive = case_sensitive;
+                self.sync_chrome();
                 if let Err(err) = self.step_find(false) {
                     error = Some(err);
                 }
@@ -275,6 +297,7 @@ impl AppState {
             }
             Command::FindClear => {
                 self.find_query.clear();
+                self.sync_chrome();
                 if let Some(active) = self.tabs.active_id() {
                     if let Err(e) = self.views.clear_find(active) {
                         error = Some(err_info("find_clear_failed", e));
@@ -333,7 +356,7 @@ fn main() -> anyhow::Result<()> {
 
     mark(&format!("main_entry pid={}", std::process::id()));
     let event_loop = EventLoopBuilder::<Ev>::with_user_event().build();
-    let _menu = cora_platform_macos::install_menu(event_loop.create_proxy())?;
+    let (_menu, menu_handle) = cora_platform_macos::install_menu(event_loop.create_proxy())?;
     mark("event_loop_created");
     let window = WindowBuilder::new()
         .with_title("Cora")
@@ -346,6 +369,7 @@ fn main() -> anyhow::Result<()> {
     let mut state = AppState {
         tabs: TabManager::new(),
         views,
+        menu: menu_handle,
         chrome_ready: false,
         bench,
         initial_url,
@@ -393,8 +417,15 @@ fn main() -> anyhow::Result<()> {
             TaoEvent::UserEvent(Ev::PageLoad { tab, started, url }) => {
                 if !started {
                     mark("page_finished pane=Content");
-                    if !bench && let Err(e) = state.views.probe_tab(tab) {
-                        tracing::error!(%e, "probe failed");
+                    if !bench {
+                        if let Err(e) = state.views.probe_tab(tab) {
+                            tracing::error!(%e, "probe failed");
+                        }
+                        if url.starts_with("http")
+                            && let Err(e) = state.views.fetch_favicon(tab)
+                        {
+                            tracing::error!(%e, "fetch_favicon failed");
+                        }
                     }
                     initial_loads = initial_loads.saturating_add(1);
                     if initial_loads == 2 && exit_at.is_some() {
@@ -412,6 +443,10 @@ fn main() -> anyhow::Result<()> {
             }
             TaoEvent::UserEvent(Ev::TitleChanged { tab, title }) => {
                 state.tabs.set_title(tab, &title);
+                state.sync_chrome();
+            }
+            TaoEvent::UserEvent(Ev::FaviconChanged { tab, favicon }) => {
+                state.tabs.set_favicon(tab, favicon);
                 state.sync_chrome();
             }
             TaoEvent::UserEvent(Ev::FindStepDone {

@@ -18,14 +18,14 @@ mod download;
 mod find;
 pub mod menu;
 pub use download::DownloadEvent;
-pub use menu::{MenuAction, install_menu};
+pub use menu::{MenuAction, MenuHandle, install_menu};
 
 pub const SIDEBAR_W: f64 = 260.0;
 
 const CHROME_HTML: &str = include_str!("../../../chrome/index.html");
 const CHROME_CSS: &str = include_str!("../../../chrome/style.css");
 const CHROME_JS: &str = include_str!("../../../chrome/app.js");
-const CHROME_CSP: &str = "default-src 'none'; script-src cora://chrome; style-src cora://chrome";
+const CHROME_CSP: &str = "default-src 'none'; script-src cora://chrome; style-src cora://chrome; img-src cora://chrome https: http: data:";
 
 /// Events sent from platform WebViews to the app event loop.
 #[derive(Debug, Clone)]
@@ -41,6 +41,10 @@ pub enum Ev {
     TitleChanged {
         tab: TabId,
         title: String,
+    },
+    FaviconChanged {
+        tab: TabId,
+        favicon: Option<String>,
     },
     FindStepDone {
         tab: TabId,
@@ -107,6 +111,18 @@ fn is_chrome_origin(uri: &Uri) -> bool {
 
 fn is_allowed_content_url(url: &str) -> bool {
     url == "about:blank" || url.starts_with("https://") || url.starts_with("http://")
+}
+
+fn sanitize_favicon_url(raw: &str) -> Option<String> {
+    let s = raw.trim();
+    if s.is_empty() || s.len() > 2048 {
+        return None;
+    }
+    if s.starts_with("https://") || s.starts_with("http://") || s.starts_with("data:image/") {
+        Some(s.to_owned())
+    } else {
+        None
+    }
 }
 
 fn chrome_asset(path: &str) -> (u16, &'static str, &'static [u8]) {
@@ -273,6 +289,36 @@ impl Views {
         Ok(())
     }
 
+    pub fn stop_tab(&self, tab: TabId) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            find::stop_loading(view)?;
+        }
+        Ok(())
+    }
+
+    pub fn fetch_favicon(&self, tab: TabId) -> Result<(), Error> {
+        let Some(view) = self.tabs.get(&tab) else {
+            return Ok(());
+        };
+        let tx = self.tx.clone();
+        let script = r#"(() => {
+  const icon = document.querySelector('link[rel~="icon"], link[rel="shortcut icon"]');
+  if (icon && icon.href) return icon.href;
+  return (location.protocol === 'http:' || location.protocol === 'https:')
+    ? location.origin + '/favicon.ico'
+    : '';
+})()"#;
+        view.evaluate_script_with_callback(script, move |raw| {
+            let decoded = serde_json::from_str::<String>(&raw).ok();
+            let favicon = decoded
+                .as_deref()
+                .or(Some(raw.as_str()))
+                .and_then(sanitize_favicon_url);
+            let _ = tx.send_event(Ev::FaviconChanged { tab, favicon });
+        })?;
+        Ok(())
+    }
+
     pub fn nav_capabilities(&self, tab: TabId) -> (bool, bool) {
         self.tabs.get(&tab).map_or((false, false), |view| {
             (
@@ -398,5 +444,20 @@ mod tests {
 
         let (code, _, _) = chrome_asset("/missing.txt");
         assert_eq!(code, 404);
+    }
+
+    #[test]
+    fn favicon_sanitizer_allows_http_https_and_image_data_only() {
+        assert_eq!(
+            sanitize_favicon_url("https://example.com/favicon.ico").as_deref(),
+            Some("https://example.com/favicon.ico")
+        );
+        assert_eq!(
+            sanitize_favicon_url("data:image/png;base64,AAA").as_deref(),
+            Some("data:image/png;base64,AAA")
+        );
+        assert_eq!(sanitize_favicon_url("javascript:alert(1)"), None);
+        assert_eq!(sanitize_favicon_url("data:text/html,<script>"), None);
+        assert_eq!(sanitize_favicon_url(""), None);
     }
 }

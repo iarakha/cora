@@ -65,8 +65,27 @@ fn item(action: MenuAction, text: &str, mods: Modifiers, code: Code) -> MenuItem
     )
 }
 
+/// Handles to context-sensitive menu items updated as active tab state changes (TC-FR-MENU-05-02).
+pub struct MenuHandle {
+    back: MenuItem,
+    forward: MenuItem,
+    reopen_tab: MenuItem,
+    find_next: MenuItem,
+    find_prev: MenuItem,
+}
+
+impl MenuHandle {
+    pub fn sync(&self, can_back: bool, can_forward: bool, can_reopen: bool, has_find: bool) {
+        self.back.set_enabled(can_back);
+        self.forward.set_enabled(can_forward);
+        self.reopen_tab.set_enabled(can_reopen);
+        self.find_next.set_enabled(has_find);
+        self.find_prev.set_enabled(has_find);
+    }
+}
+
 /// Build and attach the native macOS menu bar; keep the returned `Menu` alive for the app lifetime.
-pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<Menu, muda::Error> {
+pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<(Menu, MenuHandle), muda::Error> {
     let menu = Menu::new();
 
     let app_menu = Submenu::with_items(
@@ -90,17 +109,20 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<Menu, muda::Error> {
         ],
     )?;
 
+    let reopen_tab = item(
+        MenuAction::ReopenTab,
+        "Reopen Closed Tab",
+        Modifiers::META | Modifiers::SHIFT,
+        Code::KeyT,
+    );
+    reopen_tab.set_enabled(false);
+
     let file_menu = Submenu::with_items(
         "File",
         true,
         &[
             &item(MenuAction::NewTab, "New Tab", Modifiers::META, Code::KeyT),
-            &item(
-                MenuAction::ReopenTab,
-                "Reopen Closed Tab",
-                Modifiers::META | Modifiers::SHIFT,
-                Code::KeyT,
-            ),
+            &reopen_tab,
             &item(
                 MenuAction::FocusAddressBar,
                 "Open Location...",
@@ -117,6 +139,21 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<Menu, muda::Error> {
         ],
     )?;
 
+    let find_next = item(
+        MenuAction::FindNext,
+        "Find Next",
+        Modifiers::META,
+        Code::KeyG,
+    );
+    find_next.set_enabled(false);
+    let find_prev = item(
+        MenuAction::FindPrev,
+        "Find Previous",
+        Modifiers::META | Modifiers::SHIFT,
+        Code::KeyG,
+    );
+    find_prev.set_enabled(false);
+
     let edit_menu = Submenu::with_items(
         "Edit",
         true,
@@ -130,18 +167,8 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<Menu, muda::Error> {
             &PredefinedMenuItem::select_all(None),
             &PredefinedMenuItem::separator(),
             &item(MenuAction::Find, "Find...", Modifiers::META, Code::KeyF),
-            &item(
-                MenuAction::FindNext,
-                "Find Next",
-                Modifiers::META,
-                Code::KeyG,
-            ),
-            &item(
-                MenuAction::FindPrev,
-                "Find Previous",
-                Modifiers::META | Modifiers::SHIFT,
-                Code::KeyG,
-            ),
+            &find_next,
+            &find_prev,
         ],
     )?;
 
@@ -156,19 +183,17 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<Menu, muda::Error> {
         )],
     )?;
 
-    let history_menu = Submenu::with_items(
-        "History",
-        true,
-        &[
-            &item(MenuAction::Back, "Back", Modifiers::META, Code::BracketLeft),
-            &item(
-                MenuAction::Forward,
-                "Forward",
-                Modifiers::META,
-                Code::BracketRight,
-            ),
-        ],
-    )?;
+    let back = item(MenuAction::Back, "Back", Modifiers::META, Code::BracketLeft);
+    back.set_enabled(false);
+    let forward = item(
+        MenuAction::Forward,
+        "Forward",
+        Modifiers::META,
+        Code::BracketRight,
+    );
+    forward.set_enabled(false);
+
+    let history_menu = Submenu::with_items("History", true, &[&back, &forward])?;
 
     let window_menu = Submenu::with_items(
         "Window",
@@ -196,7 +221,16 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<Menu, muda::Error> {
         }
     })));
     menu.init_for_nsapp();
-    Ok(menu)
+    Ok((
+        menu,
+        MenuHandle {
+            back,
+            forward,
+            reopen_tab,
+            find_next,
+            find_prev,
+        },
+    ))
 }
 
 #[cfg(test)]

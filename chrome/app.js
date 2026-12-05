@@ -2,6 +2,7 @@
   let nextSeq = 1;
   let activeTabUrl = "";
   let activeTabId = null;
+  let activeLoading = false;
 
   const addressForm = document.getElementById("address-form");
   const addressInput = document.getElementById("address-input");
@@ -25,6 +26,24 @@
     window.ipc.postMessage(JSON.stringify(payload));
   }
 
+  function makeGlobeSvg() {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("class", "tab-globe");
+    svg.setAttribute("aria-hidden", "true");
+    for (const d of [
+      "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z",
+      "M2 12h20",
+      "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20Z",
+    ]) {
+      const p = document.createElementNS(ns, "path");
+      p.setAttribute("d", d);
+      svg.appendChild(p);
+    }
+    return svg;
+  }
+
   function renderTabs(tabs, active) {
     activeTabId = active;
     tabList.replaceChildren();
@@ -34,6 +53,7 @@
       if (tab.id === active) {
         li.classList.add("active");
         activeTabUrl = tab.url;
+        setReloadMode(Boolean(tab.loading));
         if (document.activeElement !== addressInput) {
           addressInput.value = tab.url;
         }
@@ -45,9 +65,25 @@
       li.setAttribute("aria-selected", String(tab.id === active));
       li.addEventListener("click", () => send("tab_activate", { tab: tab.id }));
 
-      const dot = document.createElement("span");
-      dot.className = "tab-dot";
-      li.appendChild(dot);
+      const iconSlot = document.createElement("span");
+      iconSlot.className = "tab-icon-slot";
+      if (tab.loading) {
+        const spin = document.createElement("span");
+        spin.className = "tab-spinner";
+        iconSlot.appendChild(spin);
+      } else if (tab.favicon) {
+        const img = document.createElement("img");
+        img.className = "tab-favicon";
+        img.alt = "";
+        img.src = tab.favicon;
+        img.addEventListener("error", () => {
+          iconSlot.replaceChildren(makeGlobeSvg());
+        });
+        iconSlot.appendChild(img);
+      } else {
+        iconSlot.appendChild(makeGlobeSvg());
+      }
+      li.appendChild(iconSlot);
 
       const title = document.createElement("span");
       title.className = "tab-title";
@@ -70,11 +106,31 @@
     }
   }
 
+  function setReloadMode(loading) {
+    activeLoading = loading;
+    btnReload.title = loading ? "Stop loading" : "Reload (Cmd+R)";
+    btnReload.setAttribute("aria-label", loading ? "Stop" : "Reload");
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    const paths = loading
+      ? ["M18 6 6 18", "M6 6l12 12"]
+      : ["M3 12a9 9 0 0 1 15-6.7L21 8", "M21 3v5h-5", "M21 12a9 9 0 0 1-15 6.7L3 16", "M8 16H3v5"];
+    for (const d of paths) {
+      const p = document.createElementNS(ns, "path");
+      p.setAttribute("d", d);
+      svg.appendChild(p);
+    }
+    btnReload.replaceChildren(svg);
+  }
+
   function applyNavState(ev) {
     if (ev.tab !== activeTabId) {
       return;
     }
     activeTabUrl = ev.url;
+    setReloadMode(Boolean(ev.loading));
     if (document.activeElement !== addressInput) {
       addressInput.value = ev.url;
     }
@@ -175,7 +231,7 @@
 
   btnBack.addEventListener("click", () => send("nav_back"));
   btnForward.addEventListener("click", () => send("nav_forward"));
-  btnReload.addEventListener("click", () => send("reload"));
+  btnReload.addEventListener("click", () => send(activeLoading ? "stop" : "reload"));
   btnNewTab.addEventListener("click", () => send("tab_new", { url: null }));
 
   send("chrome_ready", { fcp_ms: null });
