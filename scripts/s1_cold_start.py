@@ -9,7 +9,7 @@ Usage:
   scripts/s1_cold_start.py --parse LOGFILE   # parse saved stderr, no launch
   scripts/s1_cold_start.py --selftest        # non-GUI check
 """
-import argparse, os, select, signal, statistics, subprocess, sys, time
+import argparse, os, re, select, signal, statistics, subprocess, sys, time
 
 MAX_RUNS = 20
 LIMIT = {"cold": 1000.0, "warm": 500.0}  # ms, docs/03 10.1
@@ -67,7 +67,8 @@ def reap(p):
 def collect(p, timeout):
     """Read p.stderr until chrome_ready_ipc, EOF or deadline (select: silent child can't hang us)."""
     fd, buf, t_end = p.stderr.fileno(), b"", time.monotonic() + timeout
-    while b"event=chrome_ready_ipc" not in buf:
+    done = re.compile(rb"event=chrome_ready_ipc[^\n]*\n")  # need full line: partial ms= would mis-parse
+    while not done.search(buf):
         left = t_end - time.monotonic()
         if left <= 0 or not select.select([fd], [], [], left)[0]:
             break
@@ -75,7 +76,7 @@ def collect(p, timeout):
         if not chunk:
             break
         buf += chunk
-    return parse(buf.decode(errors="replace"))
+    return parse(buf[:buf.rfind(b"\n") + 1].decode(errors="replace"))  # drop unterminated tail
 
 
 def run_once(binp, timeout, argv=None):
@@ -105,6 +106,14 @@ def selftest():
     code = ("import sys; sys.stderr.write('CORA_BENCH event=main_entry pid=1 ms=0.0\\n"
             "CORA_BENCH event=chrome_ready_ipc ms=5.5\\n')")
     assert run_once(None, 5, [sys.executable, "-c", code]) == 5.5
+    # child splits number across writes: must not accept "ms=5" early
+    code = ("import sys,time; w=sys.stderr; w.write('CORA_BENCH event=main_entry pid=1 ms=0.0\\n"
+            "CORA_BENCH event=chrome_ready_ipc ms=5'); w.flush(); time.sleep(0.5); w.write('00.5\\n')")
+    assert run_once(None, 5, [sys.executable, "-c", code]) == 500.5
+    # unterminated line then EOF: rejected
+    code = ("import sys; sys.stderr.write('CORA_BENCH event=main_entry pid=1 ms=0.0\\n"
+            "CORA_BENCH event=chrome_ready_ipc ms=5')")
+    assert run_once(None, 5, [sys.executable, "-c", code]) is None
     log = "CORA_BENCH event=main_entry pid=1 ms=0.0\nnoise\nCORA_BENCH event=chrome_ready_ipc ms=812.5\n"
     assert parse(log) == 812.5
     assert parse("CORA_BENCH event=main_entry pid=1 ms=0.0\n") is None
@@ -143,6 +152,8 @@ def main():
             sys.exit("cora-app already running; quit it first")
         if a.cold:
             input(f"run {i}/{a.runs}: Cora quit; in another shell run `sudo purge`, then press Enter ")
+            if subprocess.run(["pgrep", "-x", "cora-app"], capture_output=True).returncode == 0:
+                sys.exit("cora-app started during prompt; quit it first")
         v = run_once(a.bin, a.timeout)
         print(f"run {i}: {'FAIL no chrome_ready' if v is None else f'{v:.1f} ms'} ({label})")
         if v is not None:
