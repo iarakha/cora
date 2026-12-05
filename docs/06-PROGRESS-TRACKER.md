@@ -118,6 +118,8 @@ S6 correlated rerun (`python3 scripts/s6_tls_fixture.py --webkit-probe target/re
 
 S2 release follow-up: a forced early deadline reports final teardown RSS as unavailable. A complete run measured main-process physical footprint at 20579264 bytes after warm-up and 26264512 bytes after final teardown. RSS still failed the unchanged gate (+566.1%). S6 runner self-test verifies fail-open/timeout status handling separately from the Python fixture verdict; WebKit remains PARTIAL.
 
+S1 operator-run cold benchmark (`scripts/s1_cold_start.py --cold --runs 5`): 1520.3/1556.7/1483.5/1214.3/416.3 ms from main entry to chrome-ready IPC. All five produced timing samples; only one met 1000 ms. Median 1483.5 ms, p95/max 1556.7 ms. Verdict FAIL. Cache preparation was operator-attested, not instrumented; this is not compositor evidence.
+
 ### 3b. Commits by task
 
 | Task | Commit |
