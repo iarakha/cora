@@ -9,10 +9,14 @@
 //! Optional: `CORA_S2_WARM=1` loads+drops one throwaway view first and logs a non-gated RSS delta
 //! vs that warm sample; the cold-baseline gate is unchanged.
 //!
+//! Optional: `CORA_S2_FOOTPRINT=1` also logs main-process physical footprint (`footprint`, 5 s cap)
+//! at the warm (needs CORA_S2_WARM=1) and final checkpoints. Diagnostic only, not gated.
+//!
 //! Run: `CORA_SPIKE_AUTOEXIT_MS=90000 cargo run -p cora-spikes --example s2_tabs`
 //! Exit: 0 on PASS or PARTIAL, 1 on FAIL.
 
-use std::process::Command;
+use std::io::Read;
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
@@ -182,6 +186,48 @@ fn webkit_snap() -> (u64, usize) {
     (kb, n)
 }
 
+/// Opt-in main-process physical footprint in bytes (from s4_cross_process); None if off/failed.
+fn footprint_opt() -> Option<u64> {
+    if !std::env::var("CORA_S2_FOOTPRINT").is_ok_and(|v| v == "1") {
+        return None;
+    }
+    let mut c = Command::new("footprint")
+        .args([
+            "-f",
+            "bytes",
+            "--noCategories",
+            "-p",
+            &std::process::id().to_string(),
+        ])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let t = Instant::now();
+    loop {
+        if let Some(st) = c.try_wait().ok()? {
+            if !st.success() {
+                return None;
+            }
+            break;
+        }
+        if t.elapsed() > Duration::from_secs(5) {
+            let _ = c.kill();
+            let _ = c.wait();
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let mut out = String::new();
+    c.stdout.take()?.read_to_string(&mut out).ok()?;
+    out.split("Footprint:")
+        .nth(1)?
+        .split_whitespace()
+        .next()?
+        .parse()
+        .ok()
+}
+
 fn snap() -> Snap {
     let (webkit_kb, webkit_procs) = webkit_snap();
     Snap {
@@ -227,6 +273,8 @@ struct App {
     warm_enabled: bool,
     warm_ready: bool,
     warm_base: Option<Snap>,
+    warm_fp: Option<u64>,
+    final_fp: Option<u64>,
     views: Vec<Option<WebView>>,
     _win1: Window,
     proxy: tao::event_loop::EventLoopProxy<UserEvent>,
@@ -412,6 +460,7 @@ impl App {
                         w.pid_kb, w.webkit_kb, w.webkit_procs
                     );
                     self.warm_base = (w.pid_kb != 0).then_some(w);
+                    self.warm_fp = footprint_opt();
                     match make_views(&self._win1, &self.proxy) {
                         Ok(v) => self.views = v,
                         Err(e) => {
@@ -570,14 +619,17 @@ impl App {
             },
             Phase::Teardown { until } => {
                 if now >= until {
-                    self.final_snap = snap();
+                    let s = snap();
                     info!(
                         "RSS after closing ALL: pid={} KB, webkit={} KB ({} procs)",
-                        self.final_snap.pid_kb,
-                        self.final_snap.webkit_kb,
-                        self.final_snap.webkit_procs
+                        s.pid_kb, s.webkit_kb, s.webkit_procs
                     );
-                    self.cycle_snaps.push(self.final_snap);
+                    self.cycle_snaps.push(s);
+                    if self.cycles_left == 0 {
+                        // Gate only on the actual final teardown; an aborted later cycle must not reuse an earlier sample.
+                        self.final_snap = s;
+                        self.final_fp = footprint_opt();
+                    }
                     if self.cycles_left > 0 {
                         self.cycles_left -= 1;
                         match make_views(&self._win1, &self.proxy) {
@@ -884,6 +936,20 @@ impl App {
                 _ => info!("warm-init diagnostic: unavailable (missing warm or teardown sample)"),
             }
         }
+        if std::env::var("CORA_S2_FOOTPRINT").is_ok_and(|v| v == "1") {
+            match (self.warm_fp, self.final_fp) {
+                (w, Some(f)) => info!(
+                    "footprint diagnostic (not gated): warm={} final={} bytes{}",
+                    w.map_or("n/a".into(), |w| w.to_string()),
+                    f,
+                    w.map_or(String::new(), |w| format!(
+                        " delta={:+}",
+                        f as i64 - w as i64
+                    ))
+                ),
+                _ => info!("footprint diagnostic: unavailable (missing final sample)"),
+            }
+        }
         info!("raf re-requests total: {}", self.retries_total);
         if self.reparent_ms.is_some() && verdict == "PASS" {
             reasons.push("reparent via raw NSView (no wry API)".into());
@@ -962,6 +1028,8 @@ fn main() -> Result<()> {
                         warm_enabled,
                         warm_ready: false,
                         warm_base: None,
+                        warm_fp: None,
+                        final_fp: None,
                         views,
                         _win1: win1,
                         proxy: proxy.clone(),
