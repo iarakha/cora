@@ -8,6 +8,8 @@
 //! Opt-in `S4X_MEASURE=1` (restore child only): at verified readiness runs `footprint` (bounded, 5 s) on the child, on WebContent pids reported by private
 //! `WKWebView._webProcessIdentifier` (deduped), and on WebKit Networking/GPU helpers that did not exist before the first WebView build. Prints main-only
 //! and helper footprints separately plus a proxy sum; new helper ownership is not verified. Default path untouched.
+//! With `S4X_DEFER=1` also measures before opening deferred tabs, with all five live, and after dropping four; measurement time is outside
+//! activation_ms (clocks restart after it) and extends the 25 s deadline; missing samples print `missing`, unrelated-to-view helpers print `unattributed`.
 //! (derived from s4_interaction_state)
 //!
 //! Local loopback fixture: /p1 -> /p2 (tall page, input). Sets scroll+input, captures state, saves via
@@ -130,11 +132,17 @@ fn parent() {
         .expect("spawn restore");
     println!("PARENT restore pid={}", r.id());
     let t = Instant::now();
+    // Opt-in measurement adds bounded footprint time (<= 3 x ~17 s worst case); keep the normal 30 s otherwise.
+    let limit = Duration::from_secs(if std::env::var("S4X_MEASURE").is_ok_and(|v| v == "1") {
+        90
+    } else {
+        30
+    });
     let code = loop {
         if let Some(s) = r.try_wait().expect("wait") {
             break s.code().unwrap_or(1);
         }
-        if t.elapsed() > Duration::from_secs(30) {
+        if t.elapsed() > limit {
             let _ = r.kill();
             let _ = r.wait();
             break 1;
@@ -199,7 +207,11 @@ fn footprint(pid: u32) -> Option<u64> {
     r.parse().ok()
 }
 
+/// Wall budget for one `measure` call; footprints past it are reported missing (each footprint is also capped at 5 s).
+const MEASURE_BUDGET: Duration = Duration::from_secs(12);
+
 fn measure(mode: &str, before: &[(u32, String)], wvs: &[WebView]) {
+    let t0 = Instant::now();
     let main = std::process::id();
     let mut wc: Vec<u32> = Vec::new();
     let mut spi_ok = true;
@@ -210,44 +222,60 @@ fn measure(mode: &str, before: &[(u32, String)], wvs: &[WebView]) {
         let pid: i32 = if o.class().responds_to(objc2::sel!(_webProcessIdentifier)) {
             unsafe { objc2::msg_send![o, _webProcessIdentifier] }
         } else {
-            spi_ok = false;
             0
         };
-        if pid > 0 && !wc.contains(&(pid as u32)) {
-            wc.push(pid as u32);
-        } else if pid <= 0 {
+        if pid > 0 {
+            if !wc.contains(&(pid as u32)) {
+                wc.push(pid as u32);
+            }
+        } else {
             spi_ok = false;
         }
     }
+    // Any WebKit helper (incl. WebContent not reported by a live view, e.g. lingering after a drop) absent before the first build: unattributed.
     let new: Vec<(u32, String)> = webkit_helpers()
         .into_iter()
-        .filter(|(p, n)| {
-            !before.iter().any(|(b, _)| b == p) && !wc.contains(p) && !n.contains("WebContent")
-        })
+        .filter(|(p, _)| !before.iter().any(|(b, _)| b == p) && !wc.contains(p))
         .collect();
-    let fp = |p: u32| footprint(p).unwrap_or(0);
+    let fp = |p: u32| {
+        if t0.elapsed() > MEASURE_BUDGET {
+            None
+        } else {
+            footprint(p)
+        }
+    };
     let m = fp(main);
-    let w: Vec<(u32, u64)> = wc.iter().map(|&p| (p, fp(p))).collect();
-    let h: Vec<(u32, String, u64)> = new.iter().map(|(p, n)| (*p, n.clone(), fp(*p))).collect();
-    let (ws, hs) = (
-        w.iter().map(|x| x.1).sum::<u64>(),
-        h.iter().map(|x| x.2).sum::<u64>(),
-    );
+    let w: Vec<(u32, Option<u64>)> = wc.iter().map(|&p| (p, fp(p))).collect();
+    let h: Vec<(u32, String, Option<u64>)> =
+        new.iter().map(|(p, n)| (*p, n.clone(), fp(*p))).collect();
+    let sum = |it: &mut dyn Iterator<Item = Option<u64>>| it.flatten().sum::<u64>();
+    let ws = sum(&mut w.iter().map(|x| x.1));
+    let hs = sum(&mut h.iter().map(|x| x.2));
+    let missing = usize::from(m.is_none())
+        + w.iter().filter(|x| x.1.is_none()).count()
+        + h.iter().filter(|x| x.2.is_none()).count();
+    let fmt = |v: Option<u64>| v.map_or("missing".to_string(), |b| b.to_string());
     println!(
-        "S4X measure mode={mode} main_pid={main} main_bytes={m} webcontent_pids={} webcontent_bytes={ws} spi_complete={spi_ok} new_other_helpers={} new_other_bytes={hs}",
+        "S4X measure mode={mode} main_pid={main} main_bytes={} live_views={} webcontent_pids={} webcontent_bytes={ws} spi_complete={spi_ok} unattributed_helpers={} unattributed_bytes={hs}",
+        fmt(m),
+        wvs.len(),
         w.len(),
         h.len()
     );
     for (p, b) in &w {
-        println!("S4X measure webcontent pid={p} bytes={b}");
+        println!("S4X measure webcontent pid={p} bytes={}", fmt(*b));
     }
     for (p, n, b) in &h {
-        println!("S4X measure helper pid={p} {n} bytes={b}");
+        println!(
+            "S4X measure unattributed_helper pid={p} {n} bytes={}",
+            fmt(*b)
+        );
     }
-    let complete = spi_ok && m > 0 && w.iter().all(|x| x.1 > 0) && h.iter().all(|x| x.2 > 0);
     println!(
-        "S4X measure proxy_sum_bytes={} complete={complete} (new helper ownership unverified; missing samples count as zero)",
-        m + ws + hs
+        "S4X measure proxy_sum_bytes={} missing_samples={missing} complete={} elapsed_ms={} (sum excludes missing samples; unattributed helper ownership unverified; no claim a dropped view ended its process)",
+        m.unwrap_or(0) + ws + hs,
+        spi_ok && missing == 0,
+        t0.elapsed().as_millis()
     );
 }
 
@@ -362,7 +390,7 @@ fn child(save: bool, dbp: &str) {
     let mut acts: Vec<(usize, bool, u128)> = Vec::new();
     let mut pending: Vec<usize> = (0..N).rev().filter(|&i| i != ACTIVE).collect(); // pop order 0,1,2,4
     let res: Vec<Arc<Mutex<Vec<String>>>> = (0..N).map(|_| Arc::default()).collect();
-    let deadline = Instant::now() + Duration::from_secs(25);
+    let mut deadline = Instant::now() + Duration::from_secs(25);
     let mut active_ms: Option<u128> = None; // diagnostic only
     el.run(move |ev, _, cf| {
         *cf = ControlFlow::Poll;
@@ -441,13 +469,20 @@ fn child(save: bool, dbp: &str) {
                 }
                 if defer {
                     if released {
+                        if measure_on { let m0 = Instant::now(); measure("defer-after-drop-4", &before, &wvs); deadline += m0.elapsed(); }
                         println!("S4X defer release: dropped {} deferred WebViews; live={} tab={ACTIVE}; active url/history/scroll re-verified in {ms} ms", acts.len(), wvs.len());
                         for (i, p, m) in &acts { println!("S4X defer activation tab={i} pinned={p} activation_ms={m} (first activation: WebView build+state set to verified)"); }
                         println!("SPIKE S4X RESULT: PASS deferred sequential activation of {} inactive tabs url+history+scroll, then release; active tab still verified", acts.len());
                         std::process::exit(0)
                     }
                     if let Some(c) = cur.take() { acts.push((c, PINNED[c], ms)); }
-                    else { println!("S4X defer: active tab ready in {ms} ms; activating inactive tabs sequentially"); }
+                    else {
+                        println!("S4X defer: active tab ready in {ms} ms; activating inactive tabs sequentially");
+                        if measure_on { let m0 = Instant::now(); measure("defer-active-only", &before, &wvs); deadline += m0.elapsed(); }
+                    }
+                    if measure_on && pending.is_empty() && wvs.len() == N {
+                        let m0 = Instant::now(); measure("defer-all-5-live", &before, &wvs); deadline += m0.elapsed();
+                    }
                     if let Some(n) = pending.pop() {
                         let Some(got) = expect[n].interaction_state.clone() else { fail("no blob for deferred tab") };
                         t0 = Instant::now();
