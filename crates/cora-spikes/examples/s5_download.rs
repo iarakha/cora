@@ -313,17 +313,10 @@ mod mac {
     ) {
         let mime: bool = unsafe { msg_send![resp, canShowMIMEType] };
         println!("[S5] hook navResponse canShowMIME={mime}");
-        // Wrap WebKit's decision block so we log the policy wry returns (0 cancel, 1 allow, 2 download).
-        let orig_blk = h as *const block2::Block<dyn Fn(isize)>;
-        let wrapped = RcBlock::new(move |p: isize| {
-            println!("[S5] navResponse decision policy={p}");
-            // SAFETY: orig_blk is the block WebKit passed us, still alive during this callback.
-            unsafe { (*orig_blk).call((p,)) };
-        });
+        // Forward WebKit's block untouched: it may be invoked after return, so a borrowed wrapper would dangle.
         let orig: NavFn =
             unsafe { std::mem::transmute::<usize, NavFn>(NAV_ORIG_RESP.load(Ordering::SeqCst)) };
-        unsafe { orig(this, sel, wv, resp, &*wrapped as *const _ as *mut c_void) };
-        std::mem::forget(wrapped);
+        unsafe { orig(this, sel, wv, resp, h) };
     }
 
     // SAFETY: as above; `download` is the WKDownload WebKit created.
@@ -916,9 +909,9 @@ mod mac {
         }
         checks.push((
             "quarantine",
-            failed == 0 && !targets.is_empty(),
+            failed == 0 && set_by_us == 0 && native > 0,
             format!(
-                "targets={} native={native} set_by_us={set_by_us} failed={failed}",
+                "targets={} native_webkit={native} fixture_set_marker={set_by_us} failed={failed}",
                 targets.len()
             ),
         ));

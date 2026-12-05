@@ -108,6 +108,8 @@ S2 warm-init diagnostic (`CORA_S2_WARM=1`, release order control/warm/warm/contr
 
 S4 release active-tab end-to-end comparison (eager/lazy/lazy/eager/eager/lazy): all 6 passed functional restore. Active tab verified at 1014/564/589 ms eager (median 589 ms) and 930/623/476 ms lazy (median 623 ms), measured from pre-spawn in both modes. Full eager restore took 1014/763/789 ms. Lazy validates metadata for five tabs but restores only the active WebView in this batch. Three runs per mode do not establish a speedup or consistent compliance with the 1000 ms target.
 
+S5 release follow-up: direct top-level `Content-Disposition: attachment` navigation passed on Wry 0.58.2 using only public API. The isolated probe verified one GET, one start, one successful completion and exact file bytes. The existing resume probe passed the exact offset check (26738688 bytes), and all four targets had native quarantine without fixture markers. Overall S5 remains PARTIAL: public pause is unsupported and the resume probe is not production wiring.
+
 ### 3b. Commits by task
 
 | Task | Commit |
