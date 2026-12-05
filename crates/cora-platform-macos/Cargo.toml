@@ -24,3 +24,6 @@ block2 = "0.6"
 objc2 = "0.6.5"
 objc2-foundation = { version = "0.3.2", features = ["std", "NSArray", "NSData", "NSDate", "NSDictionary", "NSError", "NSSet", "NSString", "NSURL", "NSURLAuthenticationChallenge", "NSURLCredential", "NSURLError", "NSURLProtectionSpace", "NSURLRequest", "NSURLResponse"] }
 objc2-web-kit = { version = "0.3.2", features = ["std", "block2", "WKBackForwardList", "WKBackForwardListItem", "WKContentRuleList", "WKContentRuleListStore", "WKDownload", "WKFindConfiguration", "WKFindResult", "WKFrameInfo", "WKHTTPCookieStore", "WKNavigation", "WKNavigationAction", "WKNavigationDelegate", "WKNavigationResponse", "WKUserContentController", "WKWebView", "WKWebViewConfiguration", "WKWebsiteDataRecord", "WKWebsiteDataStore"] }
+
+[dev-dependencies]
+cora-store.workspace = true

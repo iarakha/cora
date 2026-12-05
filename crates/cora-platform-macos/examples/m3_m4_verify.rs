@@ -1,0 +1,567 @@
+//! Automated live WKWebView + DOM E2E verification for Milestone M3 & M4 (Store, Settings,
+//! History, Bookmarks, Downloads, SiteInfo/Cookies/Blocker, Share/QR/Toasts, Crash, Find case,
+//! Private window, Split view, Onboarding, Tab discard/restore, Hover URL).
+//! Run: `cargo run -p cora-platform-macos --example m3_m4_verify`. Exit 0 PASS, 1 FAIL.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use cora_core::{
+    ipc::{
+        BookmarkView, Command, DownloadView, Event, FolderView, HistoryItemView, SearchEngineView,
+        SecurityState, SitePermissionView, TabId, ToastLevel,
+    },
+    qr,
+    settings::Settings,
+    tabs::TabManager,
+};
+use cora_platform_macos::{ErrorKind, Ev, Views, blocker, cert_error};
+use cora_store::{DownloadState, PermissionDecision, PermissionKind, Store};
+use std::{
+    io::{Read, Write},
+    net::TcpListener,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+    thread,
+    time::{Duration, Instant},
+};
+use tao::{
+    dpi::LogicalSize,
+    event::{Event as TaoEvent, StartCause},
+    event_loop::{ControlFlow, EventLoopBuilder},
+    window::WindowBuilder,
+};
+
+fn start_fixture() -> (u16, Arc<AtomicBool>) {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind fixture");
+    let port = listener.local_addr().expect("addr").port();
+    let stop = Arc::new(AtomicBool::new(false));
+    let bg = stop.clone();
+    listener.set_nonblocking(true).expect("nonblocking");
+    thread::spawn(move || {
+        while !bg.load(Ordering::Relaxed) {
+            match listener.accept() {
+                Ok((mut stream, _)) => {
+                    let _ = stream.set_nonblocking(false);
+                    let mut buf = [0u8; 1024];
+                    let n = stream.read(&mut buf).unwrap_or(0);
+                    let req = String::from_utf8_lossy(&buf[..n]);
+                    let path = req
+                        .lines()
+                        .next()
+                        .and_then(|l| l.split_whitespace().nth(1))
+                        .unwrap_or("/");
+                    let body = match path {
+                        "/beta" => "<!doctype html><title>Beta Split</title><p>Split Pane 2</p>",
+                        _ => {
+                            "<!doctype html><title>Alpha</title><p>CORA cora Cora</p><a href=\"https://example.com/target\">Target Link</a>"
+                        }
+                    };
+                    let resp = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nSet-Cookie: cora_test=1; Path=/\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                    let _ = stream.write_all(resp.as_bytes());
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                    thread::sleep(Duration::from_millis(15));
+                }
+                Err(_) => break,
+            }
+        }
+    });
+    (port, stop)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Stage {
+    WaitChrome,
+    VerifyCaseFind,
+    VerifyHistoryAndBookmarks,
+    VerifyDownloadsAndExecWarn,
+    VerifySiteInfoShareToast,
+    VerifySettingsPrivateSplitOnboarding,
+    VerifyCrashDiscardAndState,
+    Done,
+}
+
+fn parse_dom(raw: &str) -> serde_json::Value {
+    serde_json::from_str::<String>(raw)
+        .ok()
+        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+        .or_else(|| serde_json::from_str::<serde_json::Value>(raw).ok())
+        .unwrap_or(serde_json::Value::Null)
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let t0 = Instant::now();
+    let (port, stop) = start_fixture();
+    let alpha_url = format!("http://127.0.0.1:{port}/alpha");
+    let beta_url = format!("http://127.0.0.1:{port}/beta");
+
+    let db_path = std::env::temp_dir().join(format!("cora-m3m4-verify-{}.db", std::process::id()));
+    let settings_path =
+        std::env::temp_dir().join(format!("cora-m3m4-settings-{}.toml", std::process::id()));
+    let _ = std::fs::remove_file(&db_path);
+    let _ = std::fs::remove_file(&settings_path);
+    let store = Store::open(&db_path)?;
+    store.record_visit(&alpha_url, "Alpha Page")?;
+    store.record_visit(&beta_url, "Beta Page")?;
+    let fid = store.create_bookmark_folder("Dev")?;
+    store.save_bookmark(&alpha_url, "Alpha Bookmark", Some(fid))?;
+    let dl1 = store.record_download_started(&alpha_url, "/tmp/Cora.pkg", "Cora.pkg")?;
+    store.finish_download(dl1, DownloadState::Completed, Some("/tmp/Cora.pkg"), None)?;
+    store.set_permission(
+        "http://127.0.0.1",
+        PermissionKind::Camera,
+        PermissionDecision::Allow,
+    )?;
+    store.set_site_zoom("http://127.0.0.1", 1.25)?;
+
+    let mut cfg = Settings::default();
+    cfg.privacy.content_blocking = true;
+    cfg.save_atomic(&settings_path)?;
+    let reloaded_cfg = Settings::load(&settings_path)?;
+    assert!(reloaded_cfg.settings.privacy.content_blocking);
+
+    let event_loop = EventLoopBuilder::<Ev>::with_user_event().build();
+    let _menu = cora_platform_macos::install_menu(event_loop.create_proxy())?;
+    let window = WindowBuilder::new()
+        .with_title("Cora M3+M4 Verify")
+        .with_inner_size(LogicalSize::new(1200.0, 820.0))
+        .build(&event_loop)?;
+
+    let mut views = Views::new(&window, t0, event_loop.create_proxy())?;
+    let mut tabs = TabManager::new();
+    let t1 = tabs.open_tab(alpha_url.clone());
+    let t2 = tabs.open_tab(beta_url.clone());
+    let t_priv = tabs.open_tab(alpha_url.clone());
+    let _ = tabs.activate(t1);
+    views.open_tab_with_options(&window, t1, &alpha_url, false, true, None)?;
+    views.open_tab_with_options(&window, t2, &beta_url, false, true, None)?;
+    views.open_tab_with_options(&window, t_priv, &alpha_url, true, true, None)?;
+    views.activate_tab(&window, t1)?;
+
+    let mut stage = Stage::WaitChrome;
+    let mut chrome_ok = false;
+    let mut t1_loaded = false;
+    let mut saw_cookie_cb = false;
+    let mut results: Vec<(&'static str, bool, String)> = Vec::new();
+    let dom_slot: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
+    let pending = Arc::new(AtomicBool::new(false));
+    let mut step_started = Instant::now();
+    let mut dispatched = false;
+    let mut reported = false;
+    let deadline = t0 + Duration::from_secs(30);
+
+    let _t1_copy: TabId = t1;
+    event_loop.run(move |event, _, flow| {
+        *flow = ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(50));
+        if Instant::now() > deadline {
+            for (k, ok, msg) in &results {
+                println!("M3_M4_VERIFY check={k} pass={ok} detail={msg}");
+            }
+            eprintln!("M3_M4_VERIFY TIMEOUT at stage={stage:?}");
+            std::process::exit(1);
+        }
+
+        match event {
+            TaoEvent::UserEvent(Ev::ChromeRequest {
+                result: Ok(req), ..
+            }) => {
+                if matches!(req.cmd, Command::ChromeReady { fcp_ms: None }) {
+                    chrome_ok = true;
+                    let (snap, act) = tabs.snapshot();
+                    let _ = views.push_chrome_event(&Event::TabsChanged {
+                        tabs: snap,
+                        active: act,
+                    });
+                }
+            }
+            TaoEvent::UserEvent(Ev::PageLoad { tab, started, .. }) => {
+                if tab == t1 && !started {
+                    t1_loaded = true;
+                }
+            }
+            TaoEvent::UserEvent(Ev::CookieCount { tab, .. }) if tab == t1 => {
+                saw_cookie_cb = true;
+            }
+            TaoEvent::UserEvent(Ev::FindStepDone {
+                tab,
+                query,
+                case_sensitive,
+                found,
+            }) if tab == t1 && stage == Stage::VerifyCaseFind => {
+                if found {
+                    let _ = views.count_find_matches(tab, &query, case_sensitive);
+                }
+            }
+            TaoEvent::UserEvent(Ev::FindMatch {
+                tab,
+                active_match,
+                total_matches,
+                ..
+            }) if tab == t1 && stage == Stage::VerifyCaseFind => {
+                let find_case_ok = active_match == 1 && total_matches == 1;
+                results.push((
+                    "FR-FIND-02-CASE-SENSITIVE",
+                    find_case_ok,
+                    format!("{active_match} of {total_matches}"),
+                ));
+                stage = Stage::VerifyHistoryAndBookmarks;
+                step_started = Instant::now();
+                dispatched = false;
+            }
+            TaoEvent::NewEvents(StartCause::ResumeTimeReached { .. })
+            | TaoEvent::MainEventsCleared => {
+                if pending.load(Ordering::SeqCst) {
+                    return;
+                }
+                match stage {
+                    Stage::WaitChrome => {
+                        if chrome_ok && t1_loaded {
+                            stage = Stage::VerifyCaseFind;
+                            step_started = Instant::now();
+                            let _ = views.find_in_tab(t1, "CORA", true, false);
+                        }
+                    }
+                    Stage::VerifyCaseFind => {}
+                    Stage::VerifyHistoryAndBookmarks => {
+                        if let Some(dom) = dom_slot.lock().unwrap().take() {
+                            let v = parse_dom(&dom);
+                            let ok = v["histRows"] == 2
+                                && v["todayGrp"] == true
+                                && v["bkmRows"] == 1
+                                && v["starActive"] == true;
+                            results.push(("FR-HIS-BKM-PANELS", ok, dom));
+                            stage = Stage::VerifyDownloadsAndExecWarn;
+                            step_started = Instant::now();
+                            dispatched = false;
+                            return;
+                        }
+                        if !dispatched && step_started.elapsed() > Duration::from_millis(50) {
+                            dispatched = true;
+                            let hist: Vec<HistoryItemView> = store
+                                .query_history("", 50)
+                                .unwrap()
+                                .into_iter()
+                                .map(|h| HistoryItemView {
+                                    id: h.id,
+                                    url: h.url,
+                                    title: h.title,
+                                    visited_at: h.visited_at,
+                                    visit_count: h.visit_count,
+                                })
+                                .collect();
+                            let folders: Vec<FolderView> = store
+                                .list_bookmark_folders()
+                                .unwrap()
+                                .into_iter()
+                                .map(|f| FolderView {
+                                    id: f.id,
+                                    name: f.name,
+                                    count: f.count,
+                                })
+                                .collect();
+                            let bookmarks: Vec<BookmarkView> = store
+                                .list_bookmarks(None, "")
+                                .unwrap()
+                                .into_iter()
+                                .map(|b| BookmarkView {
+                                    id: b.id,
+                                    folder_id: b.folder_id,
+                                    folder_name: b.folder_name,
+                                    title: b.title,
+                                    url: b.url,
+                                })
+                                .collect();
+                            let _ = views.set_chrome_layout(&window, false, true);
+                            let _ = views.push_chrome_event(&Event::BookmarkStatus {
+                                url: alpha_url.clone(),
+                                bookmarked: true,
+                                bookmark: bookmarks.first().cloned(),
+                                folders: folders.clone(),
+                            });
+                            let _ = views.push_chrome_event(&Event::HistoryList { entries: hist });
+                            let _ = views.push_chrome_event(&Event::OpenPanel {
+                                panel: "history".into(),
+                                section: None,
+                            });
+                            let _ = views.push_chrome_event(&Event::BookmarksData {
+                                folders,
+                                bookmarks,
+                            });
+                        }
+                        if dispatched && step_started.elapsed() > Duration::from_millis(160) {
+                            pending.store(true, Ordering::SeqCst);
+                            let slot = dom_slot.clone();
+                            let flag = pending.clone();
+                            let _ = views.inspect_sidebar_cb(
+                                r#"(() => {
+                                    const histRows = document.querySelectorAll('#panel-modal .panel-list-row').length;
+                                    const todayGrp = Array.from(document.querySelectorAll('#panel-modal .panel-group-label')).some(e => e.textContent === 'Today');
+                                    const starActive = document.getElementById('btn-bookmark').classList.contains('active');
+                                    window.cora.onEvent({ type: 'open_panel', panel: 'bookmarks' });
+                                    const bkmRows = document.querySelectorAll('#panel-modal .panel-list-row').length;
+                                    return JSON.stringify({ histRows, todayGrp, bkmRows, starActive });
+                                })()"#,
+                                move |res| {
+                                    *slot.lock().unwrap() = Some(res);
+                                    flag.store(false, Ordering::SeqCst);
+                                },
+                            );
+                        }
+                    }
+                    Stage::VerifyDownloadsAndExecWarn => {
+                        if let Some(dom) = dom_slot.lock().unwrap().take() {
+                            let v = parse_dom(&dom);
+                            let ok = v["dlRows"] == 1 && v["execPrompt"] == true;
+                            results.push(("FR-DL-01..04-EXEC-WARN", ok, dom));
+                            stage = Stage::VerifySiteInfoShareToast;
+                            step_started = Instant::now();
+                            dispatched = false;
+                            return;
+                        }
+                        if !dispatched && step_started.elapsed() > Duration::from_millis(50) {
+                            dispatched = true;
+                            let items: Vec<DownloadView> = store
+                                .list_downloads()
+                                .unwrap()
+                                .into_iter()
+                                .map(|d| DownloadView {
+                                    id: d.id,
+                                    source_url: d.source_url,
+                                    target_path: d.target_path,
+                                    filename: d.filename.clone(),
+                                    total_bytes: d.total_bytes,
+                                    received_bytes: d.received_bytes,
+                                    state: "completed".into(),
+                                    error: d.error,
+                                    is_executable: blocker::is_executable_filename(&d.filename),
+                                })
+                                .collect();
+                            let _ = views.push_chrome_event(&Event::DownloadsList { items });
+                            let _ = views.push_chrome_event(&Event::OpenPanel {
+                                panel: "downloads".into(),
+                                section: None,
+                            });
+                            let _ = views.push_chrome_event(&Event::ExecutableDownloadPrompt {
+                                id: dl1,
+                                filename: "Cora.pkg".into(),
+                                path: "/tmp/Cora.pkg".into(),
+                            });
+                        }
+                        if dispatched && step_started.elapsed() > Duration::from_millis(160) {
+                            pending.store(true, Ordering::SeqCst);
+                            let slot = dom_slot.clone();
+                            let flag = pending.clone();
+                            let _ = views.inspect_sidebar_cb(
+                                r#"JSON.stringify({
+                                    dlRows: document.querySelectorAll('#panel-modal .panel-dl-row').length,
+                                    execPrompt: Boolean(document.querySelector('#panel-modal .panel-warn-box'))
+                                })"#,
+                                move |res| {
+                                    *slot.lock().unwrap() = Some(res);
+                                    flag.store(false, Ordering::SeqCst);
+                                },
+                            );
+                        }
+                    }
+                    Stage::VerifySiteInfoShareToast => {
+                        if let Some(dom) = dom_slot.lock().unwrap().take() {
+                            let v = parse_dom(&dom);
+                            let ok = v["zoom125"] == true
+                                && v["qrRendered"] == true
+                                && v["toastVisible"] == true
+                                && saw_cookie_cb;
+                            results.push(("FR-SEC-01/MENU-02/03-QR-TOAST", ok, dom));
+                            stage = Stage::VerifySettingsPrivateSplitOnboarding;
+                            step_started = Instant::now();
+                            dispatched = false;
+                            return;
+                        }
+                        if !dispatched && step_started.elapsed() > Duration::from_millis(50) {
+                            dispatched = true;
+                            let _ = views.fetch_cookie_count(t1, "127.0.0.1".into());
+                            let _ = views.set_tab_zoom(t1, 1.25);
+                            let _ = views.sync_tab_blocker(t1, true);
+                            let mat = qr::encode_url_qr(&alpha_url);
+                            let _ = views.push_chrome_event(&Event::SiteInfo {
+                                origin: "http://127.0.0.1".into(),
+                                host: "127.0.0.1".into(),
+                                security: SecurityState::Warning,
+                                cert_summary: "HTTP fixture".into(),
+                                cookie_count: 1,
+                                zoom_pct: 125,
+                                blocker_enabled: true,
+                                blocker_exempt: false,
+                                permissions: vec![SitePermissionView {
+                                    permission: "camera".into(),
+                                    decision: "allow".into(),
+                                }],
+                            });
+                            let _ = views.push_chrome_event(&Event::OpenPanel {
+                                panel: "site_info".into(),
+                                section: None,
+                            });
+                            let _ = views.push_chrome_event(&Event::ShareQrCode {
+                                url: alpha_url.clone(),
+                                title: "Alpha".into(),
+                                size: mat.size,
+                                path_d: mat.path_d,
+                            });
+                            let _ = views.push_chrome_event(&Event::Toast {
+                                level: ToastLevel::Success,
+                                message: "Saved".into(),
+                                detail: None,
+                            });
+                        }
+                        if dispatched && step_started.elapsed() > Duration::from_millis(200) {
+                            pending.store(true, Ordering::SeqCst);
+                            let slot = dom_slot.clone();
+                            let flag = pending.clone();
+                            let _ = views.inspect_sidebar_cb(
+                                r#"(() => {
+                                    const zoom125 = document.getElementById('panel-modal').textContent.includes('Zoom (125%)');
+                                    window.cora.onEvent({ type: 'open_panel', panel: 'share' });
+                                    const qrRendered = Boolean(document.querySelector('#panel-modal .qr-svg path'));
+                                    const toastVisible = !document.getElementById('toast-stack').hidden;
+                                    return JSON.stringify({ zoom125, qrRendered, toastVisible });
+                                })()"#,
+                                move |res| {
+                                    *slot.lock().unwrap() = Some(res);
+                                    flag.store(false, Ordering::SeqCst);
+                                },
+                            );
+                        }
+                    }
+                    Stage::VerifySettingsPrivateSplitOnboarding => {
+                        if let Some(dom) = dom_slot.lock().unwrap().take() {
+                            let v = parse_dom(&dom);
+                            let ok = v["settingsNav"] == 10
+                                && v["privateBanner"] == true
+                                && v["splitBar"] == true
+                                && v["hoverPill"] == true
+                                && v["sourcePre"] == true
+                                && v["onbVisible"] == true;
+                            results.push(("FR-SET/SEC-06/ADV-01/ONB-01/NAV-08", ok, dom));
+                            stage = Stage::VerifyCrashDiscardAndState;
+                            step_started = Instant::now();
+                            dispatched = false;
+                            return;
+                        }
+                        if !dispatched && step_started.elapsed() > Duration::from_millis(50) {
+                            dispatched = true;
+                            let _ = views.set_split_state(&window, true, Some(t2), 50);
+                            let engines: Vec<SearchEngineView> = store
+                                .list_search_engines()
+                                .unwrap()
+                                .into_iter()
+                                .map(|e| SearchEngineView {
+                                    name: e.name,
+                                    keyword: e.keyword,
+                                    url_template: e.url_template,
+                                    is_default: e.is_default,
+                                })
+                                .collect();
+                            let _ = views.push_chrome_event(&Event::SettingsState {
+                                settings: serde_json::to_value(&cfg).unwrap(),
+                                search_engines: engines,
+                                blocker_exceptions: vec![],
+                                is_default_browser: false,
+                                read_only_schema: None,
+                                app_version: "0.0.1".into(),
+                                blocked_count: 0,
+                            });
+                            let _ = views.push_chrome_event(&Event::OpenPanel {
+                                panel: "settings".into(),
+                                section: Some("general".into()),
+                            });
+                            let _ = views.push_chrome_event(&Event::PrivateMode { private: true });
+                            let _ = views.push_chrome_event(&Event::SplitState {
+                                active: true,
+                                ratio_pct: 50,
+                                focused_pane: 1,
+                                secondary_url: Some(beta_url.clone()),
+                                secondary_title: Some("Beta".into()),
+                            });
+                            let _ = views.push_chrome_event(&Event::HoverUrl {
+                                url: Some("https://example.com/target".into()),
+                            });
+                        }
+                        if dispatched && step_started.elapsed() > Duration::from_millis(160) {
+                            pending.store(true, Ordering::SeqCst);
+                            let slot = dom_slot.clone();
+                            let flag = pending.clone();
+                            let _ = views.inspect_sidebar_cb(
+                                r#"(() => {
+                                    const settingsNav = document.querySelectorAll('#panel-modal .panel-nav-item').length;
+                                    const privateBanner = !document.getElementById('private-banner').hidden;
+                                    const splitBar = !document.getElementById('split-bar').hidden;
+                                    const hoverPill = !document.getElementById('hover-url-pill').hidden;
+                                    window.cora.onEvent({ type: 'page_source', url: 'https://example.com/', source: '<html></html>' });
+                                    const sourcePre = Boolean(document.querySelector('#panel-modal .source-pre'));
+                                    window.cora.onEvent({ type: 'open_panel', panel: 'onboarding' });
+                                    const onbVisible = document.getElementById('panel-modal').textContent.includes('Welcome to Cora');
+                                    return JSON.stringify({ settingsNav, privateBanner, splitBar, hoverPill, sourcePre, onbVisible });
+                                })()"#,
+                                move |res| {
+                                    *slot.lock().unwrap() = Some(res);
+                                    flag.store(false, Ordering::SeqCst);
+                                },
+                            );
+                        }
+                    }
+                    Stage::VerifyCrashDiscardAndState => {
+                        let crash_html = cert_error::render_error_html(
+                            ErrorKind::Crashed,
+                            &alpha_url,
+                            false,
+                            false,
+                        );
+                        let _ = views.show_error_page(t1, &crash_html);
+                        let captured = views.capture_tab_state(t1);
+                        let _ = views.set_split_state(&window, false, None, 50);
+                        let _ = views.discard_tab(t2);
+                        let discarded_ok = !views.has_tab_view(t2);
+                        let state_ok = captured.as_ref().is_some_and(|b| !b.is_empty());
+                        let crash_ok = crash_html.contains("Tab crashed")
+                            && crash_html.contains(cert_error::ERR_RETRY_URL);
+                        results.push((
+                            "FR-ERR-03/TAB-10/TAB-12",
+                            crash_ok && state_ok && discarded_ok,
+                            format!("crash={crash_ok} state_bytes={} discarded={discarded_ok}", captured.map_or(0, |b| b.len())),
+                        ));
+                        stage = Stage::Done;
+                    }
+                    Stage::Done => {
+                        if !reported {
+                            reported = true;
+                            let all_ok = results.iter().all(|(_, ok, _)| *ok);
+                            for (name, ok, detail) in &results {
+                                println!("M3_M4_VERIFY check={name} pass={ok} detail={detail}");
+                            }
+                            println!(
+                                "M3_M4_VERIFY_SUMMARY total={} pass={} ms={}",
+                                results.len(),
+                                results.iter().filter(|r| r.1).count(),
+                                t0.elapsed().as_millis()
+                            );
+                            stop.store(true, Ordering::Relaxed);
+                            for ext in ["", "-wal", "-shm"] {
+                                let _ = std::fs::remove_file(format!("{}{ext}", db_path.display()));
+                            }
+                            let _ = std::fs::remove_file(&settings_path);
+                            if all_ok {
+                                *flow = ControlFlow::Exit;
+                            } else {
+                                std::process::exit(1);
+                            }
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    });
+}
