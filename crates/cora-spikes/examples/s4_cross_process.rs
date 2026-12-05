@@ -1,6 +1,8 @@
 //! S4 cross-process: parent spawns `save` child (captures state, writes temp DB, SIGKILLed by parent), then `restore` child
 //! (fresh OS process, new WebView, same loopback port) and checks url/history/scroll. Five tabs (2 pinned, tab 3 active): checks order, pin, active, urls, history, scroll after SIGKILL.
 //! Run: `cargo run -p cora-spikes --example s4_cross_process`. Exit 0 PASS, 1 FAIL. Bounded: 30 s per child; restore polls real state (<=5 s), reports restore_ms vs 1000 ms target.
+//! Opt-in `S4X_LAZY=1`: restore validates stored metadata for all tabs but builds/restores/verifies only the active WKWebView.
+//! That is NOT proof of inactive-tab state; compare active_ready_ms across separate eager/lazy runs. Memory is not compared (child RSS excludes WebKit helper processes).
 //! (derived from s4_interaction_state)
 //!
 //! Local loopback fixture: /p1 -> /p2 (tall page, input). Sets scroll+input, captures state, saves via
@@ -144,7 +146,13 @@ const N: usize = 5;
 const PINNED: [bool; N] = [true, true, false, false, false];
 const ACTIVE: usize = 3;
 
+fn lazy_mode() -> bool {
+    std::env::var("S4X_LAZY").is_ok_and(|v| v == "1")
+}
+
 fn child(save: bool, dbp: &str) {
+    let lazy = !save && lazy_mode();
+    let live: Vec<usize> = if lazy { vec![ACTIVE] } else { (0..N).collect() };
     let db = std::path::PathBuf::from(dbp);
     let port;
     let loaded;
@@ -215,7 +223,10 @@ fn child(save: bool, dbp: &str) {
             urls.len()
         );
         t = Instant::now(); // restore start (all WebView builds + state sets); excludes spawn, SQLite open, window
-        for (x, l) in tabs.iter().zip(&logs) {
+        for (i, (x, l)) in tabs.iter().zip(&logs).enumerate() {
+            if lazy && i != ACTIVE {
+                continue;
+            }
             let got = x
                 .interaction_state
                 .clone()
@@ -227,6 +238,10 @@ fn child(save: bool, dbp: &str) {
             unsafe { nv.webview().setInteractionState(Some(any)) };
             wvs.push(nv);
         }
+        println!(
+            "S4X mode={}",
+            if lazy { "lazy-active-only" } else { "eager" }
+        );
         expect = tabs;
     }
     let t0 = t;
@@ -284,13 +299,14 @@ fn child(save: bool, dbp: &str) {
                 stage = 4;
             }
             4 => {
-                let js: Vec<Option<String>> = res.iter().map(|r| r.lock().ok().and_then(|g| g.first().cloned())).collect();
+                let js: Vec<Option<String>> = res.iter().take(wvs.len()).map(|r| r.lock().ok().and_then(|g| g.first().cloned())).collect();
                 let ms = t0.elapsed().as_millis();
                 let mut bad = Vec::new();
-                for (i, j) in js.iter().enumerate() {
+                for (k, j) in js.iter().enumerate() {
+                    let i = live[k];
                     let Some(j) = j else { continue };
                     // SAFETY: read-only property.
-                    let back = unsafe { wvs[i].webview().canGoBack() };
+                    let back = unsafe { wvs[k].webview().canGoBack() };
                     // JSON arrives string-escaped: u is an escaped-quote string; match the path via contains.
                     let ok = j.contains(&format!("/p2?t={i}")) && j.contains(&expect[i].url[expect[i].url.find("/p2").unwrap_or(0)..]) && back && j.contains("\\\"h\\\":2}") && j.contains(&format!("\\\"y\\\":{}", 100 + 100 * i));
                     if !ok { bad.push(format!("tab{i} js={j} canGoBack={back}")); }
@@ -307,16 +323,18 @@ fn child(save: bool, dbp: &str) {
                     stage = 3; // retry
                     return;
                 }
-                println!("S4X restored {N} tabs restore_ms={ms} (WebView build+state set to verified; excludes process spawn, SQLite open, window) target_ms=1000 within_target={}", ms <= 1000);
-                println!("S4X diag active_tab={ACTIVE} active_ready_ms={} all_{N}_ready_ms={ms} (same restore clock; excludes process spawn, SQLite load and window creation; not a gate)", active_ms.expect("active tab verified"));
+                println!("S4X restored {} tabs", live.len());
+                println!("S4X restore_ms={ms} (WebView build+state set to verified; excludes process spawn, SQLite open, window) target_ms=1000 within_target={}", ms <= 1000);
+                println!("S4X diag active_tab={ACTIVE} active_ready_ms={} verified_{}_ready_ms={ms} (same restore clock; excludes process spawn, SQLite load and window creation; not a gate)", active_ms.expect("active tab verified"), live.len());
+                if lazy { println!("S4X lazy: metadata checked for {N} tabs; only active WKWebView restored; inactive state unverified; memory not compared (no isolated WebKit-process measurement)"); }
                 // E2E: pre-spawn (parent) -> state verified; includes process start, SQLite open+integrity+load, window, WebViews.
                 // Observation overhead included: <=25 ms initial poll delay, JS poll round-trips, 200 ms retry cadence.
                 let e2e_ms = std::env::var("S4X_SPAWN_NS").ok().and_then(|v| v.parse::<u128>().ok()).and_then(|n0| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_nanos().saturating_sub(n0) / 1_000_000));
                 println!("S4X e2e_ms={} (pre-spawn to verified; includes process/SQLite/window startup and observation overhead: 25 ms poll delay, JS polls, 200 ms retries; excludes teardown) target_ms=1000 within_target={}", e2e_ms.map_or("n/a".into(), |v| v.to_string()), e2e_ms.is_some_and(|v| v <= 1000));
                 let js = js.into_iter().flatten();
                 // Known limitation: form input is not restored by interactionState; reported, not asserted.
-                for (i, j) in js.enumerate() { println!("S4X tab={i} form={} js={j}", j.contains("typed")); }
-                println!("SPIKE S4X RESULT: PASS cross-process order+pin+active+url+history+scroll (5 tabs, 2 pinned)");
+                for (k, j) in js.enumerate() { let i = live[k]; println!("S4X tab={i} form={} js={j}", j.contains("typed")); }
+                if lazy { println!("SPIKE S4X RESULT: PASS lazy metadata({N} tabs)+active-only restore url+history+scroll"); } else { println!("SPIKE S4X RESULT: PASS cross-process order+pin+active+url+history+scroll (5 tabs, 2 pinned)"); }
                 std::process::exit(0)
             }
             _ => {}
