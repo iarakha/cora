@@ -5,6 +5,12 @@
 
   const addressForm = document.getElementById("address-form");
   const addressInput = document.getElementById("address-input");
+  const findBar = document.getElementById("find-bar");
+  const findInput = document.getElementById("find-input");
+  const findCount = document.getElementById("find-count");
+  const btnFindPrev = document.getElementById("btn-find-prev");
+  const btnFindNext = document.getElementById("btn-find-next");
+  const btnFindClose = document.getElementById("btn-find-close");
   const btnBack = document.getElementById("btn-back");
   const btnForward = document.getElementById("btn-forward");
   const btnReload = document.getElementById("btn-reload");
@@ -76,6 +82,21 @@
     btnForward.disabled = !ev.can_forward;
   }
 
+  function openFindBar() {
+    findBar.hidden = false;
+    findInput.focus();
+    findInput.select();
+  }
+
+  function closeFindBar() {
+    if (findBar.hidden) {
+      return;
+    }
+    findBar.hidden = true;
+    findCount.textContent = "0 of 0";
+    send("find_clear");
+  }
+
   window.cora = {
     onEvent(ev) {
       if (!ev || typeof ev !== "object") {
@@ -85,6 +106,15 @@
         renderTabs(ev.tabs || [], ev.active ?? null);
       } else if (ev.type === "nav_state") {
         applyNavState(ev);
+      } else if (ev.type === "focus_address_bar") {
+        addressInput.focus();
+        addressInput.select();
+      } else if (ev.type === "open_find_bar") {
+        openFindBar();
+      } else if (ev.type === "find_result") {
+        if (ev.tab === activeTabId) {
+          findCount.textContent = `${ev.active_match} of ${ev.total_matches}`;
+        }
       }
     },
   };
@@ -106,34 +136,28 @@
     }
   });
 
+  findInput.addEventListener("input", () => {
+    send("find_query", { query: findInput.value, case_sensitive: false });
+  });
+
+  findInput.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      send(ev.shiftKey ? "find_prev" : "find_next");
+    } else if (ev.key === "Escape") {
+      ev.preventDefault();
+      closeFindBar();
+    }
+  });
+
+  btnFindPrev.addEventListener("click", () => send("find_prev"));
+  btnFindNext.addEventListener("click", () => send("find_next"));
+  btnFindClose.addEventListener("click", closeFindBar);
+
   btnBack.addEventListener("click", () => send("nav_back"));
   btnForward.addEventListener("click", () => send("nav_forward"));
   btnReload.addEventListener("click", () => send("reload"));
   btnNewTab.addEventListener("click", () => send("tab_new", { url: null }));
-
-  document.addEventListener("keydown", (ev) => {
-    if (!ev.metaKey) {
-      return;
-    }
-    const key = ev.key.toLowerCase();
-    if (key === "l") {
-      ev.preventDefault();
-      addressInput.focus();
-      addressInput.select();
-    } else if (key === "t" && ev.shiftKey) {
-      ev.preventDefault();
-      send("tab_reopen");
-    } else if (key === "t") {
-      ev.preventDefault();
-      send("tab_new", { url: null });
-    } else if (key === "w" && activeTabId !== null) {
-      ev.preventDefault();
-      send("tab_close", { tab: activeTabId });
-    } else if (key === "r") {
-      ev.preventDefault();
-      send("reload");
-    }
-  });
 
   send("chrome_ready", { fcp_ms: null });
   if (typeof PerformanceObserver !== "undefined") {

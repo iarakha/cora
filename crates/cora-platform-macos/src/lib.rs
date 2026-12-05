@@ -1,5 +1,5 @@
 //! wry/WKWebView host. The only crate allowed to use unsafe (docs/03 7.1), with SAFETY notes.
-// ponytail: M1 slice needs no unsafe; add #![allow(unsafe_code)] here once objc2 is needed.
+#![allow(unsafe_code)]
 
 use cora_core::ipc::{self, Event, IpcError, Request, TabId};
 use std::{borrow::Cow, collections::HashMap, time::Instant};
@@ -15,7 +15,10 @@ use wry::{
 
 pub mod cert_error;
 mod download;
+mod find;
+pub mod menu;
 pub use download::DownloadEvent;
+pub use menu::{MenuAction, install_menu};
 
 pub const SIDEBAR_W: f64 = 260.0;
 
@@ -28,6 +31,7 @@ const CHROME_CSP: &str = "default-src 'none'; script-src cora://chrome; style-sr
 #[derive(Debug, Clone)]
 pub enum Ev {
     ChromeRequest(Result<Request, IpcError>),
+    Menu(MenuAction),
     SidebarFinished,
     PageLoad {
         tab: TabId,
@@ -38,6 +42,18 @@ pub enum Ev {
         tab: TabId,
         title: String,
     },
+    FindStepDone {
+        tab: TabId,
+        query: String,
+        case_sensitive: bool,
+        found: bool,
+    },
+    FindMatch {
+        tab: TabId,
+        query: String,
+        active_match: usize,
+        total_matches: usize,
+    },
     Download(DownloadEvent),
 }
 
@@ -47,6 +63,12 @@ pub enum Error {
     Wry(#[from] wry::Error),
     #[error("ipc encode: {0}")]
     IpcEncode(#[from] IpcError),
+    #[error("json: {0}")]
+    Json(#[from] serde_json::Error),
+    #[error("menu: {0}")]
+    Menu(#[from] muda::Error),
+    #[error("not on main thread")]
+    NotMainThread,
 }
 
 pub struct Views {
@@ -263,6 +285,50 @@ impl Views {
     pub fn push_chrome_event(&self, event: &Event) -> Result<(), Error> {
         let js = ipc::encode_event_js(event)?;
         self.sidebar.evaluate_script(&js)?;
+        Ok(())
+    }
+
+    pub fn focus_sidebar(&self) -> Result<(), Error> {
+        self.sidebar.focus()?;
+        Ok(())
+    }
+
+    pub fn focus_active_tab(&self) -> Result<(), Error> {
+        if let Some(view) = self.active.and_then(|id| self.tabs.get(&id)) {
+            view.focus()?;
+        }
+        Ok(())
+    }
+
+    pub fn find_in_tab(
+        &self,
+        tab: TabId,
+        query: &str,
+        case_sensitive: bool,
+        backwards: bool,
+    ) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            find::find_in_webview(view, tab, query, case_sensitive, backwards, self.tx.clone())?;
+        }
+        Ok(())
+    }
+
+    pub fn count_find_matches(
+        &self,
+        tab: TabId,
+        query: &str,
+        case_sensitive: bool,
+    ) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            find::count_matches(view, tab, query, case_sensitive, self.tx.clone())?;
+        }
+        Ok(())
+    }
+
+    pub fn clear_find(&self, tab: TabId) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            find::clear_find(view)?;
+        }
         Ok(())
     }
 

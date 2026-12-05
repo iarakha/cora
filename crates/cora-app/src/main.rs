@@ -3,7 +3,7 @@ use cora_core::{
     ipc::{Command, ErrorInfo, Event, Request, TabId},
     tabs::TabManager,
 };
-use cora_platform_macos::{Ev, Views};
+use cora_platform_macos::{Ev, MenuAction, Views};
 use std::time::{Duration, Instant};
 use tao::{
     dpi::LogicalSize,
@@ -20,6 +20,8 @@ struct AppState {
     chrome_ready: bool,
     bench: bool,
     initial_url: &'static str,
+    find_query: String,
+    find_case_sensitive: bool,
 }
 
 impl AppState {
@@ -48,11 +50,106 @@ impl AppState {
         }
     }
 
+    fn push_event(&self, event: &Event) {
+        if self.chrome_ready
+            && let Err(e) = self.views.push_chrome_event(event)
+        {
+            tracing::error!(%e, "push chrome event failed");
+        }
+    }
+
     fn open_tab(&mut self, window: &Window, url: String) -> anyhow::Result<TabId> {
         let id = self.tabs.open_tab(url.clone());
         self.views.open_tab(window, id, &url)?;
         self.sync_chrome();
         Ok(id)
+    }
+
+    fn close_tab(&mut self, window: &Window, tab: TabId) -> Result<(), ErrorInfo> {
+        let next = self.tabs.close_tab(tab);
+        self.views
+            .close_tab(tab)
+            .map_err(|e| err_info("tab_close_failed", e))?;
+        if let Some(next_id) = next {
+            self.views
+                .activate_tab(window, next_id)
+                .map_err(|e| err_info("tab_activate_failed", e))?;
+            self.sync_chrome();
+        } else {
+            self.open_tab(window, DEFAULT_HOME_URL.to_owned())
+                .map_err(|e| err_info("tab_new_failed", e))?;
+        }
+        Ok(())
+    }
+
+    fn reopen_tab(&mut self, window: &Window) -> Result<(), ErrorInfo> {
+        if let Some(url) = self.tabs.pop_closed_url() {
+            self.open_tab(window, url)
+                .map_err(|e| err_info("tab_reopen_failed", e))?;
+        }
+        Ok(())
+    }
+
+    fn step_find(&self, backwards: bool) -> Result<(), ErrorInfo> {
+        let Some(active) = self.tabs.active_id() else {
+            return Ok(());
+        };
+        self.views
+            .find_in_tab(
+                active,
+                &self.find_query,
+                self.find_case_sensitive,
+                backwards,
+            )
+            .map_err(|e| err_info("find_failed", e))
+    }
+
+    fn handle_menu(&mut self, window: &Window, action: MenuAction) {
+        let active = self.tabs.active_id();
+        let res: anyhow::Result<()> = match action {
+            MenuAction::NewTab => self
+                .open_tab(window, DEFAULT_HOME_URL.to_owned())
+                .map(|_| ()),
+            MenuAction::CloseTab => active
+                .map(|id| {
+                    self.close_tab(window, id)
+                        .map_err(|e| anyhow::anyhow!(e.message))
+                })
+                .unwrap_or(Ok(())),
+            MenuAction::ReopenTab => self
+                .reopen_tab(window)
+                .map_err(|e| anyhow::anyhow!(e.message)),
+            MenuAction::FocusAddressBar => self
+                .views
+                .focus_sidebar()
+                .map(|()| {
+                    self.push_event(&Event::FocusAddressBar);
+                })
+                .map_err(Into::into),
+            MenuAction::Find => self
+                .views
+                .focus_sidebar()
+                .map(|()| {
+                    self.push_event(&Event::OpenFindBar);
+                })
+                .map_err(Into::into),
+            MenuAction::FindNext => self
+                .step_find(false)
+                .map_err(|e| anyhow::anyhow!(e.message)),
+            MenuAction::FindPrev => self.step_find(true).map_err(|e| anyhow::anyhow!(e.message)),
+            MenuAction::Reload => active
+                .map(|id| self.views.reload_tab(id).map_err(Into::into))
+                .unwrap_or(Ok(())),
+            MenuAction::Back => active
+                .map(|id| self.views.go_back(id).map_err(Into::into))
+                .unwrap_or(Ok(())),
+            MenuAction::Forward => active
+                .map(|id| self.views.go_forward(id).map_err(Into::into))
+                .unwrap_or(Ok(())),
+        };
+        if let Err(e) = res {
+            tracing::error!(?action, %e, "menu action failed");
+        }
     }
 
     fn handle_request(&mut self, window: &Window, req: Request) {
@@ -97,23 +194,13 @@ impl AppState {
                 }
             }
             Command::TabClose { tab } => {
-                let next = self.tabs.close_tab(tab);
-                if let Err(e) = self.views.close_tab(tab) {
-                    error = Some(err_info("tab_close_failed", e));
-                } else if let Some(next_id) = next {
-                    if let Err(e) = self.views.activate_tab(window, next_id) {
-                        error = Some(err_info("tab_activate_failed", e));
-                    }
-                    self.sync_chrome();
-                } else if let Err(e) = self.open_tab(window, DEFAULT_HOME_URL.to_owned()) {
-                    error = Some(err_info("tab_new_failed", e));
+                if let Err(err) = self.close_tab(window, tab) {
+                    error = Some(err);
                 }
             }
             Command::TabReopen => {
-                if let Some(url) = self.tabs.pop_closed_url()
-                    && let Err(e) = self.open_tab(window, url)
-                {
-                    error = Some(err_info("tab_reopen_failed", e));
+                if let Err(err) = self.reopen_tab(window) {
+                    error = Some(err);
                 }
             }
             Command::Navigate { input } => {
@@ -129,6 +216,8 @@ impl AppState {
                     self.tabs.set_loading(active, true, Some(&url));
                     if let Err(e) = self.views.navigate_tab(active, &url) {
                         error = Some(err_info("navigate_failed", e));
+                    } else {
+                        let _ = self.views.focus_active_tab();
                     }
                     self.sync_chrome();
                 }
@@ -154,21 +243,43 @@ impl AppState {
                     error = Some(err_info("reload_failed", e));
                 }
             }
+            Command::FindQuery {
+                query,
+                case_sensitive,
+            } => {
+                self.find_query = query;
+                self.find_case_sensitive = case_sensitive;
+                if let Err(err) = self.step_find(false) {
+                    error = Some(err);
+                }
+            }
+            Command::FindNext => {
+                if let Err(err) = self.step_find(false) {
+                    error = Some(err);
+                }
+            }
+            Command::FindPrev => {
+                if let Err(err) = self.step_find(true) {
+                    error = Some(err);
+                }
+            }
+            Command::FindClear => {
+                self.find_query.clear();
+                if let Some(active) = self.tabs.active_id() {
+                    if let Err(e) = self.views.clear_find(active) {
+                        error = Some(err_info("find_clear_failed", e));
+                    } else {
+                        let _ = self.views.focus_active_tab();
+                    }
+                }
+            }
         }
         self.send_response(req.id, error);
     }
 
     fn send_response(&self, id: u64, error: Option<ErrorInfo>) {
-        if !self.chrome_ready {
-            return;
-        }
         let ok = error.is_none();
-        if let Err(e) = self
-            .views
-            .push_chrome_event(&Event::Response { id, ok, error })
-        {
-            tracing::error!(%e, "push Response failed");
-        }
+        self.push_event(&Event::Response { id, ok, error });
     }
 }
 
@@ -207,6 +318,7 @@ fn main() -> anyhow::Result<()> {
 
     mark(&format!("main_entry pid={}", std::process::id()));
     let event_loop = EventLoopBuilder::<Ev>::with_user_event().build();
+    let _menu = cora_platform_macos::install_menu(event_loop.create_proxy())?;
     mark("event_loop_created");
     let window = WindowBuilder::new()
         .with_title("Cora")
@@ -222,6 +334,8 @@ fn main() -> anyhow::Result<()> {
         chrome_ready: false,
         bench,
         initial_url,
+        find_query: String::new(),
+        find_case_sensitive: false,
     };
     if !defer {
         state.open_tab(&window, initial_url.to_owned())?;
@@ -246,6 +360,9 @@ fn main() -> anyhow::Result<()> {
             }
             TaoEvent::UserEvent(Ev::ChromeRequest(Err(err))) => {
                 tracing::warn!(%err, "rejected invalid chrome ipc");
+            }
+            TaoEvent::UserEvent(Ev::Menu(action)) => {
+                state.handle_menu(&window, action);
             }
             TaoEvent::UserEvent(Ev::SidebarFinished) => {
                 mark("page_finished pane=Sidebar");
@@ -281,6 +398,38 @@ fn main() -> anyhow::Result<()> {
             TaoEvent::UserEvent(Ev::TitleChanged { tab, title }) => {
                 state.tabs.set_title(tab, &title);
                 state.sync_chrome();
+            }
+            TaoEvent::UserEvent(Ev::FindStepDone {
+                tab,
+                query,
+                case_sensitive,
+                found,
+            }) => {
+                if found {
+                    if let Err(e) = state.views.count_find_matches(tab, &query, case_sensitive) {
+                        tracing::error!(%e, "count_find_matches failed");
+                    }
+                } else {
+                    state.push_event(&Event::FindResult {
+                        tab,
+                        query,
+                        active_match: 0,
+                        total_matches: 0,
+                    });
+                }
+            }
+            TaoEvent::UserEvent(Ev::FindMatch {
+                tab,
+                query,
+                active_match,
+                total_matches,
+            }) => {
+                state.push_event(&Event::FindResult {
+                    tab,
+                    query,
+                    active_match,
+                    total_matches,
+                });
             }
             TaoEvent::UserEvent(Ev::Download(event)) => {
                 use cora_platform_macos::DownloadEvent::*;

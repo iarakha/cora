@@ -39,6 +39,27 @@
       >
     </form>
 
+    <div id="find-bar" class="find-bar" hidden>
+      <input
+        id="find-input"
+        type="text"
+        spellcheck="false"
+        autocomplete="off"
+        placeholder="Find in page"
+        aria-label="Find in page"
+      >
+      <span id="find-count" class="find-count">0 of 0</span>
+      <button id="btn-find-prev" class="icon-btn sm" type="button" title="Previous match (Shift+Enter)" aria-label="Previous match">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>
+      </button>
+      <button id="btn-find-next" class="icon-btn sm" type="button" title="Next match (Enter)" aria-label="Next match">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <button id="btn-find-close" class="icon-btn sm" type="button" title="Close find (Esc)" aria-label="Close find">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
     <div class="section-label">Tabs</div>
     <ul id="tab-list" class="tab-list" role="tablist" aria-label="Open tabs"></ul>
   </aside>

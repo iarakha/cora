@@ -43,6 +43,10 @@ pub enum Command {
     NavBack,
     NavForward,
     Reload,
+    FindQuery { query: String, case_sensitive: bool },
+    FindNext,
+    FindPrev,
+    FindClear,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -79,6 +83,14 @@ pub enum Event {
         loading: bool,
         can_back: bool,
         can_forward: bool,
+    },
+    FocusAddressBar,
+    OpenFindBar,
+    FindResult {
+        tab: TabId,
+        query: String,
+        active_match: usize,
+        total_matches: usize,
     },
 }
 

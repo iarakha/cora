@@ -1,4 +1,5 @@
 //! Certificate-specific UI inputs. This module does not evaluate or override trust.
+#![forbid(unsafe_code)]
 
 /// Match only Foundation's explicit server-certificate navigation errors.
 pub fn is_server_certificate_error(domain: &str, code: isize) -> bool {

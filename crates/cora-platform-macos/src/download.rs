@@ -1,4 +1,5 @@
 //! Ordinary WebKit downloads via Wry's public callbacks.
+#![forbid(unsafe_code)]
 
 use std::{
     cell::RefCell,
