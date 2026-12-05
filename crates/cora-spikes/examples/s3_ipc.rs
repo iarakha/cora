@@ -493,13 +493,14 @@ impl App {
                         "FAIL"
                     };
                     let ev = format!(
-                        "baseline(no set_bounds): fps={bf:.1} gaps>20ms={bg} max_gap={bm:.1}ms | with set_bounds@~16ms: fps={:.1} frames={} gaps>20ms={} max_gap={:.1}ms vis={} | set_bounds calls={} avg_interval={avg:.1}ms max_interval={mx:.1}ms",
+                        "baseline(no set_bounds): fps={bf:.1} gaps>20ms={bg} max_gap={bm:.1}ms | with set_bounds@~16ms: fps={:.1} frames={} gaps>20ms={} max_gap={:.1}ms vis={} | set_bounds calls={} avg_interval={avg:.1}ms max_interval={mx:.1}ms | end-window: {}",
                         r.0,
                         r.1,
                         r.2,
                         r.3,
                         jstr(b, "vis"),
-                        self.b_calls
+                        self.b_calls,
+                        win_diag(&self.win)
                     );
                     self.rec("ANIM-CADENCE", v, ev);
                     self.hit_before = native_hit(
