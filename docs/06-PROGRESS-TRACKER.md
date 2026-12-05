@@ -82,6 +82,8 @@ S4 cross-process follow-up: `cargo run -q -p cora-spikes --example s4_cross_proc
 
 S2 release soak repeat: both runs completed the initial scenario plus 10 extra create/close cycles without ACK timeouts. Post-close main-process RSS fell from 67,856 to 52,000 KB and from 67,680 to 51,088 KB; neither run showed sustained growth over those cycles, but the original pre-WebKit RSS criterion still failed (+441.7% and +432.2%). This does not cover repeated switching or reparenting. The diagnostic in `282bed9` compares only the extra cycles. Two three-cycle runs showed opposite changes (+3,520 KB and −10,384 KB); both failed the original cold-baseline criterion (+539.5% and +370.0%). Do not treat this diagnostic as a replacement gate.
 
+S1 benchmark follow-up (`c2d808e`, release, one `about:blank` tab): five launches sampled near 10 s gave 74.50–76.49 MB physical footprint (median 75.64 MB); five separate launches sampled near 60 s gave 74.49–75.48 MB (median 75.39 MB). Each sum includes Cora and four new WebKit PIDs identified by before/after process lists. This is a proxy: chrome and blank-content helpers were not isolated, and these are separate batches, not paired measurements of idle growth. No formal NFR-PERF-03 pass claimed.
+
 ### 3b. Commits by task
 
 | Task | Commit |
