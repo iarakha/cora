@@ -284,13 +284,14 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 |---|---|---|---|---|---|---|---|
 | 2026-12-05 | `af1addc` | `scripts/check.sh` (fmt + clippy + unit) | 28 | 28 | 0 | 0 | `cora-core` 8, `cora-platform-macos` 15, `cora-store` 5 |
 | 2026-12-05 | `af1addc` | `m1_verify` (live WKWebView E2E, 3 runs) | 17 | 17 | 0 | 0 | 3/3 runs PASS (1.16–1.50 s): NAV, TAB, FIND wrap/zero, 404, unreachable, self-signed TLS block+proceed |
+| 2026-12-05 | `d4c1bf8` | `scripts/check.sh` + `m1_verify` + `m1_ui_verify` | 53 | 53 | 0 | 0 | 28/28 unit + 17/17 `m1_verify` + 8/8 `m1_ui_verify` (Chrome UI DOM, address submit, new tab, 404 Retry & Go back click, Find UI DOM) |
 | 2026-12-05 | `a50e839` | `cora-app` autoexit smoke (`4000 ms`) | 1 | 1 | 0 | 0 | Exit 0; `cora://chrome` CSP + `content` `ipc=undefined` + resize OK |
 
 ## 9. Defect log
 
 | ID | Date | Severity S1-S4 | FR/NFR | Summary | Status | Fix ref |
 |---|---|---|---|---|---|---|
-| (none yet) | | | | | | |
+| DEF-01 | 2026-12-05 | S2 | FR-ERR-02, FR-SEC-05 | Go back from error page was disabled/no-op after 1 committed page because `loadHTMLString` keeps `currentItem` without pushing to `backList` | FIXED | `d4c1bf8` |
 
 ## 10. Change log
 
@@ -316,3 +317,4 @@ Append one line per working session: date, what moved, what is next.
 - 2026-12-05: Isolated `content` WebView from `window.ipc` and `cora://`, wired `download.rs` and `cert_error.rs`, fixed `s5_attach.rs` clippy gate. Closed M0 with ADR resolutions in `03-TECH-ARCHITECTURE.md` §9.1 (macOS 14 test deferred to CI/M4; dev runs natively on macOS 26.7.1). Next: M1 core browsing (IPC contract, multi-tab, address bar navigation).
 - 2026-12-05 (M1 slice 1 & 2): Added `cora-core` IPC + `TabManager` + URL/search sanitizer, interactive `chrome/` dark sidebar (`d2a9505`), native macOS menu bar (`muda` in `menu.rs`, FR-MENU-05), and Find in Page (`WKWebView.findString` + `n of m` count in `find.rs`, FR-FIND-01); 23 workspace unit tests pass. Next: error pages (`FR-ERR-01/02`, `FR-SEC-05` `WKNavigationDelegate`), Stop button/lock icon (`FR-NAV-02/03`), and formal M1 P0 manual/automated test execution (`04/05`).
 - 2026-12-05 (M1 complete): Completed all 12 M1 FRs across itemized commits (`cf4292f` FR-NAV-01/04, `e73ebb7` FR-TAB-01, `87554d5` FR-FIND-01 UI, `bd05472` FR-NAV-02/06 & FR-MENU-05, `a50e839` FR-NAV-03, FR-ERR-01/02 & FR-SEC-05, `af1addc` `m1_verify` E2E). `scripts/check.sh` (28/28 unit) and `m1_verify` (17/17 x 3 runs) pass. Next: Kay manual/visual UI sign-off on M1, then start M2 Sidebar + palette (`FR-TAB-03/08`, `FR-CMD-01..04`, `FR-ADV-04`).
+- 2026-12-05 (M1 UI/DOM QA): Added `m1_ui_verify` testing live Chrome DOM, IPC round-trips, Find UI DOM, and `cora://err/retry` + `cora://err/back` clicks; caught and fixed `DEF-01` (Go back from error page when `loadHTMLString` keeps `currentItem`, `d4c1bf8`). Next: Kay visual check of `cora-app`, then M2.
