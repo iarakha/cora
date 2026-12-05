@@ -3,7 +3,8 @@
 //! Run: `cargo run -p cora-spikes --example s4_cross_process`. Exit 0 PASS, 1 FAIL. Bounded: 30 s per child; restore polls real state (<=5 s), reports restore_ms vs 1000 ms target.
 //! Opt-in `S4X_LAZY=1`: restore validates stored metadata for all tabs but builds/restores/verifies only the active WKWebView.
 //! That is NOT proof of inactive-tab state; compare active_ready_ms across separate eager/lazy runs. Memory is not compared (child RSS excludes WebKit helper processes).
-//! Opt-in `S4X_DEFER=1` (implies lazy): after the active tab verifies, builds+restores deferred tab 0 on first activation and verifies url/history/scroll; reports activation_ms.
+//! Opt-in `S4X_DEFER=1` (implies lazy): after the active tab verifies, builds+restores each inactive tab (0,1,2,4; pinned and unpinned) sequentially on first activation, verifying url/history/scroll and reporting per-tab activation_ms+pinned;
+//! then drops the deferred WebViews (release) and re-verifies the active tab. Spike-only: no UI or production claim.
 //! Opt-in `S4X_MEASURE=1` (restore child only): at verified readiness runs `footprint` (bounded, 5 s) on the child, on WebContent pids reported by private
 //! `WKWebView._webProcessIdentifier` (deduped), and on WebKit Networking/GPU helpers that did not exist before the first WebView build. Prints main-only
 //! and helper footprints separately plus a proxy sum; new helper ownership is not verified. Default path untouched.
@@ -149,7 +150,6 @@ fn parent() {
 const N: usize = 5;
 const PINNED: [bool; N] = [true, true, false, false, false];
 const ACTIVE: usize = 3;
-const DEFER_TAB: usize = 0;
 
 /// pid -> comm of WebKit helper processes (best effort, via `ps`).
 fn webkit_helpers() -> Vec<(u32, String)> {
@@ -357,7 +357,10 @@ fn child(save: bool, dbp: &str) {
         expect = tabs;
     }
     let mut t0 = t;
-    let mut activated = false;
+    let mut cur: Option<usize> = None;
+    let mut released = false;
+    let mut acts: Vec<(usize, bool, u128)> = Vec::new();
+    let mut pending: Vec<usize> = (0..N).rev().filter(|&i| i != ACTIVE).collect(); // pop order 0,1,2,4
     let res: Vec<Arc<Mutex<Vec<String>>>> = (0..N).map(|_| Arc::default()).collect();
     let deadline = Instant::now() + Duration::from_secs(25);
     let mut active_ms: Option<u128> = None; // diagnostic only
@@ -427,7 +430,7 @@ fn child(save: bool, dbp: &str) {
                 }
                 if js.iter().any(Option::is_none) {
                     // Retry scripts dropped mid-load without delaying the active-tab timestamp.
-                    if t0.elapsed() > Duration::from_secs(5) { fail("no state callback within 5 s"); }
+                    if t0.elapsed() > Duration::from_secs(5) { fail(&format!("no state callback within 5 s live={live:?} missing={:?} done={} released={released}", js.iter().enumerate().filter(|x| x.1.is_none()).map(|x| live[x.0]).collect::<Vec<_>>(), acts.len())); }
                     if t.elapsed() > Duration::from_millis(200) { stage = 3; }
                     return;
                 }
@@ -436,26 +439,36 @@ fn child(save: bool, dbp: &str) {
                     stage = 3; // retry
                     return;
                 }
-                if defer && !activated {
-                    println!("S4X defer: active tab ready in {ms} ms; activating deferred tab {DEFER_TAB}");
-                    let Some(got) = expect[DEFER_TAB].interaction_state.clone() else { fail("no blob for deferred tab") };
-                    t0 = Instant::now();
-                    let nv = build(&win, None, &logs[DEFER_TAB]);
-                    let obj: Retained<NSData> = NSData::with_bytes(&got);
-                    let any: &AnyObject = &obj;
-                    // SAFETY: main thread; NSData produced by WebKit interactionState in another process.
-                    unsafe { nv.webview().setInteractionState(Some(any)) };
-                    wvs.push(nv);
-                    live.push(DEFER_TAB);
-                    activated = true;
+                if defer {
+                    if released {
+                        println!("S4X defer release: dropped {} deferred WebViews; live={} tab={ACTIVE}; active url/history/scroll re-verified in {ms} ms", acts.len(), wvs.len());
+                        for (i, p, m) in &acts { println!("S4X defer activation tab={i} pinned={p} activation_ms={m} (first activation: WebView build+state set to verified)"); }
+                        println!("SPIKE S4X RESULT: PASS deferred sequential activation of {} inactive tabs url+history+scroll, then release; active tab still verified", acts.len());
+                        std::process::exit(0)
+                    }
+                    if let Some(c) = cur.take() { acts.push((c, PINNED[c], ms)); }
+                    else { println!("S4X defer: active tab ready in {ms} ms; activating inactive tabs sequentially"); }
+                    if let Some(n) = pending.pop() {
+                        let Some(got) = expect[n].interaction_state.clone() else { fail("no blob for deferred tab") };
+                        t0 = Instant::now();
+                        let nv = build(&win, None, &logs[n]);
+                        let obj: Retained<NSData> = NSData::with_bytes(&got);
+                        let any: &AnyObject = &obj;
+                        // SAFETY: main thread; NSData produced by WebKit interactionState in another process.
+                        unsafe { nv.webview().setInteractionState(Some(any)) };
+                        wvs.push(nv);
+                        live.push(n);
+                        cur = Some(n);
+                    } else {
+                        // Release: drop all deferred WebViews; only the active one must remain and still verify.
+                        t0 = Instant::now();
+                        wvs.truncate(1);
+                        live.truncate(1);
+                        released = true;
+                    }
                     t = Instant::now();
                     stage = 3;
                     return;
-                }
-                if activated {
-                    println!("S4X defer activation_ms={ms} tab={DEFER_TAB} (first activation: WebView build+state set to verified)");
-                    println!("SPIKE S4X RESULT: PASS deferred activation tab {DEFER_TAB} url+history+scroll after active ready");
-                    std::process::exit(0)
                 }
 
                 println!("S4X restored {} tabs", live.len());
