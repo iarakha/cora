@@ -83,7 +83,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
 
         match event {
-            TaoEvent::UserEvent(Ev::ChromeRequest(Ok(req))) => {
+            TaoEvent::UserEvent(Ev::ChromeRequest {
+                result: Ok(req), ..
+            }) => {
                 match req.cmd {
                     Command::ChromeReady { fcp_ms: None } => {
                         sync(&tabs, &views);

@@ -15,12 +15,19 @@ pub enum MenuAction {
     CloseTab,
     ReopenTab,
     FocusAddressBar,
+    SavePage,
     Reload,
     Back,
     Forward,
     Find,
     FindNext,
     FindPrev,
+    ToggleSidebar,
+    CommandPalette,
+    TabOverview,
+    TabPrev,
+    TabNext,
+    TabJump(u8),
 }
 
 impl MenuAction {
@@ -30,12 +37,27 @@ impl MenuAction {
             Self::CloseTab => "cora.close_tab",
             Self::ReopenTab => "cora.reopen_tab",
             Self::FocusAddressBar => "cora.focus_address",
+            Self::SavePage => "cora.save_page",
             Self::Reload => "cora.reload",
             Self::Back => "cora.back",
             Self::Forward => "cora.forward",
             Self::Find => "cora.find",
             Self::FindNext => "cora.find_next",
             Self::FindPrev => "cora.find_prev",
+            Self::ToggleSidebar => "cora.toggle_sidebar",
+            Self::CommandPalette => "cora.command_palette",
+            Self::TabOverview => "cora.tab_overview",
+            Self::TabPrev => "cora.tab_prev",
+            Self::TabNext => "cora.tab_next",
+            Self::TabJump(1) => "cora.tab_1",
+            Self::TabJump(2) => "cora.tab_2",
+            Self::TabJump(3) => "cora.tab_3",
+            Self::TabJump(4) => "cora.tab_4",
+            Self::TabJump(5) => "cora.tab_5",
+            Self::TabJump(6) => "cora.tab_6",
+            Self::TabJump(7) => "cora.tab_7",
+            Self::TabJump(8) => "cora.tab_8",
+            Self::TabJump(_) => "cora.tab_9",
         }
     }
 
@@ -45,12 +67,27 @@ impl MenuAction {
             "cora.close_tab" => Some(Self::CloseTab),
             "cora.reopen_tab" => Some(Self::ReopenTab),
             "cora.focus_address" => Some(Self::FocusAddressBar),
+            "cora.save_page" => Some(Self::SavePage),
             "cora.reload" => Some(Self::Reload),
             "cora.back" => Some(Self::Back),
             "cora.forward" => Some(Self::Forward),
             "cora.find" => Some(Self::Find),
             "cora.find_next" => Some(Self::FindNext),
             "cora.find_prev" => Some(Self::FindPrev),
+            "cora.toggle_sidebar" => Some(Self::ToggleSidebar),
+            "cora.command_palette" => Some(Self::CommandPalette),
+            "cora.tab_overview" => Some(Self::TabOverview),
+            "cora.tab_prev" => Some(Self::TabPrev),
+            "cora.tab_next" => Some(Self::TabNext),
+            "cora.tab_1" => Some(Self::TabJump(1)),
+            "cora.tab_2" => Some(Self::TabJump(2)),
+            "cora.tab_3" => Some(Self::TabJump(3)),
+            "cora.tab_4" => Some(Self::TabJump(4)),
+            "cora.tab_5" => Some(Self::TabJump(5)),
+            "cora.tab_6" => Some(Self::TabJump(6)),
+            "cora.tab_7" => Some(Self::TabJump(7)),
+            "cora.tab_8" => Some(Self::TabJump(8)),
+            "cora.tab_9" => Some(Self::TabJump(9)),
             _ => None,
         }
     }
@@ -117,6 +154,14 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<(Menu, MenuHandle), muda::
     );
     reopen_tab.set_enabled(false);
 
+    let save_page = item(
+        MenuAction::SavePage,
+        "Save Page As...",
+        Modifiers::META,
+        Code::KeyS,
+    );
+    save_page.set_enabled(false);
+
     let file_menu = Submenu::with_items(
         "File",
         true,
@@ -129,7 +174,14 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<(Menu, MenuHandle), muda::
                 Modifiers::META,
                 Code::KeyL,
             ),
+            &item(
+                MenuAction::CommandPalette,
+                "Command Palette...",
+                Modifiers::META,
+                Code::KeyK,
+            ),
             &PredefinedMenuItem::separator(),
+            &save_page,
             &item(
                 MenuAction::CloseTab,
                 "Close Tab",
@@ -175,12 +227,27 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<(Menu, MenuHandle), muda::
     let view_menu = Submenu::with_items(
         "View",
         true,
-        &[&item(
-            MenuAction::Reload,
-            "Reload Page",
-            Modifiers::META,
-            Code::KeyR,
-        )],
+        &[
+            &item(
+                MenuAction::ToggleSidebar,
+                "Toggle Sidebar",
+                Modifiers::META | Modifiers::SHIFT,
+                Code::KeyS,
+            ),
+            &item(
+                MenuAction::TabOverview,
+                "Show All Tabs",
+                Modifiers::META | Modifiers::SHIFT,
+                Code::KeyA,
+            ),
+            &PredefinedMenuItem::separator(),
+            &item(
+                MenuAction::Reload,
+                "Reload Page",
+                Modifiers::META,
+                Code::KeyR,
+            ),
+        ],
     )?;
 
     let back = item(MenuAction::Back, "Back", Modifiers::META, Code::BracketLeft);
@@ -195,12 +262,89 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<(Menu, MenuHandle), muda::
 
     let history_menu = Submenu::with_items("History", true, &[&back, &forward])?;
 
+    let j1 = item(
+        MenuAction::TabJump(1),
+        "Tab 1",
+        Modifiers::META,
+        Code::Digit1,
+    );
+    let j2 = item(
+        MenuAction::TabJump(2),
+        "Tab 2",
+        Modifiers::META,
+        Code::Digit2,
+    );
+    let j3 = item(
+        MenuAction::TabJump(3),
+        "Tab 3",
+        Modifiers::META,
+        Code::Digit3,
+    );
+    let j4 = item(
+        MenuAction::TabJump(4),
+        "Tab 4",
+        Modifiers::META,
+        Code::Digit4,
+    );
+    let j5 = item(
+        MenuAction::TabJump(5),
+        "Tab 5",
+        Modifiers::META,
+        Code::Digit5,
+    );
+    let j6 = item(
+        MenuAction::TabJump(6),
+        "Tab 6",
+        Modifiers::META,
+        Code::Digit6,
+    );
+    let j7 = item(
+        MenuAction::TabJump(7),
+        "Tab 7",
+        Modifiers::META,
+        Code::Digit7,
+    );
+    let j8 = item(
+        MenuAction::TabJump(8),
+        "Tab 8",
+        Modifiers::META,
+        Code::Digit8,
+    );
+    let j9 = item(
+        MenuAction::TabJump(9),
+        "Last Tab",
+        Modifiers::META,
+        Code::Digit9,
+    );
+
     let window_menu = Submenu::with_items(
         "Window",
         true,
         &[
             &PredefinedMenuItem::minimize(None),
             &PredefinedMenuItem::zoom(None),
+            &PredefinedMenuItem::separator(),
+            &item(
+                MenuAction::TabPrev,
+                "Select Previous Tab",
+                Modifiers::META | Modifiers::SHIFT,
+                Code::BracketLeft,
+            ),
+            &item(
+                MenuAction::TabNext,
+                "Select Next Tab",
+                Modifiers::META | Modifiers::SHIFT,
+                Code::BracketRight,
+            ),
+            &j1,
+            &j2,
+            &j3,
+            &j4,
+            &j5,
+            &j6,
+            &j7,
+            &j8,
+            &j9,
             &PredefinedMenuItem::separator(),
             &PredefinedMenuItem::fullscreen(None),
         ],
@@ -250,6 +394,14 @@ mod tests {
             MenuAction::Find,
             MenuAction::FindNext,
             MenuAction::FindPrev,
+            MenuAction::SavePage,
+            MenuAction::ToggleSidebar,
+            MenuAction::CommandPalette,
+            MenuAction::TabOverview,
+            MenuAction::TabPrev,
+            MenuAction::TabNext,
+            MenuAction::TabJump(1),
+            MenuAction::TabJump(9),
         ] {
             assert_eq!(
                 MenuAction::from_menu_id(&MenuId::new(action.id_str())),

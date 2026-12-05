@@ -6,42 +6,68 @@ use cora_core::{
 use cora_platform_macos::{ErrorAction, ErrorKind, Ev, MenuAction, MenuHandle, Views, cert_error};
 use std::{
     collections::HashMap,
+    sync::{Arc, atomic::AtomicU64},
     time::{Duration, Instant},
 };
 use tao::{
     dpi::{LogicalPosition, LogicalSize},
     event::{Event as TaoEvent, StartCause, WindowEvent},
-    event_loop::{ControlFlow, EventLoopBuilder},
+    event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy, EventLoopWindowTarget},
     platform::macos::WindowBuilderExtMacOS,
-    window::{Theme, Window, WindowBuilder},
+    window::{Theme, Window, WindowBuilder, WindowId},
 };
 
 const DEFAULT_HOME_URL: &str = "https://example.com/";
+const AUDIO_POLL_INTERVAL: Duration = Duration::from_millis(1200);
 
-struct AppState {
+struct WindowState {
+    window: Window,
     tabs: TabManager,
     views: Views,
-    menu: MenuHandle,
     chrome_ready: bool,
-    bench: bool,
-    initial_url: &'static str,
     find_query: String,
     find_case_sensitive: bool,
     tab_errors: HashMap<TabId, (ErrorKind, String)>,
 }
 
-impl AppState {
-    fn sync_chrome(&self) {
-        let (can_back, can_forward) = self
-            .tabs
-            .active()
-            .map_or((false, false), |t| (t.can_back, t.can_forward));
-        self.menu.sync(
-            can_back,
-            can_forward,
-            self.tabs.has_closed_tabs(),
-            !self.find_query.is_empty(),
-        );
+struct App {
+    t0: Instant,
+    tx: EventLoopProxy<Ev>,
+    menu: MenuHandle,
+    seq: Arc<AtomicU64>,
+    bench: bool,
+    initial_url: &'static str,
+    windows: HashMap<WindowId, WindowState>,
+    focused_window: Option<WindowId>,
+}
+
+fn build_browser_window(target: &EventLoopWindowTarget<Ev>) -> anyhow::Result<Window> {
+    Ok(WindowBuilder::new()
+        .with_title("Cora")
+        .with_theme(Some(Theme::Dark))
+        .with_titlebar_transparent(true)
+        .with_title_hidden(true)
+        .with_fullsize_content_view(true)
+        .with_traffic_light_inset(LogicalPosition::new(16.0, 12.0))
+        .with_inner_size(LogicalSize::new(1200.0, 800.0))
+        .with_min_inner_size(LogicalSize::new(900.0, 600.0))
+        .build(target)?)
+}
+
+impl WindowState {
+    fn sync_chrome(&self, menu: &MenuHandle, is_focused: bool) {
+        if is_focused {
+            let (can_back, can_forward) = self
+                .tabs
+                .active()
+                .map_or((false, false), |t| (t.can_back, t.can_forward));
+            menu.sync(
+                can_back,
+                can_forward,
+                self.tabs.has_closed_tabs(),
+                !self.find_query.is_empty(),
+            );
+        }
         if !self.chrome_ready {
             return;
         }
@@ -75,21 +101,26 @@ impl AppState {
         }
     }
 
-    fn open_tab(&mut self, window: &Window, url: String) -> anyhow::Result<TabId> {
+    fn open_tab(&mut self, url: String, menu: &MenuHandle, focused: bool) -> anyhow::Result<TabId> {
         let id = self.tabs.open_tab(url.clone());
-        self.views.open_tab(window, id, &url)?;
-        self.sync_chrome();
+        self.views.open_tab(&self.window, id, &url)?;
+        self.sync_chrome(menu, focused);
         Ok(id)
     }
 
-    fn open_user_tab(&mut self, window: &Window, url: String) -> anyhow::Result<TabId> {
-        let id = self.open_tab(window, url)?;
+    fn open_user_tab(
+        &mut self,
+        url: String,
+        menu: &MenuHandle,
+        focused: bool,
+    ) -> anyhow::Result<TabId> {
+        let id = self.open_tab(url, menu, focused)?;
         self.views.focus_sidebar()?;
         self.push_event(&Event::FocusAddressBar);
         Ok(id)
     }
 
-    fn close_tab(&mut self, window: &Window, tab: TabId) -> Result<(), ErrorInfo> {
+    fn close_tab(&mut self, tab: TabId, menu: &MenuHandle, focused: bool) -> Result<(), ErrorInfo> {
         self.tab_errors.remove(&tab);
         let next = self.tabs.close_tab(tab);
         self.views
@@ -97,28 +128,75 @@ impl AppState {
             .map_err(|e| err_info("tab_close_failed", e))?;
         if let Some(next_id) = next {
             self.views
-                .activate_tab(window, next_id)
+                .activate_tab(&self.window, next_id)
                 .map_err(|e| err_info("tab_activate_failed", e))?;
-            self.sync_chrome();
+            self.sync_chrome(menu, focused);
         } else {
-            self.open_tab(window, DEFAULT_HOME_URL.to_owned())
+            self.open_tab(DEFAULT_HOME_URL.to_owned(), menu, focused)
                 .map_err(|e| err_info("tab_new_failed", e))?;
         }
         Ok(())
     }
 
-    fn reopen_tab(&mut self, window: &Window) -> Result<(), ErrorInfo> {
+    fn close_tab_list(
+        &mut self,
+        closed: Vec<TabId>,
+        menu: &MenuHandle,
+        focused: bool,
+    ) -> Result<(), ErrorInfo> {
+        for id in closed {
+            self.tab_errors.remove(&id);
+            self.views
+                .close_tab(id)
+                .map_err(|e| err_info("tab_close_failed", e))?;
+        }
+        if let Some(active) = self.tabs.active_id() {
+            self.views
+                .activate_tab(&self.window, active)
+                .map_err(|e| err_info("tab_activate_failed", e))?;
+        }
+        self.sync_chrome(menu, focused);
+        Ok(())
+    }
+
+    fn reopen_tab(&mut self, menu: &MenuHandle, focused: bool) -> Result<(), ErrorInfo> {
         if let Some(closed) = self.tabs.pop_closed_tab() {
             let id = self.tabs.open_tab_at(closed.index, closed.url.clone());
             self.views
-                .open_tab(window, id, &closed.url)
+                .open_tab(&self.window, id, &closed.url)
                 .map_err(|e| err_info("tab_reopen_failed", e))?;
-            self.sync_chrome();
+            self.sync_chrome(menu, focused);
         }
         Ok(())
     }
 
-    fn handle_navigation_failed(&mut self, tab: TabId, kind: ErrorKind, raw_url: String) {
+    fn activate_tab(
+        &mut self,
+        tab: TabId,
+        menu: &MenuHandle,
+        focused: bool,
+    ) -> Result<(), ErrorInfo> {
+        if !self.tabs.activate(tab) {
+            return Err(ErrorInfo {
+                code: "unknown_tab",
+                message: format!("unknown tab {}", tab.0),
+            });
+        }
+        self.views
+            .activate_tab(&self.window, tab)
+            .map_err(|e| err_info("tab_activate_failed", e))?;
+        self.sync_chrome(menu, focused);
+        Ok(())
+    }
+
+    fn handle_navigation_failed(
+        &mut self,
+        tab: TabId,
+        kind: ErrorKind,
+        raw_url: String,
+        menu: &MenuHandle,
+        focused: bool,
+    ) {
         let failed_url = if raw_url.is_empty() {
             self.tabs
                 .get(tab)
@@ -149,10 +227,16 @@ impl AppState {
         if let Err(e) = self.views.show_error_page(tab, &html) {
             tracing::error!(%e, "show_error_page failed");
         }
-        self.sync_chrome();
+        self.sync_chrome(menu, focused);
     }
 
-    fn handle_error_action(&mut self, tab: TabId, action: ErrorAction) {
+    fn handle_error_action(
+        &mut self,
+        tab: TabId,
+        action: ErrorAction,
+        menu: &MenuHandle,
+        focused: bool,
+    ) {
         let Some((kind, failed_url)) = self.tab_errors.get(&tab).cloned() else {
             return;
         };
@@ -163,7 +247,7 @@ impl AppState {
                 if let Err(e) = self.views.navigate_tab(tab, &failed_url) {
                     tracing::error!(%e, "retry navigate failed");
                 }
-                self.sync_chrome();
+                self.sync_chrome(menu, focused);
             }
             ErrorAction::Back => {
                 self.tab_errors.remove(&tab);
@@ -187,7 +271,7 @@ impl AppState {
                 if let Err(e) = self.views.navigate_tab(tab, &failed_url) {
                     tracing::error!(%e, "proceed navigate failed");
                 }
-                self.sync_chrome();
+                self.sync_chrome(menu, focused);
             }
         }
     }
@@ -206,55 +290,190 @@ impl AppState {
             .map_err(|e| err_info("find_failed", e))
     }
 
-    fn handle_menu(&mut self, window: &Window, action: MenuAction) {
-        let active = self.tabs.active_id();
+    fn send_response(&self, id: u64, error: Option<ErrorInfo>) {
+        let ok = error.is_none();
+        self.push_event(&Event::Response { id, ok, error });
+    }
+}
+
+impl App {
+    fn window_for_tab(&self, tab: TabId) -> Option<WindowId> {
+        self.windows
+            .iter()
+            .find(|(_, w)| w.tabs.get(tab).is_some())
+            .map(|(id, _)| *id)
+    }
+
+    fn target_window_id(&self) -> Option<WindowId> {
+        self.focused_window
+            .filter(|id| self.windows.contains_key(id))
+            .or_else(|| self.windows.keys().next().copied())
+    }
+
+    fn handle_menu(&mut self, action: MenuAction) {
+        let Some(wid) = self.target_window_id() else {
+            return;
+        };
+        let focused = self.focused_window == Some(wid);
+        let Some(win) = self.windows.get_mut(&wid) else {
+            return;
+        };
+        let active = win.tabs.active_id();
         let res: anyhow::Result<()> = match action {
-            MenuAction::NewTab => self
-                .open_user_tab(window, DEFAULT_HOME_URL.to_owned())
+            MenuAction::NewTab => win
+                .open_user_tab(DEFAULT_HOME_URL.to_owned(), &self.menu, focused)
                 .map(|_| ()),
             MenuAction::CloseTab => active
                 .map(|id| {
-                    self.close_tab(window, id)
+                    win.close_tab(id, &self.menu, focused)
                         .map_err(|e| anyhow::anyhow!(e.message))
                 })
                 .unwrap_or(Ok(())),
-            MenuAction::ReopenTab => self
-                .reopen_tab(window)
+            MenuAction::ReopenTab => win
+                .reopen_tab(&self.menu, focused)
                 .map_err(|e| anyhow::anyhow!(e.message)),
-            MenuAction::FocusAddressBar => self
+            MenuAction::FocusAddressBar => win
                 .views
                 .focus_sidebar()
-                .map(|()| {
-                    self.push_event(&Event::FocusAddressBar);
-                })
+                .map(|()| win.push_event(&Event::FocusAddressBar))
                 .map_err(Into::into),
-            MenuAction::Find => self
+            MenuAction::SavePage => Ok(()),
+            MenuAction::Find => win
                 .views
                 .focus_sidebar()
-                .map(|()| {
-                    self.push_event(&Event::OpenFindBar);
-                })
+                .map(|()| win.push_event(&Event::OpenFindBar))
                 .map_err(Into::into),
-            MenuAction::FindNext => self
-                .step_find(false)
-                .map_err(|e| anyhow::anyhow!(e.message)),
-            MenuAction::FindPrev => self.step_find(true).map_err(|e| anyhow::anyhow!(e.message)),
+            MenuAction::FindNext => win.step_find(false).map_err(|e| anyhow::anyhow!(e.message)),
+            MenuAction::FindPrev => win.step_find(true).map_err(|e| anyhow::anyhow!(e.message)),
             MenuAction::Reload => active
-                .map(|id| self.views.reload_tab(id).map_err(Into::into))
+                .map(|id| win.views.reload_tab(id).map_err(Into::into))
                 .unwrap_or(Ok(())),
             MenuAction::Back => active
-                .map(|id| self.views.go_back(id).map_err(Into::into))
+                .map(|id| win.views.go_back(id).map_err(Into::into))
                 .unwrap_or(Ok(())),
             MenuAction::Forward => active
-                .map(|id| self.views.go_forward(id).map_err(Into::into))
+                .map(|id| win.views.go_forward(id).map_err(Into::into))
                 .unwrap_or(Ok(())),
+            MenuAction::TabJump(slot) => {
+                if let Some(target) = win.tabs.jump_to(slot as usize) {
+                    win.activate_tab(target, &self.menu, focused)
+                        .map_err(|e| anyhow::anyhow!(e.message))
+                } else {
+                    Ok(())
+                }
+            }
+            MenuAction::TabPrev => {
+                if let Some(target) = win.tabs.step_relative(-1) {
+                    win.activate_tab(target, &self.menu, focused)
+                        .map_err(|e| anyhow::anyhow!(e.message))
+                } else {
+                    Ok(())
+                }
+            }
+            MenuAction::TabNext => {
+                if let Some(target) = win.tabs.step_relative(1) {
+                    win.activate_tab(target, &self.menu, focused)
+                        .map_err(|e| anyhow::anyhow!(e.message))
+                } else {
+                    Ok(())
+                }
+            }
+            MenuAction::ToggleSidebar | MenuAction::CommandPalette | MenuAction::TabOverview => {
+                Ok(())
+            }
         };
         if let Err(e) = res {
             tracing::error!(?action, %e, "menu action failed");
         }
     }
 
-    fn handle_request(&mut self, window: &Window, req: Request) {
+    fn move_tab_to_new_window(
+        &mut self,
+        source_wid: WindowId,
+        tab: TabId,
+        target: &EventLoopWindowTarget<Ev>,
+    ) -> Result<(), ErrorInfo> {
+        let Some(src) = self.windows.get_mut(&source_wid) else {
+            return Err(ErrorInfo {
+                code: "unknown_window",
+                message: "source window missing".into(),
+            });
+        };
+        let Some((record, next_active)) = src.tabs.detach_for_window(tab) else {
+            return Err(ErrorInfo {
+                code: "unknown_tab",
+                message: format!("unknown tab {}", tab.0),
+            });
+        };
+        let Some(detached) = src.views.detach_tab_for_window(tab) else {
+            src.tabs.adopt_record(record);
+            return Err(ErrorInfo {
+                code: "detach_failed",
+                message: "failed to detach tab webview".into(),
+            });
+        };
+        let err_entry = src.tab_errors.remove(&tab);
+        if let Some(next_id) = next_active {
+            let _ = src.views.activate_tab(&src.window, next_id);
+        }
+        src.sync_chrome(&self.menu, false);
+
+        let new_window =
+            build_browser_window(target).map_err(|e| err_info("new_window_failed", e))?;
+        let new_wid = new_window.id();
+        let mut new_views = Views::new(&new_window, self.t0, self.tx.clone())
+            .map_err(|e| err_info("new_views_failed", e))?;
+        new_views
+            .adopt_detached_tab(&new_window, tab, detached)
+            .map_err(|e| err_info("adopt_tab_failed", e))?;
+        let mut new_tabs = TabManager::with_shared_seq(self.seq.clone());
+        new_tabs.adopt_record(record);
+        let mut tab_errors = HashMap::new();
+        if let Some(err) = err_entry {
+            tab_errors.insert(tab, err);
+        }
+        let state = WindowState {
+            window: new_window,
+            tabs: new_tabs,
+            views: new_views,
+            chrome_ready: false,
+            find_query: String::new(),
+            find_case_sensitive: false,
+            tab_errors,
+        };
+        self.windows.insert(new_wid, state);
+        self.focused_window = Some(new_wid);
+        if self
+            .windows
+            .get(&source_wid)
+            .is_some_and(|w| w.tabs.is_empty())
+        {
+            self.windows.remove(&source_wid);
+        }
+        Ok(())
+    }
+
+    fn handle_request(
+        &mut self,
+        wid: WindowId,
+        req: Request,
+        target: &EventLoopWindowTarget<Ev>,
+        mark: impl Fn(&str),
+    ) {
+        if matches!(req.cmd, Command::ChromeReady { fcp_ms: None }) {
+            mark("chrome_ready_ipc");
+        }
+        if let Command::TabMoveToNewWindow { tab } = req.cmd {
+            let err = self.move_tab_to_new_window(wid, tab, target).err();
+            if let Some(w) = self.windows.get(&wid) {
+                w.send_response(req.id, err);
+            }
+            return;
+        }
+        let focused = self.focused_window == Some(wid);
+        let Some(win) = self.windows.get_mut(&wid) else {
+            return;
+        };
         let mut error: Option<ErrorInfo> = None;
         match req.cmd {
             Command::ChromeReady { fcp_ms } => {
@@ -263,129 +482,135 @@ impl AppState {
                         eprintln!("CORA_BENCH event=chrome_fcp_ipc fcp_ms={fcp:.1}");
                     }
                 } else {
-                    self.chrome_ready = true;
-                    if self.tabs.active_id().is_none()
-                        && let Err(e) = self.open_tab(window, self.initial_url.to_owned())
+                    win.chrome_ready = true;
+                    if win.tabs.active_id().is_none()
+                        && let Err(e) =
+                            win.open_tab(self.initial_url.to_owned(), &self.menu, focused)
                     {
                         tracing::error!(%e, "deferred tab open failed");
                     }
-                    self.sync_chrome();
+                    win.sync_chrome(&self.menu, focused);
                 }
             }
             Command::TabNew { url } => {
-                let target = url
+                let target_url = url
                     .as_deref()
                     .and_then(|u| cora_core::resolve_to_url(u, DEFAULT_SEARCH_TEMPLATE))
                     .unwrap_or_else(|| DEFAULT_HOME_URL.to_owned());
-                if let Err(e) = self.open_user_tab(window, target) {
+                if let Err(e) = win.open_user_tab(target_url, &self.menu, focused) {
                     error = Some(err_info("tab_new_failed", e));
                 }
             }
             Command::TabActivate { tab } => {
-                if self.tabs.activate(tab) {
-                    if let Err(e) = self.views.activate_tab(window, tab) {
-                        error = Some(err_info("tab_activate_failed", e));
-                    } else {
-                        self.sync_chrome();
-                    }
-                } else {
-                    error = Some(ErrorInfo {
-                        code: "unknown_tab",
-                        message: format!("unknown tab {}", tab.0),
-                    });
+                if let Err(err) = win.activate_tab(tab, &self.menu, focused) {
+                    error = Some(err);
                 }
             }
             Command::TabClose { tab } => {
-                if let Err(err) = self.close_tab(window, tab) {
+                if let Err(err) = win.close_tab(tab, &self.menu, focused) {
                     error = Some(err);
                 }
             }
             Command::TabReopen => {
-                if let Err(err) = self.reopen_tab(window) {
+                if let Err(err) = win.reopen_tab(&self.menu, focused) {
                     error = Some(err);
                 }
             }
             Command::TabPin { tab, pinned } => {
-                if self.tabs.set_pinned(tab, pinned) {
-                    self.sync_chrome();
+                if win.tabs.set_pinned(tab, pinned) {
+                    win.sync_chrome(&self.menu, focused);
                 } else {
-                    error = Some(ErrorInfo {
-                        code: "unknown_tab",
-                        message: format!("unknown tab {}", tab.0),
-                    });
+                    error = Some(unknown_tab(tab));
                 }
             }
             Command::TabMove { tab, pinned, index } => {
-                if self.tabs.move_tab(tab, pinned, index) {
-                    self.sync_chrome();
+                if win.tabs.move_tab(tab, pinned, index) {
+                    win.sync_chrome(&self.menu, focused);
                 } else {
-                    error = Some(ErrorInfo {
-                        code: "unknown_tab",
-                        message: format!("unknown tab {}", tab.0),
-                    });
+                    error = Some(unknown_tab(tab));
                 }
             }
             Command::TabDuplicate { tab } => {
-                if let Some((new_id, url)) = self.tabs.duplicate_tab(tab) {
-                    if let Err(e) = self.views.open_tab(window, new_id, &url) {
+                if let Some((new_id, url)) = win.tabs.duplicate_tab(tab) {
+                    if let Err(e) = win.views.open_tab(&win.window, new_id, &url) {
                         error = Some(err_info("tab_duplicate_failed", e));
                     } else {
-                        self.sync_chrome();
+                        win.sync_chrome(&self.menu, focused);
                     }
                 } else {
-                    error = Some(ErrorInfo {
-                        code: "unknown_tab",
-                        message: format!("unknown tab {}", tab.0),
-                    });
+                    error = Some(unknown_tab(tab));
                 }
             }
+            Command::TabMuteToggle { tab } => {
+                if let Some(muted) = win.tabs.toggle_mute(tab) {
+                    if let Err(e) = win.views.set_tab_muted(tab, muted) {
+                        error = Some(err_info("tab_mute_failed", e));
+                    }
+                    win.sync_chrome(&self.menu, focused);
+                } else {
+                    error = Some(unknown_tab(tab));
+                }
+            }
+            Command::TabCloseOthers { keep } => {
+                let closed = win.tabs.close_others(keep);
+                if let Err(err) = win.close_tab_list(closed, &self.menu, focused) {
+                    error = Some(err);
+                }
+            }
+            Command::TabCloseBelow { tab } => {
+                let closed = win.tabs.close_below(tab);
+                if let Err(err) = win.close_tab_list(closed, &self.menu, focused) {
+                    error = Some(err);
+                }
+            }
+            Command::TabMoveToNewWindow { .. } => unreachable!(),
             Command::Navigate { input } => {
                 let Some(url) = cora_core::resolve_to_url(&input, DEFAULT_SEARCH_TEMPLATE) else {
                     error = Some(ErrorInfo {
                         code: "invalid_url",
                         message: "unsupported or empty input".into(),
                     });
-                    self.send_response(req.id, error);
+                    win.send_response(req.id, error);
                     return;
                 };
-                if let Some(active) = self.tabs.active_id() {
-                    self.tabs.set_loading(active, true, Some(&url));
-                    if let Err(e) = self.views.navigate_tab(active, &url) {
+                if let Some(active) = win.tabs.active_id() {
+                    win.tabs.set_loading(active, true, Some(&url));
+                    if let Err(e) = win.views.navigate_tab(active, &url) {
                         error = Some(err_info("navigate_failed", e));
                     } else {
-                        let _ = self.views.focus_active_tab();
+                        let _ = win.views.focus_active_tab();
                     }
-                    self.sync_chrome();
+                    win.sync_chrome(&self.menu, focused);
                 }
             }
             Command::NavBack => {
-                if let Some(active) = self.tabs.active_id()
-                    && let Err(e) = self.views.go_back(active)
+                if let Some(active) = win.tabs.active_id()
+                    && let Err(e) = win.views.go_back(active)
                 {
                     error = Some(err_info("nav_back_failed", e));
                 }
             }
             Command::NavForward => {
-                if let Some(active) = self.tabs.active_id()
-                    && let Err(e) = self.views.go_forward(active)
+                if let Some(active) = win.tabs.active_id()
+                    && let Err(e) = win.views.go_forward(active)
                 {
                     error = Some(err_info("nav_forward_failed", e));
                 }
             }
             Command::Reload => {
-                if let Some(active) = self.tabs.active_id()
-                    && let Err(e) = self.views.reload_tab(active)
+                if let Some(active) = win.tabs.active_id()
+                    && let Err(e) = win.views.reload_tab(active)
                 {
                     error = Some(err_info("reload_failed", e));
                 }
             }
             Command::Stop => {
-                if let Some(active) = self.tabs.active_id() {
-                    if let Err(e) = self.views.stop_tab(active) {
+                if let Some(active) = win.tabs.active_id() {
+                    if let Err(e) = win.views.stop_tab(active) {
                         error = Some(err_info("stop_failed", e));
                     } else {
-                        self.tabs.set_loading(active, false, None);
-                        self.sync_chrome();
+                        win.tabs.set_loading(active, false, None);
+                        win.sync_chrome(&self.menu, focused);
                     }
                 }
             }
@@ -393,46 +618,48 @@ impl AppState {
                 query,
                 case_sensitive,
             } => {
-                self.find_query = query;
-                self.find_case_sensitive = case_sensitive;
-                self.sync_chrome();
-                if let Err(err) = self.step_find(false) {
+                win.find_query = query;
+                win.find_case_sensitive = case_sensitive;
+                win.sync_chrome(&self.menu, focused);
+                if let Err(err) = win.step_find(false) {
                     error = Some(err);
                 }
             }
             Command::FindNext => {
-                if let Err(err) = self.step_find(false) {
+                if let Err(err) = win.step_find(false) {
                     error = Some(err);
                 }
             }
             Command::FindPrev => {
-                if let Err(err) = self.step_find(true) {
+                if let Err(err) = win.step_find(true) {
                     error = Some(err);
                 }
             }
             Command::FindClear => {
-                self.find_query.clear();
-                self.sync_chrome();
-                if let Some(active) = self.tabs.active_id() {
-                    if let Err(e) = self.views.clear_find(active) {
+                win.find_query.clear();
+                win.sync_chrome(&self.menu, focused);
+                if let Some(active) = win.tabs.active_id() {
+                    if let Err(e) = win.views.clear_find(active) {
                         error = Some(err_info("find_clear_failed", e));
                     } else {
-                        let _ = self.views.focus_active_tab();
+                        let _ = win.views.focus_active_tab();
                     }
                 }
             }
             Command::FocusContent => {
-                if let Err(e) = self.views.focus_active_tab() {
+                if let Err(e) = win.views.focus_active_tab() {
                     error = Some(err_info("focus_content_failed", e));
                 }
             }
         }
-        self.send_response(req.id, error);
+        win.send_response(req.id, error);
     }
+}
 
-    fn send_response(&self, id: u64, error: Option<ErrorInfo>) {
-        let ok = error.is_none();
-        self.push_event(&Event::Response { id, ok, error });
+fn unknown_tab(tab: TabId) -> ErrorInfo {
+    ErrorInfo {
+        code: "unknown_tab",
+        message: format!("unknown tab {}", tab.0),
     }
 }
 
@@ -471,35 +698,38 @@ fn main() -> anyhow::Result<()> {
 
     mark(&format!("main_entry pid={}", std::process::id()));
     let event_loop = EventLoopBuilder::<Ev>::with_user_event().build();
-    let (_menu, menu_handle) = cora_platform_macos::install_menu(event_loop.create_proxy())?;
+    let tx = event_loop.create_proxy();
+    let (_menu, menu_handle) = cora_platform_macos::install_menu(tx.clone())?;
     mark("event_loop_created");
-    let window = WindowBuilder::new()
-        .with_title("Cora")
-        .with_theme(Some(Theme::Dark))
-        .with_titlebar_transparent(true)
-        .with_title_hidden(true)
-        .with_fullsize_content_view(true)
-        .with_traffic_light_inset(LogicalPosition::new(16.0, 12.0))
-        .with_inner_size(LogicalSize::new(1200.0, 800.0))
-        .with_min_inner_size(LogicalSize::new(900.0, 600.0))
-        .build(&event_loop)?;
+    let main_window = build_browser_window(&event_loop)?;
+    let main_wid = main_window.id();
     mark("window_built");
 
-    let views = Views::new(&window, t0, event_loop.create_proxy())?;
-    let mut state = AppState {
-        tabs: TabManager::new(),
+    let seq = Arc::new(AtomicU64::new(1));
+    let views = Views::new(&main_window, t0, tx.clone())?;
+    let mut main_state = WindowState {
+        window: main_window,
+        tabs: TabManager::with_shared_seq(seq.clone()),
         views,
-        menu: menu_handle,
         chrome_ready: false,
-        bench,
-        initial_url,
         find_query: String::new(),
         find_case_sensitive: false,
         tab_errors: HashMap::new(),
     };
     if !defer {
-        state.open_tab(&window, initial_url.to_owned())?;
+        main_state.open_tab(initial_url.to_owned(), &menu_handle, true)?;
     }
+
+    let mut app = App {
+        t0,
+        tx,
+        menu: menu_handle,
+        seq,
+        bench,
+        initial_url,
+        windows: HashMap::from([(main_wid, main_state)]),
+        focused_window: Some(main_wid),
+    };
     mark("window_created");
     tracing::info!(
         ms = t0.elapsed().as_millis() as u64,
@@ -508,45 +738,61 @@ fn main() -> anyhow::Result<()> {
 
     let mut initial_loads = 0u8;
     let mut steps: Vec<(Instant, f64, f64)> = vec![];
-    event_loop.run(move |event, _, flow| {
-        let next = steps.first().map(|s| s.0).into_iter().chain(exit_at).min();
-        *flow = next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil);
+    let mut next_audio_poll = Instant::now() + AUDIO_POLL_INTERVAL;
+    event_loop.run(move |event, target, flow| {
+        let next_tick = steps
+            .first()
+            .map(|s| s.0)
+            .into_iter()
+            .chain(exit_at)
+            .chain(std::iter::once(next_audio_poll))
+            .min();
+        *flow = next_tick.map_or(ControlFlow::Wait, ControlFlow::WaitUntil);
+
         match event {
-            TaoEvent::UserEvent(Ev::ChromeRequest(Ok(req))) => {
-                if matches!(req.cmd, Command::ChromeReady { fcp_ms: None }) {
-                    mark("chrome_ready_ipc");
-                }
-                state.handle_request(&window, req);
-            }
-            TaoEvent::UserEvent(Ev::ChromeRequest(Err(err))) => {
+            TaoEvent::UserEvent(Ev::ChromeRequest {
+                window: wid,
+                result: Ok(req),
+            }) => app.handle_request(wid, req, target, mark),
+            TaoEvent::UserEvent(Ev::ChromeRequest {
+                result: Err(err), ..
+            }) => {
                 tracing::warn!(%err, "rejected invalid chrome ipc");
             }
-            TaoEvent::UserEvent(Ev::Menu(action)) => {
-                state.handle_menu(&window, action);
-            }
-            TaoEvent::UserEvent(Ev::SidebarFinished) => {
+            TaoEvent::UserEvent(Ev::Menu(action)) => app.handle_menu(action),
+            TaoEvent::UserEvent(Ev::SidebarFinished(wid)) => {
                 mark("page_finished pane=Sidebar");
-                initial_loads = initial_loads.saturating_add(1);
-                if initial_loads == 2 && exit_at.is_some() {
-                    let n = Instant::now();
-                    steps = vec![
-                        (n + Duration::from_millis(500), 1000.0, 700.0),
-                        (n + Duration::from_millis(1500), 1400.0, 900.0),
-                    ];
+                if wid == main_wid {
+                    initial_loads = initial_loads.saturating_add(1);
+                    if initial_loads == 2 && exit_at.is_some() {
+                        let n = Instant::now();
+                        steps = vec![
+                            (n + Duration::from_millis(500), 1000.0, 700.0),
+                            (n + Duration::from_millis(1500), 1400.0, 900.0),
+                        ];
+                    }
                 }
             }
             TaoEvent::UserEvent(Ev::PageLoad { tab, started, url }) => {
                 if !started {
                     mark("page_finished pane=Content");
-                    if !bench {
-                        if let Err(e) = state.views.probe_tab(tab) {
-                            tracing::error!(%e, "probe failed");
+                    if let Some(wid) = app.window_for_tab(tab)
+                        && let Some(win) = app.windows.get(&wid)
+                    {
+                        if !bench {
+                            if let Err(e) = win.views.probe_tab(tab) {
+                                tracing::error!(%e, "probe failed");
+                            }
+                            if url.starts_with("http")
+                                && let Err(e) = win.views.fetch_favicon(tab)
+                            {
+                                tracing::error!(%e, "fetch_favicon failed");
+                            }
                         }
-                        if url.starts_with("http")
-                            && let Err(e) = state.views.fetch_favicon(tab)
-                        {
-                            tracing::error!(%e, "fetch_favicon failed");
+                        if win.tabs.get(tab).is_some_and(|t| t.muted) {
+                            let _ = win.views.set_tab_muted(tab, true);
                         }
+                        let _ = win.views.poll_audio_state(tab);
                     }
                     initial_loads = initial_loads.saturating_add(1);
                     if initial_loads == 2 && exit_at.is_some() {
@@ -557,27 +803,62 @@ fn main() -> anyhow::Result<()> {
                         ];
                     }
                 }
-                state.tab_errors.remove(&tab);
-                state.tabs.set_loading(tab, started, Some(&url));
-                let sec = security_for_url(&url, state.views.is_insecure_url(&url));
-                state.tabs.set_security(tab, sec);
-                let (can_back, can_forward) = state.views.nav_capabilities(tab);
-                state.tabs.set_nav_capabilities(tab, can_back, can_forward);
-                state.sync_chrome();
+                if let Some(wid) = app.window_for_tab(tab) {
+                    let focused = app.focused_window == Some(wid);
+                    if let Some(win) = app.windows.get_mut(&wid) {
+                        win.tab_errors.remove(&tab);
+                        win.tabs.set_loading(tab, started, Some(&url));
+                        let sec = security_for_url(&url, win.views.is_insecure_url(&url));
+                        win.tabs.set_security(tab, sec);
+                        let (can_back, can_forward) = win.views.nav_capabilities(tab);
+                        win.tabs.set_nav_capabilities(tab, can_back, can_forward);
+                        win.sync_chrome(&app.menu, focused);
+                    }
+                }
             }
             TaoEvent::UserEvent(Ev::NavigationFailed { tab, kind, url }) => {
-                state.handle_navigation_failed(tab, kind, url);
+                if let Some(wid) = app.window_for_tab(tab) {
+                    let focused = app.focused_window == Some(wid);
+                    if let Some(win) = app.windows.get_mut(&wid) {
+                        win.handle_navigation_failed(tab, kind, url, &app.menu, focused);
+                    }
+                }
             }
             TaoEvent::UserEvent(Ev::ErrorAction { tab, action }) => {
-                state.handle_error_action(tab, action);
+                if let Some(wid) = app.window_for_tab(tab) {
+                    let focused = app.focused_window == Some(wid);
+                    if let Some(win) = app.windows.get_mut(&wid) {
+                        win.handle_error_action(tab, action, &app.menu, focused);
+                    }
+                }
             }
             TaoEvent::UserEvent(Ev::TitleChanged { tab, title }) => {
-                state.tabs.set_title(tab, &title);
-                state.sync_chrome();
+                if let Some(wid) = app.window_for_tab(tab) {
+                    let focused = app.focused_window == Some(wid);
+                    if let Some(win) = app.windows.get_mut(&wid) {
+                        win.tabs.set_title(tab, &title);
+                        win.sync_chrome(&app.menu, focused);
+                    }
+                }
             }
             TaoEvent::UserEvent(Ev::FaviconChanged { tab, favicon }) => {
-                state.tabs.set_favicon(tab, favicon);
-                state.sync_chrome();
+                if let Some(wid) = app.window_for_tab(tab) {
+                    let focused = app.focused_window == Some(wid);
+                    if let Some(win) = app.windows.get_mut(&wid) {
+                        win.tabs.set_favicon(tab, favicon);
+                        win.sync_chrome(&app.menu, focused);
+                    }
+                }
+            }
+            TaoEvent::UserEvent(Ev::AudioState { tab, playing }) => {
+                if let Some(wid) = app.window_for_tab(tab) {
+                    let focused = app.focused_window == Some(wid);
+                    if let Some(win) = app.windows.get_mut(&wid)
+                        && win.tabs.set_audio_playing(tab, playing)
+                    {
+                        win.sync_chrome(&app.menu, focused);
+                    }
+                }
             }
             TaoEvent::UserEvent(Ev::FindStepDone {
                 tab,
@@ -585,17 +866,21 @@ fn main() -> anyhow::Result<()> {
                 case_sensitive,
                 found,
             }) => {
-                if found {
-                    if let Err(e) = state.views.count_find_matches(tab, &query, case_sensitive) {
-                        tracing::error!(%e, "count_find_matches failed");
+                if let Some(wid) = app.window_for_tab(tab)
+                    && let Some(win) = app.windows.get(&wid)
+                {
+                    if found {
+                        if let Err(e) = win.views.count_find_matches(tab, &query, case_sensitive) {
+                            tracing::error!(%e, "count_find_matches failed");
+                        }
+                    } else {
+                        win.push_event(&Event::FindResult {
+                            tab,
+                            query,
+                            active_match: 0,
+                            total_matches: 0,
+                        });
                     }
-                } else {
-                    state.push_event(&Event::FindResult {
-                        tab,
-                        query,
-                        active_match: 0,
-                        total_matches: 0,
-                    });
                 }
             }
             TaoEvent::UserEvent(Ev::FindMatch {
@@ -604,12 +889,16 @@ fn main() -> anyhow::Result<()> {
                 active_match,
                 total_matches,
             }) => {
-                state.push_event(&Event::FindResult {
-                    tab,
-                    query,
-                    active_match,
-                    total_matches,
-                });
+                if let Some(wid) = app.window_for_tab(tab)
+                    && let Some(win) = app.windows.get(&wid)
+                {
+                    win.push_event(&Event::FindResult {
+                        tab,
+                        query,
+                        active_match,
+                        total_matches,
+                    });
+                }
             }
             TaoEvent::UserEvent(Ev::Download(event)) => {
                 use cora_platform_macos::DownloadEvent::*;
@@ -629,18 +918,52 @@ fn main() -> anyhow::Result<()> {
                 } else if steps.first().is_some_and(|s| now >= s.0) {
                     let (_, w, h) = steps.remove(0);
                     tracing::info!(w, h, "set_inner_size");
-                    window.set_inner_size(LogicalSize::new(w, h));
+                    if let Some(win) = app.windows.get(&main_wid) {
+                        win.window.set_inner_size(LogicalSize::new(w, h));
+                    }
+                }
+                if now >= next_audio_poll {
+                    next_audio_poll = now + AUDIO_POLL_INTERVAL;
+                    if !bench {
+                        for win in app.windows.values() {
+                            if let Some(active) = win.tabs.active_id() {
+                                let _ = win.views.poll_audio_state(active);
+                            }
+                        }
+                    }
                 }
             }
             TaoEvent::WindowEvent {
+                window_id,
+                event: WindowEvent::Focused(true),
+                ..
+            } => {
+                app.focused_window = Some(window_id);
+                if let Some(win) = app.windows.get(&window_id) {
+                    win.sync_chrome(&app.menu, true);
+                }
+            }
+            TaoEvent::WindowEvent {
+                window_id,
                 event: WindowEvent::CloseRequested,
                 ..
-            } => *flow = ControlFlow::Exit,
+            } => {
+                app.windows.remove(&window_id);
+                if app.focused_window == Some(window_id) {
+                    app.focused_window = app.windows.keys().next().copied();
+                }
+                if app.windows.is_empty() {
+                    *flow = ControlFlow::Exit;
+                }
+            }
             TaoEvent::WindowEvent {
+                window_id,
                 event: WindowEvent::Resized(_),
                 ..
             } => {
-                if let Err(e) = state.views.resize(&window) {
+                if let Some(win) = app.windows.get(&window_id)
+                    && let Err(e) = win.views.resize(&win.window)
+                {
                     tracing::error!(%e, "resize failed");
                 }
             }

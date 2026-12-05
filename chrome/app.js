@@ -53,6 +53,31 @@
     return svg;
   }
 
+  function makeAudioSvg(muted) {
+    const ns = "http://www.w3.org/2000/svg";
+    const span = document.createElement("span");
+    span.className = "tab-audio";
+    span.title = muted ? "Muted" : "Playing audio";
+    span.setAttribute("aria-label", muted ? "Muted" : "Playing audio");
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    const paths = muted
+      ? ["M11 5 6 9H2v6h4l5 4V5Z", "m22 9-6 6", "m16 9 6 6"]
+      : [
+          "M11 5 6 9H2v6h4l5 4V5Z",
+          "M15.54 8.46a5 5 0 0 1 0 7.07",
+          "M19.07 4.93a10 10 0 0 1 0 14.14",
+        ];
+    for (const d of paths) {
+      const p = document.createElementNS(ns, "path");
+      p.setAttribute("d", d);
+      svg.appendChild(p);
+    }
+    span.appendChild(svg);
+    return span;
+  }
+
   function makeTabIcon(tab) {
     const iconSlot = document.createElement("span");
     iconSlot.className = "tab-icon-slot";
@@ -110,8 +135,10 @@
     }
   }
 
-  function openContextMenu(tab, clientX, clientY) {
+  function openContextMenu(tab, clientX, clientY, sectionIdx, sectionLen) {
     closeContextMenu();
+    const hasOthers = sectionLen > 1;
+    const hasBelow = sectionIdx + 1 < sectionLen;
     const items = [
       {
         label: tab.pinned ? "Unpin" : "Pin",
@@ -122,14 +149,31 @@
         onClick: () => send("tab_duplicate", { tab: tab.id }),
       },
       {
+        label: tab.muted ? "Unmute" : "Mute",
+        onClick: () => send("tab_mute_toggle", { tab: tab.id }),
+      },
+      {
         label: "Copy link",
         onClick: () => copyTabUrl(tab.url),
+      },
+      {
+        label: "Move to new window",
+        onClick: () => send("tab_move_to_new_window", { tab: tab.id }),
       },
       { separator: true },
       {
         label: "Close",
-        danger: true,
         onClick: () => send("tab_close", { tab: tab.id }),
+      },
+      {
+        label: "Close others",
+        disabled: !hasOthers,
+        onClick: () => send("tab_close_others", { keep: tab.id }),
+      },
+      {
+        label: "Close below",
+        disabled: !hasBelow,
+        onClick: () => send("tab_close_below", { tab: tab.id }),
       },
     ];
 
@@ -141,15 +185,19 @@
         contextMenu.appendChild(li);
         continue;
       }
-      li.className = item.danger ? "context-menu-item danger" : "context-menu-item";
+      li.className = "context-menu-item";
       li.setAttribute("role", "none");
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "context-menu-btn";
       btn.setAttribute("role", "menuitem");
+      btn.disabled = Boolean(item.disabled);
       btn.textContent = item.label;
       btn.addEventListener("click", (ev) => {
         ev.stopPropagation();
+        if (btn.disabled) {
+          return;
+        }
         closeContextMenu();
         item.onClick();
       });
@@ -164,7 +212,7 @@
     const y = Math.max(8, Math.min(clientY, sbRect.height - menuRect.height - 8));
     contextMenu.style.left = `${x}px`;
     contextMenu.style.top = `${y}px`;
-    const firstBtn = contextMenu.querySelector(".context-menu-btn");
+    const firstBtn = contextMenu.querySelector(".context-menu-btn:not(:disabled)");
     if (firstBtn) {
       firstBtn.focus();
     }
@@ -196,6 +244,9 @@
       if (tab.loading) {
         li.classList.add("loading");
       }
+      if (tab.unread) {
+        li.classList.add("unread");
+      }
       li.draggable = true;
       li.dataset.tabId = String(tab.id);
       li.dataset.pinIndex = String(pinIndex);
@@ -204,11 +255,14 @@
       li.setAttribute("aria-label", tab.title || tab.url || "Pinned tab");
       li.title = tab.title || tab.url;
       li.appendChild(makeTabIcon(tab));
+      if (tab.muted || tab.audio_playing) {
+        li.appendChild(makeAudioSvg(Boolean(tab.muted)));
+      }
 
       li.addEventListener("click", () => send("tab_activate", { tab: tab.id }));
       li.addEventListener("contextmenu", (ev) => {
         ev.preventDefault();
-        openContextMenu(tab, ev.clientX, ev.clientY);
+        openContextMenu(tab, ev.clientX, ev.clientY, pinIndex, pinnedTabs.length);
       });
       li.addEventListener("dragstart", (ev) => startDrag(ev, tab));
       li.addEventListener("dragover", (ev) => {
@@ -271,7 +325,7 @@
       li.addEventListener("click", () => send("tab_activate", { tab: tab.id }));
       li.addEventListener("contextmenu", (ev) => {
         ev.preventDefault();
-        openContextMenu(tab, ev.clientX, ev.clientY);
+        openContextMenu(tab, ev.clientX, ev.clientY, normalIndex, normalTabs.length);
       });
       li.addEventListener("dragstart", (ev) => startDrag(ev, tab));
       li.addEventListener("dragover", (ev) => {
@@ -308,6 +362,10 @@
       title.textContent = tab.title || tab.url || "New Tab";
       title.title = tab.url;
       li.appendChild(title);
+
+      if (tab.muted || tab.audio_playing) {
+        li.appendChild(makeAudioSvg(Boolean(tab.muted)));
+      }
 
       const close = document.createElement("button");
       close.className = "tab-close";

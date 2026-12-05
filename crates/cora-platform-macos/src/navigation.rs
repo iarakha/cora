@@ -443,3 +443,24 @@ pub(crate) fn go_back_skipping_errors(
     }
     Ok(())
 }
+
+/// Move a live `WKWebView` into `window`'s content view, preserving its history stack (FR-TAB-05).
+pub(crate) fn reparent_webview(wv: &WebView, window: &tao::window::Window) -> Result<(), Error> {
+    use objc2::runtime::AnyObject;
+    use tao::platform::macos::WindowExtMacOS;
+
+    MainThreadMarker::new().ok_or(Error::NotMainThread)?;
+    let wk = wv.webview();
+    let dst_ptr = window.ns_view() as *const AnyObject;
+    if dst_ptr.is_null() {
+        return Err(Error::NotMainThread);
+    }
+    // SAFETY: Running on the main thread; `wk` is a live `WKWebView` (`NSView` subclass) and
+    // `dst_ptr` is the non-null content `NSView` owned by `window`.
+    unsafe {
+        let _: () = msg_send![&*wk, removeFromSuperview];
+        let dst = &*dst_ptr;
+        let _: () = msg_send![dst, addSubview: &*wk];
+    }
+    Ok(())
+}

@@ -144,7 +144,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         };
 
         match event {
-            TaoEvent::UserEvent(Ev::ChromeRequest(Ok(req))) => match req.cmd {
+            TaoEvent::UserEvent(Ev::ChromeRequest {
+                result: Ok(req), ..
+            }) => match req.cmd {
                 Command::ChromeReady { fcp_ms: None } => {
                     chrome_ready = true;
                     sync(&tabs, &views, chrome_ready);

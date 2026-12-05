@@ -59,6 +59,18 @@ pub enum Command {
     TabDuplicate {
         tab: TabId,
     },
+    TabMuteToggle {
+        tab: TabId,
+    },
+    TabCloseOthers {
+        keep: TabId,
+    },
+    TabCloseBelow {
+        tab: TabId,
+    },
+    TabMoveToNewWindow {
+        tab: TabId,
+    },
     Navigate {
         input: String,
     },
@@ -84,6 +96,9 @@ pub struct TabView {
     pub favicon: Option<String>,
     pub loading: bool,
     pub pinned: bool,
+    pub audio_playing: bool,
+    pub muted: bool,
+    pub unread: bool,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]

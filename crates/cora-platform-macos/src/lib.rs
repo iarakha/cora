@@ -13,7 +13,7 @@ use std::{
 use tao::{
     dpi::{LogicalPosition, LogicalSize},
     event_loop::EventLoopProxy,
-    window::Window,
+    window::{Window, WindowId},
 };
 use wry::{
     NewWindowResponse, PageLoadEvent, Rect, WebView, WebViewBuilder,
@@ -43,9 +43,12 @@ const CHROME_CSP: &str = "default-src 'none'; script-src cora://chrome; style-sr
 /// Events sent from platform WebViews to the app event loop.
 #[derive(Debug, Clone)]
 pub enum Ev {
-    ChromeRequest(Result<Request, IpcError>),
+    ChromeRequest {
+        window: WindowId,
+        result: Result<Request, IpcError>,
+    },
     Menu(MenuAction),
-    SidebarFinished,
+    SidebarFinished(WindowId),
     PageLoad {
         tab: TabId,
         started: bool,
@@ -58,6 +61,10 @@ pub enum Ev {
     FaviconChanged {
         tab: TabId,
         favicon: Option<String>,
+    },
+    AudioState {
+        tab: TabId,
+        playing: bool,
     },
     NavigationFailed {
         tab: TabId,
@@ -95,6 +102,11 @@ pub enum Error {
     Menu(#[from] muda::Error),
     #[error("not on main thread")]
     NotMainThread,
+}
+
+pub struct DetachedTab {
+    view: WebView,
+    delegate: Retained<navigation::CoraNavigationDelegate>,
 }
 
 pub struct Views {
@@ -163,7 +175,11 @@ fn chrome_asset(path: &str) -> (u16, &'static str, &'static [u8]) {
     }
 }
 
-fn sidebar_builder(t0: Instant, tx: EventLoopProxy<Ev>) -> WebViewBuilder<'static> {
+fn sidebar_builder(
+    window_id: WindowId,
+    t0: Instant,
+    tx: EventLoopProxy<Ev>,
+) -> WebViewBuilder<'static> {
     let ipc_tx = tx.clone();
     let load_tx = tx;
     WebViewBuilder::new()
@@ -194,7 +210,10 @@ fn sidebar_builder(t0: Instant, tx: EventLoopProxy<Ev>) -> WebViewBuilder<'stati
             }
             bench_mark(t0, "sidebar_ipc_received");
             let parsed = ipc::parse_request(req.body());
-            let _ = ipc_tx.send_event(Ev::ChromeRequest(parsed));
+            let _ = ipc_tx.send_event(Ev::ChromeRequest {
+                window: window_id,
+                result: parsed,
+            });
         })
         .with_on_page_load_handler(move |ev, url| {
             let ms = t0.elapsed().as_millis() as u64;
@@ -205,7 +224,7 @@ fn sidebar_builder(t0: Instant, tx: EventLoopProxy<Ev>) -> WebViewBuilder<'stati
                 }
                 PageLoadEvent::Finished => {
                     tracing::info!(pane = "sidebar", ms, %url, "page load Finished");
-                    let _ = load_tx.send_event(Ev::SidebarFinished);
+                    let _ = load_tx.send_event(Ev::SidebarFinished(window_id));
                 }
             }
         })
@@ -238,7 +257,7 @@ impl Views {
     pub fn new(window: &Window, t0: Instant, tx: EventLoopProxy<Ev>) -> Result<Self, Error> {
         appearance::apply_window_appearance(window)?;
         let s = window.inner_size().to_logical::<f64>(window.scale_factor());
-        let sidebar = sidebar_builder(t0, tx.clone())
+        let sidebar = sidebar_builder(window.id(), t0, tx.clone())
             .with_bounds(rect(0.0, 0.0, SIDEBAR_W, s.height))
             .with_url("cora://chrome/index.html")
             .build_as_child(window)?;
@@ -299,6 +318,58 @@ impl Views {
         if self.active == Some(tab) {
             self.active = None;
         }
+        Ok(())
+    }
+
+    pub fn detach_tab_for_window(&mut self, tab: TabId) -> Option<DetachedTab> {
+        let delegate = self.delegates.remove(&tab)?;
+        let view = self.tabs.remove(&tab)?;
+        if self.active == Some(tab) {
+            self.active = None;
+        }
+        Some(DetachedTab { view, delegate })
+    }
+
+    pub fn adopt_detached_tab(
+        &mut self,
+        window: &Window,
+        tab: TabId,
+        detached: DetachedTab,
+    ) -> Result<(), Error> {
+        let DetachedTab { view, delegate } = detached;
+        if let Some(prev) = self.active.and_then(|id| self.tabs.get(&id)) {
+            prev.set_visible(false)?;
+        }
+        navigation::reparent_webview(&view, window)?;
+        appearance::apply_content_card_style(&view)?;
+        view.set_bounds(content_rect(window))?;
+        view.set_visible(true)?;
+        self.delegates.insert(tab, delegate);
+        self.tabs.insert(tab, view);
+        self.active = Some(tab);
+        Ok(())
+    }
+
+    pub fn set_tab_muted(&self, tab: TabId, muted: bool) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            let js = format!(
+                "(() => {{ window.__coraMuted = {muted}; for (const el of document.querySelectorAll('audio,video')) {{ el.muted = {muted}; }} }})()"
+            );
+            view.evaluate_script(&js)?;
+        }
+        Ok(())
+    }
+
+    pub fn poll_audio_state(&self, tab: TabId) -> Result<(), Error> {
+        let Some(view) = self.tabs.get(&tab) else {
+            return Ok(());
+        };
+        let tx = self.tx.clone();
+        let js = r#"String(Array.from(document.querySelectorAll('audio,video')).some(e => !e.paused && !e.ended && e.readyState > 0))"#;
+        view.evaluate_script_with_callback(js, move |raw| {
+            let playing = raw.contains("true");
+            let _ = tx.send_event(Ev::AudioState { tab, playing });
+        })?;
         Ok(())
     }
 

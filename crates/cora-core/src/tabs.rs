@@ -1,6 +1,10 @@
 //! In-memory tab state and history stack for M1 core browsing.
 
 use crate::ipc::{SecurityState, TabId, TabView};
+use std::sync::{
+    Arc,
+    atomic::{AtomicU64, Ordering},
+};
 
 pub const MAX_CLOSED_HISTORY: usize = 50;
 
@@ -19,6 +23,9 @@ pub struct TabRecord {
     pub loading: bool,
     pub pinned: bool,
     pub unpinned_index: Option<usize>,
+    pub audio_playing: bool,
+    pub muted: bool,
+    pub unread: bool,
     pub can_back: bool,
     pub can_forward: bool,
     pub security: SecurityState,
@@ -50,27 +57,44 @@ impl TabRecord {
             favicon: self.favicon.clone(),
             loading: self.loading,
             pinned: self.pinned,
+            audio_playing: self.audio_playing,
+            muted: self.muted,
+            unread: self.unread,
         }
     }
 }
 
-/// Ordered tab list with active selection and recently-closed stack (FR-TAB-01/02).
-#[derive(Debug, Default)]
+/// Ordered tab list with active selection and recently-closed stack (FR-TAB-01..07).
+#[derive(Debug)]
 pub struct TabManager {
-    next_id: u64,
+    seq: Arc<AtomicU64>,
     tabs: Vec<TabRecord>,
     active: Option<TabId>,
     closed_tabs: Vec<ClosedTab>,
 }
 
+impl Default for TabManager {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl TabManager {
     pub fn new() -> Self {
+        Self::with_shared_seq(Arc::new(AtomicU64::new(1)))
+    }
+
+    pub fn with_shared_seq(seq: Arc<AtomicU64>) -> Self {
         Self {
-            next_id: 1,
+            seq,
             tabs: Vec::new(),
             active: None,
             closed_tabs: Vec::new(),
         }
+    }
+
+    fn alloc_id(&self) -> TabId {
+        TabId(self.seq.fetch_add(1, Ordering::Relaxed))
     }
 
     pub fn active_id(&self) -> Option<TabId> {
@@ -100,8 +124,7 @@ impl TabManager {
 
     /// Create a new tab at `index` (clamped inside unpinned region) and make it active.
     pub fn open_tab_at(&mut self, index: usize, url: impl Into<String>) -> TabId {
-        let id = TabId(self.next_id);
-        self.next_id += 1;
+        let id = self.alloc_id();
         let url = url.into();
         let pos = index.max(self.pinned_count()).min(self.tabs.len());
         self.tabs.insert(
@@ -114,6 +137,9 @@ impl TabManager {
                 loading: true,
                 pinned: false,
                 unpinned_index: None,
+                audio_playing: false,
+                muted: false,
+                unread: false,
                 can_back: false,
                 can_forward: false,
                 security: security_for_url(&url, false),
@@ -180,8 +206,7 @@ impl TabManager {
         let src = &self.tabs[pos];
         let url = src.url.clone();
         let pinned = src.pinned;
-        let new_id = TabId(self.next_id);
-        self.next_id += 1;
+        let new_id = self.alloc_id();
         self.tabs.insert(
             pos + 1,
             TabRecord {
@@ -192,6 +217,9 @@ impl TabManager {
                 loading: true,
                 pinned,
                 unpinned_index: None,
+                audio_playing: false,
+                muted: false,
+                unread: false,
                 can_back: false,
                 can_forward: false,
                 security: security_for_url(&url, false),
@@ -201,9 +229,119 @@ impl TabManager {
         Some((new_id, url))
     }
 
-    /// Activate an existing tab; returns false if unknown.
+    pub fn is_empty(&self) -> bool {
+        self.tabs.is_empty()
+    }
+
+    pub fn set_audio_playing(&mut self, id: TabId, playing: bool) -> bool {
+        if let Some(tab) = self.tabs.iter_mut().find(|t| t.id == id)
+            && tab.audio_playing != playing
+        {
+            tab.audio_playing = playing;
+            return true;
+        }
+        false
+    }
+
+    pub fn toggle_mute(&mut self, id: TabId) -> Option<bool> {
+        let tab = self.tabs.iter_mut().find(|t| t.id == id)?;
+        tab.muted = !tab.muted;
+        Some(tab.muted)
+    }
+
+    /// Close all other tabs in the same section (or all unpinned tabs except `keep`).
+    pub fn close_others(&mut self, keep: TabId) -> Vec<TabId> {
+        let Some(target) = self.tabs.iter().find(|t| t.id == keep) else {
+            return Vec::new();
+        };
+        let target_pinned = target.pinned;
+        let to_close: Vec<TabId> = self
+            .tabs
+            .iter()
+            .filter(|t| t.id != keep && t.pinned == target_pinned)
+            .map(|t| t.id)
+            .collect();
+        for id in &to_close {
+            self.close_tab(*id);
+        }
+        self.active = Some(keep);
+        to_close
+    }
+
+    /// Close all tabs below `tab` in its section (pinned or normal).
+    pub fn close_below(&mut self, tab: TabId) -> Vec<TabId> {
+        let Some(pos) = self.tabs.iter().position(|t| t.id == tab) else {
+            return Vec::new();
+        };
+        let pinned = self.tabs[pos].pinned;
+        let to_close: Vec<TabId> = self.tabs[pos + 1..]
+            .iter()
+            .take_while(|t| t.pinned == pinned)
+            .map(|t| t.id)
+            .collect();
+        for id in &to_close {
+            self.close_tab(*id);
+        }
+        to_close
+    }
+
+    /// Detach a tab record from this window for moving into a new window (`FR-TAB-05`).
+    pub fn detach_for_window(&mut self, id: TabId) -> Option<(TabRecord, Option<TabId>)> {
+        let idx = self.tabs.iter().position(|t| t.id == id)?;
+        let mut removed = self.tabs.remove(idx);
+        removed.pinned = false;
+        removed.unpinned_index = None;
+        removed.unread = false;
+        if self.active == Some(id) {
+            self.active = if self.tabs.is_empty() {
+                None
+            } else {
+                Some(self.tabs[idx.min(self.tabs.len() - 1)].id)
+            };
+        }
+        Some((removed, self.active))
+    }
+
+    /// Insert a detached tab record from another window and make it active.
+    pub fn adopt_record(&mut self, record: TabRecord) -> TabId {
+        let id = record.id;
+        self.tabs.push(record);
+        self.active = Some(id);
+        id
+    }
+
+    /// Jump to 1..=8 by 1-based index, or 9 = last tab (`FR-TAB-07`). Out-of-range returns `None`.
+    pub fn jump_to(&mut self, slot: usize) -> Option<TabId> {
+        let idx = match slot {
+            1..=8 => slot - 1,
+            9 if !self.tabs.is_empty() => self.tabs.len() - 1,
+            _ => return None,
+        };
+        let target = self.tabs.get(idx)?.id;
+        self.activate(target);
+        Some(target)
+    }
+
+    /// Cycle relative tab (`-1` prev / `+1` next) with wrap-around (`FR-TAB-07`).
+    pub fn step_relative(&mut self, delta: isize) -> Option<TabId> {
+        let len = self.tabs.len() as isize;
+        if len == 0 {
+            return None;
+        }
+        let cur = self
+            .active
+            .and_then(|a| self.tabs.iter().position(|t| t.id == a))
+            .unwrap_or(0) as isize;
+        let next = (cur + delta).rem_euclid(len) as usize;
+        let target = self.tabs[next].id;
+        self.activate(target);
+        Some(target)
+    }
+
+    /// Activate an existing tab and clear any pinned unread indicator; returns false if unknown.
     pub fn activate(&mut self, id: TabId) -> bool {
-        if self.tabs.iter().any(|t| t.id == id) {
+        if let Some(tab) = self.tabs.iter_mut().find(|t| t.id == id) {
+            tab.unread = false;
             self.active = Some(id);
             true
         } else {
@@ -241,7 +379,9 @@ impl TabManager {
     }
 
     pub fn set_loading(&mut self, id: TabId, loading: bool, url: Option<&str>) {
+        let is_active = self.active == Some(id);
         if let Some(tab) = self.tabs.iter_mut().find(|t| t.id == id) {
+            let finished_load = tab.loading && !loading;
             tab.loading = loading;
             if let Some(url) = url {
                 if tab.url != url {
@@ -252,16 +392,24 @@ impl TabManager {
                     tab.title = url.to_owned();
                 }
             }
+            if tab.pinned && !is_active && finished_load {
+                tab.unread = true;
+            }
         }
     }
 
     pub fn set_title(&mut self, id: TabId, title: &str) {
+        let is_active = self.active == Some(id);
         if let Some(tab) = self.tabs.iter_mut().find(|t| t.id == id) {
-            tab.title = if title.trim().is_empty() {
+            let next = if title.trim().is_empty() {
                 tab.url.clone()
             } else {
                 title.to_owned()
             };
+            if tab.pinned && !is_active && tab.title != next {
+                tab.unread = true;
+            }
+            tab.title = next;
         }
     }
 
@@ -415,5 +563,52 @@ mod tests {
         assert_eq!(views[1].id, dup_id);
         assert!(views[1].pinned);
         assert!(!views[2].pinned);
+    }
+
+    #[test]
+    fn background_pinned_unread_clears_on_activate() {
+        let mut mgr = TabManager::new();
+        let t1 = mgr.open_tab("https://pinned.test/");
+        assert!(mgr.set_pinned(t1, true));
+        let t2 = mgr.open_tab("https://active.test/");
+        assert_eq!(mgr.active_id(), Some(t2));
+
+        // Background pinned tab title or load-finish sets unread dot.
+        mgr.set_title(t1, "1 new message");
+        assert!(mgr.get(t1).unwrap().unread);
+
+        assert!(mgr.activate(t1));
+        assert!(!mgr.get(t1).unwrap().unread);
+    }
+
+    #[test]
+    fn jump_to_and_step_relative_and_close_others_below() {
+        let mut mgr = TabManager::new();
+        let t1 = mgr.open_tab("https://1.test/");
+        let t2 = mgr.open_tab("https://2.test/");
+        let t3 = mgr.open_tab("https://3.test/");
+        let t4 = mgr.open_tab("https://4.test/");
+
+        // Out-of-range Cmd+7 with 4 tabs does nothing.
+        assert!(mgr.activate(t1));
+        assert_eq!(mgr.jump_to(7), None);
+        assert_eq!(mgr.active_id(), Some(t1));
+
+        // Cmd+3 jumps to tab 3; Cmd+9 jumps to last tab.
+        assert_eq!(mgr.jump_to(3), Some(t3));
+        assert_eq!(mgr.jump_to(9), Some(t4));
+
+        // Prev/Next wrap around.
+        assert_eq!(mgr.step_relative(1), Some(t1));
+        assert_eq!(mgr.step_relative(-1), Some(t4));
+
+        // Close below t2 removes t3 and t4 only.
+        assert_eq!(mgr.close_below(t2), vec![t3, t4]);
+        let (views, _) = mgr.snapshot();
+        assert_eq!(views.iter().map(|v| v.id).collect::<Vec<_>>(), vec![t1, t2]);
+
+        // Close others keeps t2 only among normal tabs.
+        assert_eq!(mgr.close_others(t2), vec![t1]);
+        assert_eq!(mgr.snapshot().0.len(), 1);
     }
 }

@@ -241,7 +241,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
 
         match event {
-            TaoEvent::UserEvent(Ev::ChromeRequest(Ok(req))) => {
+            TaoEvent::UserEvent(Ev::ChromeRequest {
+                result: Ok(req), ..
+            }) => {
                 if matches!(
                     req.cmd,
                     cora_core::ipc::Command::ChromeReady { fcp_ms: None }
