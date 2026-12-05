@@ -297,6 +297,60 @@ fn win_ready(win: &Window) -> bool {
     }
 }
 
+/// Window-targeted synthetic click: in-process NSEvent built for this window, delivered by
+/// NSWindow sendEvent (supported API, no global CGEvent, no AX permission). Bypasses NSApplication
+/// sendEvent, so a local monitor will NOT see it: absent monitor output proves nothing here.
+/// Not real HID: result is recorded as SYNTH-CLICK-WINDOW and never satisfies CLICK-ESC-DELIVERY.
+fn synth_click(win: &Window) -> bool {
+    use tao::platform::macos::WindowExtMacOS;
+    let w = win.ns_window() as *mut AnyObject;
+    if w.is_null() {
+        return false;
+    }
+    // Guard: content size must be the layout the probe point assumes, else the point may miss.
+    let sz = win.inner_size().to_logical::<f64>(win.scale_factor());
+    if sz.width != WIN_W || sz.height != WIN_H {
+        return false;
+    }
+    // SAFETY: main thread; w is the live NSWindow; events are autoreleased and used immediately.
+    unsafe {
+        let num: isize = msg_send![w, windowNumber];
+        let cv: *mut AnyObject = msg_send![w, contentView];
+        if num <= 0 || cv.is_null() {
+            return false;
+        }
+        // DOM y is top-based; contentView may be flipped. Convert to window base coords
+        // (includes any titlebar offset) instead of assuming WIN_H - y.
+        let flipped: bool = msg_send![cv, isFlipped];
+        let vp = Pt {
+            x: PROBE_X,
+            y: if flipped { PROBE_Y } else { WIN_H - PROBE_Y },
+        };
+        let loc: Pt = msg_send![cv, convertPoint: vp, toView: std::ptr::null_mut::<AnyObject>()];
+        let pi: *mut AnyObject = msg_send![objc2::class!(NSProcessInfo), processInfo];
+        let now: f64 = msg_send![pi, systemUptime];
+        for (ty, pressure) in [(1usize, 1.0f32), (2, 0.0)] {
+            let ev: *mut AnyObject = msg_send![
+                objc2::class!(NSEvent),
+                mouseEventWithType: ty,
+                location: loc,
+                modifierFlags: 0usize,
+                timestamp: now,
+                windowNumber: num,
+                context: std::ptr::null_mut::<AnyObject>(),
+                eventNumber: 0isize,
+                clickCount: 1isize,
+                pressure: pressure
+            ];
+            if ev.is_null() {
+                return false;
+            }
+            let _: () = msg_send![w, sendEvent: ev];
+        }
+    }
+    true
+}
+
 /// Posts one click. Caller must have passed win_ready. Returns true only if posted.
 fn post_click(win: &Window) -> bool {
     let sf = win.scale_factor();
@@ -361,12 +415,20 @@ struct App {
     click: bool,
     esc: bool,
     click_posted: bool,
+    synth_posted: bool,
+    synth_click: bool,
     esc_sent: bool,
     gate_timeout: bool,
     ax: bool,
+    local: bool, // CORA_SPIKE_LOCAL_CLICK=1: window-local click only, never CGEventPost
 }
 
 impl App {
+    /// Global CGEvent path only when AX trusted and local mode not requested.
+    fn global(&self) -> bool {
+        self.ax && !self.local
+    }
+
     fn rec(&mut self, c: &str, v: &'static str, e: String) {
         println!("S3 {c}: {v} {e}");
         self.out.push((c.into(), v, e));
@@ -552,16 +614,27 @@ impl App {
                     PROBE_Y,
                 );
                 info!("OverlayResult {b}; native hit after: {}", self.hit_after);
-                if self.ax {
+                if self.global() {
                     self.win.set_focus();
                     self.go(Phase::Gate);
                 } else {
+                    if self.hit_after.starts_with("chrome") {
+                        self.synth_posted = synth_click(&self.win);
+                    }
                     self.go(Phase::Post);
                 }
             }
             "OverlayClick"
                 if self.phase == Phase::Post
-                    && self.ax
+                    && !self.global()
+                    && self.synth_posted
+                    && !self.synth_click =>
+            {
+                self.synth_click = true;
+            }
+            "OverlayClick"
+                if self.phase == Phase::Post
+                    && self.global()
                     && !self.click
                     && self.click_posted
                     && self.hit_after.starts_with("chrome") =>
@@ -639,7 +712,10 @@ impl App {
             }
             Phase::Post
                 if self.click && self.esc
-                    || !self.ax && self.title.is_some() && !self.rejected.is_empty()
+                    || !self.global()
+                        && self.title.is_some()
+                        && !self.rejected.is_empty()
+                        && self.synth_click == self.synth_posted
                     || now.duration_since(self.phase_at) > Duration::from_millis(1200) =>
             {
                 self.finalize();
@@ -695,11 +771,29 @@ impl App {
             self.rec("OVERLAY-HITTEST", "NOT-PROVEN", "no overlay result".into());
         }
         // click / esc
-        if !self.ax {
+        if !self.global() {
+            // Synthetic, window-targeted: separate criterion, never PASS-able into the real-HID gate.
+            let (v, e) = if self.synth_click {
+                (
+                    "PARTIAL",
+                    "NSEvent+NSWindow sendEvent click reached DOM overlay; synthetic, not real HID",
+                )
+            } else if self.synth_posted {
+                (
+                    "NOT-PROVEN",
+                    "NSWindow sendEvent posted, no DOM OverlayClick",
+                )
+            } else {
+                (
+                    "NOT-PROVEN",
+                    "synthetic click not posted (overlay not hit-tested to chrome or no window)",
+                )
+            };
+            self.rec("SYNTH-CLICK-WINDOW", v, e.into());
             self.rec(
                 "CLICK-ESC-DELIVERY",
                 "NOT-PROVEN",
-                "AXIsProcessTrusted()=false; real click routing / Esc delivery not tested".into(),
+                format!("global dispatch skipped (AXIsProcessTrusted()={}, local={}); real click routing / Esc delivery not tested", self.ax, self.local),
             );
         } else {
             let v = if self.click_posted && self.esc_sent && self.click && self.esc {
@@ -862,7 +956,8 @@ fn main() -> Result<()> {
     };
     // SAFETY: plain C call without arguments.
     let ax = unsafe { AXIsProcessTrusted() };
-    info!("loopback port {port}; AXIsProcessTrusted={ax}");
+    let local = std::env::var_os("CORA_SPIKE_LOCAL_CLICK").is_some_and(|v| v == "1");
+    info!("loopback port {port}; AXIsProcessTrusted={ax} local_click={local}");
 
     let event_loop = EventLoopBuilder::<Ue>::with_user_event().build();
     let proxy = event_loop.create_proxy();
@@ -962,9 +1057,12 @@ fn main() -> Result<()> {
                         click: false,
                         esc: false,
                         click_posted: false,
+                        synth_posted: false,
+                        synth_click: false,
                         esc_sent: false,
                         gate_timeout: false,
                         ax,
+                        local,
                     })
                 })();
                 match built {

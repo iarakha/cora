@@ -134,6 +134,8 @@ S3 Accessibility-enabled release batch: click and Esc delivery passed 4/5. One r
 
 S3 guarded input follow-up: 4/5 release runs passed. In the failed run the probe posted the click with the window visible, key and on the active Space, but received no DOM click. Esc was not sent. Window readiness alone did not resolve the failure; compositor FPS and macOS 14 remain unverified.
 
+S3 automated local-input diagnostic (`CORA_SPIKE_LOCAL_CLICK=1`): window-targeted NSEvent clicks reached the DOM in 3/5 release runs. Two calls to `NSWindow sendEvent:` produced no DOM click. Global dispatch was skipped in all five. The intermittent miss is not exclusive to global injection; this diagnostic does not establish the root cause or satisfy real click/Esc acceptance.
+
 ### 3b. Commits by task
 
 | Task | Commit |
