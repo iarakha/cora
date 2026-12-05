@@ -92,6 +92,8 @@ S4 headless writer follow-up (`57c3e2b`): 10/10 release runs committed the lates
 
 S4 deferred memory follow-up (`a5e9a93`): in one release run, attributed WebContent footprint was 21.3 MB before activating deferred tabs, 89.8 MB with five live views, and 14.6 MB after dropping four. These are footprint samples for live views, not total browser RAM or proof of helper termination.
 
+M0 independent code review: fixed the S4 example Clippy blockers and added a wait to reap the save child on timeout (`49e3916`). `bash scripts/check.sh` passed with the in-progress S1–S4 changes present. The timeout branch itself was not exercised in that check; runtime evidence is tracked separately from the workspace gate.
+
 ### 3b. Commits by task
 
 | Task | Commit |
