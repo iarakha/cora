@@ -6,6 +6,9 @@
 //! requestAnimationFrame). RSS before/after 10 creates and after closing 8. Then reparent tab 2
 //! into a second tao window (wry has no macOS reparent API; raw NSView calls via objc2).
 //!
+//! Optional: `CORA_S2_WARM=1` loads+drops one throwaway view first and logs a non-gated RSS delta
+//! vs that warm sample; the cold-baseline gate is unchanged.
+//!
 //! Run: `CORA_SPIKE_AUTOEXIT_MS=90000 cargo run -p cora-spikes --example s2_tabs`
 //! Exit: 0 on PASS or PARTIAL, 1 on FAIL.
 
@@ -47,6 +50,11 @@ enum UserEvent {
 
 #[derive(Debug, Clone, Copy)]
 enum Phase {
+    /// Opt-in CORA_S2_WARM=1: throwaway view ready, then dropped and settled before sampling.
+    WarmWait,
+    WarmTeardown {
+        until: Instant,
+    },
     WaitReady,
     Settle {
         until: Instant,
@@ -215,6 +223,10 @@ fn make_views(
 }
 
 struct App {
+    warm_view: Option<WebView>,
+    warm_enabled: bool,
+    warm_ready: bool,
+    warm_base: Option<Snap>,
     views: Vec<Option<WebView>>,
     _win1: Window,
     proxy: tao::event_loop::EventLoopProxy<UserEvent>,
@@ -285,6 +297,7 @@ impl App {
     fn on_ipc(&mut self, tab: usize, body: &str, at: Instant) {
         let p: Vec<&str> = body.split('|').collect();
         match p.first().copied() {
+            Some("ready") if tab == N_TABS => self.warm_ready = true,
             Some("ready") => {
                 if let Some(r) = self.readies.get_mut(tab) {
                     *r = true;
@@ -382,6 +395,34 @@ impl App {
             }
         }
         match self.phase {
+            Phase::WarmWait => {
+                if self.warm_ready {
+                    info!("warm throwaway view ready; dropping");
+                    self.warm_view = None;
+                    self.phase = Phase::WarmTeardown {
+                        until: now + Duration::from_millis(3000),
+                    };
+                }
+            }
+            Phase::WarmTeardown { until } => {
+                if now >= until {
+                    let w = snap();
+                    info!(
+                        "RSS after warm init (diagnostic): pid={} KB, webkit={} KB ({} procs)",
+                        w.pid_kb, w.webkit_kb, w.webkit_procs
+                    );
+                    self.warm_base = (w.pid_kb != 0).then_some(w);
+                    match make_views(&self._win1, &self.proxy) {
+                        Ok(v) => self.views = v,
+                        Err(e) => {
+                            self.reason.push(format!("warm recreate: {e}"));
+                            self.finish(1);
+                            return;
+                        }
+                    }
+                    self.phase = Phase::WaitReady;
+                }
+            }
             Phase::WaitReady => {
                 if self.readies.iter().all(|r| *r) {
                     info!("all {N_TABS} pages ready");
@@ -831,6 +872,18 @@ impl App {
                 self.soak_fails
             );
         }
+        if self.warm_enabled {
+            match (self.warm_base, self.final_snap.pid_kb) {
+                (Some(w), f) if f != 0 => info!(
+                    "warm-init diagnostic (not gated): base={} KB warm={} KB final={} KB delta_vs_warm={:+.1}%",
+                    self.base.pid_kb,
+                    w.pid_kb,
+                    f,
+                    (f as f64 - w.pid_kb as f64) / w.pid_kb as f64 * 100.0
+                ),
+                _ => info!("warm-init diagnostic: unavailable (missing warm or teardown sample)"),
+            }
+        }
         info!("raf re-requests total: {}", self.retries_total);
         if self.reparent_ms.is_some() && verdict == "PASS" {
             reasons.push("reparent via raw NSView (no wry API)".into());
@@ -883,8 +936,32 @@ fn main() -> Result<()> {
                         .with_title("S2 tabs")
                         .with_inner_size(LogicalSize::new(WIN_W, WIN_H))
                         .build(target)?;
-                    let views = make_views(&win1, &proxy)?;
+                    let warm_enabled = std::env::var("CORA_S2_WARM").is_ok_and(|v| v == "1");
+                    let (views, warm_view) = if warm_enabled {
+                        let p = proxy.clone();
+                        let wv = WebViewBuilder::new()
+                            .with_html(format!(
+                                "<!doctype html><script>window.ipc.postMessage('ready|{N_TABS}')</script>"
+                            ))
+                            .with_bounds(rect(WIN_W, WIN_H))
+                            .with_visible(false)
+                            .with_ipc_handler(move |req| {
+                                let _ = p.send_event(UserEvent::Ipc {
+                                    tab: N_TABS,
+                                    body: req.body().clone(),
+                                    at: Instant::now(),
+                                });
+                            })
+                            .build_as_child(&win1)?;
+                        (Vec::new(), Some(wv))
+                    } else {
+                        (make_views(&win1, &proxy)?, None)
+                    };
                     Ok(App {
+                        warm_view,
+                        warm_enabled,
+                        warm_ready: false,
+                        warm_base: None,
                         views,
                         _win1: win1,
                         proxy: proxy.clone(),
@@ -899,7 +976,11 @@ fn main() -> Result<()> {
                         readies: [false; N_TABS],
                         acks: Vec::new(),
                         states: Vec::new(),
-                        phase: Phase::WaitReady,
+                        phase: if warm_enabled {
+                            Phase::WarmWait
+                        } else {
+                            Phase::WaitReady
+                        },
                         cur: 0,
                         n: 0,
                         seq: 0,

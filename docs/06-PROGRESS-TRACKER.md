@@ -104,6 +104,8 @@ M0 exit blockers: S1 formal cold-start timing and S3 real click/Esc and composit
 
 Review follow-up: S1 benchmark runner self-test covers silent child timeout and cleanup. Two non-purged release launches took 1935.4 ms and 487.2 ms; warm verdict FAIL (500 ms limit). No cold result. S5 release verified HTTP Range starts `[0, 26476544]`, with the resumed offset exactly matching bytes on disk at cancellation. S6 release rejected incomplete fixture arguments (exit 1); fixture mode cannot report full S6 PASS. S3 local preflight: Accessibility not trusted and `xctrace` unavailable.
 
+S2 warm-init diagnostic (`CORA_S2_WARM=1`, release order control/warm/warm/control): all four runs completed teardown and failed the unchanged pre-WebKit RSS gate (+375.9%, +775.6%, +515.6%, +566.6%). Warm-only comparisons changed by +16.1% and −18.9% after the full workload, relative to one throwaway view dropped and sampled after a fixed settle. These single RSS samples do not establish stability, isolate helper memory, or prove or disprove a leak.
+
 ### 3b. Commits by task
 
 | Task | Commit |
