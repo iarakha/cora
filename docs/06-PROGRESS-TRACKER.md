@@ -126,6 +126,8 @@ S1 operator cold phase diagnostic (`--cold --runs 2 --phases`): 1294.5/1352.3 ms
 
 S1 cold protocol diagnostic (`39d7140`): 1147.8/1251.0 ms, both over 1000 ms. Run 2 phase trace shows 593.9 ms from Views ready to sidebar protocol entry, then 17.7 ms to chrome-ready IPC. The protocol response was built within the same 0.1 ms timestamp resolution. Only run 2 phase detail was supplied; the delay before protocol entry is not yet attributed.
 
+S1 operator cold A/B (`d298f91`, `--cold --ab --runs 10 --phases`): all ten runs captured both milestones; neither arm met the 1000 ms chrome-ready limit in any run. A (eager): chrome median 1256.6 ms, p95/max 1305.0 ms; content median 1152.7 ms. B (deferred): chrome median 1222.2 ms, p95/max 1314.3 ms; content median 1319.9 ms. B lowered the chrome median by 34.4 ms and raised the content median by 167.2 ms. Keep the default eager path; cold-start gate remains FAIL.
+
 ### 3b. Commits by task
 
 | Task | Commit |
