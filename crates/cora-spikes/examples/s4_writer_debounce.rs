@@ -1,6 +1,8 @@
 //! S4 headless: single SQLite writer thread + trailing 500 ms debounce.
 //! Proves: burst -> one write of latest snapshot; each new snapshot restarts the deadline;
-//! shutdown flushes pending snapshot and joins. Not a power-loss claim (no crash/fsync test).
+//! shutdown flushes pending snapshot and joins. SIGKILL of a test-owned child with a pending
+//! debounce leaves the last committed full snapshot intact (integrity_check ok).
+//! Not a power-loss claim: process kill only, OS stays up, no fsync/power-cut test.
 //! Run: `cargo run -p cora-spikes --example s4_writer_debounce`. Exit 0 PASS, 1 FAIL.
 
 use std::sync::Arc;
@@ -139,8 +141,89 @@ fn run() -> Result<(), String> {
     Ok(())
 }
 
+fn full(base: i64) -> Vec<SessionTab> {
+    (0..3)
+        .map(|i| SessionTab {
+            position: i,
+            active: i == 0,
+            ..tab(base + i)
+        })
+        .collect()
+}
+
+/// Child: commit snapshot A, handshake, queue B (pending debounce), handshake, park.
+fn child(path: &str) -> Result<(), String> {
+    let writes = Arc::new(AtomicUsize::new(0));
+    let (tx, _h) = spawn_writer(
+        Store::open(std::path::Path::new(path)).map_err(|e| e.to_string())?,
+        writes.clone(),
+    );
+    tx.send(full(100)).map_err(|e| e.to_string())?;
+    wait_writes(&writes, 1)?;
+    println!("COMMITTED");
+    tx.send(full(200)).map_err(|e| e.to_string())?;
+    println!("PENDING");
+    thread::sleep(Duration::from_secs(30)); // bounded; parent kills long before
+    Ok(())
+}
+
+/// Parent: spawn self as child, wait for handshakes, SIGKILL, verify old snapshot.
+fn kill_test() -> Result<(), String> {
+    use std::io::{BufRead, BufReader};
+    use std::os::unix::process::ExitStatusExt;
+    use std::process::{Command, Stdio};
+    let dir = std::env::temp_dir().join(format!("cora-s4-kill-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join("s.db");
+    let mut c = Command::new(std::env::current_exe().map_err(|e| e.to_string())?)
+        .args(["--child", path.to_str().ok_or("path")?])
+        .stdout(Stdio::piped())
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    let out = c.stdout.take().ok_or("no stdout")?;
+    let (ltx, lrx) = mpsc::channel::<String>();
+    thread::spawn(move || {
+        for l in BufReader::new(out).lines().map_while(Result::ok) {
+            if ltx.send(l).is_err() {
+                break;
+            }
+        }
+    });
+    let res = (|| {
+        for want in ["COMMITTED", "PENDING"] {
+            let l = lrx
+                .recv_timeout(WAIT_MAX)
+                .map_err(|e| format!("handshake {want}: {e}"))?;
+            check(l == want, &format!("handshake want {want}, got {l}"))?;
+        }
+        Ok::<(), String>(())
+    })();
+    let _ = c.kill(); // SIGKILL on unix; only the test-owned child
+    let status = c.wait().map_err(|e| e.to_string());
+    res?;
+    check(status?.signal() == Some(9), "child did not exit by SIGKILL")?;
+    let store = Store::open(&path).map_err(|e| e.to_string())?;
+    check(
+        store.load_session().map_err(|e| e.to_string())? == full(100),
+        "after SIGKILL: not last committed full snapshot",
+    )?;
+    store.integrity_check().map_err(|e| e.to_string())?;
+    drop(store);
+    let _ = std::fs::remove_dir_all(&dir);
+    println!("S4 SIGKILL during pending debounce: old snapshot retained, integrity ok");
+    Ok(())
+}
+
 fn main() {
-    match run() {
+    let a: Vec<String> = std::env::args().collect();
+    if a.get(1).map(String::as_str) == Some("--child") {
+        if let Err(e) = child(a.get(2).map_or("", |s| s.as_str())) {
+            eprintln!("child: {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    match run().and_then(|()| kill_test()) {
         Ok(()) => println!("S4 writer debounce: PASS"),
         Err(e) => {
             eprintln!("S4 writer debounce: FAIL: {e}");
