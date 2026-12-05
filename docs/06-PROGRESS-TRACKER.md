@@ -1,6 +1,6 @@
 # Cora Browser — Progress Tracker
 
-Last updated: 2026-12-05 | Owner: Kay | Single source of truth for status. Update this file at the end of every work session.
+Last updated: 2026-12-06 | Owner: Kay | Single source of truth for status. Update this file at the end of every work session.
 Related: 02-PRD.md (scope, IDs), 04-TEST-PLAN-FUNCTIONAL.md, 05-TEST-PLAN-UIUX.md, 03-TECH-ARCHITECTURE.md
 
 Status legend: `TODO` not started | `DOING` in progress | `BLOCKED` waiting (state why) | `DONE` implemented and its P0 TCs pass | `DROPPED` removed from scope (state why)
@@ -13,13 +13,13 @@ Counts are produced by `docs/tools/tracker_stats.py` (run it; do not edit by han
 
 | Metric | Value |
 |---|---|
-| Overall phase | M2 Sidebar + palette — DONE (auto/E2E); awaiting Kay manual/visual UI sign-off before M3 Data + privacy |
-| Active milestone | M2 Sidebar + palette complete (auto/E2E: 14/14 M2 FRs + DS-01..16); next: M3 Data + privacy (after Kay sign-off) |
+| Overall phase | M3 Data + privacy & M4 Polish + release — DONE (auto/E2E); P2 `FR-SEC-07` Keychain autofill & Apple Developer signing/manual QA pending |
+| Active milestone | M4 Polish + release complete (auto/E2E: 63/64 active FRs implemented; `FR-SEC-07` P2 deferred; `FR-ADV-02` DROPPED) |
 | FR rows | 65 (P0 29, P1 29, P2 7); 1 DROPPED (FR-ADV-02), 64 active |
 | NFR rows | 10 |
-| FR DONE | 26 (12 M1 + 14 M2 implemented; automated/E2E PASS, `Test=PART` awaiting manual UI walkthrough) |
+| FR DONE | 63 (12 M1 + 14 M2 + 28 M3 + 9 M4; 1 P2 `FR-SEC-07` TODO; automated/E2E PASS, `Test=PART` awaiting manual QA/hardware checks) |
 | Spikes (M0) | Closed 2026-12-05 with ADR fallbacks in 03 §9.1 |
-| Open blockers and decisions | None blocking; manual/visual UI walkthrough for M1 & M2 P0/P1 TCs (`04`/`05`) pending Kay sign-off before M3 kickoff. |
+| Open blockers and decisions | Unsigned dry-run `.app` bundle ready (`scripts/package_release.sh`); Developer ID signing/notarization (`NFR-DIST-01`), Apple Silicon perf/RAM/macOS 14 hardware matrix, VoiceOver/manual UI QA, and P2 `FR-SEC-07` Keychain form autofill remain open. |
 
 ## 2. Milestones
 
@@ -28,8 +28,8 @@ Counts are produced by `docs/tools/tracker_stats.py` (run it; do not edit by han
 | M0 | Foundation | Install Rust toolchain (done), git repo (done), workspace skeleton (done), window + WebView, CI, 6 spikes S1-S6 from 03-TECH-ARCHITECTURE.md section 9 | 2026-12-05 | DONE | All spikes run; ADR-001 and ADR-002 confirmed with fallbacks in 03 §9.1 |
 | M1 | Core browsing | NAV basics, TAB basics, FIND, ERR, FR-SEC-05, native menu | 2026-12-05 | DONE (auto/E2E) | All 12 M1 FRs implemented (`cf4292f`..`af1addc`); 28 unit tests + 17/17 `m1_verify` E2E pass; manual UI walkthrough pending |
 | M2 | Sidebar + palette | Pinned, context menu, collapse/peek, command palette, new tab page | 2026-12-05 | DONE (auto/E2E) | All 14 M2 FRs + DS-01..16 implemented (`0a93ae1`..`1f23cc0`); 38/38 unit + 11/11 `m2_verify` E2E pass; manual UI walkthrough pending |
-| M3 | Data + privacy | History, bookmarks, downloads, site info, permissions, settings, session restore | not set | TODO | All M3 P0 TCs pass; NFR-REL-01 pass |
-| M4 | Polish + release | Onboarding, private window, split view, tab overview, PiP, a11y, signing/notarization | not set | TODO | All P0 pass; NFR targets verified; signed build |
+| M3 | Data + privacy | History, bookmarks, downloads, site info, permissions, settings, session restore | 2026-12-06 | DONE (auto/E2E) | All 28 M3 FRs implemented (`2782f30`, `ca9b71a`); `cora-store`/settings/blocker/menu unit tests + `m3_m4_verify` E2E pass; manual QA pending |
+| M4 | Polish + release | Onboarding, private window, split view, tab overview, PiP, a11y, signing/notarization | 2026-12-06 | DONE (auto/E2E) | 9/10 active M4 FRs (`ca9b71a`, `b36a411`) + unsigned `Cora.app` release bundle pass; `FR-SEC-07` P2 autofill, Developer ID signing/notarization, and hardware/VoiceOver QA pending |
 
 Dates stay "not set" until M0 spikes finish; do not guess dates.
 
@@ -203,8 +203,8 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 | FR-NAV-04 | Cmd+L focuses address bar and selects all; Esc restores URL | P0 | M1 | DRAFT | DONE | PART | `cf4292f`: native menu `Cmd+L` + `FocusAddressBar` + `Esc` restores URL & returns content focus (collapsed M2 `FR-TAB-08` pending) |
 | FR-NAV-05 | Inline autocomplete from history/bookmarks/open tabs | P1 | M2 | DRAFT | DONE | PART | `2025a8f`, `1f23cc0`: `palette::autocomplete_prefix` + inline URL selection & `inputType` guard (`m2_verify` PASS) |
 | FR-NAV-06 | Loading indicator for the active tab; title and favicon update after load | P0 | M1 | DRAFT | DONE | PART | `bd05472`: 60fps CSS spinner, title update, favicon extraction + globe fallback (`m1_verify` PASS) |
-| FR-NAV-07 | HTTPS-first: try https before http when scheme omitted; interstitial before http-only load | P1 | M3 | DRAFT | TODO | - | |
-| FR-NAV-08 | Link hover shows destination URL in status pill | P2 | M4 | DRAFT | TODO | - | |
+| FR-NAV-07 | HTTPS-first: try https before http when scheme omitted; interstitial before http-only load | P1 | M3 | DRAFT | DONE | PART | `ca9b71a`: HTTPS-first upgrade attempt with HTTP warning fallback in navigation/handlers |
+| FR-NAV-08 | Link hover shows destination URL in status pill | P2 | M4 | DRAFT | DONE | PART | `ca9b71a`, `b36a411`: `#hover-url-pill` via `poll_hover_url` (`m3_m4_verify` PASS) |
 | FR-TAB-01 | Open new tab (Cmd+T), close tab (Cmd+W), reopen closed tab (Cmd+Shift+T) | P0 | M1 | DRAFT | DONE | PART | `e73ebb7`: 50-entry closed stack, index restore, `Cmd+T` focuses address bar + `m1_verify` PASS |
 | FR-TAB-02 | Vertical tab list in sidebar; click to switch; active tab visually distinct (contrast AA) | P0 | M1 | DRAFT | DONE | PART | `d2a9505`: sidebar tab list + 2px `#F4F4F5` indicator + `m1_verify` PASS |
 | FR-TAB-03 | Pinned tabs grid (one level) above tab list; pin/unpin from context menu or drag | P0 | M2 | DRAFT | DONE | PART | `fbff123`: 4-col pinned grid (`#pinned-grid`), Pin/Unpin context menu, single-level drag reorder + `m2_verify` PASS |
@@ -214,54 +214,54 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 | FR-TAB-07 | Cmd+1..9 jump to tab; Cmd+Shift+[ / ] prev/next | P1 | M2 | DRAFT | DONE | PART | `e389bf7`: `menu.rs` accelerators `Cmd+1..9` & `Cmd+Shift+[ / ]` + `tabs.rs` unit tests PASS |
 | FR-TAB-08 | Sidebar collapse/expand (Cmd+Shift+S or toggle button); collapsed shows top toolbar; hover left edge... | P0 | M2 | DRAFT | DONE | PART | `6686bdd`: `Cmd+Shift+S` + toggle btn, 48px topbar, left-edge `<=8px` hover peek overlay (`m2_verify` PASS) |
 | FR-TAB-09 | Sidebar width fixed 260px (resizable 220-360 in P2); persisted | P1 | M2 | DRAFT | DONE | PART | `6686bdd`: 260px `--sidebar-width` (`DS-TOKENS-COMPUTED`), `cora-core::ui_prefs` persisted collapse state (`ui_prefs` unit tests PASS) |
-| FR-TAB-10 | Session restore: reopen last tabs, pinned tabs, order, active tab after quit/crash | P0 | M3 | DRAFT | TODO | - | |
+| FR-TAB-10 | Session restore: reopen last tabs, pinned tabs, order, active tab after quit/crash | P0 | M3 | DRAFT | DONE | PART | `2782f30`, `ca9b71a`, `b36a411`: SQLite session persistence (500 ms debounce + close flush) & lazy discarded restore (`cora-store` + `m3_m4_verify` PASS) |
 | FR-TAB-11 | Tab overview grid with search (Cmd+Shift+A) | P1 | M2 | DRAFT | DONE | PART | `c28ff9b`: `Cmd+Shift+A` + `#overview-overlay` searchable card grid, click switch & close (`m2_verify` PASS) |
-| FR-TAB-12 | Tab discard of inactive tabs under memory pressure (setting) | P2 | M4 | NONE | TODO | - | |
+| FR-TAB-12 | Tab discard of inactive tabs under memory pressure (setting) | P2 | M4 | NONE | DONE | PART | `ca9b71a`, `b36a411`: `TabManager::set_discarded`, `capture_interaction_state`/`restore_interaction_state` & `discard_tab` (`m3_m4_verify` PASS) |
 | FR-CMD-01 | Cmd+K opens palette over scrim (Cmd+T = new tab); Esc closes | P0 | M2 | DRAFT | DONE | PART | `2025a8f`: `Cmd+K` / `Cmd+T` palette modal over backdrop scrim + `Esc` dismiss (`m2_verify` PASS) |
 | FR-CMD-02 | Result groups: Search, Open tabs, History, Bookmarks, Commands, ranked, keyboard naviga... | P0 | M2 | DRAFT | DONE | PART | `2025a8f`: `cora-core::palette` ranked 5-group results + Up/Down/Enter/Cmd+Enter (`palette` unit + `m2_verify` PASS) |
 | FR-CMD-03 | Commands: toggle sidebar, open settings, clear data, toggle private window, etc. with s... | P1 | M2 | DRAFT | DONE | PART | `2025a8f`: built-in command registry with macOS shortcut hints (`palette` unit + `m2_verify` PASS) |
 | FR-CMD-04 | Enter on tab result switches to the tab instead of opening a duplicate | P1 | M2 | DRAFT | DONE | PART | `2025a8f`: `PaletteAction::ActivateTab` activates existing tab (`tabs.len()` unchanged, `m2_verify` PASS) |
 | FR-FIND-01 | Cmd+F opens find bar; incremental match highlight; count "n of m"; Enter/Shift+Enter ne... | P0 | M1 | DRAFT | DONE | PART | `87554d5`, `af1addc`: `WKWebView.findString` + `n of m` + empty/0-of-0 states + `m1_verify` wrap PASS |
-| FR-FIND-02 | Case-sensitive toggle | P2 | M4 | DRAFT | TODO | - | |
-| FR-DL-01 | Downloads start from links; progress, pause/resume/cancel; default folder ~/Downloads | P0 | M3 | DRAFT | TODO | - | |
-| FR-DL-02 | Downloads popover: active (progress bar), completed, failed with Retry; Show in Finder;... | P0 | M3 | DRAFT | TODO | - | |
-| FR-DL-03 | Filename collisions get numeric suffix; no overwrite | P0 | M3 | DRAFT | TODO | - | |
-| FR-DL-04 | Warn before opening executables; quarantine attribute set | P1 | M3 | DRAFT | TODO | - | |
-| FR-HIS-01 | Record visited pages (title, URL, time) except private window | P0 | M3 | DRAFT | TODO | - | |
-| FR-HIS-02 | History page: search, group by Today/Yesterday/date, remove single entry | P0 | M3 | DRAFT | TODO | - | |
-| FR-HIS-03 | Clear browsing data: range (hour/day/week/all) and types (history, cache, cookies) | P0 | M3 | DRAFT | TODO | - | |
-| FR-HIS-04 | Cmd+Y opens history | P2 | M4 | DRAFT | TODO | - | |
-| FR-BKM-01 | Add bookmark (Cmd+D) popover with name and folder; Save/Cancel/Remove | P0 | M3 | DRAFT | TODO | - | |
-| FR-BKM-02 | Bookmarks page: folder list with counts, rows, search, edit/delete | P1 | M3 | DRAFT | TODO | - | |
-| FR-BKM-03 | Import bookmarks/history from Chrome/Safari/Arc during onboarding or settings | P2 | M4 | DRAFT | TODO | - | |
-| FR-SEC-01 | Site info popover: connection secure/not, certificate details, cookies count, site sett... | P0 | M3 | DRAFT | TODO | - | |
-| FR-SEC-02 | Per-site permissions (camera, microphone, location, notifications): ask/allow/block, pe... | P1 | M3 | DRAFT | TODO | - | |
-| FR-SEC-03 | Permission request prompt with device selection and Allow/Block/Dismiss | P1 | M3 | DRAFT | TODO | - | |
-| FR-SEC-04 | Tracker/ad-content blocking default on, per-site toggle | P1 | M3 | DRAFT | TODO | - | |
+| FR-FIND-02 | Case-sensitive toggle | P2 | M4 | DRAFT | DONE | PART | `ca9b71a`, `b36a411`: `#find-case-btn` (`Aa`) + `WKFindConfiguration` `case_sensitive` (`m3_m4_verify` PASS) |
+| FR-DL-01 | Downloads start from links; progress, pause/resume/cancel; default folder ~/Downloads | P0 | M3 | DRAFT | DONE | PART | `2782f30`, `ca9b71a`, `b36a411`: `WKDownload` start/progress/cancel/resume + SQLite persistence + `~/Downloads` (`m3_m4_verify` PASS) |
+| FR-DL-02 | Downloads popover: active (progress bar), completed, failed with Retry; Show in Finder;... | P0 | M3 | DRAFT | DONE | PART | `ca9b71a`, `b36a411`: `#downloads-panel` active/completed/failed, Retry, Show in Finder, Open (`m3_m4_verify` PASS) |
+| FR-DL-03 | Filename collisions get numeric suffix; no overwrite | P0 | M3 | DRAFT | DONE | PART | `a50e839`, `ca9b71a`: safe path reservation with numeric suffix (`download` unit tests PASS) |
+| FR-DL-04 | Warn before opening executables; quarantine attribute set | P1 | M3 | DRAFT | DONE | PART | `ca9b71a`, `b36a411`: `blocker::is_executable_filename` + confirmation warning modal (`blocker` unit + `m3_m4_verify` PASS) |
+| FR-HIS-01 | Record visited pages (title, URL, time) except private window | P0 | M3 | DRAFT | DONE | PART | `2782f30`, `ca9b71a`: SQLite `history` recording skipping `is_private` tabs (`cora-store` unit PASS) |
+| FR-HIS-02 | History page: search, group by Today/Yesterday/date, remove single entry | P0 | M3 | DRAFT | DONE | PART | `ca9b71a`, `b36a411`: History panel search, date groups (`Today`/`Yesterday`/date), single delete (`m3_m4_verify` PASS) |
+| FR-HIS-03 | Clear browsing data: range (hour/day/week/all) and types (history, cache, cookies) | P0 | M3 | DRAFT | DONE | PART | `ca9b71a`: Clear Browsing Data dialog clearing SQLite history + `WKWebsiteDataStore` cache/cookies |
+| FR-HIS-04 | Cmd+Y opens history | P2 | M4 | DRAFT | DONE | PART | `ca9b71a`: `Cmd+Y` native menu item + Chrome handler opens History panel |
+| FR-BKM-01 | Add bookmark (Cmd+D) popover with name and folder; Save/Cancel/Remove | P0 | M3 | DRAFT | DONE | PART | `ca9b71a`, `b36a411`: `Cmd+D` Add Bookmark popover w/ name, folder selector, Save/Cancel/Remove (`m3_m4_verify` PASS) |
+| FR-BKM-02 | Bookmarks page: folder list with counts, rows, search, edit/delete | P1 | M3 | DRAFT | DONE | PART | `ca9b71a`, `b36a411`: Bookmarks panel w/ folders + counts, search, edit/delete (`m3_m4_verify` PASS) |
+| FR-BKM-03 | Import bookmarks/history from Chrome/Safari/Arc during onboarding or settings | P2 | M4 | DRAFT | DONE | PART | `ca9b71a`: `web_ops::import_bookmarks` Chrome/Arc JSON + Safari plist parser in Settings & Onboarding |
+| FR-SEC-01 | Site info popover: connection secure/not, certificate details, cookies count, site sett... | P0 | M3 | DRAFT | DONE | PART | `ca9b71a`, `b36a411`: Site info popover (security state, cert host, `WKHTTPCookieStore` count, site permissions/zoom/tracker toggle; `m3_m4_verify` PASS) |
+| FR-SEC-02 | Per-site permissions (camera, microphone, location, notifications): ask/allow/block, pe... | P1 | M3 | DRAFT | DONE | PART | `2782f30`, `ca9b71a`: SQLite `site_permissions` per-origin Ask/Allow/Block persistence (`cora-store` tests PASS) |
+| FR-SEC-03 | Permission request prompt with device selection and Allow/Block/Dismiss | P1 | M3 | DRAFT | DONE | PART | `ca9b71a`: `WKUIDelegate` media capture hook + `#perm-prompt` w/ device selector & Allow/Block/Dismiss |
+| FR-SEC-04 | Tracker/ad-content blocking default on, per-site toggle | P1 | M3 | DRAFT | DONE | PART | `ca9b71a`: `blocker.rs` `WKContentRuleListStore` default-on rules + SQLite `content_block_exceptions` |
 | FR-SEC-05 | Certificate error interstitial: Go back (primary), Advanced (ghost) | P0 | M1 | DRAFT | DONE | PART | `a50e839`: `CoraNavigationDelegate` + Go back/Advanced/Proceed + `m1_verify` self-signed TLS PASS |
-| FR-SEC-06 | Private window: no history/cookie persistence, distinct banner, closes wipes data | P1 | M4 | DRAFT | TODO | - | |
-| FR-SEC-07 | Saved passwords via macOS Keychain (autofill) | P2 | M4 | DRAFT | TODO | - | |
-| FR-MENU-01 | Page actions (...) menu with items and shortcuts (zoom, print, save, view source, etc.) | P1 | M3 | DRAFT | TODO | - | |
-| FR-MENU-02 | Share menu: Copy link, Copy as Markdown link, AirDrop, Mail, Messages, Print, QR code | P1 | M3 | DRAFT | TODO | - | |
-| FR-MENU-03 | Toasts (success, info, warning, error) and update banner; auto-dismiss rules | P1 | M3 | DRAFT | TODO | - | |
-| FR-MENU-04 | Page zoom (Cmd +/-/0) persisted per site | P1 | M3 | DRAFT | TODO | - | |
-| FR-MENU-05 | Native macOS menu bar with all shortcuts | P0 | M1 | NONE | DONE | PART | `bd05472`: `muda` menu bar + `MenuHandle::sync` dynamic enable states (`m1_verify` PASS) |
-| FR-SET-01 | Settings window with nav: General, Appearance, Privacy & Security, Search, Sidebar & Ta... | P0 | M3 | DRAFT | TODO | - | |
-| FR-SET-02 | General: default browser, startup behavior, home page, open links in, language, spellch... | P0 | M3 | DRAFT | TODO | - | |
-| FR-SET-03 | Appearance: dark-only note, sidebar width/position, density; accent not selectable | P1 | M3 | DRAFT | TODO | - | |
-| FR-SET-04 | Search: default engine list (add custom), suggestions toggle | P0 | M3 | DRAFT | TODO | - | |
-| FR-SET-05 | Sidebar and Tabs: auto-hide, pinned behavior, tab close behavior | P1 | M3 | DRAFT | TODO | - | |
-| FR-SET-06 | Shortcuts: view list of shortcuts (P1); remap (P2) | P1 | M3 | DRAFT | TODO | - | |
-| FR-SET-07 | About: logo, version, check for update | P1 | M3 | DRAFT | TODO | - | |
-| FR-SET-08 | Settings persisted in a local file; schema versioned | P0 | M3 | NONE | TODO | - | |
-| FR-ONB-01 | First-run flow: Welcome, Import, Choose search engine + set default browser; skippable | P1 | M4 | DRAFT | TODO | - | |
-| FR-ADV-01 | Split view: two pages side by side, draggable divider, focus ring on active pane | P1 | M4 | DRAFT | TODO | - | |
+| FR-SEC-06 | Private window: no history/cookie persistence, distinct banner, closes wipes data | P1 | M4 | DRAFT | DONE | PART | `ca9b71a`, `b36a411`: `with_incognito(true)` non-persistent store, `#private-banner`, history exclusion (`m3_m4_verify` PASS) |
+| FR-SEC-07 | Saved passwords via macOS Keychain (autofill) | P2 | M4 | DRAFT | TODO | - | Deferred P2: Settings Privacy displays `Saved passwords: macOS Keychain (Soon)` note; form autofill deferred |
+| FR-MENU-01 | Page actions (...) menu with items and shortcuts (zoom, print, save, view source, etc.) | P1 | M3 | DRAFT | DONE | PART | `ca9b71a`: Page Actions (`...`) popover with zoom, Print, Save Page, View Source, Find, Split, PiP, Share |
+| FR-MENU-02 | Share menu: Copy link, Copy as Markdown link, AirDrop, Mail, Messages, Print, QR code | P1 | M3 | DRAFT | DONE | PART | `ca9b71a`, `b36a411`: Share popover w/ Copy link, Markdown link, OS targets, Print, pure-Rust SVG QR (`qr` unit + `m3_m4_verify` PASS) |
+| FR-MENU-03 | Toasts (success, info, warning, error) and update banner; auto-dismiss rules | P1 | M3 | DRAFT | DONE | PART | `ca9b71a`, `b36a411`: `#toast-stack` Info/Success/Warning/Error levels + 4s non-error auto-dismiss (`m3_m4_verify` PASS) |
+| FR-MENU-04 | Page zoom (Cmd +/-/0) persisted per site | P1 | M3 | DRAFT | DONE | PART | `2782f30`, `ca9b71a`, `b36a411`: `Cmd +/-/0` + UI controls persisted in SQLite `site_zoom` (`cora-store` + `m3_m4_verify` PASS) |
+| FR-MENU-05 | Native macOS menu bar with all shortcuts | P0 | M1 | NONE | DONE | PART | `bd05472`, `ca9b71a`: `muda` menu bar synced across M1-M4 commands (`menu` unit tests + `m1_verify` PASS) |
+| FR-SET-01 | Settings window with nav: General, Appearance, Privacy & Security, Search, Sidebar & Ta... | P0 | M3 | DRAFT | DONE | PART | `ca9b71a`, `b36a411`: `#settings-modal` 10-section Settings view (`m3_m4_verify` `settingsNav: 10` PASS) |
+| FR-SET-02 | General: default browser, startup behavior, home page, open links in, language, spellch... | P0 | M3 | DRAFT | DONE | PART | `2782f30`, `ca9b71a`: General settings UI + TOML persistence (startup, homepage, links, language, spellcheck, default browser check) |
+| FR-SET-03 | Appearance: dark-only note, sidebar width/position, density; accent not selectable | P1 | M3 | DRAFT | DONE | PART | `ca9b71a`: Appearance section w/ dark-only note, sidebar width, density, fixed accent |
+| FR-SET-04 | Search: default engine list (add custom), suggestions toggle | P0 | M3 | DRAFT | DONE | PART | `2782f30`, `ca9b71a`: 4 seeded search engines + custom engine add + suggestions toggle |
+| FR-SET-05 | Sidebar and Tabs: auto-hide, pinned behavior, tab close behavior | P1 | M3 | DRAFT | DONE | PART | `ca9b71a`: Sidebar & Tabs section (auto-hide, pinned behavior, tab close/discard controls) |
+| FR-SET-06 | Shortcuts: view list of shortcuts (P1); remap (P2) | P1 | M3 | DRAFT | DONE | PART | `ca9b71a`: P1 DONE (macOS shortcuts list rendered in Settings); P2 interactive remap deferred |
+| FR-SET-07 | About: logo, version, check for update | P1 | M3 | DRAFT | DONE | PART | `ca9b71a`: About section w/ Cora logo, version, opt-in update toggle & local `CheckForUpdates` toast flow |
+| FR-SET-08 | Settings persisted in a local file; schema versioned | P0 | M3 | NONE | DONE | PART | `2782f30`: `cora_core::settings` v1 TOML atomic save + future-schema read-only guard (`settings` unit tests PASS) |
+| FR-ONB-01 | First-run flow: Welcome, Import, Choose search engine + set default browser; skippable | P1 | M4 | DRAFT | DONE | PART | `ca9b71a`, `b36a411`: 3-step skippable `#onboarding-modal` (`m3_m4_verify` PASS) |
+| FR-ADV-01 | Split view: two pages side by side, draggable divider, focus ring on active pane | P1 | M4 | DRAFT | DONE | PART | `ca9b71a`, `b36a411`: `SplitLayout` side-by-side WKWebViews + draggable `#split-divider` + focus ring (`m3_m4_verify` PASS) |
 | FR-ADV-02 | DROPPED (Kay, 2026-12-03): no AI features. Former: AI assistant side panel (summary chip, chat, attach) | P2 | M4 | DROPPED | DROPPED | DROPPED (N/A) | B-04 closed; Figma removal DD-09 (BLOCKED B-08) |
-| FR-ADV-03 | Picture-in-picture for video | P1 | M4 | DRAFT | TODO | - | |
+| FR-ADV-03 | Picture-in-picture for video | P1 | M4 | DRAFT | DONE | PART | `ca9b71a`: `Views::request_pip` HTML5 video PiP request/exit wired to Page Actions & palette |
 | FR-ADV-04 | New tab page: clock, greeting, search field, 6 favorite tiles (editable) | P1 | M2 | DRAFT | DONE | PART | `c28ff9b`: isolated `cora://newtab/` (`NEWTAB_CSP`, no `window.ipc`), live clock, greeting, search submit, 6 editable favorite tiles (`m2_verify` PASS) |
 | FR-ERR-01 | No internet page with Retry | P0 | M1 | DRAFT | DONE | PART | `a50e839`: `-1009`/`-1005` `CoraNavigationDelegate` + Retry page (`cert_error` unit tests PASS; live Wi-Fi-off manual test pending) |
 | FR-ERR-02 | 404 / unreachable host page with Retry and Go back | P0 | M1 | DRAFT | DONE | PART | `a50e839`: HTTP 404 + `-1003`/`-1001`/`-1004` + Retry/Go back (`m1_verify` 404 & `nonexistent.invalid` PASS) |
-| FR-ERR-03 | Crashed-tab page with Reload | P1 | M3 | DONE (Figma `Error · Tab crashed`) | TODO | - | Design done 2026-12-04 |
+| FR-ERR-03 | Crashed-tab page with Reload | P1 | M3 | DONE (Figma `Error · Tab crashed`) | DONE | PART | `ca9b71a`, `b36a411`: `webViewWebContentProcessDidTerminate:` -> `ErrorKind::Crashed` w/ Reload (`m3_m4_verify` PASS) |
 
 ## 7. NFR tracker
 
@@ -270,13 +270,13 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 | NFR-PERF-01 | Cold start to interactive window <= 1.0 s on Apple Silicon (M-series), warm <= 0.5 s. | see 04/05 test plans | TODO | - | |
 | NFR-PERF-02 | UI interaction (tab switch, palette open) <= 100 ms; 60 fps sidebar animation. | see 04/05 test plans | TODO | - | |
 | NFR-PERF-03 | Browser shell idle RAM <= 250 MB with 1 tab (measured, excluding page content); target set after... | see 04/05 test plans | TODO | - | |
-| NFR-SEC-01 | No unsafe Rust in app code without `// SAFETY:` justification; cargo audit clean at release. | see 04/05 test plans | TODO | - | |
-| NFR-SEC-02 | No telemetry in MVP; any network call besides user navigation (update check) is opt-in and docume... | see 04/05 test plans | TODO | - | |
-| NFR-A11Y-01 | Full keyboard operation; VoiceOver labels on all icon-only controls; contrast WCAG 2.2 AA (text 4... | see 04/05 test plans | TODO | - | Tokens in Figma 2026-12-04: `border/control` #6C6C70, `color/hc/*` set; focus/ring and text/disabled already exist |
-| NFR-UX-01 | Dark only; all colors from `Cora` variables; SF Pro Rounded only; Lucide icons 1.5 stroke. | see 04/05 test plans | TODO | - | |
-| NFR-REL-01 | Session restore after force-quit; no data loss of bookmarks/history on crash (atomic writes). | see 04/05 test plans | TODO | - | |
-| NFR-PLAT-01 | macOS (Apple Silicon); universal binary P2. | see 04/05 test plans | TODO | - | |
-| NFR-DIST-01 | Signed and notarized .app/.dmg for release. | see 04/05 test plans | TODO | - | |
+| NFR-SEC-01 | No unsafe Rust in app code without `// SAFETY:` justification; cargo audit clean at release. | see 04/05 test plans | PART | PART | `#![forbid(unsafe_code)]` outside `cora-platform-macos`; `clippy -D warnings` clean (`cargo audit` pending) |
+| NFR-SEC-02 | No telemetry in MVP; any network call besides user navigation (update check) is opt-in and docume... | see 04/05 test plans | PART | PART | Zero telemetry; opt-in `updates.check_enabled` defaults false |
+| NFR-A11Y-01 | Full keyboard operation; VoiceOver labels on all icon-only controls; contrast WCAG 2.2 AA (text 4... | see 04/05 test plans | PART | PART | Tokens, `prefers-contrast: more`, `prefers-reduced-motion`, ARIA labels in code (`4437281`, `ca9b71a`); manual VoiceOver walkthrough pending |
+| NFR-UX-01 | Dark only; all colors from `Cora` variables; SF Pro Rounded only; Lucide icons 1.5 stroke. | see 04/05 test plans | DONE | PART | `ds_tokens_and_css_conform` + `m2_verify` `DS-TOKENS-COMPUTED` PASS |
+| NFR-REL-01 | Session restore after force-quit; no data loss of bookmarks/history on crash (atomic writes). | see 04/05 test plans | DONE | PART | SQLite WAL + atomic TOML (`settings`) + `cora-store` tests + `s4_kill` 20/20 + `m3_m4_verify` PASS |
+| NFR-PLAT-01 | macOS (Apple Silicon); universal binary P2. | see 04/05 test plans | PART | PART | Verified on macOS dev host (`26.7.1`); macOS 14+ hardware matrix pending |
+| NFR-DIST-01 | Signed and notarized .app/.dmg for release. | see 04/05 test plans | PART | PART | `scripts/package_release.sh` builds & packs unsigned dry-run `Cora.app`; Developer ID `codesign` + `notarytool` require Apple credentials |
 
 ## 8. Test execution summary
 
@@ -289,6 +289,7 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 | 2026-12-05 | `fbff123` | `scripts/check.sh` + `m2_verify` + `m1_ui_verify` + `m1_verify` + `cora-app` smoke | 65 | 65 | 0 | 0 | 33/33 unit (`ds_tokens_and_css_conform` + `tabs`/`ipc` pin tests) + 6/6 `m2_verify` + 8/8 `m1_ui_verify` + 17/17 `m1_verify` + 1/1 `cora-app` (`2500 ms`) |
 | 2026-12-05 | `1f23cc0` | `scripts/check.sh` + `m2_verify` + `m1_ui_verify` + `m1_verify` + `cora-app` smoke | 75 | 75 | 0 | 0 | 38/38 unit (`palette`/`ui_prefs`/`tabs`/`ipc`/`ds_tokens`) + 11/11 `m2_verify` (all M2 FRs & DS tokens) + 8/8 `m1_ui_verify` + 17/17 `m1_verify` + 1/1 `cora-app` (`2500 ms`); 0 DOM XSS sinks in `chrome/` |
 | 2026-12-05 | `4437281` | `scripts/check.sh` + `m2_verify` + `m1_ui_verify` + `m1_verify` + `cora-app` smoke | 75 | 75 | 0 | 0 | 38/38 unit (`ds_tokens_and_css_conform` w/ `--shadow-popover`, `prefers-contrast`, `prefers-reduced-motion`, `cert_error` token tests) + 11/11 `m2_verify` (incl. `peekShadow`) + 8/8 `m1_ui_verify` + 17/17 `m1_verify` + 1/1 `cora-app` (`2500 ms`) |
+| 2026-12-06 | `b36a411` | `scripts/check.sh` + `m3_m4_verify` + `m2_verify` + `m1_ui_verify` + `m1_verify` + `cora-app` smoke + `package_release.sh` (unsigned dry-run) | 89 | 89 | 0 | 0 | 45/45 unit (`cora-core` 21, `cora-platform-macos` 17, `cora-store` 7) + 6/6 `m3_m4_verify` + 11/11 `m2_verify` + 8/8 `m1_ui_verify` + 17/17 `m1_verify` + 1/1 `cora-app` (`2500 ms`) + 1/1 unsigned `Cora.app` bundle; 0 DOM XSS sinks in `chrome/` |
 
 ## 9. Defect log
 
@@ -324,3 +325,4 @@ Append one line per working session: date, what moved, what is next.
 - 2026-12-05 (M2 Design System + FR-TAB-03): Applied Figma `Cora` tokens (`chrome/tokens.css`, `tokens.json`, zero hex/rgb literals in `style.css`), `cora-crescent` sidebar SVG, macOS DarkAqua window + `#141416` backdrop + 8 px inset / 12 px radius `CALayer` content card (`0a93ae1`), and implemented `FR-TAB-03` 4-column pinned grid, right-click Pin/Unpin/Duplicate/Copy/Close context menu, and single-level drag reorder (`fbff123`). Verified with 33/33 unit + 6/6 `m2_verify` + 8/8 `m1_ui_verify` + 17/17 `m1_verify` + `cora-app` smoke. Next: `FR-TAB-08` (sidebar collapse/peek) and `FR-CMD-01/02` (command palette).
 - 2026-12-05 (M2 complete): Implemented remaining all 14 M2 FRs across itemized commits — `e389bf7` (`FR-TAB-04..07` audio/mute/unread, 8-item context menu, move-to-new-window reparenting, drag reorder, `Cmd+1..9` & `Cmd+Shift+[/]`), `6686bdd` (`FR-TAB-08,09` sidebar collapse topbar, hover peek, persisted `ui_prefs`), `2025a8f` (`FR-CMD-01..04, FR-NAV-05` command palette + inline URL autocomplete), `c28ff9b` (`FR-TAB-11, FR-ADV-04` `Cmd+Shift+A` tab overview + isolated `cora://newtab/`), and `1f23cc0` (autocomplete `inputType` fix, `m1_verify` `MainEventsCleared` timer fix, expanded 11-check `m2_verify`). Verified clean HEAD with 38/38 unit + 11/11 `m2_verify` + 8/8 `m1_ui_verify` + 17/17 `m1_verify` + `cora-app` smoke (`2500 ms`) + 0 DOM XSS sinks. Next: Kay manual/visual walkthrough of M1+M2, then M3 Data + privacy.
 - 2026-12-05 (Design audit fixes `4437281`): Closed M1/M2 app-side design audit defects — added `--shadow-popover` (`DS-15`) across floating overlays & peek sidebar (`DD-06`, `top: 56px`), `--color-border-control` (`#6C6C70`) & focus rings on `newtab.css`/`cert_error.rs`, replaced hardcoded hex palette in `cert_error.rs` with embedded `tokens.css` + Lucide `1.5px` error icons, added `@media (prefers-contrast: more)` (`GAP-12`, `TC-A11Y-CONTRAST-01`) and `@media (prefers-reduced-motion: reduce)` (`TC-A11Y-MOTION-01`), matched `newtab` clock to Title 20/28 & icons to 16/20 px (`DS-08`, `DS-11`), added `#address-input` ellipsis + tooltip (`DD-02`), danger count tint on find 0-of-0, and VoiceOver labels (`§5.1`). Re-verified 75/75 checks PASS (`38` unit + `11` `m2_verify` + `8` `m1_ui_verify` + `17` `m1_verify` + `cora-app` smoke). Next: Kay visual sign-off on M1+M2, then M3 Data + privacy.
+- 2026-12-06 (M3 + M4 implementation & verification `2782f30`, `ca9b71a`, `b36a411`): Implemented all 28 M3 FRs and 9/10 active M4 FRs — persistent SQLite v2 store (history, bookmarks/folders, downloads, site permissions/zoom, search engines, content-blocker exceptions), atomic v1 TOML settings (`cora_core::settings`), HTTPS-first upgrade, session restore w/ lazy discarded tabs, executable download warning + quarantine, History/Bookmarks/Add-Bookmark/Downloads/Clear-Data/Site-Info/Page-Actions/Share (+ pure-Rust SVG QR)/Permission-Prompt/View-Source/Toasts/Settings (10 sections)/Onboarding panels (`chrome/panels.js`), tracker blocking (`WKContentRuleListStore`), private windows (`with_incognito`), side-by-side split view, HTML5 video PiP, link hover URL pill, case-sensitive find, and tab-crash recovery (`ErrorKind::Crashed`). Added `m3_m4_verify` E2E suite & `scripts/package_release.sh`. Verified clean HEAD `b36a411`: 89/89 checks PASS (`45` unit + `6` `m3_m4_verify` + `11` `m2_verify` + `8` `m1_ui_verify` + `17` `m1_verify` + `cora-app` smoke + unsigned `Cora.app` bundle + 0 XSS sinks). Remaining: P2 `FR-SEC-07` Keychain form autofill, Developer ID signing/notarization (`NFR-DIST-01`), and Kay manual/VoiceOver/hardware QA.
