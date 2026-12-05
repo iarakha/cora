@@ -153,14 +153,14 @@ mod mac {
                     errs.push(format!("completed url={} want {url}", s.completed[0].0));
                 }
                 // None is documented macOS behavior; Some must be our destination.
-                if let Some(p) = &s.completed[0].1 {
-                    if fs::canonicalize(p).ok() != fs::canonicalize(&dest).ok() {
-                        errs.push(format!(
-                            "completed path={} want {}",
-                            p.display(),
-                            dest.display()
-                        ));
-                    }
+                if let Some(p) = &s.completed[0].1
+                    && fs::canonicalize(p).ok() != fs::canonicalize(&dest).ok()
+                {
+                    errs.push(format!(
+                        "completed path={} want {}",
+                        p.display(),
+                        dest.display()
+                    ));
                 }
                 if !s.completed[0].2 {
                     errs.push("completed ok=false".into());
