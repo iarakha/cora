@@ -96,6 +96,8 @@ M0 independent code review: fixed the S4 example Clippy blockers and added a wai
 
 M0 release verification: S1 WebKit reported sidebar FCP at 69.0 ms from page navigation; IPC arrived 1,522.6 ms from main entry (not compositor presentation). Chrome readiness IPC arrived at 1,462.7 ms; one run without cache purge is not formal cold-start evidence. S2 completed 60 extra switches (p95 18.236 ms) and 3 reparent round trips with zero missed reparent ACKs; the unchanged cold-baseline RSS gate failed (+559.7%). S3 cadence passed at 60.0 fps with resize and a visible end-window sample; real click/Esc remained NOT-PROVEN. S4 retained the last committed full snapshot with SQLite integrity intact in 3/3 independent release runs after verified SIGKILL with a newer snapshot queued. This does not prove power-loss durability. M0 remains open.
 
+S5 release: resume requested byte 27,787,264, matching the partial size at cancel; Range check passed. Pause remains unsupported. S6 local TLS: positive control served the fixture; WebKit sent certificate-unknown alerts, but the body callback did not arrive. Verdict PARTIAL; error page and proceed-once remain unimplemented.
+
 ### 3b. Commits by task
 
 | Task | Commit |
