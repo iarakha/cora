@@ -1,0 +1,368 @@
+//! Custom `WKNavigationDelegate` wrapping Wry's delegate to catch navigation failures,
+//! HTTP 404 responses, and TLS server-trust challenges (FR-ERR-01, FR-ERR-02, FR-SEC-05).
+
+use crate::{
+    Error, Ev,
+    cert_error::{self, ErrorKind},
+};
+use block2::DynBlock;
+use cora_core::ipc::TabId;
+use objc2::{
+    ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send,
+    rc::Retained,
+    runtime::{NSObject, ProtocolObject},
+};
+use objc2_foundation::{
+    NSError, NSHTTPURLResponse, NSObjectProtocol, NSString, NSURL, NSURLAuthenticationChallenge,
+    NSURLAuthenticationMethodServerTrust, NSURLCredential, NSURLErrorFailingURLErrorKey,
+    NSURLSessionAuthChallengeDisposition,
+};
+use objc2_web_kit::{
+    WKDownload, WKNavigation, WKNavigationAction, WKNavigationActionPolicy, WKNavigationDelegate,
+    WKNavigationResponse, WKNavigationResponsePolicy, WKWebView,
+};
+use std::{
+    cell::{Cell, RefCell},
+    collections::HashSet,
+    ffi::c_void,
+    rc::Rc,
+};
+use tao::event_loop::EventLoopProxy;
+use wry::{WebView, WebViewExtMacOS};
+
+pub(crate) struct CoraNavigationDelegateIvars {
+    tab: TabId,
+    inner: Option<Retained<ProtocolObject<dyn WKNavigationDelegate>>>,
+    tx: EventLoopProxy<Ev>,
+    showing_error: Cell<bool>,
+    allowed_insecure_hosts: Rc<RefCell<HashSet<String>>>,
+}
+
+define_class!(
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[ivars = CoraNavigationDelegateIvars]
+    pub(crate) struct CoraNavigationDelegate;
+
+    unsafe impl NSObjectProtocol for CoraNavigationDelegate {}
+
+    unsafe impl WKNavigationDelegate for CoraNavigationDelegate {
+        #[unsafe(method(webView:decidePolicyForNavigationAction:decisionHandler:))]
+        fn navigation_policy(
+            &self,
+            web_view: &WKWebView,
+            navigation_action: &WKNavigationAction,
+            decision_handler: &DynBlock<dyn Fn(WKNavigationActionPolicy)>,
+        ) {
+            // SAFETY: `navigation_action` is valid; `request()` and `URL()` return owned Objective-C objects.
+            let url_str = unsafe {
+                navigation_action
+                    .request()
+                    .URL()
+                    .and_then(|u| u.absoluteString())
+                    .map(|s| s.to_string())
+                    .unwrap_or_default()
+            };
+            if self.ivars().showing_error.get()
+                && let Some(action) = cert_error::parse_error_action(&url_str)
+            {
+                decision_handler.call((WKNavigationActionPolicy::Cancel,));
+                let _ = self.ivars().tx.send_event(Ev::ErrorAction {
+                    tab: self.ivars().tab,
+                    action,
+                });
+                return;
+            }
+            // SAFETY: `targetFrame()` and `isMainFrame()` are standard WKNavigationAction getters.
+            let is_main = unsafe {
+                navigation_action
+                    .targetFrame()
+                    .is_some_and(|f| f.isMainFrame())
+            };
+            if is_main && (url_str.starts_with("http://") || url_str.starts_with("https://")) {
+                self.ivars().showing_error.set(false);
+            }
+            if let Some(inner) = &self.ivars().inner {
+                // SAFETY: Forwarding to the retained original Wry navigation delegate on the main thread.
+                unsafe {
+                    inner.webView_decidePolicyForNavigationAction_decisionHandler(
+                        web_view,
+                        navigation_action,
+                        decision_handler,
+                    );
+                }
+            } else {
+                decision_handler.call((WKNavigationActionPolicy::Allow,));
+            }
+        }
+
+        #[unsafe(method(webView:decidePolicyForNavigationResponse:decisionHandler:))]
+        fn navigation_policy_response(
+            &self,
+            web_view: &WKWebView,
+            navigation_response: &WKNavigationResponse,
+            decision_handler: &DynBlock<dyn Fn(WKNavigationResponsePolicy)>,
+        ) {
+            // SAFETY: Reading `isForMainFrame()` and `response()` on a valid WKNavigationResponse.
+            let is_main = unsafe { navigation_response.isForMainFrame() };
+            if is_main {
+                // SAFETY: `response()` returns a valid NSURLResponse reference.
+                let resp = unsafe { navigation_response.response() };
+                if let Some(http) = resp.downcast_ref::<NSHTTPURLResponse>() {
+                    let status = http.statusCode();
+                    if status == 404 {
+                        let url = resp
+                            .URL()
+                            .and_then(|u| u.absoluteString())
+                            .map(|s| s.to_string())
+                            .unwrap_or_default();
+                        self.ivars().showing_error.set(true);
+                        decision_handler.call((WKNavigationResponsePolicy::Cancel,));
+                        let _ = self.ivars().tx.send_event(Ev::NavigationFailed {
+                            tab: self.ivars().tab,
+                            kind: ErrorKind::PageNotFound,
+                            url,
+                        });
+                        return;
+                    }
+                }
+            }
+            if let Some(inner) = &self.ivars().inner {
+                // SAFETY: Forwarding to Wry's navigation delegate on the main thread.
+                unsafe {
+                    inner.webView_decidePolicyForNavigationResponse_decisionHandler(
+                        web_view,
+                        navigation_response,
+                        decision_handler,
+                    );
+                }
+            } else {
+                decision_handler.call((WKNavigationResponsePolicy::Allow,));
+            }
+        }
+
+        #[unsafe(method(webView:didCommitNavigation:))]
+        fn did_commit_navigation(&self, web_view: &WKWebView, navigation: Option<&WKNavigation>) {
+            if self.ivars().showing_error.get() {
+                return;
+            }
+            if let Some(inner) = &self.ivars().inner {
+                // SAFETY: Forwarding to Wry's navigation delegate on the main thread.
+                unsafe { inner.webView_didCommitNavigation(web_view, navigation) };
+            }
+        }
+
+        #[unsafe(method(webView:didFinishNavigation:))]
+        fn did_finish_navigation(&self, web_view: &WKWebView, navigation: Option<&WKNavigation>) {
+            if self.ivars().showing_error.get() {
+                return;
+            }
+            if let Some(inner) = &self.ivars().inner {
+                // SAFETY: Forwarding to Wry's navigation delegate on the main thread.
+                unsafe { inner.webView_didFinishNavigation(web_view, navigation) };
+            }
+        }
+
+        #[unsafe(method(webView:didFailProvisionalNavigation:withError:))]
+        fn did_fail_provisional(
+            &self,
+            web_view: &WKWebView,
+            _navigation: Option<&WKNavigation>,
+            error: &NSError,
+        ) {
+            self.handle_error(web_view, error);
+        }
+
+        #[unsafe(method(webView:didFailNavigation:withError:))]
+        fn did_fail_navigation(
+            &self,
+            web_view: &WKWebView,
+            _navigation: Option<&WKNavigation>,
+            error: &NSError,
+        ) {
+            self.handle_error(web_view, error);
+        }
+
+        #[unsafe(method(webView:didReceiveAuthenticationChallenge:completionHandler:))]
+        fn auth_challenge(
+            &self,
+            _web_view: &WKWebView,
+            challenge: &NSURLAuthenticationChallenge,
+            completion_handler: &DynBlock<
+                dyn Fn(NSURLSessionAuthChallengeDisposition, *mut NSURLCredential),
+            >,
+        ) {
+            // SAFETY: `protectionSpace()`, `authenticationMethod()`, and `host()` are Foundation getters.
+            let (is_server_trust, host) = unsafe {
+                let space = challenge.protectionSpace();
+                let method = space.authenticationMethod();
+                (
+                    &*method == NSURLAuthenticationMethodServerTrust,
+                    space.host().to_string(),
+                )
+            };
+            if is_server_trust && self.ivars().allowed_insecure_hosts.borrow().contains(&host) {
+                // SAFETY: `protectionSpace()` returns a valid NSURLProtectionSpace; `serverTrust`
+                // returns a `SecTrustRef` (nullable pointer) valid for this challenge.
+                let trust: *mut c_void = unsafe {
+                    let space = challenge.protectionSpace();
+                    msg_send![&*space, serverTrust]
+                };
+                if !trust.is_null() {
+                    // SAFETY: `[NSURLCredential credentialForTrust:]` accepts a non-null `SecTrustRef`
+                    // and returns an autoreleased/retained `NSURLCredential` or nil.
+                    let cred: Option<Retained<NSURLCredential>> =
+                        unsafe { msg_send![NSURLCredential::class(), credentialForTrust: trust] };
+                    if let Some(cred) = cred {
+                        completion_handler.call((
+                            NSURLSessionAuthChallengeDisposition::UseCredential,
+                            Retained::as_ptr(&cred) as *mut NSURLCredential,
+                        ));
+                        return;
+                    }
+                }
+            }
+            completion_handler.call((
+                NSURLSessionAuthChallengeDisposition::PerformDefaultHandling,
+                std::ptr::null_mut(),
+            ));
+        }
+
+        #[unsafe(method(webView:navigationAction:didBecomeDownload:))]
+        fn navigation_download_action(
+            &self,
+            web_view: &WKWebView,
+            navigation_action: &WKNavigationAction,
+            download: &WKDownload,
+        ) {
+            if let Some(inner) = &self.ivars().inner {
+                // SAFETY: Forwarding to Wry's navigation delegate on the main thread.
+                unsafe {
+                    inner.webView_navigationAction_didBecomeDownload(
+                        web_view,
+                        navigation_action,
+                        download,
+                    );
+                }
+            }
+        }
+
+        #[unsafe(method(webView:navigationResponse:didBecomeDownload:))]
+        fn navigation_download_response(
+            &self,
+            web_view: &WKWebView,
+            navigation_response: &WKNavigationResponse,
+            download: &WKDownload,
+        ) {
+            if let Some(inner) = &self.ivars().inner {
+                // SAFETY: Forwarding to Wry's navigation delegate on the main thread.
+                unsafe {
+                    inner.webView_navigationResponse_didBecomeDownload(
+                        web_view,
+                        navigation_response,
+                        download,
+                    );
+                }
+            }
+        }
+
+        #[unsafe(method(webViewWebContentProcessDidTerminate:))]
+        fn web_content_process_did_terminate(&self, web_view: &WKWebView) {
+            if let Some(inner) = &self.ivars().inner {
+                // SAFETY: Forwarding to Wry's navigation delegate on the main thread.
+                unsafe { inner.webViewWebContentProcessDidTerminate(web_view) };
+            }
+        }
+    }
+);
+
+impl CoraNavigationDelegate {
+    fn new(
+        tab: TabId,
+        inner: Option<Retained<ProtocolObject<dyn WKNavigationDelegate>>>,
+        tx: EventLoopProxy<Ev>,
+        allowed_insecure_hosts: Rc<RefCell<HashSet<String>>>,
+        mtm: MainThreadMarker,
+    ) -> Retained<Self> {
+        let alloc = mtm.alloc::<Self>().set_ivars(CoraNavigationDelegateIvars {
+            tab,
+            inner,
+            tx,
+            showing_error: Cell::new(false),
+            allowed_insecure_hosts,
+        });
+        // SAFETY: Initializing a freshly allocated `NSObject` subclass on the main thread.
+        unsafe { msg_send![super(alloc), init] }
+    }
+
+    pub(crate) fn set_showing_error(&self, showing: bool) {
+        self.ivars().showing_error.set(showing);
+    }
+
+    fn handle_error(&self, web_view: &WKWebView, error: &NSError) {
+        let domain = error.domain().to_string();
+        let code = error.code();
+        let Some(kind) = cert_error::classify_url_error(&domain, code) else {
+            return;
+        };
+        // SAFETY: Reading `NSURLErrorFailingURLErrorKey` from `error.userInfo()`,
+        // falling back to `web_view.URL()`.
+        let failing_url = unsafe {
+            let info = error.userInfo();
+            info.objectForKey(NSURLErrorFailingURLErrorKey)
+                .and_then(|obj| obj.downcast::<NSURL>().ok())
+                .and_then(|u| u.absoluteString())
+                .map(|s| s.to_string())
+                .or_else(|| {
+                    web_view
+                        .URL()
+                        .and_then(|u| u.absoluteString())
+                        .map(|s| s.to_string())
+                })
+                .unwrap_or_default()
+        };
+        self.ivars().showing_error.set(true);
+        let _ = self.ivars().tx.send_event(Ev::NavigationFailed {
+            tab: self.ivars().tab,
+            kind,
+            url: failing_url,
+        });
+    }
+}
+
+/// Attach `CoraNavigationDelegate` to `wv`, wrapping Wry's existing delegate.
+/// Returns the retained delegate so the caller keeps it alive (`WKWebView.navigationDelegate` is weak).
+pub(crate) fn attach_delegate(
+    wv: &WebView,
+    tab: TabId,
+    tx: EventLoopProxy<Ev>,
+    allowed_insecure_hosts: Rc<RefCell<HashSet<String>>>,
+) -> Result<Retained<CoraNavigationDelegate>, Error> {
+    let mtm = MainThreadMarker::new().ok_or(Error::NotMainThread)?;
+    let wk = wv.webview();
+    // SAFETY: Running on the main thread; reading Wry's existing `navigationDelegate`.
+    let inner = unsafe { wk.navigationDelegate() };
+    let delegate = CoraNavigationDelegate::new(tab, inner, tx, allowed_insecure_hosts, mtm);
+    let proto = ProtocolObject::from_ref(&*delegate);
+    // SAFETY: Running on the main thread; `delegate` implements `WKNavigationDelegate` and is
+    // retained by the caller for the lifetime of `wv`.
+    unsafe { wk.setNavigationDelegate(Some(proto)) };
+    Ok(delegate)
+}
+
+/// Load a local HTML error/interstitial page without touching `window.ipc`.
+pub(crate) fn load_error_html(
+    wv: &WebView,
+    delegate: Option<&CoraNavigationDelegate>,
+    html: &str,
+) -> Result<(), Error> {
+    MainThreadMarker::new().ok_or(Error::NotMainThread)?;
+    if let Some(d) = delegate {
+        d.set_showing_error(true);
+    }
+    let ns_html = NSString::from_str(html);
+    let wk = wv.webview();
+    // SAFETY: Running on the main thread; `wk` and `ns_html` are valid references.
+    unsafe { wk.loadHTMLString_baseURL(&ns_html, None) };
+    Ok(())
+}

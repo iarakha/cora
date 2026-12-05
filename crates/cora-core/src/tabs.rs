@@ -1,6 +1,6 @@
 //! In-memory tab state and history stack for M1 core browsing.
 
-use crate::ipc::{TabId, TabView};
+use crate::ipc::{SecurityState, TabId, TabView};
 
 pub const MAX_CLOSED_HISTORY: usize = 50;
 
@@ -19,6 +19,20 @@ pub struct TabRecord {
     pub loading: bool,
     pub can_back: bool,
     pub can_forward: bool,
+    pub security: SecurityState,
+}
+
+pub fn security_for_url(url: &str, insecure_proceeded: bool) -> SecurityState {
+    if insecure_proceeded {
+        return SecurityState::Warning;
+    }
+    if url.starts_with("https://") {
+        SecurityState::Secure
+    } else if url.starts_with("http://") {
+        SecurityState::Warning
+    } else {
+        SecurityState::Neutral
+    }
 }
 
 impl TabRecord {
@@ -88,11 +102,12 @@ impl TabManager {
             TabRecord {
                 id,
                 title: url.clone(),
-                url,
+                url: url.clone(),
                 favicon: None,
                 loading: true,
                 can_back: false,
                 can_forward: false,
+                security: security_for_url(&url, false),
             },
         );
         self.active = Some(id);
@@ -173,6 +188,12 @@ impl TabManager {
         if let Some(tab) = self.tabs.iter_mut().find(|t| t.id == id) {
             tab.can_back = can_back;
             tab.can_forward = can_forward;
+        }
+    }
+
+    pub fn set_security(&mut self, id: TabId, security: SecurityState) {
+        if let Some(tab) = self.tabs.iter_mut().find(|t| t.id == id) {
+            tab.security = security;
         }
     }
 

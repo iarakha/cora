@@ -1,10 +1,13 @@
 use cora_core::{
     DEFAULT_SEARCH_TEMPLATE,
-    ipc::{Command, ErrorInfo, Event, Request, TabId},
-    tabs::TabManager,
+    ipc::{Command, ErrorInfo, Event, Request, SecurityState, TabId},
+    tabs::{TabManager, security_for_url},
 };
-use cora_platform_macos::{Ev, MenuAction, MenuHandle, Views};
-use std::time::{Duration, Instant};
+use cora_platform_macos::{ErrorAction, ErrorKind, Ev, MenuAction, MenuHandle, Views, cert_error};
+use std::{
+    collections::HashMap,
+    time::{Duration, Instant},
+};
 use tao::{
     dpi::LogicalSize,
     event::{Event as TaoEvent, StartCause, WindowEvent},
@@ -23,6 +26,7 @@ struct AppState {
     initial_url: &'static str,
     find_query: String,
     find_case_sensitive: bool,
+    tab_errors: HashMap<TabId, (ErrorKind, String)>,
 }
 
 impl AppState {
@@ -55,6 +59,7 @@ impl AppState {
                 loading: tab.loading,
                 can_back: tab.can_back,
                 can_forward: tab.can_forward,
+                security: tab.security,
             })
         {
             tracing::error!(%e, "push NavState failed");
@@ -84,6 +89,7 @@ impl AppState {
     }
 
     fn close_tab(&mut self, window: &Window, tab: TabId) -> Result<(), ErrorInfo> {
+        self.tab_errors.remove(&tab);
         let next = self.tabs.close_tab(tab);
         self.views
             .close_tab(tab)
@@ -109,6 +115,79 @@ impl AppState {
             self.sync_chrome();
         }
         Ok(())
+    }
+
+    fn handle_navigation_failed(&mut self, tab: TabId, kind: ErrorKind, raw_url: String) {
+        let failed_url = if raw_url.is_empty() {
+            self.tabs
+                .get(tab)
+                .map(|t| t.url.clone())
+                .unwrap_or_default()
+        } else {
+            raw_url
+        };
+        self.tab_errors.insert(tab, (kind, failed_url.clone()));
+        self.tabs.set_loading(tab, false, Some(&failed_url));
+        let sec = if kind == ErrorKind::Certificate {
+            SecurityState::Warning
+        } else {
+            security_for_url(&failed_url, self.views.is_insecure_url(&failed_url))
+        };
+        self.tabs.set_security(tab, sec);
+        let title = match kind {
+            ErrorKind::NoInternet => "No internet connection",
+            ErrorKind::PageNotFound => "Page not found",
+            ErrorKind::UnreachableHost => "Site can’t be reached",
+            ErrorKind::Certificate => "Connection not private",
+        };
+        self.tabs.set_title(tab, title);
+        let (can_back, can_forward) = self.views.nav_capabilities(tab);
+        self.tabs.set_nav_capabilities(tab, can_back, can_forward);
+        let html = cert_error::render_error_html(kind, &failed_url, can_back, false);
+        if let Err(e) = self.views.show_error_page(tab, &html) {
+            tracing::error!(%e, "show_error_page failed");
+        }
+        self.sync_chrome();
+    }
+
+    fn handle_error_action(&mut self, tab: TabId, action: ErrorAction) {
+        let Some((kind, failed_url)) = self.tab_errors.get(&tab).cloned() else {
+            return;
+        };
+        match action {
+            ErrorAction::Retry => {
+                self.tab_errors.remove(&tab);
+                self.tabs.set_loading(tab, true, Some(&failed_url));
+                if let Err(e) = self.views.navigate_tab(tab, &failed_url) {
+                    tracing::error!(%e, "retry navigate failed");
+                }
+                self.sync_chrome();
+            }
+            ErrorAction::Back => {
+                self.tab_errors.remove(&tab);
+                if let Err(e) = self.views.go_back(tab) {
+                    tracing::error!(%e, "error go_back failed");
+                }
+            }
+            ErrorAction::CertAdvanced => {
+                let (can_back, _) = self.views.nav_capabilities(tab);
+                let html = cert_error::render_error_html(kind, &failed_url, can_back, true);
+                if let Err(e) = self.views.show_error_page(tab, &html) {
+                    tracing::error!(%e, "show advanced cert page failed");
+                }
+            }
+            ErrorAction::CertProceed => {
+                let host = cert_error::extract_host(&failed_url);
+                self.views.allow_insecure_host(&host);
+                self.tab_errors.remove(&tab);
+                self.tabs.set_security(tab, SecurityState::Warning);
+                self.tabs.set_loading(tab, true, Some(&failed_url));
+                if let Err(e) = self.views.navigate_tab(tab, &failed_url) {
+                    tracing::error!(%e, "proceed navigate failed");
+                }
+                self.sync_chrome();
+            }
+        }
     }
 
     fn step_find(&self, backwards: bool) -> Result<(), ErrorInfo> {
@@ -375,6 +454,7 @@ fn main() -> anyhow::Result<()> {
         initial_url,
         find_query: String::new(),
         find_case_sensitive: false,
+        tab_errors: HashMap::new(),
     };
     if !defer {
         state.open_tab(&window, initial_url.to_owned())?;
@@ -436,10 +516,19 @@ fn main() -> anyhow::Result<()> {
                         ];
                     }
                 }
+                state.tab_errors.remove(&tab);
                 state.tabs.set_loading(tab, started, Some(&url));
+                let sec = security_for_url(&url, state.views.is_insecure_url(&url));
+                state.tabs.set_security(tab, sec);
                 let (can_back, can_forward) = state.views.nav_capabilities(tab);
                 state.tabs.set_nav_capabilities(tab, can_back, can_forward);
                 state.sync_chrome();
+            }
+            TaoEvent::UserEvent(Ev::NavigationFailed { tab, kind, url }) => {
+                state.handle_navigation_failed(tab, kind, url);
+            }
+            TaoEvent::UserEvent(Ev::ErrorAction { tab, action }) => {
+                state.handle_error_action(tab, action);
             }
             TaoEvent::UserEvent(Ev::TitleChanged { tab, title }) => {
                 state.tabs.set_title(tab, &title);

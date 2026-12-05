@@ -242,6 +242,7 @@ dependencies = [
  "tao",
  "thiserror 2.0.21",
  "tracing",
+ "url",
  "wry",
 ]
 

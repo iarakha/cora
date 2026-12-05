@@ -6,6 +6,7 @@
 
   const addressForm = document.getElementById("address-form");
   const addressInput = document.getElementById("address-input");
+  const securityIcon = document.getElementById("security-icon");
   const findBar = document.getElementById("find-bar");
   const findInput = document.getElementById("find-input");
   const findCount = document.getElementById("find-count");
@@ -125,12 +126,54 @@
     btnReload.replaceChildren(svg);
   }
 
+  function setSecurityIcon(state) {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    securityIcon.className = "security-icon";
+    let paths;
+    if (state === "secure") {
+      securityIcon.classList.add("secure");
+      securityIcon.setAttribute("aria-label", "Secure connection");
+      securityIcon.title = "Secure connection (HTTPS)";
+      paths = [
+        "M7 11V7a5 5 0 0 1 10 0v4",
+        "M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z",
+      ];
+    } else if (state === "warning") {
+      securityIcon.classList.add("warning");
+      securityIcon.setAttribute("aria-label", "Connection is not secure");
+      securityIcon.title = "Connection is not secure";
+      paths = [
+        "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z",
+        "M12 9v4",
+        "M12 17h.01",
+      ];
+    } else {
+      securityIcon.setAttribute("aria-label", "Page");
+      securityIcon.title = "";
+      paths = [
+        "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z",
+        "M2 12h20",
+        "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20Z",
+      ];
+    }
+    for (const d of paths) {
+      const p = document.createElementNS(ns, "path");
+      p.setAttribute("d", d);
+      svg.appendChild(p);
+    }
+    securityIcon.replaceChildren(svg);
+  }
+
   function applyNavState(ev) {
     if (ev.tab !== activeTabId) {
       return;
     }
     activeTabUrl = ev.url;
     setReloadMode(Boolean(ev.loading));
+    setSecurityIcon(ev.security || "neutral");
     if (document.activeElement !== addressInput) {
       addressInput.value = ev.url;
     }

@@ -60,6 +60,14 @@ pub struct TabView {
     pub loading: bool,
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum SecurityState {
+    Secure,
+    Warning,
+    Neutral,
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct ErrorInfo {
     pub code: &'static str,
@@ -86,6 +94,7 @@ pub enum Event {
         loading: bool,
         can_back: bool,
         can_forward: bool,
+        security: SecurityState,
     },
     FocusAddressBar,
     OpenFindBar,
@@ -155,6 +164,7 @@ mod tests {
             loading: false,
             can_back: true,
             can_forward: false,
+            security: SecurityState::Secure,
         })
         .unwrap();
         assert!(js.starts_with("window.cora && window.cora.onEvent("));

@@ -2,7 +2,14 @@
 #![allow(unsafe_code)]
 
 use cora_core::ipc::{self, Event, IpcError, Request, TabId};
-use std::{borrow::Cow, collections::HashMap, time::Instant};
+use objc2::rc::Retained;
+use std::{
+    borrow::Cow,
+    cell::RefCell,
+    collections::{HashMap, HashSet},
+    rc::Rc,
+    time::Instant,
+};
 use tao::{
     dpi::{LogicalPosition, LogicalSize},
     event_loop::EventLoopProxy,
@@ -17,6 +24,8 @@ pub mod cert_error;
 mod download;
 mod find;
 pub mod menu;
+mod navigation;
+pub use cert_error::{ErrorAction, ErrorKind};
 pub use download::DownloadEvent;
 pub use menu::{MenuAction, MenuHandle, install_menu};
 
@@ -45,6 +54,15 @@ pub enum Ev {
     FaviconChanged {
         tab: TabId,
         favicon: Option<String>,
+    },
+    NavigationFailed {
+        tab: TabId,
+        kind: ErrorKind,
+        url: String,
+    },
+    ErrorAction {
+        tab: TabId,
+        action: ErrorAction,
     },
     FindStepDone {
         tab: TabId,
@@ -78,6 +96,8 @@ pub enum Error {
 pub struct Views {
     sidebar: WebView,
     tabs: HashMap<TabId, WebView>,
+    delegates: HashMap<TabId, Retained<navigation::CoraNavigationDelegate>>,
+    allowed_insecure_hosts: Rc<RefCell<HashSet<String>>>,
     active: Option<TabId>,
     t0: Instant,
     tx: EventLoopProxy<Ev>,
@@ -216,6 +236,8 @@ impl Views {
         Ok(Self {
             sidebar,
             tabs: HashMap::new(),
+            delegates: HashMap::new(),
+            allowed_insecure_hosts: Rc::new(RefCell::new(HashSet::new())),
             active: None,
             t0,
             tx,
@@ -230,6 +252,13 @@ impl Views {
             .with_bounds(content_rect(window))
             .with_url(url)
             .build_as_child(window)?;
+        let delegate = navigation::attach_delegate(
+            &view,
+            tab,
+            self.tx.clone(),
+            self.allowed_insecure_hosts.clone(),
+        )?;
+        self.delegates.insert(tab, delegate);
         self.tabs.insert(tab, view);
         self.active = Some(tab);
         bench_mark(self.t0, "content_webview_built");
@@ -252,6 +281,7 @@ impl Views {
     }
 
     pub fn close_tab(&mut self, tab: TabId) -> Result<(), Error> {
+        self.delegates.remove(&tab);
         if let Some(view) = self.tabs.remove(&tab) {
             let _ = view.set_visible(false);
         }
@@ -262,13 +292,43 @@ impl Views {
     }
 
     pub fn navigate_tab(&self, tab: TabId, url: &str) -> Result<(), Error> {
+        if let Some(delegate) = self.delegates.get(&tab) {
+            delegate.set_showing_error(false);
+        }
         if let Some(view) = self.tabs.get(&tab) {
             view.load_url(url)?;
         }
         Ok(())
     }
 
+    pub fn show_error_page(&self, tab: TabId, html: &str) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            navigation::load_error_html(
+                view,
+                self.delegates.get(&tab).map(Retained::as_ref),
+                html,
+            )?;
+        }
+        Ok(())
+    }
+
+    pub fn allow_insecure_host(&self, host: &str) {
+        if !host.is_empty() {
+            self.allowed_insecure_hosts
+                .borrow_mut()
+                .insert(host.to_owned());
+        }
+    }
+
+    pub fn is_insecure_url(&self, raw_url: &str) -> bool {
+        let host = cert_error::extract_host(raw_url);
+        self.allowed_insecure_hosts.borrow().contains(&host)
+    }
+
     pub fn go_back(&self, tab: TabId) -> Result<(), Error> {
+        if let Some(delegate) = self.delegates.get(&tab) {
+            delegate.set_showing_error(false);
+        }
         if let Some(view) = self.tabs.get(&tab) {
             view.go_back()?;
         }
