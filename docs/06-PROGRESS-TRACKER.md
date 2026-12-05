@@ -19,7 +19,7 @@ Counts are produced by `docs/tools/tracker_stats.py` (run it; do not edit by han
 | NFR rows | 10 |
 | FR DONE | 0 |
 | Spikes (M0) | S1 PARTIAL, S2 PARTIAL (leak criterion FAIL), S3 PARTIAL, S4 PARTIAL, S5 PARTIAL, S6 PARTIAL (find, private PASS; cert flow not built); see section 3a |
-| Open blockers and decisions | No open decisions listed. Closed: B-01, B-02, B-03, B-04, B-06, B-07, B-08; M0 verification remains open |
+| Open blockers and decisions | B-02 engine decision closed. M0 verification and fallback decisions remain open; see §3a. |
 
 ## 2. Milestones
 
@@ -97,6 +97,10 @@ M0 independent code review: fixed the S4 example Clippy blockers and added a wai
 M0 release verification: S1 WebKit reported sidebar FCP at 69.0 ms from page navigation; IPC arrived 1,522.6 ms from main entry (not compositor presentation). Chrome readiness IPC arrived at 1,462.7 ms; one run without cache purge is not formal cold-start evidence. S2 completed 60 extra switches (p95 18.236 ms) and 3 reparent round trips with zero missed reparent ACKs; the unchanged cold-baseline RSS gate failed (+559.7%). S3 cadence passed at 60.0 fps with resize and a visible end-window sample; real click/Esc remained NOT-PROVEN. S4 retained the last committed full snapshot with SQLite integrity intact in 3/3 independent release runs after verified SIGKILL with a newer snapshot queued. This does not prove power-loss durability. M0 remains open.
 
 S5 release: resume requested byte 27,787,264, matching the partial size at cancel; Range check passed. Pause remains unsupported. S6 local TLS: positive control served the fixture; WebKit sent certificate-unknown alerts, but the body callback did not arrive. Verdict PARTIAL; error page and proceed-once remain unimplemented.
+
+S4 review follow-up (`7bc3ef9`): the writer acknowledges the second snapshot after arming its debounce deadline. The independent release run verified SIGKILL, the last committed snapshot and SQLite integrity. Production wiring and power loss remain unverified.
+
+M0 exit blockers: S1 formal cold-start timing and S3 real click/Esc and compositor evidence are missing; both still need macOS 14 coverage. S2 cold-baseline RSS still fails. S4 consistently meeting the end-to-end target is unproven. S5 pause and production resume handling, and S6 certificate error UI and proceed-once, are unresolved. No fallback approval or threshold change is implied by the spike results.
 
 ### 3b. Commits by task
 
