@@ -6,6 +6,7 @@ Cold label is NEVER automatic: operator must run `sudo purge` themselves before 
 and confirm at the prompt (needs a TTY). Without --cold, runs are labelled "warm".
 Usage:
   scripts/s1_cold_start.py [--bin PATH] [--runs 5] [--timeout 15] [--cold] [--phases]
+  scripts/s1_cold_start.py --ab [--content-wait 10]  # interleaved A=eager / B=CORA_BENCH_DEFER_CONTENT=1
   scripts/s1_cold_start.py --parse LOGFILE   # parse saved stderr, no launch
   scripts/s1_cold_start.py --selftest        # non-GUI check
 """
@@ -43,6 +44,12 @@ def events(text):
     return out
 
 
+def content_ms(text):
+    """Content-pane page_finished ms, else None. Sidebar page_finished is NOT content."""
+    m = re.search(r"^CORA_BENCH event=page_finished pane=Content ms=([0-9.]+)$", text, re.M)
+    return float(m.group(1)) if m else None
+
+
 def p95(v):
     s = sorted(v)
     return s[min(len(s) - 1, -(-95 * len(s) // 100) - 1)]  # nearest-rank
@@ -76,11 +83,20 @@ def reap(p):
             p.stderr.close()
 
 
-def collect(p, timeout, phases=None):
-    """Read p.stderr until chrome_ready_ipc, EOF or deadline (select: silent child can't hang us)."""
+def collect(p, timeout, phases=None, content=None, content_wait=10.0):
+    """Read p.stderr until chrome_ready_ipc, EOF or deadline (select: silent child can't hang us).
+    content (list) opt-in: then keep reading up to content_wait s more for Content page_finished;
+    append its ms (nothing if missing). Return value stays the chrome gate."""
     fd, buf, t_end = p.stderr.fileno(), b"", time.monotonic() + timeout
     done = re.compile(rb"event=chrome_ready_ipc[^\n]*\n")  # need full line: partial ms= would mis-parse
-    while not done.search(buf):
+    c_set = False
+    cdone = re.compile(rb"^CORA_BENCH event=page_finished pane=Content ms=[0-9.]+\n", re.M)
+    while True:
+        if done.search(buf):
+            if content is None or cdone.search(buf):
+                break
+            if not c_set:  # chrome gate passed: content gets its own bounded wait
+                t_end, c_set = time.monotonic() + content_wait, True
         left = t_end - time.monotonic()
         if left <= 0 or not select.select([fd], [], [], left)[0]:
             break
@@ -89,16 +105,20 @@ def collect(p, timeout, phases=None):
             break
         buf += chunk
     text = buf[:buf.rfind(b"\n") + 1].decode(errors="replace")  # drop unterminated tail
+    if content is not None and (c := content_ms(text)) is not None:
+        content.append(c)
     if phases is not None:
         phases.extend(events(text))
     return parse(text)
 
 
-def run_once(binp, timeout, argv=None, phases=None):
+def run_once(binp, timeout, argv=None, phases=None, defer=False, content=None, content_wait=10.0):
     env = dict(os.environ, CORA_BENCH="1")
+    if defer:
+        env["CORA_BENCH_DEFER_CONTENT"] = "1"
     p = subprocess.Popen(argv or [binp], env=env, stderr=subprocess.PIPE, stdout=subprocess.DEVNULL)
     try:
-        return collect(p, timeout, phases)
+        return collect(p, timeout, phases, content, content_wait)
     finally:
         reap(p)
 
@@ -135,6 +155,22 @@ def selftest():
             "CORA_BENCH event=x ms=2.0\\nCORA_BENCH event=chrome_ready_ipc ms=5.5\\n')")
     assert run_once(None, 5, [sys.executable, "-c", code], ph) == 5.5
     assert ph == [("main_entry", 0.0), ("x", 2.0), ("chrome_ready_ipc", 5.5)], ph
+    # content milestone: Sidebar page_finished ignored; late Content captured; missing stays independent
+    base = "CORA_BENCH event=main_entry pid=1 ms=0.0\nCORA_BENCH event=chrome_ready_ipc ms=5.5\n"
+    sb = "CORA_BENCH event=page_finished pane=Sidebar ms=6.0\n"
+    ct = "CORA_BENCH event=page_finished pane=Content ms=9.5\n"
+    def child(tail, delay=0):
+        return [sys.executable, "-c", f"import sys,time; w=sys.stderr; w.write({base + sb!r}); w.flush(); "
+                f"time.sleep({delay}); w.write({tail!r}); w.flush(); time.sleep(0.2)"]
+    c = []
+    assert run_once(None, 5, child(ct, 0.5), content=c, content_wait=3) == 5.5 and c == [9.5], c
+    c = []
+    t = time.monotonic()
+    assert run_once(None, 5, child(""), content=c, content_wait=1) == 5.5 and c == [], c
+    assert time.monotonic() - t < 4
+    c = []  # default (content=None) unchanged: returns at chrome gate
+    assert run_once(None, 5, child(ct)) == 5.5
+    assert content_ms(base + sb) is None and content_ms(base + sb + ct) == 9.5
     log = "CORA_BENCH event=main_entry pid=1 ms=0.0\nnoise\nCORA_BENCH event=chrome_ready_ipc ms=812.5\n"
     assert parse(log) == 812.5
     assert parse("CORA_BENCH event=main_entry pid=1 ms=0.0\n") is None
@@ -153,6 +189,8 @@ def main():
     a.add_argument("--timeout", type=float, default=15)
     a.add_argument("--cold", action="store_true")
     a.add_argument("--phases", action="store_true", help="print all CORA_BENCH events per run")
+    a.add_argument("--ab", action="store_true", help="interleave A=eager/B=deferred content; also record content page_finished")
+    a.add_argument("--content-wait", type=float, default=10, help="--ab: extra s to wait for content page_finished")
     a.add_argument("--parse")
     a.add_argument("--selftest", action="store_true")
     a = a.parse_args()
@@ -169,7 +207,9 @@ def main():
     if a.cold and not (sys.stdin.isatty() and sys.stdout.isatty()):
         sys.exit("--cold needs an interactive operator (TTY) to confirm `sudo purge`")
     label, vals = ("cold" if a.cold else "warm"), []
+    arms = {"A": ([], []), "B": ([], [])}  # arm -> (chrome ms, content ms), independent
     for i in range(1, a.runs + 1):
+        arm = "AB"[(i - 1) % 2] if a.ab else None
         if subprocess.run(["pgrep", "-x", "cora-app"], capture_output=True).returncode == 0:
             sys.exit("cora-app already running; quit it first")
         if a.cold:
@@ -177,13 +217,27 @@ def main():
             if subprocess.run(["pgrep", "-x", "cora-app"], capture_output=True).returncode == 0:
                 sys.exit("cora-app started during prompt; quit it first")
         ph = [] if a.phases else None
-        v = run_once(a.bin, a.timeout, phases=ph)
-        print(f"run {i}: {'FAIL no chrome_ready' if v is None else f'{v:.1f} ms'} ({label})")
+        c = [] if a.ab else None
+        v = run_once(a.bin, a.timeout, phases=ph, defer=arm == "B", content=c, content_wait=a.content_wait)
+        print(f"run {i}: {'FAIL no chrome_ready' if v is None else f'{v:.1f} ms'} ({label})"
+              + (f" arm={arm} content={'MISSING' if not c else f'{c[0]:.1f} ms'}" if a.ab else ""))
+        if a.ab:
+            if v is not None:
+                arms[arm][0].append(v)
+            arms[arm][1].extend(c)
         for n, ms in ph or []:
             print(f"  phase {n} {ms:.1f}")
         if v is not None:
             vals.append(v)
         time.sleep(1)
+    if a.ab:
+        status = 0
+        for k, (ch, ct) in arms.items():
+            n = len(range(1 if k == "A" else 2, a.runs + 1, 2))
+            print(f"AB arm={k} defer={k == 'B'} n={n} chrome_ok={len(ch)} content_ok={len(ct)}"
+                  + (f" content_median={statistics.median(ct):.1f}ms" if ct else ""))
+            status |= report(label, ch, n)
+        return status
     return report(label, vals, a.runs)
 
 
