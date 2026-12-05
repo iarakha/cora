@@ -13,13 +13,13 @@ Counts are produced by `docs/tools/tracker_stats.py` (run it; do not edit by han
 
 | Metric | Value |
 |---|---|
-| Overall phase | M2 Sidebar + palette (in progress: Figma DS conformance + FR-TAB-03 complete; M1 code & automated/E2E complete) |
-| Active milestone | M2 Sidebar + palette (`0a93ae1` DS-01..16 + `fbff123` FR-TAB-03 complete; next: FR-TAB-08 collapse/peek & FR-CMD-01/02) |
+| Overall phase | M2 Sidebar + palette — DONE (auto/E2E); awaiting Kay manual/visual UI sign-off before M3 Data + privacy |
+| Active milestone | M2 Sidebar + palette complete (auto/E2E: 14/14 M2 FRs + DS-01..16); next: M3 Data + privacy (after Kay sign-off) |
 | FR rows | 65 (P0 29, P1 29, P2 7); 1 DROPPED (FR-ADV-02), 64 active |
 | NFR rows | 10 |
-| FR DONE | 13 (12 M1 + 1 M2 automated/E2E pass; `Test=PART` awaiting manual UI walkthrough) |
+| FR DONE | 26 (12 M1 + 14 M2 implemented; automated/E2E PASS, `Test=PART` awaiting manual UI walkthrough) |
 | Spikes (M0) | Closed 2026-12-05 with ADR fallbacks in 03 §9.1 |
-| Open blockers and decisions | None blocking; manual/visual UI walkthrough for M1 P0 TCs (`04`/`05`) pending Kay sign-off before M2 kickoff. |
+| Open blockers and decisions | None blocking; manual/visual UI walkthrough for M1 & M2 P0/P1 TCs (`04`/`05`) pending Kay sign-off before M3 kickoff. |
 
 ## 2. Milestones
 
@@ -27,7 +27,7 @@ Counts are produced by `docs/tools/tracker_stats.py` (run it; do not edit by han
 |---|---|---|---|---|---|
 | M0 | Foundation | Install Rust toolchain (done), git repo (done), workspace skeleton (done), window + WebView, CI, 6 spikes S1-S6 from 03-TECH-ARCHITECTURE.md section 9 | 2026-12-05 | DONE | All spikes run; ADR-001 and ADR-002 confirmed with fallbacks in 03 §9.1 |
 | M1 | Core browsing | NAV basics, TAB basics, FIND, ERR, FR-SEC-05, native menu | 2026-12-05 | DONE (auto/E2E) | All 12 M1 FRs implemented (`cf4292f`..`af1addc`); 28 unit tests + 17/17 `m1_verify` E2E pass; manual UI walkthrough pending |
-| M2 | Sidebar + palette | Pinned, context menu, collapse/peek, command palette, new tab page | not set | DOING | All M2 P0 TCs pass |
+| M2 | Sidebar + palette | Pinned, context menu, collapse/peek, command palette, new tab page | 2026-12-05 | DONE (auto/E2E) | All 14 M2 FRs + DS-01..16 implemented (`0a93ae1`..`1f23cc0`); 38/38 unit + 11/11 `m2_verify` E2E pass; manual UI walkthrough pending |
 | M3 | Data + privacy | History, bookmarks, downloads, site info, permissions, settings, session restore | not set | TODO | All M3 P0 TCs pass; NFR-REL-01 pass |
 | M4 | Polish + release | Onboarding, private window, split view, tab overview, PiP, a11y, signing/notarization | not set | TODO | All P0 pass; NFR targets verified; signed build |
 
@@ -201,26 +201,26 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 | FR-NAV-02 | Back, Forward, Reload (Stop while loading) controls with correct enabled/disabled state | P0 | M1 | DRAFT | DONE | PART | `bd05472`: Back/Forward/Reload/Stop (`WKWebView::stopLoading`) + `m1_verify` PASS |
 | FR-NAV-03 | Address bar shows lock icon for HTTPS, warning for HTTP/invalid cert; click opens site... | P0 | M1 | DRAFT | DONE | PART | `a50e839`: lock/warning icon in address bar + `m1_verify` PASS (Site info popover is M3 `FR-SEC-01`) |
 | FR-NAV-04 | Cmd+L focuses address bar and selects all; Esc restores URL | P0 | M1 | DRAFT | DONE | PART | `cf4292f`: native menu `Cmd+L` + `FocusAddressBar` + `Esc` restores URL & returns content focus (collapsed M2 `FR-TAB-08` pending) |
-| FR-NAV-05 | Inline autocomplete from history/bookmarks/open tabs | P1 | M2 | DRAFT | TODO | - | |
+| FR-NAV-05 | Inline autocomplete from history/bookmarks/open tabs | P1 | M2 | DRAFT | DONE | PART | `2025a8f`, `1f23cc0`: `palette::autocomplete_prefix` + inline URL selection & `inputType` guard (`m2_verify` PASS) |
 | FR-NAV-06 | Loading indicator for the active tab; title and favicon update after load | P0 | M1 | DRAFT | DONE | PART | `bd05472`: 60fps CSS spinner, title update, favicon extraction + globe fallback (`m1_verify` PASS) |
 | FR-NAV-07 | HTTPS-first: try https before http when scheme omitted; interstitial before http-only load | P1 | M3 | DRAFT | TODO | - | |
 | FR-NAV-08 | Link hover shows destination URL in status pill | P2 | M4 | DRAFT | TODO | - | |
 | FR-TAB-01 | Open new tab (Cmd+T), close tab (Cmd+W), reopen closed tab (Cmd+Shift+T) | P0 | M1 | DRAFT | DONE | PART | `e73ebb7`: 50-entry closed stack, index restore, `Cmd+T` focuses address bar + `m1_verify` PASS |
 | FR-TAB-02 | Vertical tab list in sidebar; click to switch; active tab visually distinct (contrast AA) | P0 | M1 | DRAFT | DONE | PART | `d2a9505`: sidebar tab list + 2px `#F4F4F5` indicator + `m1_verify` PASS |
 | FR-TAB-03 | Pinned tabs grid (one level) above tab list; pin/unpin from context menu or drag | P0 | M2 | DRAFT | DONE | PART | `fbff123`: 4-col pinned grid (`#pinned-grid`), Pin/Unpin context menu, single-level drag reorder + `m2_verify` PASS |
-| FR-TAB-04 | Tab states: loading spinner, audio playing, muted, hover with close button, unread dot... | P1 | M2 | DRAFT | TODO | - | |
-| FR-TAB-05 | Tab context menu: Pin/Unpin, Duplicate, Mute/Unmute, Copy link, Move to new window, Clo... | P1 | M2 | DRAFT | DOING | PART | `fbff123`: Pin/Unpin, Duplicate, Copy link, Close implemented; Mute, Move to new window, Close others/below pending |
-| FR-TAB-06 | Drag to reorder tabs; drag between pinned and normal area | P1 | M2 | DRAFT | DOING | PART | `fbff123`: `TabMove` core + HTML5 drag across pinned/normal wired (`m2_verify` pin/reorder PASS; normal-list DOM reorder E2E pending) |
-| FR-TAB-07 | Cmd+1..9 jump to tab; Cmd+Shift+[ / ] prev/next | P1 | M2 | DRAFT | TODO | - | |
-| FR-TAB-08 | Sidebar collapse/expand (Cmd+Shift+S or toggle button); collapsed shows top toolbar; hover left edge... | P0 | M2 | DRAFT | TODO | - | |
-| FR-TAB-09 | Sidebar width fixed 260px (resizable 220-360 in P2); persisted | P1 | M2 | DRAFT | TODO | - | |
+| FR-TAB-04 | Tab states: loading spinner, audio playing, muted, hover with close button, unread dot... | P1 | M2 | DRAFT | DONE | PART | `e389bf7`: loading spinner, live audio poll (`poll_audio_state`), muted badge, hover close button, pinned unread dot (`m2_verify` PASS) |
+| FR-TAB-05 | Tab context menu: Pin/Unpin, Duplicate, Mute/Unmute, Copy link, Move to new window, Clo... | P1 | M2 | DRAFT | DONE | PART | `fbff123`, `e389bf7`: full 8-item context menu incl. Mute/Unmute, Move to new window (`reparent_webview`), Close others, Close below (`m2_verify` PASS) |
+| FR-TAB-06 | Drag to reorder tabs; drag between pinned and normal area | P1 | M2 | DRAFT | DONE | PART | `fbff123`, `e389bf7`: `TabManager::move_tab` + HTML5 drag-and-drop reorder across pinned grid and normal tab list (`m2_verify` PASS) |
+| FR-TAB-07 | Cmd+1..9 jump to tab; Cmd+Shift+[ / ] prev/next | P1 | M2 | DRAFT | DONE | PART | `e389bf7`: `menu.rs` accelerators `Cmd+1..9` & `Cmd+Shift+[ / ]` + `tabs.rs` unit tests PASS |
+| FR-TAB-08 | Sidebar collapse/expand (Cmd+Shift+S or toggle button); collapsed shows top toolbar; hover left edge... | P0 | M2 | DRAFT | DONE | PART | `6686bdd`: `Cmd+Shift+S` + toggle btn, 48px topbar, left-edge `<=8px` hover peek overlay (`m2_verify` PASS) |
+| FR-TAB-09 | Sidebar width fixed 260px (resizable 220-360 in P2); persisted | P1 | M2 | DRAFT | DONE | PART | `6686bdd`: 260px `--sidebar-width` (`DS-TOKENS-COMPUTED`), `cora-core::ui_prefs` persisted collapse state (`ui_prefs` unit tests PASS) |
 | FR-TAB-10 | Session restore: reopen last tabs, pinned tabs, order, active tab after quit/crash | P0 | M3 | DRAFT | TODO | - | |
-| FR-TAB-11 | Tab overview grid with search (Cmd+Shift+A) | P1 | M2 | DRAFT | TODO | - | |
+| FR-TAB-11 | Tab overview grid with search (Cmd+Shift+A) | P1 | M2 | DRAFT | DONE | PART | `c28ff9b`: `Cmd+Shift+A` + `#overview-overlay` searchable card grid, click switch & close (`m2_verify` PASS) |
 | FR-TAB-12 | Tab discard of inactive tabs under memory pressure (setting) | P2 | M4 | NONE | TODO | - | |
-| FR-CMD-01 | Cmd+K opens palette over scrim (Cmd+T = new tab); Esc closes | P0 | M2 | DRAFT | TODO | - | |
-| FR-CMD-02 | Result groups: Search, Open tabs, History, Bookmarks, Commands, ranked, keyboard naviga... | P0 | M2 | DRAFT | TODO | - | |
-| FR-CMD-03 | Commands: toggle sidebar, open settings, clear data, toggle private window, etc. with s... | P1 | M2 | DRAFT | TODO | - | |
-| FR-CMD-04 | Enter on tab result switches to the tab instead of opening a duplicate | P1 | M2 | DRAFT | TODO | - | |
+| FR-CMD-01 | Cmd+K opens palette over scrim (Cmd+T = new tab); Esc closes | P0 | M2 | DRAFT | DONE | PART | `2025a8f`: `Cmd+K` / `Cmd+T` palette modal over backdrop scrim + `Esc` dismiss (`m2_verify` PASS) |
+| FR-CMD-02 | Result groups: Search, Open tabs, History, Bookmarks, Commands, ranked, keyboard naviga... | P0 | M2 | DRAFT | DONE | PART | `2025a8f`: `cora-core::palette` ranked 5-group results + Up/Down/Enter/Cmd+Enter (`palette` unit + `m2_verify` PASS) |
+| FR-CMD-03 | Commands: toggle sidebar, open settings, clear data, toggle private window, etc. with s... | P1 | M2 | DRAFT | DONE | PART | `2025a8f`: built-in command registry with macOS shortcut hints (`palette` unit + `m2_verify` PASS) |
+| FR-CMD-04 | Enter on tab result switches to the tab instead of opening a duplicate | P1 | M2 | DRAFT | DONE | PART | `2025a8f`: `PaletteAction::ActivateTab` activates existing tab (`tabs.len()` unchanged, `m2_verify` PASS) |
 | FR-FIND-01 | Cmd+F opens find bar; incremental match highlight; count "n of m"; Enter/Shift+Enter ne... | P0 | M1 | DRAFT | DONE | PART | `87554d5`, `af1addc`: `WKWebView.findString` + `n of m` + empty/0-of-0 states + `m1_verify` wrap PASS |
 | FR-FIND-02 | Case-sensitive toggle | P2 | M4 | DRAFT | TODO | - | |
 | FR-DL-01 | Downloads start from links; progress, pause/resume/cancel; default folder ~/Downloads | P0 | M3 | DRAFT | TODO | - | |
@@ -258,7 +258,7 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 | FR-ADV-01 | Split view: two pages side by side, draggable divider, focus ring on active pane | P1 | M4 | DRAFT | TODO | - | |
 | FR-ADV-02 | DROPPED (Kay, 2026-12-03): no AI features. Former: AI assistant side panel (summary chip, chat, attach) | P2 | M4 | DROPPED | DROPPED | DROPPED (N/A) | B-04 closed; Figma removal DD-09 (BLOCKED B-08) |
 | FR-ADV-03 | Picture-in-picture for video | P1 | M4 | DRAFT | TODO | - | |
-| FR-ADV-04 | New tab page: clock, greeting, search field, 6 favorite tiles (editable) | P1 | M2 | DRAFT | TODO | - | |
+| FR-ADV-04 | New tab page: clock, greeting, search field, 6 favorite tiles (editable) | P1 | M2 | DRAFT | DONE | PART | `c28ff9b`: isolated `cora://newtab/` (`NEWTAB_CSP`, no `window.ipc`), live clock, greeting, search submit, 6 editable favorite tiles (`m2_verify` PASS) |
 | FR-ERR-01 | No internet page with Retry | P0 | M1 | DRAFT | DONE | PART | `a50e839`: `-1009`/`-1005` `CoraNavigationDelegate` + Retry page (`cert_error` unit tests PASS; live Wi-Fi-off manual test pending) |
 | FR-ERR-02 | 404 / unreachable host page with Retry and Go back | P0 | M1 | DRAFT | DONE | PART | `a50e839`: HTTP 404 + `-1003`/`-1001`/`-1004` + Retry/Go back (`m1_verify` 404 & `nonexistent.invalid` PASS) |
 | FR-ERR-03 | Crashed-tab page with Reload | P1 | M3 | DONE (Figma `Error · Tab crashed`) | TODO | - | Design done 2026-12-04 |
@@ -287,6 +287,7 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 | 2026-12-05 | `d4c1bf8` | `scripts/check.sh` + `m1_verify` + `m1_ui_verify` | 53 | 53 | 0 | 0 | 28/28 unit + 17/17 `m1_verify` + 8/8 `m1_ui_verify` (Chrome UI DOM, address submit, new tab, 404 Retry & Go back click, Find UI DOM) |
 | 2026-12-05 | `a50e839` | `cora-app` autoexit smoke (`4000 ms`) | 1 | 1 | 0 | 0 | Exit 0; `cora://chrome` CSP + `content` `ipc=undefined` + resize OK |
 | 2026-12-05 | `fbff123` | `scripts/check.sh` + `m2_verify` + `m1_ui_verify` + `m1_verify` + `cora-app` smoke | 65 | 65 | 0 | 0 | 33/33 unit (`ds_tokens_and_css_conform` + `tabs`/`ipc` pin tests) + 6/6 `m2_verify` + 8/8 `m1_ui_verify` + 17/17 `m1_verify` + 1/1 `cora-app` (`2500 ms`) |
+| 2026-12-05 | `1f23cc0` | `scripts/check.sh` + `m2_verify` + `m1_ui_verify` + `m1_verify` + `cora-app` smoke | 75 | 75 | 0 | 0 | 38/38 unit (`palette`/`ui_prefs`/`tabs`/`ipc`/`ds_tokens`) + 11/11 `m2_verify` (all M2 FRs & DS tokens) + 8/8 `m1_ui_verify` + 17/17 `m1_verify` + 1/1 `cora-app` (`2500 ms`); 0 DOM XSS sinks in `chrome/` |
 
 ## 9. Defect log
 
@@ -320,3 +321,4 @@ Append one line per working session: date, what moved, what is next.
 - 2026-12-05 (M1 complete): Completed all 12 M1 FRs across itemized commits (`cf4292f` FR-NAV-01/04, `e73ebb7` FR-TAB-01, `87554d5` FR-FIND-01 UI, `bd05472` FR-NAV-02/06 & FR-MENU-05, `a50e839` FR-NAV-03, FR-ERR-01/02 & FR-SEC-05, `af1addc` `m1_verify` E2E). `scripts/check.sh` (28/28 unit) and `m1_verify` (17/17 x 3 runs) pass. Next: Kay manual/visual UI sign-off on M1, then start M2 Sidebar + palette (`FR-TAB-03/08`, `FR-CMD-01..04`, `FR-ADV-04`).
 - 2026-12-05 (M1 UI/DOM QA): Added `m1_ui_verify` testing live Chrome DOM, IPC round-trips, Find UI DOM, and `cora://err/retry` + `cora://err/back` clicks; caught and fixed `DEF-01` (Go back from error page when `loadHTMLString` keeps `currentItem`, `d4c1bf8`). Next: Kay visual check of `cora-app`, then M2.
 - 2026-12-05 (M2 Design System + FR-TAB-03): Applied Figma `Cora` tokens (`chrome/tokens.css`, `tokens.json`, zero hex/rgb literals in `style.css`), `cora-crescent` sidebar SVG, macOS DarkAqua window + `#141416` backdrop + 8 px inset / 12 px radius `CALayer` content card (`0a93ae1`), and implemented `FR-TAB-03` 4-column pinned grid, right-click Pin/Unpin/Duplicate/Copy/Close context menu, and single-level drag reorder (`fbff123`). Verified with 33/33 unit + 6/6 `m2_verify` + 8/8 `m1_ui_verify` + 17/17 `m1_verify` + `cora-app` smoke. Next: `FR-TAB-08` (sidebar collapse/peek) and `FR-CMD-01/02` (command palette).
+- 2026-12-05 (M2 complete): Implemented remaining all 14 M2 FRs across itemized commits — `e389bf7` (`FR-TAB-04..07` audio/mute/unread, 8-item context menu, move-to-new-window reparenting, drag reorder, `Cmd+1..9` & `Cmd+Shift+[/]`), `6686bdd` (`FR-TAB-08,09` sidebar collapse topbar, hover peek, persisted `ui_prefs`), `2025a8f` (`FR-CMD-01..04, FR-NAV-05` command palette + inline URL autocomplete), `c28ff9b` (`FR-TAB-11, FR-ADV-04` `Cmd+Shift+A` tab overview + isolated `cora://newtab/`), and `1f23cc0` (autocomplete `inputType` fix, `m1_verify` `MainEventsCleared` timer fix, expanded 11-check `m2_verify`). Verified clean HEAD with 38/38 unit + 11/11 `m2_verify` + 8/8 `m1_ui_verify` + 17/17 `m1_verify` + `cora-app` smoke (`2500 ms`) + 0 DOM XSS sinks. Next: Kay manual/visual walkthrough of M1+M2, then M3 Data + privacy.
