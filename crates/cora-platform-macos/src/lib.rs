@@ -325,12 +325,23 @@ impl Views {
         self.allowed_insecure_hosts.borrow().contains(&host)
     }
 
+    pub fn has_error_back_target(&self, tab: TabId) -> bool {
+        self.tabs.get(&tab).is_some_and(navigation::has_back_target)
+    }
+
     pub fn go_back(&self, tab: TabId) -> Result<(), Error> {
-        if let Some(delegate) = self.delegates.get(&tab) {
-            delegate.set_showing_error(false);
-        }
+        let delegate = self.delegates.get(&tab).map(Retained::as_ref);
+        let showing_err =
+            delegate.is_some_and(navigation::CoraNavigationDelegate::is_showing_error);
         if let Some(view) = self.tabs.get(&tab) {
-            view.go_back()?;
+            if showing_err {
+                navigation::go_back_skipping_errors(view, delegate)?;
+            } else {
+                if let Some(d) = delegate {
+                    d.set_showing_error(false);
+                }
+                view.go_back()?;
+            }
         }
         Ok(())
     }
@@ -435,6 +446,20 @@ impl Views {
         if let Some(view) = self.tabs.get(&tab) {
             find::clear_find(view)?;
         }
+        Ok(())
+    }
+
+    pub fn inspect_sidebar(&self, script: &str) -> Result<(), Error> {
+        self.sidebar.evaluate_script(script)?;
+        Ok(())
+    }
+
+    pub fn inspect_sidebar_cb(
+        &self,
+        script: &str,
+        cb: impl Fn(String) + Send + 'static,
+    ) -> Result<(), Error> {
+        self.sidebar.evaluate_script_with_callback(script, cb)?;
         Ok(())
     }
 

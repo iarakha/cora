@@ -141,7 +141,8 @@ impl AppState {
             ErrorKind::Certificate => "Connection not private",
         };
         self.tabs.set_title(tab, title);
-        let (can_back, can_forward) = self.views.nav_capabilities(tab);
+        let can_back = self.views.has_error_back_target(tab);
+        let (_, can_forward) = self.views.nav_capabilities(tab);
         self.tabs.set_nav_capabilities(tab, can_back, can_forward);
         let html = cert_error::render_error_html(kind, &failed_url, can_back, false);
         if let Err(e) = self.views.show_error_page(tab, &html) {
@@ -170,7 +171,7 @@ impl AppState {
                 }
             }
             ErrorAction::CertAdvanced => {
-                let (can_back, _) = self.views.nav_capabilities(tab);
+                let can_back = self.views.has_error_back_target(tab);
                 let html = cert_error::render_error_html(kind, &failed_url, can_back, true);
                 if let Err(e) = self.views.show_error_page(tab, &html) {
                     tracing::error!(%e, "show advanced cert page failed");

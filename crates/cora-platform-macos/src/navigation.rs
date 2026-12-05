@@ -18,8 +18,8 @@ use objc2_foundation::{
     NSURLSessionAuthChallengeDisposition,
 };
 use objc2_web_kit::{
-    WKDownload, WKNavigation, WKNavigationAction, WKNavigationActionPolicy, WKNavigationDelegate,
-    WKNavigationResponse, WKNavigationResponsePolicy, WKWebView,
+    WKBackForwardListItem, WKDownload, WKNavigation, WKNavigationAction, WKNavigationActionPolicy,
+    WKNavigationDelegate, WKNavigationResponse, WKNavigationResponsePolicy, WKWebView,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -299,6 +299,10 @@ impl CoraNavigationDelegate {
         self.ivars().showing_error.set(showing);
     }
 
+    pub(crate) fn is_showing_error(&self) -> bool {
+        self.ivars().showing_error.get()
+    }
+
     fn handle_error(&self, web_view: &WKWebView, error: &NSError) {
         let domain = error.domain().to_string();
         let code = error.code();
@@ -364,5 +368,78 @@ pub(crate) fn load_error_html(
     let wk = wv.webview();
     // SAFETY: Running on the main thread; `wk` and `ns_html` are valid references.
     unsafe { wk.loadHTMLString_baseURL(&ns_html, None) };
+    Ok(())
+}
+
+fn item_is_real_page(item: &WKBackForwardListItem) -> bool {
+    // SAFETY: `URL()` is a standard WKBackForwardListItem getter on the main thread.
+    let url = unsafe { item.URL() }
+        .absoluteString()
+        .map(|s| s.to_string())
+        .unwrap_or_default();
+    !url.is_empty() && url != "about:blank"
+}
+
+/// True if `wv` has at least one non-error page in history (current or backList) to return to.
+pub(crate) fn has_back_target(wv: &WebView) -> bool {
+    if MainThreadMarker::new().is_none() {
+        return false;
+    }
+    let wk = wv.webview();
+    // SAFETY: Running on the main thread; `backForwardList` and its items are valid WebKit objects.
+    unsafe {
+        let list = wk.backForwardList();
+        if let Some(cur) = list.currentItem()
+            && item_is_real_page(&cur)
+        {
+            return true;
+        }
+        let back = list.backList();
+        for i in 0..back.count() {
+            let item = back.objectAtIndex(i);
+            if item_is_real_page(&item) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Navigate back to the most recent non-error history item, skipping `loadHTMLString` entries.
+pub(crate) fn go_back_skipping_errors(
+    wv: &WebView,
+    delegate: Option<&CoraNavigationDelegate>,
+) -> Result<(), Error> {
+    MainThreadMarker::new().ok_or(Error::NotMainThread)?;
+    let wk = wv.webview();
+    // SAFETY: Running on the main thread; reading `backForwardList` items owned by WebKit.
+    let (cur_url, target) = unsafe {
+        let list = wk.backForwardList();
+        let cur_url = list
+            .currentItem()
+            .and_then(|c| c.URL().absoluteString().map(|s| s.to_string()))
+            .unwrap_or_default();
+        let back = list.backList();
+        let mut found = None;
+        for i in (0..back.count()).rev() {
+            let item = back.objectAtIndex(i);
+            if item_is_real_page(&item) {
+                found = Some(item);
+                break;
+            }
+        }
+        (cur_url, found)
+    };
+    if let Some(d) = delegate {
+        d.set_showing_error(false);
+    }
+    if let Some(item) = target {
+        // SAFETY: Running on the main thread; `item` is a retained item from `wk.backForwardList`.
+        unsafe { wk.goToBackForwardListItem(&item) };
+    } else if !cur_url.is_empty() && cur_url != "about:blank" {
+        wv.load_url(&cur_url)?;
+    } else {
+        wv.go_back()?;
+    }
     Ok(())
 }
