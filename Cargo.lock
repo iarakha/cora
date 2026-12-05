@@ -212,9 +212,12 @@ dependencies = [
  "anyhow",
  "cora-core",
  "cora-platform-macos",
+ "cora-store",
+ "serde_json",
  "tao",
  "tracing",
  "tracing-subscriber",
+ "url",
 ]
 
 [[package]]
@@ -233,6 +236,7 @@ version = "0.0.1"
 dependencies = [
  "block2",
  "cora-core",
+ "cora-store",
  "muda",
  "objc2",
  "objc2-foundation",
@@ -267,6 +271,7 @@ name = "cora-store"
 version = "0.0.1"
 dependencies = [
  "rusqlite",
+ "serde",
  "thiserror 2.0.21",
 ]
 
