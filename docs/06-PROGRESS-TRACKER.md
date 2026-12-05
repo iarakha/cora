@@ -106,6 +106,8 @@ Review follow-up: S1 benchmark runner self-test covers silent child timeout and 
 
 S2 warm-init diagnostic (`CORA_S2_WARM=1`, release order control/warm/warm/control): all four runs completed teardown and failed the unchanged pre-WebKit RSS gate (+375.9%, +775.6%, +515.6%, +566.6%). Warm-only comparisons changed by +16.1% and −18.9% after the full workload, relative to one throwaway view dropped and sampled after a fixed settle. These single RSS samples do not establish stability, isolate helper memory, or prove or disprove a leak.
 
+S4 release active-tab end-to-end comparison (eager/lazy/lazy/eager/eager/lazy): all 6 passed functional restore. Active tab verified at 1014/564/589 ms eager (median 589 ms) and 930/623/476 ms lazy (median 623 ms), measured from pre-spawn in both modes. Full eager restore took 1014/763/789 ms. Lazy validates metadata for five tabs but restores only the active WebView in this batch. Three runs per mode do not establish a speedup or consistent compliance with the 1000 ms target.
+
 ### 3b. Commits by task
 
 | Task | Commit |

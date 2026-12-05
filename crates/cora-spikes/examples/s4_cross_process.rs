@@ -280,6 +280,15 @@ fn measure(mode: &str, before: &[(u32, String)], wvs: &[WebView]) {
     );
 }
 
+/// Wall-clock ms since the parent's pre-spawn timestamp (S4X_SPAWN_NS); None if unset.
+fn e2e_since_spawn() -> Option<u128> {
+    let n0 = std::env::var("S4X_SPAWN_NS").ok()?.parse::<u128>().ok()?;
+    let d = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?;
+    Some(d.as_nanos().saturating_sub(n0) / 1_000_000)
+}
+
 fn lazy_mode() -> bool {
     std::env::var("S4X_LAZY").is_ok_and(|v| v == "1")
 }
@@ -390,6 +399,7 @@ fn child(save: bool, dbp: &str) {
     let res: Vec<Arc<Mutex<Vec<String>>>> = (0..N).map(|_| Arc::default()).collect();
     let mut deadline = Instant::now() + Duration::from_secs(25);
     let mut active_ms: Option<u128> = None; // diagnostic only
+    let mut active_e2e: Option<u128> = None; // pre-spawn -> active tab verified (both modes)
     el.run(move |ev, _, cf| {
         *cf = ControlFlow::Poll;
         if let Event::WindowEvent { event: WindowEvent::CloseRequested, .. } = ev { *cf = ControlFlow::Exit; }
@@ -452,7 +462,7 @@ fn child(save: bool, dbp: &str) {
                     // JSON arrives string-escaped: u is an escaped-quote string; match the path via contains.
                     let ok = j.contains(&format!("/p2?t={i}")) && j.contains(&expect[i].url[expect[i].url.find("/p2").unwrap_or(0)..]) && back && j.contains("\\\"h\\\":2}") && j.contains(&format!("\\\"y\\\":{}", 100 + 100 * i));
                     if !ok { bad.push(format!("tab{i} js={j} canGoBack={back}")); }
-                    if i == ACTIVE && ok && active_ms.is_none() { active_ms = Some(ms); }
+                    if i == ACTIVE && ok && active_ms.is_none() { active_ms = Some(ms); active_e2e = e2e_since_spawn(); }
                 }
                 if js.iter().any(Option::is_none) {
                     // Retry scripts dropped mid-load without delaying the active-tab timestamp.
@@ -475,6 +485,7 @@ fn child(save: bool, dbp: &str) {
                     }
                     if let Some(c) = cur.take() { acts.push((c, PINNED[c], ms)); }
                     else {
+                        println!("S4X active_e2e_ms={} (pre-spawn to active tab verified, defer; same endpoint as eager/lazy)", active_e2e.map_or("n/a".into(), |v| v.to_string()));
                         println!("S4X defer: active tab ready in {ms} ms; activating inactive tabs sequentially");
                         if measure_on { let m0 = Instant::now(); measure("defer-active-only", &before, &wvs); deadline += m0.elapsed(); }
                     }
@@ -508,6 +519,7 @@ fn child(save: bool, dbp: &str) {
                 println!("S4X restore_ms={ms} (WebView build+state set to verified; excludes process spawn, SQLite open, window) target_ms=1000 within_target={}", ms <= 1000);
                 println!("S4X diag active_tab={ACTIVE} active_ready_ms={} verified_{}_ready_ms={ms} (same restore clock; excludes process spawn, SQLite load and window creation; not a gate)", active_ms.expect("active tab verified"), live.len());
                 if lazy { println!("S4X lazy: metadata checked for {N} tabs; only active WKWebView restored; inactive state unverified; memory not compared (no isolated WebKit-process measurement)"); }
+                println!("S4X active_e2e_ms={} (pre-spawn to active tab verified; same endpoint in eager/lazy; includes process/SQLite/window startup and observation overhead; not a gate)", active_e2e.map_or("n/a".into(), |v| v.to_string()));
                 // E2E: pre-spawn (parent) -> state verified; includes process start, SQLite open+integrity+load, window, WebViews.
                 // Observation overhead included: <=25 ms initial poll delay, JS poll round-trips, 200 ms retry cadence.
                 let e2e_ms = std::env::var("S4X_SPAWN_NS").ok().and_then(|v| v.parse::<u128>().ok()).and_then(|n0| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_nanos().saturating_sub(n0) / 1_000_000));
