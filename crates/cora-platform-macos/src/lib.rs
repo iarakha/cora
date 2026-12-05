@@ -31,6 +31,7 @@ pub use download::DownloadEvent;
 pub use menu::{MenuAction, MenuHandle, install_menu};
 
 pub const SIDEBAR_W: f64 = 260.0;
+pub const TOPBAR_H: f64 = 48.0;
 pub const CARD_INSET: f64 = 8.0;
 pub const CARD_RADIUS: f64 = 12.0;
 
@@ -115,6 +116,8 @@ pub struct Views {
     delegates: HashMap<TabId, Retained<navigation::CoraNavigationDelegate>>,
     allowed_insecure_hosts: Rc<RefCell<HashSet<String>>>,
     active: Option<TabId>,
+    sidebar_collapsed: bool,
+    overlay_open: bool,
     t0: Instant,
     tx: EventLoopProxy<Ev>,
 }
@@ -136,13 +139,32 @@ fn rect(x: f64, y: f64, w: f64, h: f64) -> Rect {
     }
 }
 
-fn content_rect(window: &Window) -> Rect {
+fn chrome_rect(window: &Window, collapsed: bool, overlay: bool) -> Rect {
     let s = window.inner_size().to_logical::<f64>(window.scale_factor());
-    let x = SIDEBAR_W + CARD_INSET;
-    let y = CARD_INSET;
-    let w = (s.width - SIDEBAR_W - CARD_INSET * 2.0).max(0.0);
-    let h = (s.height - CARD_INSET * 2.0).max(0.0);
-    rect(x, y, w, h)
+    if overlay {
+        rect(0.0, 0.0, s.width, s.height)
+    } else if collapsed {
+        rect(0.0, 0.0, s.width, TOPBAR_H)
+    } else {
+        rect(0.0, 0.0, SIDEBAR_W, s.height)
+    }
+}
+
+fn content_rect_for(window: &Window, collapsed: bool) -> Rect {
+    let s = window.inner_size().to_logical::<f64>(window.scale_factor());
+    if collapsed {
+        let x = CARD_INSET;
+        let y = TOPBAR_H;
+        let w = (s.width - CARD_INSET * 2.0).max(0.0);
+        let h = (s.height - TOPBAR_H - CARD_INSET).max(0.0);
+        rect(x, y, w, h)
+    } else {
+        let x = SIDEBAR_W + CARD_INSET;
+        let y = CARD_INSET;
+        let w = (s.width - SIDEBAR_W - CARD_INSET * 2.0).max(0.0);
+        let h = (s.height - CARD_INSET * 2.0).max(0.0);
+        rect(x, y, w, h)
+    }
 }
 
 fn is_chrome_origin(uri: &Uri) -> bool {
@@ -183,7 +205,8 @@ fn sidebar_builder(
     let ipc_tx = tx.clone();
     let load_tx = tx;
     WebViewBuilder::new()
-        .with_background_color((20, 20, 22, 255))
+        .with_transparent(true)
+        .with_background_color((0, 0, 0, 0))
         .with_custom_protocol("cora".into(), move |_id, req| {
             tracing::info!(uri = %req.uri(), "cora protocol request");
             bench_mark(t0, "sidebar_protocol_entry");
@@ -268,9 +291,31 @@ impl Views {
             delegates: HashMap::new(),
             allowed_insecure_hosts: Rc::new(RefCell::new(HashSet::new())),
             active: None,
+            sidebar_collapsed: false,
+            overlay_open: false,
             t0,
             tx,
         })
+    }
+
+    pub fn set_chrome_layout(
+        &mut self,
+        window: &Window,
+        collapsed: bool,
+        overlay: bool,
+    ) -> Result<(), Error> {
+        let collapsed_changed = self.sidebar_collapsed != collapsed;
+        self.sidebar_collapsed = collapsed;
+        self.overlay_open = overlay;
+        self.sidebar
+            .set_bounds(chrome_rect(window, collapsed, overlay))?;
+        if overlay {
+            navigation::bring_webview_to_front(&self.sidebar, window)?;
+        }
+        if collapsed_changed && let Some(view) = self.active.and_then(|id| self.tabs.get(&id)) {
+            view.set_bounds(content_rect_for(window, collapsed))?;
+        }
+        Ok(())
     }
 
     pub fn open_tab(&mut self, window: &Window, tab: TabId, url: &str) -> Result<(), Error> {
@@ -278,10 +323,11 @@ impl Views {
             prev.set_visible(false)?;
         }
         let view = content_builder(tab, self.t0, self.tx.clone())
-            .with_bounds(content_rect(window))
+            .with_bounds(content_rect_for(window, self.sidebar_collapsed))
             .with_url(url)
             .build_as_child(window)?;
         appearance::apply_content_card_style(&view)?;
+        navigation::bring_webview_to_front(&self.sidebar, window)?;
         let delegate = navigation::attach_delegate(
             &view,
             tab,
@@ -303,7 +349,7 @@ impl Views {
             prev.set_visible(false)?;
         }
         if let Some(next) = self.tabs.get(&tab) {
-            next.set_bounds(content_rect(window))?;
+            next.set_bounds(content_rect_for(window, self.sidebar_collapsed))?;
             next.set_visible(true)?;
             self.active = Some(tab);
         }
@@ -342,7 +388,8 @@ impl Views {
         }
         navigation::reparent_webview(&view, window)?;
         appearance::apply_content_card_style(&view)?;
-        view.set_bounds(content_rect(window))?;
+        navigation::bring_webview_to_front(&self.sidebar, window)?;
+        view.set_bounds(content_rect_for(window, self.sidebar_collapsed))?;
         view.set_visible(true)?;
         self.delegates.insert(tab, delegate);
         self.tabs.insert(tab, view);
@@ -567,15 +614,18 @@ impl Views {
 
     pub fn resize(&self, window: &Window) -> Result<(), Error> {
         let s = window.inner_size().to_logical::<f64>(window.scale_factor());
-        let card = content_rect(window);
+        let card = content_rect_for(window, self.sidebar_collapsed);
         tracing::info!(
             win_w = s.width,
             win_h = s.height,
-            content_w = (s.width - SIDEBAR_W - CARD_INSET * 2.0).max(0.0),
+            collapsed = self.sidebar_collapsed,
             "resize: new bounds"
         );
-        self.sidebar
-            .set_bounds(rect(0.0, 0.0, SIDEBAR_W, s.height))?;
+        self.sidebar.set_bounds(chrome_rect(
+            window,
+            self.sidebar_collapsed,
+            self.overlay_open,
+        ))?;
         if let Some(view) = self.active.and_then(|id| self.tabs.get(&id)) {
             view.set_bounds(card)?;
         }

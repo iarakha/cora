@@ -464,3 +464,25 @@ pub(crate) fn reparent_webview(wv: &WebView, window: &tao::window::Window) -> Re
     }
     Ok(())
 }
+
+/// Ensure `wv` sits on top of sibling subviews in `window`'s content view (overlay z-order).
+pub(crate) fn bring_webview_to_front(
+    wv: &WebView,
+    window: &tao::window::Window,
+) -> Result<(), Error> {
+    use objc2::runtime::AnyObject;
+    use tao::platform::macos::WindowExtMacOS;
+
+    MainThreadMarker::new().ok_or(Error::NotMainThread)?;
+    let wk = wv.webview();
+    let dst_ptr = window.ns_view() as *const AnyObject;
+    if dst_ptr.is_null() {
+        return Err(Error::NotMainThread);
+    }
+    // SAFETY: Re-adding an already-attached subview moves it to the top of AppKit's sibling z-order.
+    unsafe {
+        let dst = &*dst_ptr;
+        let _: () = msg_send![dst, addSubview: &*wk];
+    }
+    Ok(())
+}

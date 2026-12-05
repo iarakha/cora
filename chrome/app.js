@@ -17,7 +17,10 @@
   const btnBack = document.getElementById("btn-back");
   const btnForward = document.getElementById("btn-forward");
   const btnReload = document.getElementById("btn-reload");
+  const btnSidebarToggle = document.getElementById("btn-sidebar-toggle");
   const btnNewTab = document.getElementById("btn-new-tab");
+  const peekTopStrip = document.getElementById("peek-top-strip");
+  const peekBackdrop = document.getElementById("peek-backdrop");
   const pinnedSection = document.getElementById("pinned-section");
   const pinnedGrid = document.getElementById("pinned-grid");
   const pinnedDropHint = document.getElementById("pinned-drop-hint");
@@ -26,6 +29,8 @@
 
   let latestTabs = [];
   let dragState = null;
+  let sidebarCollapsed = false;
+  let sidebarPeeking = false;
 
   function send(cmd, args) {
     const payload = { v: 1, id: nextSeq++, cmd };
@@ -482,6 +487,16 @@
     send("find_clear");
   }
 
+  function applySidebarState(collapsed, peeking) {
+    sidebarCollapsed = Boolean(collapsed);
+    sidebarPeeking = Boolean(collapsed && peeking);
+    document.body.dataset.sidebar = sidebarCollapsed ? "collapsed" : "open";
+    document.body.dataset.peek = sidebarPeeking ? "true" : "false";
+    peekTopStrip.hidden = !sidebarPeeking;
+    peekBackdrop.hidden = !sidebarPeeking;
+    btnSidebarToggle.setAttribute("aria-expanded", String(!sidebarCollapsed || sidebarPeeking));
+  }
+
   window.cora = {
     onEvent(ev) {
       if (!ev || typeof ev !== "object") {
@@ -489,6 +504,8 @@
       }
       if (ev.type === "tabs_changed") {
         renderTabs(ev.tabs || [], ev.active ?? null);
+      } else if (ev.type === "sidebar_state") {
+        applySidebarState(ev.collapsed, ev.peeking);
       } else if (ev.type === "nav_state") {
         applyNavState(ev);
       } else if (ev.type === "focus_address_bar") {
@@ -550,7 +567,22 @@
   btnBack.addEventListener("click", () => send("nav_back"));
   btnForward.addEventListener("click", () => send("nav_forward"));
   btnReload.addEventListener("click", () => send(activeLoading ? "stop" : "reload"));
+  btnSidebarToggle.addEventListener("click", () => send("sidebar_toggle"));
   btnNewTab.addEventListener("click", () => send("tab_new", { url: null }));
+
+  sidebar.addEventListener("mousemove", (ev) => {
+    if (sidebarCollapsed && !sidebarPeeking && ev.clientX <= 12) {
+      send("sidebar_peek", { peeking: true });
+    }
+  });
+  function dismissPeek() {
+    if (sidebarCollapsed && sidebarPeeking && contextMenu.hidden && !dragState) {
+      send("sidebar_peek", { peeking: false });
+    }
+  }
+  peekBackdrop.addEventListener("mousemove", dismissPeek);
+  peekBackdrop.addEventListener("click", dismissPeek);
+  document.addEventListener("mouseleave", dismissPeek);
 
   pinnedSection.addEventListener("dragover", (ev) => {
     if (!dragState) {

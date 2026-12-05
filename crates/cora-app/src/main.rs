@@ -2,10 +2,14 @@ use cora_core::{
     DEFAULT_SEARCH_TEMPLATE,
     ipc::{Command, ErrorInfo, Event, Request, SecurityState, TabId},
     tabs::{TabManager, security_for_url},
+    ui_prefs::{self, DEFAULT_SIDEBAR_WIDTH, UiPrefs},
 };
-use cora_platform_macos::{ErrorAction, ErrorKind, Ev, MenuAction, MenuHandle, Views, cert_error};
+use cora_platform_macos::{
+    ErrorAction, ErrorKind, Ev, MenuAction, MenuHandle, TOPBAR_H, Views, cert_error,
+};
 use std::{
     collections::HashMap,
+    path::{Path, PathBuf},
     sync::{Arc, atomic::AtomicU64},
     time::{Duration, Instant},
 };
@@ -25,6 +29,8 @@ struct WindowState {
     tabs: TabManager,
     views: Views,
     chrome_ready: bool,
+    sidebar_collapsed: bool,
+    sidebar_peeking: bool,
     find_query: String,
     find_case_sensitive: bool,
     tab_errors: HashMap<TabId, (ErrorKind, String)>,
@@ -37,8 +43,21 @@ struct App {
     seq: Arc<AtomicU64>,
     bench: bool,
     initial_url: &'static str,
+    ui_prefs_path: PathBuf,
     windows: HashMap<WindowId, WindowState>,
     focused_window: Option<WindowId>,
+}
+
+fn default_ui_prefs_path() -> PathBuf {
+    if let Some(dir) = std::env::var_os("CORA_STATE_DIR") {
+        return PathBuf::from(dir).join("ui_prefs.json");
+    }
+    let home = std::env::var_os("HOME").unwrap_or_default();
+    PathBuf::from(home)
+        .join("Library")
+        .join("Application Support")
+        .join("Cora")
+        .join("ui_prefs.json")
 }
 
 fn build_browser_window(target: &EventLoopWindowTarget<Ev>) -> anyhow::Result<Window> {
@@ -99,6 +118,28 @@ impl WindowState {
         {
             tracing::error!(%e, "push chrome event failed");
         }
+    }
+
+    fn apply_sidebar_layout(&mut self, prefs_path: Option<&Path>) -> Result<(), ErrorInfo> {
+        let overlay = self.sidebar_collapsed && self.sidebar_peeking;
+        self.views
+            .set_chrome_layout(&self.window, self.sidebar_collapsed, overlay)
+            .map_err(|e| err_info("sidebar_layout_failed", e))?;
+        self.push_event(&Event::SidebarState {
+            collapsed: self.sidebar_collapsed,
+            peeking: self.sidebar_peeking,
+            width: DEFAULT_SIDEBAR_WIDTH,
+        });
+        if let Some(path) = prefs_path {
+            let prefs = UiPrefs {
+                sidebar_collapsed: self.sidebar_collapsed,
+                sidebar_width: DEFAULT_SIDEBAR_WIDTH,
+            };
+            if let Err(e) = ui_prefs::save_ui_prefs(path, &prefs) {
+                tracing::warn!(%e, "failed to save ui_prefs");
+            }
+        }
+        Ok(())
     }
 
     fn open_tab(&mut self, url: String, menu: &MenuHandle, focused: bool) -> anyhow::Result<TabId> {
@@ -378,9 +419,13 @@ impl App {
                     Ok(())
                 }
             }
-            MenuAction::ToggleSidebar | MenuAction::CommandPalette | MenuAction::TabOverview => {
-                Ok(())
+            MenuAction::ToggleSidebar => {
+                win.sidebar_collapsed = !win.sidebar_collapsed;
+                win.sidebar_peeking = false;
+                win.apply_sidebar_layout(Some(&self.ui_prefs_path))
+                    .map_err(|e| anyhow::anyhow!(e.message))
             }
+            MenuAction::CommandPalette | MenuAction::TabOverview => Ok(()),
         };
         if let Err(e) = res {
             tracing::error!(?action, %e, "menu action failed");
@@ -437,6 +482,8 @@ impl App {
             tabs: new_tabs,
             views: new_views,
             chrome_ready: false,
+            sidebar_collapsed: false,
+            sidebar_peeking: false,
             find_query: String::new(),
             find_case_sensitive: false,
             tab_errors,
@@ -489,6 +536,7 @@ impl App {
                     {
                         tracing::error!(%e, "deferred tab open failed");
                     }
+                    let _ = win.apply_sidebar_layout(None);
                     win.sync_chrome(&self.menu, focused);
                 }
             }
@@ -651,6 +699,29 @@ impl App {
                     error = Some(err_info("focus_content_failed", e));
                 }
             }
+            Command::SidebarToggle => {
+                win.sidebar_collapsed = !win.sidebar_collapsed;
+                win.sidebar_peeking = false;
+                if let Err(err) = win.apply_sidebar_layout(Some(&self.ui_prefs_path)) {
+                    error = Some(err);
+                }
+            }
+            Command::SidebarSet { collapsed } => {
+                win.sidebar_collapsed = collapsed;
+                win.sidebar_peeking = false;
+                if let Err(err) = win.apply_sidebar_layout(Some(&self.ui_prefs_path)) {
+                    error = Some(err);
+                }
+            }
+            Command::SidebarPeek { peeking } => {
+                let next = win.sidebar_collapsed && peeking;
+                if win.sidebar_peeking != next {
+                    win.sidebar_peeking = next;
+                    if let Err(err) = win.apply_sidebar_layout(None) {
+                        error = Some(err);
+                    }
+                }
+            }
         }
         win.send_response(req.id, error);
     }
@@ -705,13 +776,18 @@ fn main() -> anyhow::Result<()> {
     let main_wid = main_window.id();
     mark("window_built");
 
+    let prefs_path = default_ui_prefs_path();
+    let prefs = ui_prefs::load_ui_prefs(&prefs_path);
     let seq = Arc::new(AtomicU64::new(1));
-    let views = Views::new(&main_window, t0, tx.clone())?;
+    let mut views = Views::new(&main_window, t0, tx.clone())?;
+    views.set_chrome_layout(&main_window, prefs.sidebar_collapsed, false)?;
     let mut main_state = WindowState {
         window: main_window,
         tabs: TabManager::with_shared_seq(seq.clone()),
         views,
         chrome_ready: false,
+        sidebar_collapsed: prefs.sidebar_collapsed,
+        sidebar_peeking: false,
         find_query: String::new(),
         find_case_sensitive: false,
         tab_errors: HashMap::new(),
@@ -727,6 +803,7 @@ fn main() -> anyhow::Result<()> {
         seq,
         bench,
         initial_url,
+        ui_prefs_path: prefs_path,
         windows: HashMap::from([(main_wid, main_state)]),
         focused_window: Some(main_wid),
     };
@@ -954,6 +1031,24 @@ fn main() -> anyhow::Result<()> {
                 }
                 if app.windows.is_empty() {
                     *flow = ControlFlow::Exit;
+                }
+            }
+            TaoEvent::WindowEvent {
+                window_id,
+                event: WindowEvent::CursorMoved { position, .. },
+                ..
+            } => {
+                if let Some(win) = app.windows.get_mut(&window_id)
+                    && win.sidebar_collapsed
+                    && !win.sidebar_peeking
+                {
+                    let pos = position.to_logical::<f64>(win.window.scale_factor());
+                    if pos.x <= 8.0 && pos.y >= TOPBAR_H {
+                        win.sidebar_peeking = true;
+                        if let Err(e) = win.apply_sidebar_layout(None) {
+                            tracing::error!(?e, "hover peek layout failed");
+                        }
+                    }
                 }
             }
             TaoEvent::WindowEvent {

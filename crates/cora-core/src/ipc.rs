@@ -86,6 +86,13 @@ pub enum Command {
     FindPrev,
     FindClear,
     FocusContent,
+    SidebarToggle,
+    SidebarSet {
+        collapsed: bool,
+    },
+    SidebarPeek {
+        peeking: bool,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -127,6 +134,11 @@ pub enum Event {
     TabsChanged {
         tabs: Vec<TabView>,
         active: Option<TabId>,
+    },
+    SidebarState {
+        collapsed: bool,
+        peeking: bool,
+        width: u32,
     },
     NavState {
         tab: TabId,

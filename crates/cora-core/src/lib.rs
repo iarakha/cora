@@ -3,6 +3,7 @@
 
 pub mod ipc;
 pub mod tabs;
+pub mod ui_prefs;
 
 use url::Url;
 

@@ -5,7 +5,7 @@
 html, body {
   margin: 0;
   height: 100%;
-  background: var(--color-bg-sidebar);
+  background: transparent;
   color: var(--color-text-primary);
   font-family: var(--font-sans);
   font-size: var(--text-body-size);
@@ -13,6 +13,39 @@ html, body {
   font-weight: var(--text-body-weight);
   user-select: none;
   -webkit-font-smoothing: antialiased;
+}
+
+.traffic-spacer {
+  display: none;
+  width: 72px;
+  flex-shrink: 0;
+}
+
+.brand-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.peek-top-strip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 48px;
+  background: var(--color-bg-sidebar);
+  z-index: 40;
+}
+
+.peek-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+}
+
+.peek-top-strip[hidden],
+.peek-backdrop[hidden] {
+  display: none;
 }
 
 #sidebar {
@@ -560,5 +593,54 @@ html, body {
 .pinned-tile .tab-audio svg {
   width: 10px;
   height: 10px;
+}
+
+/* Collapsed topbar mode (FR-TAB-08) */
+body[data-sidebar="collapsed"]:not([data-peek="true"]) #sidebar {
+  height: 48px;
+  flex-direction: row;
+  align-items: center;
+  padding: 0 var(--space-md);
+  gap: var(--space-sm);
+}
+
+body[data-sidebar="collapsed"]:not([data-peek="true"]) .traffic-spacer {
+  display: block;
+}
+
+body[data-sidebar="collapsed"]:not([data-peek="true"]) .brand-row {
+  padding: 0;
+}
+
+body[data-sidebar="collapsed"]:not([data-peek="true"]) .brand-left,
+body[data-sidebar="collapsed"]:not([data-peek="true"]) .pinned-section,
+body[data-sidebar="collapsed"]:not([data-peek="true"]) .section-label,
+body[data-sidebar="collapsed"]:not([data-peek="true"]) .tab-list {
+  display: none;
+}
+
+body[data-sidebar="collapsed"]:not([data-peek="true"]) .address-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+body[data-sidebar="collapsed"]:not([data-peek="true"]) .find-bar {
+  width: 210px;
+  flex-shrink: 0;
+}
+
+/* Floating peek sidebar overlay (FR-TAB-08, distinct border/elevated fill, no reflow) */
+body[data-sidebar="collapsed"][data-peek="true"] #sidebar {
+  position: fixed;
+  top: 52px;
+  left: var(--space-sm);
+  bottom: var(--space-sm);
+  width: 260px;
+  height: auto;
+  z-index: 60;
+  padding: var(--space-md);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-elevated);
 }
 
