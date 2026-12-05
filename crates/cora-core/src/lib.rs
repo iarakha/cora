@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 pub mod ipc;
+pub mod palette;
 pub mod tabs;
 pub mod ui_prefs;
 

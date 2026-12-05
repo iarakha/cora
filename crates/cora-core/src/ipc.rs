@@ -1,5 +1,6 @@
 //! Chrome <-> core IPC contract (docs/03 §2.4.1).
 
+use crate::palette::{AutocompleteMatch, PaletteAction, PaletteGroup};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -93,6 +94,21 @@ pub enum Command {
     SidebarPeek {
         peeking: bool,
     },
+    PaletteOpen {
+        mode: String,
+    },
+    PaletteQuery {
+        query: String,
+    },
+    PaletteExecute {
+        action: PaletteAction,
+        new_tab: bool,
+    },
+    OverviewOpen,
+    OverlayClose,
+    AutocompleteQuery {
+        prefix: String,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -156,6 +172,18 @@ pub enum Event {
         query: String,
         active_match: usize,
         total_matches: usize,
+    },
+    OpenPalette {
+        mode: String,
+    },
+    PaletteResults {
+        query: String,
+        groups: Vec<PaletteGroup>,
+    },
+    OpenOverview,
+    CloseOverlays,
+    AutocompleteSuggestion {
+        suggestion: Option<AutocompleteMatch>,
     },
 }
 

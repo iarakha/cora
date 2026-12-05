@@ -26,11 +26,18 @@
   const pinnedDropHint = document.getElementById("pinned-drop-hint");
   const tabList = document.getElementById("tab-list");
   const contextMenu = document.getElementById("tab-context-menu");
+  const paletteOverlay = document.getElementById("palette-overlay");
+  const paletteInput = document.getElementById("palette-input");
+  const paletteResults = document.getElementById("palette-results");
 
   let latestTabs = [];
   let dragState = null;
   let sidebarCollapsed = false;
   let sidebarPeeking = false;
+  let paletteItems = [];
+  let paletteSelected = 0;
+  let lastAddrLen = 0;
+  let lastAutocompleteFull = null;
 
   function send(cmd, args) {
     const payload = { v: 1, id: nextSeq++, cmd };
@@ -497,6 +504,146 @@
     btnSidebarToggle.setAttribute("aria-expanded", String(!sidebarCollapsed || sidebarPeeking));
   }
 
+  function openPalette(mode) {
+    closeContextMenu();
+    paletteOverlay.hidden = false;
+    paletteInput.value = "";
+    paletteInput.placeholder =
+      mode === "new_tab"
+        ? "Search or enter URL in new tab..."
+        : "Search tabs, history, commands, or enter URL...";
+    paletteItems = [];
+    paletteSelected = 0;
+    paletteInput.focus();
+    send("palette_query", { query: "" });
+  }
+
+  function closeOverlays() {
+    let closed = false;
+    if (!paletteOverlay.hidden) {
+      paletteOverlay.hidden = true;
+      paletteResults.replaceChildren();
+      paletteItems = [];
+      closed = true;
+    }
+    if (closed) {
+      send("overlay_close");
+    }
+  }
+
+  function updatePaletteSelection(nextIndex) {
+    const rows = paletteResults.querySelectorAll(".palette-row");
+    if (rows.length === 0) {
+      paletteSelected = 0;
+      return;
+    }
+    paletteSelected = ((nextIndex % rows.length) + rows.length) % rows.length;
+    rows.forEach((row, idx) => {
+      const sel = idx === paletteSelected;
+      row.classList.toggle("selected", sel);
+      row.setAttribute("aria-selected", String(sel));
+      if (sel) {
+        row.scrollIntoView({ block: "nearest" });
+      }
+    });
+  }
+
+  function executePaletteIndex(index, openInNewTab) {
+    const item = paletteItems[index];
+    if (item) {
+      if (item.action && item.action.kind === "run_command" && item.action.id === "copy_url") {
+        copyTabUrl(activeTabUrl);
+        closeOverlays();
+        return;
+      }
+      closeOverlays();
+      send("palette_execute", { action: item.action, new_tab: Boolean(openInNewTab) });
+      return;
+    }
+    const q = paletteInput.value.trim();
+    if (q) {
+      closeOverlays();
+      send("palette_execute", {
+        action: { kind: "navigate", input: q },
+        new_tab: Boolean(openInNewTab),
+      });
+    }
+  }
+
+  function renderPaletteGroups(groups) {
+    paletteResults.replaceChildren();
+    paletteItems = [];
+    if (!Array.isArray(groups) || groups.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "palette-empty";
+      empty.textContent = "No results";
+      paletteResults.appendChild(empty);
+      return;
+    }
+    for (const group of groups) {
+      const header = document.createElement("div");
+      header.className = "palette-group-label";
+      header.textContent = group.label;
+      paletteResults.appendChild(header);
+
+      for (const item of group.items || []) {
+        const idx = paletteItems.length;
+        paletteItems.push(item);
+
+        const row = document.createElement("button");
+        row.type = "button";
+        row.className = "palette-row";
+        row.setAttribute("role", "option");
+        row.setAttribute("aria-selected", String(idx === 0));
+        if (idx === 0) {
+          row.classList.add("selected");
+        }
+
+        const main = document.createElement("span");
+        main.className = "palette-row-main";
+        const title = document.createElement("span");
+        title.className = "palette-row-title";
+        title.textContent = item.title;
+        title.title = item.title;
+        main.appendChild(title);
+
+        if (item.subtitle) {
+          const sub = document.createElement("span");
+          sub.className = "palette-row-sub";
+          sub.textContent = item.subtitle;
+          sub.title = item.subtitle;
+          main.appendChild(sub);
+        }
+        row.appendChild(main);
+
+        if (item.shortcut) {
+          const sc = document.createElement("span");
+          sc.className = "palette-shortcut";
+          sc.textContent = item.shortcut;
+          row.appendChild(sc);
+        }
+
+        row.addEventListener("mouseenter", () => updatePaletteSelection(idx));
+        row.addEventListener("click", (ev) => executePaletteIndex(idx, ev.metaKey));
+        paletteResults.appendChild(row);
+      }
+    }
+    paletteSelected = 0;
+  }
+
+  function applyAutocomplete(suggestion) {
+    if (!suggestion || document.activeElement !== addressInput) {
+      return;
+    }
+    const cur = addressInput.value;
+    if (cur.trimStart().toLowerCase() !== suggestion.prefix.toLowerCase()) {
+      return;
+    }
+    lastAutocompleteFull = suggestion.full_url;
+    addressInput.value = cur + suggestion.suffix;
+    addressInput.setSelectionRange(cur.length, cur.length + suggestion.suffix.length);
+  }
+
   window.cora = {
     onEvent(ev) {
       if (!ev || typeof ev !== "object") {
@@ -513,6 +660,14 @@
         addressInput.select();
       } else if (ev.type === "open_find_bar") {
         openFindBar();
+      } else if (ev.type === "open_palette") {
+        openPalette(ev.mode || "default");
+      } else if (ev.type === "palette_results") {
+        renderPaletteGroups(ev.groups || []);
+      } else if (ev.type === "close_overlays") {
+        closeOverlays();
+      } else if (ev.type === "autocomplete_suggestion") {
+        applyAutocomplete(ev.suggestion || null);
       } else if (ev.type === "find_result") {
         if (ev.tab === activeTabId) {
           const isEmpty = !ev.query;
@@ -528,19 +683,74 @@
 
   addressForm.addEventListener("submit", (ev) => {
     ev.preventDefault();
-    const input = addressInput.value.trim();
-    if (!input) {
+    const typed = addressInput.value.trim();
+    if (!typed) {
       return;
     }
+    const input =
+      lastAutocompleteFull &&
+      addressInput.selectionStart === addressInput.selectionEnd &&
+      lastAutocompleteFull.includes(typed)
+        ? lastAutocompleteFull
+        : typed;
+    lastAutocompleteFull = null;
     send("navigate", { input });
     addressInput.blur();
   });
 
+  addressInput.addEventListener("input", () => {
+    const val = addressInput.value;
+    const grew = val.length > lastAddrLen;
+    lastAddrLen = val.length;
+    lastAutocompleteFull = null;
+    if (grew && val.trim().length >= 2) {
+      send("autocomplete_query", { prefix: val });
+    }
+  });
+
   addressInput.addEventListener("keydown", (ev) => {
+    const hasInlineSelection =
+      addressInput.selectionStart !== null &&
+      addressInput.selectionEnd !== null &&
+      addressInput.selectionStart < addressInput.selectionEnd;
+    if ((ev.key === "Tab" || ev.key === "ArrowRight") && hasInlineSelection) {
+      ev.preventDefault();
+      const end = addressInput.value.length;
+      addressInput.setSelectionRange(end, end);
+      return;
+    }
     if (ev.key === "Escape") {
+      lastAutocompleteFull = null;
       addressInput.value = activeTabUrl;
       addressInput.blur();
       send("focus_content");
+    }
+  });
+
+  paletteInput.addEventListener("input", () => {
+    send("palette_query", { query: paletteInput.value });
+  });
+
+  paletteInput.addEventListener("keydown", (ev) => {
+    if (ev.key === "ArrowDown") {
+      ev.preventDefault();
+      updatePaletteSelection(paletteSelected + 1);
+    } else if (ev.key === "ArrowUp") {
+      ev.preventDefault();
+      updatePaletteSelection(paletteSelected - 1);
+    } else if (ev.key === "Enter") {
+      ev.preventDefault();
+      executePaletteIndex(paletteSelected, ev.metaKey);
+    } else if (ev.key === "Escape") {
+      ev.preventDefault();
+      closeOverlays();
+      send("focus_content");
+    }
+  });
+
+  paletteOverlay.addEventListener("click", (ev) => {
+    if (ev.target === paletteOverlay) {
+      closeOverlays();
     }
   });
 

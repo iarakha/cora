@@ -1,6 +1,7 @@
 use cora_core::{
     DEFAULT_SEARCH_TEMPLATE,
     ipc::{Command, ErrorInfo, Event, Request, SecurityState, TabId},
+    palette::{self, PaletteAction, SessionIndex},
     tabs::{TabManager, security_for_url},
     ui_prefs::{self, DEFAULT_SIDEBAR_WIDTH, UiPrefs},
 };
@@ -31,6 +32,7 @@ struct WindowState {
     chrome_ready: bool,
     sidebar_collapsed: bool,
     sidebar_peeking: bool,
+    modal_overlay: bool,
     find_query: String,
     find_case_sensitive: bool,
     tab_errors: HashMap<TabId, (ErrorKind, String)>,
@@ -44,6 +46,7 @@ struct App {
     bench: bool,
     initial_url: &'static str,
     ui_prefs_path: PathBuf,
+    session_index: SessionIndex,
     windows: HashMap<WindowId, WindowState>,
     focused_window: Option<WindowId>,
 }
@@ -121,7 +124,7 @@ impl WindowState {
     }
 
     fn apply_sidebar_layout(&mut self, prefs_path: Option<&Path>) -> Result<(), ErrorInfo> {
-        let overlay = self.sidebar_collapsed && self.sidebar_peeking;
+        let overlay = self.modal_overlay || (self.sidebar_collapsed && self.sidebar_peeking);
         self.views
             .set_chrome_layout(&self.window, self.sidebar_collapsed, overlay)
             .map_err(|e| err_info("sidebar_layout_failed", e))?;
@@ -156,9 +159,30 @@ impl WindowState {
         focused: bool,
     ) -> anyhow::Result<TabId> {
         let id = self.open_tab(url, menu, focused)?;
-        self.views.focus_sidebar()?;
-        self.push_event(&Event::FocusAddressBar);
+        self.open_palette_overlay("new_tab")
+            .map_err(|e| anyhow::anyhow!(e.message))?;
         Ok(id)
+    }
+
+    fn open_palette_overlay(&mut self, mode: &str) -> Result<(), ErrorInfo> {
+        self.modal_overlay = true;
+        self.sidebar_peeking = false;
+        self.apply_sidebar_layout(None)?;
+        self.views
+            .focus_sidebar()
+            .map_err(|e| err_info("focus_sidebar_failed", e))?;
+        self.push_event(&Event::OpenPalette {
+            mode: mode.to_owned(),
+        });
+        Ok(())
+    }
+
+    fn close_modal_overlay(&mut self) -> Result<(), ErrorInfo> {
+        if self.modal_overlay {
+            self.modal_overlay = false;
+            self.apply_sidebar_layout(None)?;
+        }
+        Ok(())
     }
 
     fn close_tab(&mut self, tab: TabId, menu: &MenuHandle, focused: bool) -> Result<(), ErrorInfo> {
@@ -425,7 +449,10 @@ impl App {
                 win.apply_sidebar_layout(Some(&self.ui_prefs_path))
                     .map_err(|e| anyhow::anyhow!(e.message))
             }
-            MenuAction::CommandPalette | MenuAction::TabOverview => Ok(()),
+            MenuAction::CommandPalette => win
+                .open_palette_overlay("default")
+                .map_err(|e| anyhow::anyhow!(e.message)),
+            MenuAction::TabOverview => Ok(()),
         };
         if let Err(e) = res {
             tracing::error!(?action, %e, "menu action failed");
@@ -484,6 +511,7 @@ impl App {
             chrome_ready: false,
             sidebar_collapsed: false,
             sidebar_peeking: false,
+            modal_overlay: false,
             find_query: String::new(),
             find_case_sensitive: false,
             tab_errors,
@@ -722,8 +750,155 @@ impl App {
                     }
                 }
             }
+            Command::PaletteOpen { mode } => {
+                if let Err(err) = win.open_palette_overlay(&mode) {
+                    error = Some(err);
+                }
+            }
+            Command::PaletteQuery { query } => {
+                let (tabs, _) = win.tabs.snapshot();
+                let groups = palette::query_palette(
+                    &query,
+                    &tabs,
+                    self.session_index.history(),
+                    self.session_index.bookmarks(),
+                );
+                win.push_event(&Event::PaletteResults { query, groups });
+            }
+            Command::PaletteExecute { action, new_tab } => {
+                let _ = win.close_modal_overlay();
+                error = Self::execute_palette_action(
+                    win,
+                    &self.menu,
+                    &self.ui_prefs_path,
+                    &mut self.session_index,
+                    focused,
+                    action,
+                    new_tab,
+                )
+                .err();
+            }
+            Command::OverviewOpen => {}
+            Command::OverlayClose => {
+                if let Err(err) = win.close_modal_overlay() {
+                    error = Some(err);
+                }
+            }
+            Command::AutocompleteQuery { prefix } => {
+                let (tabs, _) = win.tabs.snapshot();
+                let suggestion = palette::autocomplete_prefix(
+                    &prefix,
+                    &tabs,
+                    self.session_index.history(),
+                    self.session_index.bookmarks(),
+                );
+                win.push_event(&Event::AutocompleteSuggestion { suggestion });
+            }
         }
         win.send_response(req.id, error);
+    }
+
+    fn execute_palette_action(
+        win: &mut WindowState,
+        menu: &MenuHandle,
+        prefs_path: &Path,
+        index: &mut SessionIndex,
+        focused: bool,
+        action: PaletteAction,
+        new_tab: bool,
+    ) -> Result<(), ErrorInfo> {
+        match action {
+            PaletteAction::Navigate { input } => {
+                let url = cora_core::resolve_to_url(&input, DEFAULT_SEARCH_TEMPLATE).ok_or_else(
+                    || ErrorInfo {
+                        code: "invalid_url",
+                        message: "unsupported or empty input".into(),
+                    },
+                )?;
+                Self::open_or_navigate_url(win, menu, focused, url, new_tab)
+            }
+            PaletteAction::ActivateTab { tab } => win.activate_tab(tab, menu, focused),
+            PaletteAction::OpenUrl { url, new_tab: nt } => {
+                Self::open_or_navigate_url(win, menu, focused, url, new_tab || nt)
+            }
+            PaletteAction::RunCommand { id } => match id.as_str() {
+                "toggle_sidebar" => {
+                    win.sidebar_collapsed = !win.sidebar_collapsed;
+                    win.sidebar_peeking = false;
+                    win.apply_sidebar_layout(Some(prefs_path))
+                }
+                "new_tab" => win
+                    .open_user_tab(DEFAULT_HOME_URL.to_owned(), menu, focused)
+                    .map(|_| ())
+                    .map_err(|e| err_info("tab_new_failed", e)),
+                "close_tab" => win
+                    .tabs
+                    .active_id()
+                    .map(|t| win.close_tab(t, menu, focused))
+                    .unwrap_or(Ok(())),
+                "reload" => win
+                    .tabs
+                    .active_id()
+                    .map(|t| {
+                        win.views
+                            .reload_tab(t)
+                            .map_err(|e| err_info("reload_failed", e))
+                    })
+                    .unwrap_or(Ok(())),
+                "find" => {
+                    win.views
+                        .focus_sidebar()
+                        .map_err(|e| err_info("focus_failed", e))?;
+                    win.push_event(&Event::OpenFindBar);
+                    Ok(())
+                }
+                "nav_back" => win
+                    .tabs
+                    .active_id()
+                    .map(|t| win.views.go_back(t).map_err(|e| err_info("back_failed", e)))
+                    .unwrap_or(Ok(())),
+                "nav_forward" => win
+                    .tabs
+                    .active_id()
+                    .map(|t| {
+                        win.views
+                            .go_forward(t)
+                            .map_err(|e| err_info("forward_failed", e))
+                    })
+                    .unwrap_or(Ok(())),
+                "clear_data" => {
+                    index.clear_history();
+                    Ok(())
+                }
+                _ => Ok(()),
+            },
+        }
+    }
+
+    fn open_or_navigate_url(
+        win: &mut WindowState,
+        menu: &MenuHandle,
+        focused: bool,
+        url: String,
+        new_tab: bool,
+    ) -> Result<(), ErrorInfo> {
+        if new_tab {
+            win.open_tab(url, menu, focused)
+                .map(|_| ())
+                .map_err(|e| err_info("tab_new_failed", e))
+        } else if let Some(active) = win.tabs.active_id() {
+            win.tabs.set_loading(active, true, Some(&url));
+            win.views
+                .navigate_tab(active, &url)
+                .map_err(|e| err_info("navigate_failed", e))?;
+            let _ = win.views.focus_active_tab();
+            win.sync_chrome(menu, focused);
+            Ok(())
+        } else {
+            win.open_tab(url, menu, focused)
+                .map(|_| ())
+                .map_err(|e| err_info("tab_new_failed", e))
+        }
     }
 }
 
@@ -788,6 +963,7 @@ fn main() -> anyhow::Result<()> {
         chrome_ready: false,
         sidebar_collapsed: prefs.sidebar_collapsed,
         sidebar_peeking: false,
+        modal_overlay: false,
         find_query: String::new(),
         find_case_sensitive: false,
         tab_errors: HashMap::new(),
@@ -795,6 +971,9 @@ fn main() -> anyhow::Result<()> {
     if !defer {
         main_state.open_tab(initial_url.to_owned(), &menu_handle, true)?;
     }
+
+    let mut session_index = SessionIndex::new();
+    session_index.add_bookmark("https://example.com/", "Example Domain");
 
     let mut app = App {
         t0,
@@ -804,6 +983,7 @@ fn main() -> anyhow::Result<()> {
         bench,
         initial_url,
         ui_prefs_path: prefs_path,
+        session_index,
         windows: HashMap::from([(main_wid, main_state)]),
         focused_window: Some(main_wid),
     };
@@ -889,6 +1069,14 @@ fn main() -> anyhow::Result<()> {
                         win.tabs.set_security(tab, sec);
                         let (can_back, can_forward) = win.views.nav_capabilities(tab);
                         win.tabs.set_nav_capabilities(tab, can_back, can_forward);
+                        if !started && !url.is_empty() {
+                            let title = win
+                                .tabs
+                                .get(tab)
+                                .map(|t| t.title.clone())
+                                .unwrap_or_else(|| url.clone());
+                            app.session_index.record_visit(&url, &title);
+                        }
                         win.sync_chrome(&app.menu, focused);
                     }
                 }
@@ -914,6 +1102,9 @@ fn main() -> anyhow::Result<()> {
                     let focused = app.focused_window == Some(wid);
                     if let Some(win) = app.windows.get_mut(&wid) {
                         win.tabs.set_title(tab, &title);
+                        if let Some(t) = win.tabs.get(tab) {
+                            app.session_index.record_visit(&t.url, &t.title);
+                        }
                         win.sync_chrome(&app.menu, focused);
                     }
                 }
