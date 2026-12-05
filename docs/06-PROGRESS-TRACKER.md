@@ -116,6 +116,8 @@ S1 chrome-first experiment (`CORA_BENCH_DEFER_CONTENT=1` with `CORA_BENCH=1`): e
 
 S6 correlated rerun (`python3 scripts/s6_tls_fixture.py --webkit-probe target/release/examples/s6_find_private --probe-timeout 35`): the Python control read the marker. During the separate WebKit interval, the server recorded two `SSLV3_ALERT_CERTIFICATE_UNKNOWN` alerts. The probe exited 2 without timing out; body inspection remained unverified. This does not close S6.
 
+S2 release follow-up: a forced early deadline reports final teardown RSS as unavailable. A complete run measured main-process physical footprint at 20579264 bytes after warm-up and 26264512 bytes after final teardown. RSS still failed the unchanged gate (+566.1%). S6 runner self-test verifies fail-open/timeout status handling separately from the Python fixture verdict; WebKit remains PARTIAL.
+
 ### 3b. Commits by task
 
 | Task | Commit |
