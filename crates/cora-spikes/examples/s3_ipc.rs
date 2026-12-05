@@ -105,10 +105,11 @@ function openOverlay() {
       send({ type: 'Esc' });
     }
   });
-  requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => {
+  window.__probe = () => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => {
     const el = document.elementFromPoint(600, 350);
     send({ type: 'OverlayResult', id: el ? el.id : null, iw: innerWidth, ih: innerHeight });
   }, 100)));
+  window.__probe();
 }
 setTimeout(async () => {
   let evalBlocked = false;
@@ -420,6 +421,7 @@ struct App {
     esc_sent: bool,
     gate_timeout: bool,
     ax: bool,
+    reprobes: u32,
     local: bool, // CORA_SPIKE_LOCAL_CLICK=1: window-local click only, never CGEventPost
 }
 
@@ -618,7 +620,23 @@ impl App {
                     self.win.set_focus();
                     self.go(Phase::Gate);
                 } else {
-                    if self.hit_after.starts_with("chrome") {
+                    // Local click needs DOM viewport == expected overlay bounds; bounded reprobe.
+                    let (iw, ih) = (jnum(b, "iw"), jnum(b, "ih"));
+                    if (iw != WIN_W || ih != WIN_H) && self.reprobes < 10 {
+                        self.reprobes += 1;
+                        info!(
+                            "viewport {iw}x{ih} != {WIN_W}x{WIN_H}, reprobe {}",
+                            self.reprobes
+                        );
+                        let _ = self.chrome.evaluate_script("window.__probe()");
+                        return;
+                    }
+                    if iw != WIN_W || ih != WIN_H {
+                        println!(
+                            "S3 LOCAL-CLICK-GATE: viewport {iw}x{ih} != {WIN_W}x{WIN_H} after {} reprobes, click not sent",
+                            self.reprobes
+                        );
+                    } else if self.hit_after.starts_with("chrome") {
                         self.synth_posted = synth_click(&self.win);
                     }
                     self.go(Phase::Post);
@@ -1062,6 +1080,7 @@ fn main() -> Result<()> {
                         esc_sent: false,
                         gate_timeout: false,
                         ax,
+                        reprobes: 0,
                         local,
                     })
                 })();

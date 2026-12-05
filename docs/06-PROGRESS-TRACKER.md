@@ -136,6 +136,8 @@ S3 guarded input follow-up: 4/5 release runs passed. In the failed run the probe
 
 S3 automated local-input diagnostic (`CORA_SPIKE_LOCAL_CLICK=1`): window-targeted NSEvent clicks reached the DOM in 3/5 release runs. Two calls to `NSWindow sendEvent:` produced no DOM click. Global dispatch was skipped in all five. The intermittent miss is not exclusive to global injection; this diagnostic does not establish the root cause or satisfy real click/Esc acceptance.
 
+S3 local viewport gate: 8/10 release runs received the DOM click. In both misses the viewport gate passed and `NSWindow sendEvent:` was called, but no DOM click arrived. Matching viewport dimensions alone does not resolve the miss. Stop this diagnostic branch; real input acceptance remains open.
+
 ### 3b. Commits by task
 
 | Task | Commit |
