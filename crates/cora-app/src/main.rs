@@ -65,6 +65,13 @@ impl AppState {
         Ok(id)
     }
 
+    fn open_user_tab(&mut self, window: &Window, url: String) -> anyhow::Result<TabId> {
+        let id = self.open_tab(window, url)?;
+        self.views.focus_sidebar()?;
+        self.push_event(&Event::FocusAddressBar);
+        Ok(id)
+    }
+
     fn close_tab(&mut self, window: &Window, tab: TabId) -> Result<(), ErrorInfo> {
         let next = self.tabs.close_tab(tab);
         self.views
@@ -83,9 +90,12 @@ impl AppState {
     }
 
     fn reopen_tab(&mut self, window: &Window) -> Result<(), ErrorInfo> {
-        if let Some(url) = self.tabs.pop_closed_url() {
-            self.open_tab(window, url)
+        if let Some(closed) = self.tabs.pop_closed_tab() {
+            let id = self.tabs.open_tab_at(closed.index, closed.url.clone());
+            self.views
+                .open_tab(window, id, &closed.url)
                 .map_err(|e| err_info("tab_reopen_failed", e))?;
+            self.sync_chrome();
         }
         Ok(())
     }
@@ -108,7 +118,7 @@ impl AppState {
         let active = self.tabs.active_id();
         let res: anyhow::Result<()> = match action {
             MenuAction::NewTab => self
-                .open_tab(window, DEFAULT_HOME_URL.to_owned())
+                .open_user_tab(window, DEFAULT_HOME_URL.to_owned())
                 .map(|_| ()),
             MenuAction::CloseTab => active
                 .map(|id| {
@@ -175,7 +185,7 @@ impl AppState {
                     .as_deref()
                     .and_then(|u| cora_core::resolve_to_url(u, DEFAULT_SEARCH_TEMPLATE))
                     .unwrap_or_else(|| DEFAULT_HOME_URL.to_owned());
-                if let Err(e) = self.open_tab(window, target) {
+                if let Err(e) = self.open_user_tab(window, target) {
                     error = Some(err_info("tab_new_failed", e));
                 }
             }

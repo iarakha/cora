@@ -2,13 +2,20 @@
 
 use crate::ipc::{TabId, TabView};
 
-const MAX_CLOSED_HISTORY: usize = 32;
+pub const MAX_CLOSED_HISTORY: usize = 50;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClosedTab {
+    pub index: usize,
+    pub url: String,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TabRecord {
     pub id: TabId,
     pub url: String,
     pub title: String,
+    pub favicon: Option<String>,
     pub loading: bool,
     pub can_back: bool,
     pub can_forward: bool,
@@ -24,6 +31,7 @@ impl TabRecord {
                 self.title.clone()
             },
             url: self.url.clone(),
+            favicon: self.favicon.clone(),
             loading: self.loading,
         }
     }
@@ -35,7 +43,7 @@ pub struct TabManager {
     next_id: u64,
     tabs: Vec<TabRecord>,
     active: Option<TabId>,
-    closed_urls: Vec<String>,
+    closed_tabs: Vec<ClosedTab>,
 }
 
 impl TabManager {
@@ -44,7 +52,7 @@ impl TabManager {
             next_id: 1,
             tabs: Vec::new(),
             active: None,
-            closed_urls: Vec::new(),
+            closed_tabs: Vec::new(),
         }
     }
 
@@ -60,19 +68,33 @@ impl TabManager {
         self.active.and_then(|id| self.get(id))
     }
 
-    /// Create a new tab and make it active.
+    pub fn has_closed_tabs(&self) -> bool {
+        !self.closed_tabs.is_empty()
+    }
+
+    /// Create a new tab at the end and make it active.
     pub fn open_tab(&mut self, url: impl Into<String>) -> TabId {
+        self.open_tab_at(self.tabs.len(), url)
+    }
+
+    /// Create a new tab at `index` (clamped) and make it active.
+    pub fn open_tab_at(&mut self, index: usize, url: impl Into<String>) -> TabId {
         let id = TabId(self.next_id);
         self.next_id += 1;
         let url = url.into();
-        self.tabs.push(TabRecord {
-            id,
-            title: url.clone(),
-            url,
-            loading: true,
-            can_back: false,
-            can_forward: false,
-        });
+        let pos = index.min(self.tabs.len());
+        self.tabs.insert(
+            pos,
+            TabRecord {
+                id,
+                title: url.clone(),
+                url,
+                favicon: None,
+                loading: true,
+                can_back: false,
+                can_forward: false,
+            },
+        );
         self.active = Some(id);
         id
     }
@@ -87,15 +109,18 @@ impl TabManager {
         }
     }
 
-    /// Close a tab, saving non-blank URLs for reopen, and return the newly active tab if any.
+    /// Close a tab, saving non-blank URLs with original index for reopen, and return new active tab.
     pub fn close_tab(&mut self, id: TabId) -> Option<TabId> {
         let idx = self.tabs.iter().position(|t| t.id == id)?;
         let removed = self.tabs.remove(idx);
         if removed.url != "about:blank" {
-            if self.closed_urls.len() >= MAX_CLOSED_HISTORY {
-                self.closed_urls.remove(0);
+            if self.closed_tabs.len() >= MAX_CLOSED_HISTORY {
+                self.closed_tabs.remove(0);
             }
-            self.closed_urls.push(removed.url);
+            self.closed_tabs.push(ClosedTab {
+                index: idx,
+                url: removed.url,
+            });
         }
         if self.active == Some(id) {
             self.active = if self.tabs.is_empty() {
@@ -108,15 +133,18 @@ impl TabManager {
         self.active
     }
 
-    /// Pop the most recently closed URL (Cmd+Shift+T).
-    pub fn pop_closed_url(&mut self) -> Option<String> {
-        self.closed_urls.pop()
+    /// Pop the most recently closed tab entry (Cmd+Shift+T).
+    pub fn pop_closed_tab(&mut self) -> Option<ClosedTab> {
+        self.closed_tabs.pop()
     }
 
     pub fn set_loading(&mut self, id: TabId, loading: bool, url: Option<&str>) {
         if let Some(tab) = self.tabs.iter_mut().find(|t| t.id == id) {
             tab.loading = loading;
             if let Some(url) = url {
+                if tab.url != url {
+                    tab.favicon = None;
+                }
                 tab.url = url.to_owned();
                 if tab.title.is_empty() {
                     tab.title = url.to_owned();
@@ -132,6 +160,12 @@ impl TabManager {
             } else {
                 title.to_owned()
             };
+        }
+    }
+
+    pub fn set_favicon(&mut self, id: TabId, favicon: Option<String>) {
+        if let Some(tab) = self.tabs.iter_mut().find(|t| t.id == id) {
+            tab.favicon = favicon.filter(|u| !u.trim().is_empty());
         }
     }
 
@@ -153,25 +187,57 @@ mod tests {
     use super::*;
 
     #[test]
-    fn open_activate_close_and_reopen_tabs() {
+    fn open_activate_close_and_reopen_tabs_at_original_index() {
         let mut mgr = TabManager::new();
-        let t1 = mgr.open_tab("https://example.com/");
-        let t2 = mgr.open_tab("https://rust-lang.org/");
-        assert_eq!(mgr.active_id(), Some(t2));
+        let t1 = mgr.open_tab("https://one.test/");
+        let t2 = mgr.open_tab("https://two.test/");
+        let t3 = mgr.open_tab("https://three.test/");
+        assert_eq!(mgr.active_id(), Some(t3));
 
         assert!(mgr.activate(t1));
         assert!(!mgr.activate(TabId(999)));
         assert_eq!(mgr.active_id(), Some(t1));
 
-        let next = mgr.close_tab(t1);
-        assert_eq!(next, Some(t2));
+        assert_eq!(mgr.close_tab(t2), Some(t1));
+        let closed = mgr.pop_closed_tab().unwrap();
         assert_eq!(
-            mgr.pop_closed_url().as_deref(),
-            Some("https://example.com/")
+            closed,
+            ClosedTab {
+                index: 1,
+                url: "https://two.test/".into()
+            }
         );
-        assert_eq!(mgr.pop_closed_url(), None);
+        let reopened = mgr.open_tab_at(closed.index, closed.url);
+        let (views, active) = mgr.snapshot();
+        assert_eq!(active, Some(reopened));
+        assert_eq!(views.len(), 3);
+        assert_eq!(views[1].id, reopened);
+        assert_eq!(views[1].url, "https://two.test/");
 
-        assert_eq!(mgr.close_tab(t2), None);
-        assert_eq!(mgr.snapshot().0.len(), 0);
+        assert_eq!(mgr.close_tab(t1), Some(reopened));
+        assert_eq!(mgr.close_tab(reopened), Some(t3));
+        assert_eq!(mgr.close_tab(t3), None);
+    }
+
+    #[test]
+    fn closed_tabs_stack_bounded_to_50() {
+        let mut mgr = TabManager::new();
+        for i in 0..60 {
+            let id = mgr.open_tab(format!("https://tab-{i}.test/"));
+            mgr.close_tab(id);
+        }
+        let mut popped = Vec::new();
+        while let Some(c) = mgr.pop_closed_tab() {
+            popped.push(c.url);
+        }
+        assert_eq!(popped.len(), MAX_CLOSED_HISTORY);
+        assert_eq!(
+            popped.first().map(String::as_str),
+            Some("https://tab-59.test/")
+        );
+        assert_eq!(
+            popped.last().map(String::as_str),
+            Some("https://tab-10.test/")
+        );
     }
 }

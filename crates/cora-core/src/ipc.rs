@@ -55,6 +55,7 @@ pub struct TabView {
     pub id: TabId,
     pub title: String,
     pub url: String,
+    pub favicon: Option<String>,
     pub loading: bool,
 }
 
