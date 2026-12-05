@@ -130,6 +130,8 @@ S1 operator cold A/B (`d298f91`, `--cold --ab --runs 10 --phases`): all ten runs
 
 S1 standalone window-only screen (`spikes/s1-window-compare`): 10 interleaved release runs per toolkit, without purge. Main to window handle median: tao 114.86 ms, winit 127.22 ms. Window creation call median: tao 49.56 ms, winit 44.63 ms. Both create inside their event loop, at tao Init and winit resumed respectively. No overall advantage was observed for winit in this screen. Keep tao; WebView, compositor, and cold-start acceptance were not tested by this probe.
 
+S3 Accessibility-enabled release batch: click and Esc delivery passed 4/5. One run received neither click nor Esc despite a visible key window on the active Space. Overall probe: 3 PASS, 1 PARTIAL (animation cadence), 1 FAIL (input delivery). Delivery is demonstrated but not reliable yet. Compositor FPS and macOS 14 remain unverified.
+
 ### 3b. Commits by task
 
 | Task | Commit |
