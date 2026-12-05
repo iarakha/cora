@@ -3,6 +3,7 @@
 //! Run: `cargo run -p cora-spikes --example s4_cross_process`. Exit 0 PASS, 1 FAIL. Bounded: 30 s per child; restore polls real state (<=5 s), reports restore_ms vs 1000 ms target.
 //! Opt-in `S4X_LAZY=1`: restore validates stored metadata for all tabs but builds/restores/verifies only the active WKWebView.
 //! That is NOT proof of inactive-tab state; compare active_ready_ms across separate eager/lazy runs. Memory is not compared (child RSS excludes WebKit helper processes).
+//! Opt-in `S4X_DEFER=1` (implies lazy): after the active tab verifies, builds+restores deferred tab 0 on first activation and verifies url/history/scroll; reports activation_ms.
 //! (derived from s4_interaction_state)
 //!
 //! Local loopback fixture: /p1 -> /p2 (tall page, input). Sets scroll+input, captures state, saves via
@@ -145,14 +146,16 @@ fn parent() {
 const N: usize = 5;
 const PINNED: [bool; N] = [true, true, false, false, false];
 const ACTIVE: usize = 3;
+const DEFER_TAB: usize = 0;
 
 fn lazy_mode() -> bool {
     std::env::var("S4X_LAZY").is_ok_and(|v| v == "1")
 }
 
 fn child(save: bool, dbp: &str) {
-    let lazy = !save && lazy_mode();
-    let live: Vec<usize> = if lazy { vec![ACTIVE] } else { (0..N).collect() };
+    let defer = !save && std::env::var("S4X_DEFER").is_ok_and(|v| v == "1");
+    let lazy = !save && (lazy_mode() || defer);
+    let mut live: Vec<usize> = if lazy { vec![ACTIVE] } else { (0..N).collect() };
     let db = std::path::PathBuf::from(dbp);
     let port;
     let loaded;
@@ -244,7 +247,8 @@ fn child(save: bool, dbp: &str) {
         );
         expect = tabs;
     }
-    let t0 = t;
+    let mut t0 = t;
+    let mut activated = false;
     let res: Vec<Arc<Mutex<Vec<String>>>> = (0..N).map(|_| Arc::default()).collect();
     let deadline = Instant::now() + Duration::from_secs(25);
     let mut active_ms: Option<u128> = None; // diagnostic only
@@ -322,6 +326,27 @@ fn child(save: bool, dbp: &str) {
                     if ms > 5000 { for b in &bad { println!("S4X last {b}"); } fail("url/history/scroll not restored within 5 s"); }
                     stage = 3; // retry
                     return;
+                }
+                if defer && !activated {
+                    println!("S4X defer: active tab ready in {ms} ms; activating deferred tab {DEFER_TAB}");
+                    let Some(got) = expect[DEFER_TAB].interaction_state.clone() else { fail("no blob for deferred tab") };
+                    t0 = Instant::now();
+                    let nv = build(&win, None, &logs[DEFER_TAB]);
+                    let obj: Retained<NSData> = NSData::with_bytes(&got);
+                    let any: &AnyObject = &obj;
+                    // SAFETY: main thread; NSData produced by WebKit interactionState in another process.
+                    unsafe { nv.webview().setInteractionState(Some(any)) };
+                    wvs.push(nv);
+                    live.push(DEFER_TAB);
+                    activated = true;
+                    t = Instant::now();
+                    stage = 3;
+                    return;
+                }
+                if activated {
+                    println!("S4X defer activation_ms={ms} tab={DEFER_TAB} (first activation: WebView build+state set to verified)");
+                    println!("SPIKE S4X RESULT: PASS deferred activation tab {DEFER_TAB} url+history+scroll after active ready");
+                    std::process::exit(0)
                 }
                 println!("S4X restored {} tabs", live.len());
                 println!("S4X restore_ms={ms} (WebView build+state set to verified; excludes process spawn, SQLite open, window) target_ms=1000 within_target={}", ms <= 1000);
