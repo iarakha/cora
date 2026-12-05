@@ -40,7 +40,6 @@
   let sidebarPeeking = false;
   let paletteItems = [];
   let paletteSelected = 0;
-  let lastAddrLen = 0;
   let lastAutocompleteFull = null;
 
   function send(cmd, args) {
@@ -784,12 +783,11 @@
     addressInput.blur();
   });
 
-  addressInput.addEventListener("input", () => {
+  addressInput.addEventListener("input", (ev) => {
     const val = addressInput.value;
-    const grew = val.length > lastAddrLen;
-    lastAddrLen = val.length;
+    const isDelete = Boolean(ev && ev.inputType && ev.inputType.startsWith("delete"));
     lastAutocompleteFull = null;
-    if (grew && val.trim().length >= 2) {
+    if (!isDelete && val.trim().length >= 2) {
       send("autocomplete_query", { prefix: val });
     }
   });

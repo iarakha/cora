@@ -474,7 +474,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     _ => {}
                 }
             }
-            TaoEvent::NewEvents(StartCause::ResumeTimeReached { .. }) => {
+            TaoEvent::NewEvents(StartCause::ResumeTimeReached { .. })
+            | TaoEvent::MainEventsCleared => {
                 if stage == Stage::WaitChromeAndInitialOk
                     && saw_chrome
                     && saw_t1_finish
