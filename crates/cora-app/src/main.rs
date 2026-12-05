@@ -305,6 +305,40 @@ impl AppState {
                     error = Some(err);
                 }
             }
+            Command::TabPin { tab, pinned } => {
+                if self.tabs.set_pinned(tab, pinned) {
+                    self.sync_chrome();
+                } else {
+                    error = Some(ErrorInfo {
+                        code: "unknown_tab",
+                        message: format!("unknown tab {}", tab.0),
+                    });
+                }
+            }
+            Command::TabMove { tab, pinned, index } => {
+                if self.tabs.move_tab(tab, pinned, index) {
+                    self.sync_chrome();
+                } else {
+                    error = Some(ErrorInfo {
+                        code: "unknown_tab",
+                        message: format!("unknown tab {}", tab.0),
+                    });
+                }
+            }
+            Command::TabDuplicate { tab } => {
+                if let Some((new_id, url)) = self.tabs.duplicate_tab(tab) {
+                    if let Err(e) = self.views.open_tab(window, new_id, &url) {
+                        error = Some(err_info("tab_duplicate_failed", e));
+                    } else {
+                        self.sync_chrome();
+                    }
+                } else {
+                    error = Some(ErrorInfo {
+                        code: "unknown_tab",
+                        message: format!("unknown tab {}", tab.0),
+                    });
+                }
+            }
             Command::Navigate { input } => {
                 let Some(url) = cora_core::resolve_to_url(&input, DEFAULT_SEARCH_TEMPLATE) else {
                     error = Some(ErrorInfo {

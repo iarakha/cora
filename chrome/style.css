@@ -357,3 +357,157 @@ html, body {
   background: var(--color-bg-elevated);
   color: var(--color-text-primary);
 }
+
+.pinned-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.pinned-section[hidden] {
+  display: none;
+}
+
+#sidebar.dragging-tab .pinned-section[hidden] {
+  display: flex;
+}
+
+.pinned-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+
+.pinned-grid:empty {
+  display: none;
+}
+
+.pinned-drop-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px dashed var(--color-border-control);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+  font-weight: var(--text-caption-weight);
+}
+
+.pinned-drop-hint[hidden] {
+  display: none;
+}
+
+.pinned-section.drop-over .pinned-drop-hint {
+  border-color: var(--color-accent-default);
+  color: var(--color-text-primary);
+  background: var(--color-bg-elevated);
+}
+
+.pinned-tile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-elevated);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.pinned-tile:hover {
+  background: var(--color-bg-hover);
+  border-color: var(--color-border-default);
+  color: var(--color-text-primary);
+}
+
+.pinned-tile.active {
+  background: var(--color-bg-active);
+  border-color: var(--color-accent-default);
+  color: var(--color-text-primary);
+}
+
+.pinned-tile:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.pinned-tile.drag-over {
+  box-shadow: inset 2px 0 0 var(--color-accent-default);
+}
+
+.pinned-tile .tab-favicon,
+.pinned-tile .tab-globe {
+  width: 16px;
+  height: 16px;
+}
+
+.tab-item.drag-over {
+  box-shadow: inset 0 2px 0 var(--color-accent-default);
+}
+
+.tab-empty {
+  padding: var(--space-sm) var(--space-xs);
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+  font-weight: var(--text-caption-weight);
+}
+
+.context-menu {
+  position: fixed;
+  z-index: 100;
+  min-width: 160px;
+  margin: 0;
+  padding: var(--space-xs);
+  list-style: none;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-elevated);
+}
+
+.context-menu[hidden] {
+  display: none;
+}
+
+.context-menu-sep {
+  height: 1px;
+  margin: var(--space-xs) var(--space-xs);
+  background: var(--color-border-subtle);
+}
+
+.context-menu-btn {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: var(--space-xs) var(--space-sm);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-primary);
+  font-family: inherit;
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-line);
+  font-weight: var(--text-body-weight);
+  text-align: left;
+  cursor: pointer;
+}
+
+.context-menu-btn:hover,
+.context-menu-btn:focus-visible {
+  background: var(--color-bg-active);
+  outline: none;
+}
+
+.context-menu-item.danger .context-menu-btn {
+  color: var(--color-state-danger);
+}
+

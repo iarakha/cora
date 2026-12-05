@@ -34,17 +34,42 @@ pub struct Request {
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 #[serde(tag = "cmd", content = "args", rename_all = "snake_case")]
 pub enum Command {
-    ChromeReady { fcp_ms: Option<f64> },
-    TabNew { url: Option<String> },
-    TabActivate { tab: TabId },
-    TabClose { tab: TabId },
+    ChromeReady {
+        fcp_ms: Option<f64>,
+    },
+    TabNew {
+        url: Option<String>,
+    },
+    TabActivate {
+        tab: TabId,
+    },
+    TabClose {
+        tab: TabId,
+    },
     TabReopen,
-    Navigate { input: String },
+    TabPin {
+        tab: TabId,
+        pinned: bool,
+    },
+    TabMove {
+        tab: TabId,
+        pinned: bool,
+        index: usize,
+    },
+    TabDuplicate {
+        tab: TabId,
+    },
+    Navigate {
+        input: String,
+    },
     NavBack,
     NavForward,
     Reload,
     Stop,
-    FindQuery { query: String, case_sensitive: bool },
+    FindQuery {
+        query: String,
+        case_sensitive: bool,
+    },
     FindNext,
     FindPrev,
     FindClear,
@@ -58,6 +83,7 @@ pub struct TabView {
     pub url: String,
     pub favicon: Option<String>,
     pub loading: bool,
+    pub pinned: bool,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -170,5 +196,35 @@ mod tests {
         assert!(js.starts_with("window.cora && window.cora.onEvent("));
         assert!(js.ends_with(");"));
         assert!(js.contains(r#"\"</script>"#));
+    }
+
+    #[test]
+    fn parses_pinned_and_move_commands() {
+        let pin = parse_request(r#"{"v":1,"id":2,"cmd":"tab_pin","args":{"tab":3,"pinned":true}}"#)
+            .unwrap();
+        assert_eq!(
+            pin.cmd,
+            Command::TabPin {
+                tab: TabId(3),
+                pinned: true
+            }
+        );
+
+        let mv = parse_request(
+            r#"{"v":1,"id":3,"cmd":"tab_move","args":{"tab":3,"pinned":false,"index":1}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            mv.cmd,
+            Command::TabMove {
+                tab: TabId(3),
+                pinned: false,
+                index: 1
+            }
+        );
+
+        let dup =
+            parse_request(r#"{"v":1,"id":4,"cmd":"tab_duplicate","args":{"tab":1}}"#).unwrap();
+        assert_eq!(dup.cmd, Command::TabDuplicate { tab: TabId(1) });
     }
 }

@@ -4,6 +4,7 @@
   let activeTabId = null;
   let activeLoading = false;
 
+  const sidebar = document.getElementById("sidebar");
   const addressForm = document.getElementById("address-form");
   const addressInput = document.getElementById("address-input");
   const securityIcon = document.getElementById("security-icon");
@@ -17,7 +18,14 @@
   const btnForward = document.getElementById("btn-forward");
   const btnReload = document.getElementById("btn-reload");
   const btnNewTab = document.getElementById("btn-new-tab");
+  const pinnedSection = document.getElementById("pinned-section");
+  const pinnedGrid = document.getElementById("pinned-grid");
+  const pinnedDropHint = document.getElementById("pinned-drop-hint");
   const tabList = document.getElementById("tab-list");
+  const contextMenu = document.getElementById("tab-context-menu");
+
+  let latestTabs = [];
+  let dragState = null;
 
   function send(cmd, args) {
     const payload = { v: 1, id: nextSeq++, cmd };
@@ -45,10 +53,203 @@
     return svg;
   }
 
+  function makeTabIcon(tab) {
+    const iconSlot = document.createElement("span");
+    iconSlot.className = "tab-icon-slot";
+    if (tab.loading) {
+      const spin = document.createElement("span");
+      spin.className = "tab-spinner";
+      iconSlot.appendChild(spin);
+    } else if (tab.favicon) {
+      const img = document.createElement("img");
+      img.className = "tab-favicon";
+      img.alt = "";
+      img.src = tab.favicon;
+      img.addEventListener("error", () => {
+        iconSlot.replaceChildren(makeGlobeSvg());
+      });
+      iconSlot.appendChild(img);
+    } else {
+      iconSlot.appendChild(makeGlobeSvg());
+    }
+    return iconSlot;
+  }
+
+  function clearDragVisuals() {
+    sidebar.classList.remove("dragging-tab");
+    pinnedSection.classList.remove("drop-over");
+    pinnedDropHint.hidden = true;
+    for (const el of sidebar.querySelectorAll(".drag-over")) {
+      el.classList.remove("drag-over");
+    }
+  }
+
+  function startDrag(ev, tab) {
+    closeContextMenu();
+    dragState = { tabId: tab.id, fromPinned: Boolean(tab.pinned) };
+    sidebar.classList.add("dragging-tab");
+    if (pinnedGrid.children.length === 0) {
+      pinnedDropHint.hidden = false;
+    }
+    if (ev.dataTransfer) {
+      ev.dataTransfer.effectAllowed = "move";
+      ev.dataTransfer.setData("text/plain", String(tab.id));
+    }
+  }
+
+  function closeContextMenu() {
+    if (!contextMenu.hidden) {
+      contextMenu.hidden = true;
+      contextMenu.replaceChildren();
+    }
+  }
+
+  function copyTabUrl(url) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).catch(() => {});
+    }
+  }
+
+  function openContextMenu(tab, clientX, clientY) {
+    closeContextMenu();
+    const items = [
+      {
+        label: tab.pinned ? "Unpin" : "Pin",
+        onClick: () => send("tab_pin", { tab: tab.id, pinned: !tab.pinned }),
+      },
+      {
+        label: "Duplicate",
+        onClick: () => send("tab_duplicate", { tab: tab.id }),
+      },
+      {
+        label: "Copy link",
+        onClick: () => copyTabUrl(tab.url),
+      },
+      { separator: true },
+      {
+        label: "Close",
+        danger: true,
+        onClick: () => send("tab_close", { tab: tab.id }),
+      },
+    ];
+
+    for (const item of items) {
+      const li = document.createElement("li");
+      if (item.separator) {
+        li.className = "context-menu-sep";
+        li.setAttribute("role", "separator");
+        contextMenu.appendChild(li);
+        continue;
+      }
+      li.className = item.danger ? "context-menu-item danger" : "context-menu-item";
+      li.setAttribute("role", "none");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "context-menu-btn";
+      btn.setAttribute("role", "menuitem");
+      btn.textContent = item.label;
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        closeContextMenu();
+        item.onClick();
+      });
+      li.appendChild(btn);
+      contextMenu.appendChild(li);
+    }
+
+    contextMenu.hidden = false;
+    const sbRect = sidebar.getBoundingClientRect();
+    const menuRect = contextMenu.getBoundingClientRect();
+    const x = Math.max(8, Math.min(clientX, sbRect.width - menuRect.width - 8));
+    const y = Math.max(8, Math.min(clientY, sbRect.height - menuRect.height - 8));
+    contextMenu.style.left = `${x}px`;
+    contextMenu.style.top = `${y}px`;
+    const firstBtn = contextMenu.querySelector(".context-menu-btn");
+    if (firstBtn) {
+      firstBtn.focus();
+    }
+  }
+
   function renderTabs(tabs, active) {
+    latestTabs = tabs;
     activeTabId = active;
+    closeContextMenu();
+    pinnedGrid.replaceChildren();
     tabList.replaceChildren();
-    for (const tab of tabs) {
+
+    const pinnedTabs = tabs.filter((t) => Boolean(t.pinned));
+    const normalTabs = tabs.filter((t) => !t.pinned);
+    pinnedSection.hidden = pinnedTabs.length === 0;
+    pinnedDropHint.hidden = !(dragState && pinnedTabs.length === 0);
+
+    pinnedTabs.forEach((tab, pinIndex) => {
+      const li = document.createElement("li");
+      li.className = "pinned-tile";
+      if (tab.id === active) {
+        li.classList.add("active");
+        activeTabUrl = tab.url;
+        setReloadMode(Boolean(tab.loading));
+        if (document.activeElement !== addressInput) {
+          addressInput.value = tab.url;
+        }
+      }
+      if (tab.loading) {
+        li.classList.add("loading");
+      }
+      li.draggable = true;
+      li.dataset.tabId = String(tab.id);
+      li.dataset.pinIndex = String(pinIndex);
+      li.setAttribute("role", "tab");
+      li.setAttribute("aria-selected", String(tab.id === active));
+      li.setAttribute("aria-label", tab.title || tab.url || "Pinned tab");
+      li.title = tab.title || tab.url;
+      li.appendChild(makeTabIcon(tab));
+
+      li.addEventListener("click", () => send("tab_activate", { tab: tab.id }));
+      li.addEventListener("contextmenu", (ev) => {
+        ev.preventDefault();
+        openContextMenu(tab, ev.clientX, ev.clientY);
+      });
+      li.addEventListener("dragstart", (ev) => startDrag(ev, tab));
+      li.addEventListener("dragover", (ev) => {
+        if (!dragState) {
+          return;
+        }
+        ev.preventDefault();
+        ev.stopPropagation();
+        li.classList.add("drag-over");
+      });
+      li.addEventListener("dragleave", () => li.classList.remove("drag-over"));
+      li.addEventListener("drop", (ev) => {
+        if (!dragState) {
+          return;
+        }
+        ev.preventDefault();
+        ev.stopPropagation();
+        const dragged = dragState.tabId;
+        dragState = null;
+        clearDragVisuals();
+        if (dragged !== tab.id) {
+          send("tab_move", { tab: dragged, pinned: true, index: pinIndex });
+        }
+      });
+      li.addEventListener("dragend", () => {
+        dragState = null;
+        clearDragVisuals();
+      });
+
+      pinnedGrid.appendChild(li);
+    });
+
+    if (normalTabs.length === 0) {
+      const empty = document.createElement("li");
+      empty.className = "tab-empty";
+      empty.textContent = "All tabs are pinned";
+      tabList.appendChild(empty);
+      return;
+    }
+
+    normalTabs.forEach((tab, normalIndex) => {
       const li = document.createElement("li");
       li.className = "tab-item";
       if (tab.id === active) {
@@ -62,29 +263,45 @@
       if (tab.loading) {
         li.classList.add("loading");
       }
+      li.draggable = true;
+      li.dataset.tabId = String(tab.id);
+      li.dataset.normalIndex = String(normalIndex);
       li.setAttribute("role", "tab");
       li.setAttribute("aria-selected", String(tab.id === active));
       li.addEventListener("click", () => send("tab_activate", { tab: tab.id }));
+      li.addEventListener("contextmenu", (ev) => {
+        ev.preventDefault();
+        openContextMenu(tab, ev.clientX, ev.clientY);
+      });
+      li.addEventListener("dragstart", (ev) => startDrag(ev, tab));
+      li.addEventListener("dragover", (ev) => {
+        if (!dragState) {
+          return;
+        }
+        ev.preventDefault();
+        ev.stopPropagation();
+        li.classList.add("drag-over");
+      });
+      li.addEventListener("dragleave", () => li.classList.remove("drag-over"));
+      li.addEventListener("drop", (ev) => {
+        if (!dragState) {
+          return;
+        }
+        ev.preventDefault();
+        ev.stopPropagation();
+        const dragged = dragState.tabId;
+        dragState = null;
+        clearDragVisuals();
+        if (dragged !== tab.id) {
+          send("tab_move", { tab: dragged, pinned: false, index: normalIndex });
+        }
+      });
+      li.addEventListener("dragend", () => {
+        dragState = null;
+        clearDragVisuals();
+      });
 
-      const iconSlot = document.createElement("span");
-      iconSlot.className = "tab-icon-slot";
-      if (tab.loading) {
-        const spin = document.createElement("span");
-        spin.className = "tab-spinner";
-        iconSlot.appendChild(spin);
-      } else if (tab.favicon) {
-        const img = document.createElement("img");
-        img.className = "tab-favicon";
-        img.alt = "";
-        img.src = tab.favicon;
-        img.addEventListener("error", () => {
-          iconSlot.replaceChildren(makeGlobeSvg());
-        });
-        iconSlot.appendChild(img);
-      } else {
-        iconSlot.appendChild(makeGlobeSvg());
-      }
-      li.appendChild(iconSlot);
+      li.appendChild(makeTabIcon(tab));
 
       const title = document.createElement("span");
       title.className = "tab-title";
@@ -104,7 +321,7 @@
       li.appendChild(close);
 
       tabList.appendChild(li);
-    }
+    });
   }
 
   function setReloadMode(loading) {
@@ -276,6 +493,72 @@
   btnForward.addEventListener("click", () => send("nav_forward"));
   btnReload.addEventListener("click", () => send(activeLoading ? "stop" : "reload"));
   btnNewTab.addEventListener("click", () => send("tab_new", { url: null }));
+
+  pinnedSection.addEventListener("dragover", (ev) => {
+    if (!dragState) {
+      return;
+    }
+    ev.preventDefault();
+    pinnedSection.classList.add("drop-over");
+  });
+  pinnedSection.addEventListener("dragleave", (ev) => {
+    if (!pinnedSection.contains(ev.relatedTarget)) {
+      pinnedSection.classList.remove("drop-over");
+    }
+  });
+  pinnedSection.addEventListener("drop", (ev) => {
+    if (!dragState) {
+      return;
+    }
+    ev.preventDefault();
+    const dragged = dragState.tabId;
+    dragState = null;
+    clearDragVisuals();
+    const pinnedCount = latestTabs.filter((t) => Boolean(t.pinned)).length;
+    send("tab_move", { tab: dragged, pinned: true, index: pinnedCount });
+  });
+
+  tabList.addEventListener("dragover", (ev) => {
+    if (!dragState) {
+      return;
+    }
+    ev.preventDefault();
+  });
+  tabList.addEventListener("drop", (ev) => {
+    if (!dragState) {
+      return;
+    }
+    ev.preventDefault();
+    const dragged = dragState.tabId;
+    dragState = null;
+    clearDragVisuals();
+    const normalCount = latestTabs.filter((t) => !t.pinned).length;
+    send("tab_move", { tab: dragged, pinned: false, index: normalCount });
+  });
+
+  document.addEventListener("click", (ev) => {
+    if (!contextMenu.hidden && !contextMenu.contains(ev.target)) {
+      closeContextMenu();
+    }
+  });
+  window.addEventListener("blur", closeContextMenu);
+  document.addEventListener("keydown", (ev) => {
+    if (contextMenu.hidden) {
+      return;
+    }
+    const buttons = Array.from(contextMenu.querySelectorAll(".context-menu-btn"));
+    const idx = buttons.indexOf(document.activeElement);
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      closeContextMenu();
+    } else if (ev.key === "ArrowDown" && buttons.length > 0) {
+      ev.preventDefault();
+      buttons[(idx + 1 + buttons.length) % buttons.length].focus();
+    } else if (ev.key === "ArrowUp" && buttons.length > 0) {
+      ev.preventDefault();
+      buttons[(idx - 1 + buttons.length) % buttons.length].focus();
+    }
+  });
 
   send("chrome_ready", { fcp_ms: null });
   if (typeof PerformanceObserver !== "undefined") {
