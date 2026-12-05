@@ -88,6 +88,10 @@ S4 release A/B: interleaved eager and `S4X_LAZY=1` runs passed 3/3 per mode. Med
 
 S4 deferred follow-up (`db88d85`): `S4X_DEFER=1` verified URL, history and scroll for all four inactive tabs after `SIGKILL`, including two pinned tabs. Independent release run: tabs 0/1/2/4 took 252/252/253/279 ms respectively from WebView build to verified state. After dropping those four WebViews, the active tab re-verified in 25 ms. Eager and lazy + footprint regression runs also passed. The probe does not verify production UI behavior or memory reclamation after release. S4 and M0 remain open.
 
+S4 headless writer follow-up (`57c3e2b`): 10/10 release runs committed the latest of five queued snapshots once after the trailing 500 ms debounce (observed at 560.3–591.4 ms), then committed one pending snapshot on graceful shutdown. Five `cora-store` regression tests passed. Production event wiring, abrupt termination during debounce, and power-loss durability remain unverified.
+
+S4 deferred memory follow-up (`a5e9a93`): in one release run, attributed WebContent footprint was 21.3 MB before activating deferred tabs, 89.8 MB with five live views, and 14.6 MB after dropping four. These are footprint samples for live views, not total browser RAM or proof of helper termination.
+
 ### 3b. Commits by task
 
 | Task | Commit |
