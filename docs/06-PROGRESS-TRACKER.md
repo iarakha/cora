@@ -124,6 +124,8 @@ S1 second operator-run cold batch: 1218.0/1125.1/1173.6/1216.1/1128.3 ms. Median
 
 S1 operator cold phase diagnostic (`--cold --runs 2 --phases`): 1294.5/1352.3 ms (median 1323.4 ms), both over 1000 ms. Main entry to native window built: 369.9/412.6 ms; native window to sidebar WebView built: 283.4/315.7 ms; sidebar build to window/Views ready: 33.8/35.6 ms; then to chrome-ready IPC: 607.4/588.4 ms. The post-build interval is the largest measured segment, not a root-cause attribution or compositor timing.
 
+S1 cold protocol diagnostic (`39d7140`): 1147.8/1251.0 ms, both over 1000 ms. Run 2 phase trace shows 593.9 ms from Views ready to sidebar protocol entry, then 17.7 ms to chrome-ready IPC. The protocol response was built within the same 0.1 ms timestamp resolution. Only run 2 phase detail was supplied; the delay before protocol entry is not yet attributed.
+
 ### 3b. Commits by task
 
 | Task | Commit |
