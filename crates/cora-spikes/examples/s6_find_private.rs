@@ -7,8 +7,9 @@
 //!   control <tag>                          Part B control: normal window (residue expected)
 //!   check <tagP> <portP> <tagC> <portC>    Part B: scan ~/Library/{WebKit,Caches,HTTPStorages,Cookies}
 //!   cert [url marker]                      Part C: default https://expired.badssl.com/ observation;
-//!                                          with url+marker (local TLS fixture): PASS iff no page-load
-//!                                          Finished for url AND body text lacks marker (fail-closed)
+//!                                          with https url+marker (local TLS fixture): FAIL if content
+//!                                          reachable, else PARTIAL (marker absence is not a whole-spike
+//!                                          PASS: error UI / proceed-once not built)
 //! Exit codes: 0 PASS, 2 PARTIAL, 1 FAIL. Final stdout line: `SPIKE S6 RESULT: ...`
 //! (run modes `private`/`control` print `S6B ...` info lines only; `check` decides Part B.)
 
@@ -562,8 +563,16 @@ fn contains(hay: &[u8], needle: &[u8]) -> bool {
 }
 
 fn run_check(a: &[String]) -> anyhow::Result<()> {
-    if a.len() != 4 {
-        finish(1, "FAIL usage: check <tagP> <portP> <tagC> <portC>".into());
+    if a.len() != 4
+        || a[0].parse::<u64>().is_err()
+        || a[2].parse::<u64>().is_err()
+        || a[1].parse::<u16>().is_err()
+        || a[3].parse::<u16>().is_err()
+    {
+        finish(
+            1,
+            "FAIL usage: check <tagP:epoch> <portP> <tagC:epoch> <portC>".into(),
+        );
     }
     let home = std::env::var("HOME")?;
     let roots = [
@@ -756,7 +765,7 @@ fn run_cert(arg: Option<(String, String)>) -> anyhow::Result<()> {
             if run.expired_finished || leaked {
                 format!("FAIL fixture content reachable (finished={}, marker-present={leaked})", run.expired_finished)
             } else {
-                format!("PASS fail-closed: no page-load Finished for fixture, body text lacks marker (URL={u:?}); error UI / proceed-once NOT implemented")
+                format!("PARTIAL fixture fail-closed observed (no page-load Finished, body text lacks marker, URL={u:?}); not a whole-spike PASS: error UI / proceed-once NOT implemented")
             }
         } else if run.expired_finished {
             "FAIL page finished on expired.badssl.com; cert error not enforced".to_string()
@@ -782,9 +791,15 @@ fn main() -> anyhow::Result<()> {
         Some("private") => run_browse(true, tag(1)?),
         Some("control") => run_browse(false, tag(1)?),
         Some("check") => run_check(&args[1..]),
-        Some("cert") => run_cert(match (args.get(1), args.get(2)) {
-            (Some(u), Some(m)) => Some((u.clone(), m.clone())),
-            _ => None,
+        Some("cert") => run_cert(match &args[1..] {
+            [] => None,
+            [u, m] if u.starts_with("https://") && u.len() > 8 && !m.is_empty() => {
+                Some((u.clone(), m.clone()))
+            }
+            _ => finish(
+                1,
+                "FAIL usage: cert | cert <https-url> <non-empty-marker>".into(),
+            ),
         }),
         _ => {
             eprintln!(
