@@ -82,8 +82,18 @@
     btnForward.disabled = !ev.can_forward;
   }
 
+  function setFindEmptyState(isEmpty) {
+    findCount.hidden = isEmpty;
+    btnFindPrev.disabled = isEmpty;
+    btnFindNext.disabled = isEmpty;
+    if (isEmpty) {
+      findBar.classList.remove("no-matches");
+    }
+  }
+
   function openFindBar() {
     findBar.hidden = false;
+    setFindEmptyState(findInput.value.length === 0);
     findInput.focus();
     findInput.select();
   }
@@ -94,6 +104,7 @@
     }
     findBar.hidden = true;
     findCount.textContent = "0 of 0";
+    setFindEmptyState(true);
     send("find_clear");
   }
 
@@ -113,7 +124,12 @@
         openFindBar();
       } else if (ev.type === "find_result") {
         if (ev.tab === activeTabId) {
-          findCount.textContent = `${ev.active_match} of ${ev.total_matches}`;
+          const isEmpty = !ev.query;
+          setFindEmptyState(isEmpty);
+          if (!isEmpty) {
+            findCount.textContent = `${ev.active_match} of ${ev.total_matches}`;
+            findBar.classList.toggle("no-matches", ev.total_matches === 0);
+          }
         }
       }
     },
@@ -138,7 +154,9 @@
   });
 
   findInput.addEventListener("input", () => {
-    send("find_query", { query: findInput.value, case_sensitive: false });
+    const q = findInput.value;
+    setFindEmptyState(q.length === 0);
+    send("find_query", { query: q, case_sensitive: false });
   });
 
   findInput.addEventListener("keydown", (ev) => {

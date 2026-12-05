@@ -125,6 +125,14 @@ html, body {
   display: none;
 }
 
+.find-bar.no-matches {
+  border-color: #ef4444;
+}
+
+.find-count[hidden] {
+  display: none;
+}
+
 #find-input {
   flex: 1;
   min-width: 0;

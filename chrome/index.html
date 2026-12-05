@@ -48,11 +48,11 @@
         placeholder="Find in page"
         aria-label="Find in page"
       >
-      <span id="find-count" class="find-count">0 of 0</span>
-      <button id="btn-find-prev" class="icon-btn sm" type="button" title="Previous match (Shift+Enter)" aria-label="Previous match">
+      <span id="find-count" class="find-count" hidden>0 of 0</span>
+      <button id="btn-find-prev" class="icon-btn sm" type="button" title="Previous match (Shift+Enter)" aria-label="Previous match" disabled>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>
       </button>
-      <button id="btn-find-next" class="icon-btn sm" type="button" title="Next match (Enter)" aria-label="Next match">
+      <button id="btn-find-next" class="icon-btn sm" type="button" title="Next match (Enter)" aria-label="Next match" disabled>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
       </button>
       <button id="btn-find-close" class="icon-btn sm" type="button" title="Close find (Esc)" aria-label="Close find">
