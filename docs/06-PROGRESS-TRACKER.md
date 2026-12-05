@@ -120,6 +120,8 @@ S2 release follow-up: a forced early deadline reports final teardown RSS as unav
 
 S1 operator-run cold benchmark (`scripts/s1_cold_start.py --cold --runs 5`): 1520.3/1556.7/1483.5/1214.3/416.3 ms from main entry to chrome-ready IPC. All five produced timing samples; only one met 1000 ms. Median 1483.5 ms, p95/max 1556.7 ms. Verdict FAIL. Cache preparation was operator-attested, not instrumented; this is not compositor evidence.
 
+S1 second operator-run cold batch: 1218.0/1125.1/1173.6/1216.1/1128.3 ms. Median 1173.6 ms, p95/max 1218.0 ms. All five produced timings; none met 1000 ms. Verdict FAIL. The lower median does not establish a code-level improvement.
+
 ### 3b. Commits by task
 
 | Task | Commit |
