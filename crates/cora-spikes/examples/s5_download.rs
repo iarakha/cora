@@ -48,7 +48,12 @@ mod mac {
     const THROTTLE: Duration = Duration::from_millis(25); // ~50MB / 256K * 25ms ≈ 5 s minimum
     const CANCEL_AT_FRAC: f64 = 0.5;
     const PHASE_TIMEOUT: Duration = Duration::from_secs(60);
-    const BASE: &str = "/Users/khay/.hermes/cache/scratch/s5-downloads";
+    /// Range starts the loopback server saw for /large.bin (resume proof).
+    static RANGES: Mutex<Vec<usize>> = Mutex::new(Vec::new());
+
+    fn base_dir() -> PathBuf {
+        std::env::temp_dir().join("s5-downloads") // TMPDIR is scratch under Hermes
+    }
 
     fn large_byte(i: usize) -> u8 {
         (i % 251) as u8
@@ -72,7 +77,11 @@ mod mac {
             .lines()
             .find_map(|l| {
                 let l = l.trim();
-                l.strip_prefix("Range: bytes=")
+                let (k, v) = l.split_once(':')?;
+                k.trim()
+                    .eq_ignore_ascii_case("range")
+                    .then_some(v.trim())?
+                    .strip_prefix("bytes=")
                     .and_then(|r| r.split('-').next())
                     .and_then(|n| n.trim().parse::<usize>().ok())
             })
@@ -126,7 +135,13 @@ mod mac {
                 s.write_all(&body)?;
             }
             "/large.bin" => {
-                let start = range_start.min(LARGE_LEN);
+                if range_start >= LARGE_LEN {
+                    return s.write_all(b"HTTP/1.1 416 Range Not Satisfiable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                }
+                if let Ok(mut v) = RANGES.lock() {
+                    v.push(range_start);
+                }
+                let start = range_start;
                 let mut h = if start > 0 {
                     format!(
                         "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {start}-{}/{LARGE_LEN}\r\n",
@@ -815,6 +830,34 @@ mod mac {
         let partial_size = s.cancel_partial_size;
         checks.push(("cancel", cancel_ok, format!("cancel_at_frac={:.4} resume_data_len={:?} partial_file_size_at_cancel={partial_size:?}", a.cancel_frac, s.cancel_resume_len)));
 
+        let ranges = RANGES.lock().map(|v| v.clone()).unwrap_or_default();
+        let resumed_range = ranges.iter().copied().find(|r| *r > 0);
+        checks.push((
+            "resume_range",
+            resumed_range.is_some_and(|r| r < LARGE_LEN) && ranges.first() == Some(&0),
+            format!("server_range_starts={ranges:?} partial_at_cancel={partial_size:?}"),
+        ));
+
+        // Pause: report only what the runtime exposes; never claim support.
+        let (pause_sel, resume_sel) = a.large_dl.map_or((false, false), |dl| unsafe {
+            let o = dl as *mut AnyObject;
+            let p: bool = msg_send![o, respondsToSelector: sel!(pause)];
+            let r: bool = msg_send![o, respondsToSelector: sel!(resume)];
+            (p, r)
+        });
+        println!(
+            "[S5] callbacks: started={} completed={} progress_samples={} cancel_cb={} resume_cb={} wry_completed_path_none={}",
+            s.starts.len(),
+            s.completes.len(),
+            a.fracs.len(),
+            s.cancel_resume_len.is_some(),
+            a.resume_dl.is_some(),
+            s.completes.iter().all(|c| c.2.is_none())
+        );
+        println!(
+            "[S5] pause probe (informational, not exercised): WKDownload responds pause={pause_sel} resume={resume_sel}; no public pause API, not claimed"
+        );
+
         let progress_ok = a.fracs.len() >= 3
             && a.fracs.windows(2).all(|w| w[1].0 + 1e-9 >= w[0].0)
             && a.fracs.iter().any(|f| f.0 > 0.0 && f.0 < 1.0);
@@ -954,7 +997,7 @@ mod mac {
     }
 
     fn run_inner() -> anyhow::Result<i32> {
-        let dir = PathBuf::from(BASE).join(format!("run-{}", std::process::id()));
+        let dir = base_dir().join(format!("run-{}", std::process::id()));
         fs::create_dir_all(&dir)?;
         let port = start_server()?;
         println!("[S5] server 127.0.0.1:{port} dir={}", dir.display());
