@@ -84,6 +84,8 @@ S2 release soak repeat: both runs completed the initial scenario plus 10 extra c
 
 S1 benchmark follow-up (`c2d808e`, release, one `about:blank` tab): five launches sampled near 10 s gave 74.50–76.49 MB physical footprint (median 75.64 MB); five separate launches sampled near 60 s gave 74.49–75.48 MB (median 75.39 MB). Each sum includes Cora and four new WebKit PIDs identified by before/after process lists. This is a proxy: chrome and blank-content helpers were not isolated, and these are separate batches, not paired measurements of idle growth. No formal NFR-PERF-03 pass claimed.
 
+S4 release A/B: interleaved eager and `S4X_LAZY=1` runs passed 3/3 per mode. Median active-tab readiness from WebView restore start: 441 ms eager, 309 ms lazy. `S4X_DEFER=1` restored one deferred tab's URL, history and scroll on first activation in 252–282 ms (3/3). A separate six-run release batch with `S4X_MEASURE=1` found median main-process physical footprint of 23,954,392 bytes eager versus 22,692,800 lazy, and WebContent footprint of 72,944,904 bytes (five processes) versus 21,234,312 (one process). GPU/Networking helper ownership was not verified. These are fixture results at each mode's verification point, not total browser RAM or a production performance guarantee. S4 remains PARTIAL.
+
 ### 3b. Commits by task
 
 | Task | Commit |

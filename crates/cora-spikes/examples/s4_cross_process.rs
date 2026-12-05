@@ -4,6 +4,9 @@
 //! Opt-in `S4X_LAZY=1`: restore validates stored metadata for all tabs but builds/restores/verifies only the active WKWebView.
 //! That is NOT proof of inactive-tab state; compare active_ready_ms across separate eager/lazy runs. Memory is not compared (child RSS excludes WebKit helper processes).
 //! Opt-in `S4X_DEFER=1` (implies lazy): after the active tab verifies, builds+restores deferred tab 0 on first activation and verifies url/history/scroll; reports activation_ms.
+//! Opt-in `S4X_MEASURE=1` (restore child only): at verified readiness runs `footprint` (bounded, 5 s) on the child, on WebContent pids reported by private
+//! `WKWebView._webProcessIdentifier` (deduped), and on WebKit Networking/GPU helpers that did not exist before the first WebView build. Prints main-only
+//! and helper footprints separately plus a proxy sum; new helper ownership is not verified. Default path untouched.
 //! (derived from s4_interaction_state)
 //!
 //! Local loopback fixture: /p1 -> /p2 (tall page, input). Sets scroll+input, captures state, saves via
@@ -148,6 +151,106 @@ const PINNED: [bool; N] = [true, true, false, false, false];
 const ACTIVE: usize = 3;
 const DEFER_TAB: usize = 0;
 
+/// pid -> comm of WebKit helper processes (best effort, via `ps`).
+fn webkit_helpers() -> Vec<(u32, String)> {
+    let o = std::process::Command::new("ps")
+        .args(["-axo", "pid=,comm="])
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+        .unwrap_or_default();
+    o.lines()
+        .filter_map(|l| {
+            let (p, c) = l.trim().split_once(' ')?;
+            let n = c.rsplit('/').next()?.to_string();
+            n.starts_with("com.apple.WebKit.").then_some(())?;
+            Some((p.parse().ok()?, n))
+        })
+        .collect()
+}
+
+/// Physical footprint in bytes via `footprint` (polled, killed after 5 s).
+fn footprint(pid: u32) -> Option<u64> {
+    use std::process::{Command, Stdio};
+    let mut c = Command::new("footprint")
+        .args(["-f", "bytes", "--noCategories", "-p", &pid.to_string()])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let t = Instant::now();
+    loop {
+        if let Some(status) = c.try_wait().ok()? {
+            if !status.success() {
+                return None;
+            }
+            break;
+        }
+        if t.elapsed() > Duration::from_secs(5) {
+            let _ = c.kill();
+            let _ = c.wait();
+            return None;
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    let mut out = String::new();
+    c.stdout.take()?.read_to_string(&mut out).ok()?;
+    // e.g. "name [123]: 64-bit    Footprint: 12345 B (16384 bytes per page)"
+    let r = out.split("Footprint:").nth(1)?.split_whitespace().next()?;
+    r.parse().ok()
+}
+
+fn measure(mode: &str, before: &[(u32, String)], wvs: &[WebView]) {
+    let main = std::process::id();
+    let mut wc: Vec<u32> = Vec::new();
+    let mut spi_ok = true;
+    for w in wvs {
+        let wk = w.webview();
+        let o: &AnyObject = &wk;
+        // SAFETY: private WKWebView SPI, guarded by respondsToSelector; returns pid_t.
+        let pid: i32 = if o.class().responds_to(objc2::sel!(_webProcessIdentifier)) {
+            unsafe { objc2::msg_send![o, _webProcessIdentifier] }
+        } else {
+            spi_ok = false;
+            0
+        };
+        if pid > 0 && !wc.contains(&(pid as u32)) {
+            wc.push(pid as u32);
+        } else if pid <= 0 {
+            spi_ok = false;
+        }
+    }
+    let new: Vec<(u32, String)> = webkit_helpers()
+        .into_iter()
+        .filter(|(p, n)| {
+            !before.iter().any(|(b, _)| b == p) && !wc.contains(p) && !n.contains("WebContent")
+        })
+        .collect();
+    let fp = |p: u32| footprint(p).unwrap_or(0);
+    let m = fp(main);
+    let w: Vec<(u32, u64)> = wc.iter().map(|&p| (p, fp(p))).collect();
+    let h: Vec<(u32, String, u64)> = new.iter().map(|(p, n)| (*p, n.clone(), fp(*p))).collect();
+    let (ws, hs) = (
+        w.iter().map(|x| x.1).sum::<u64>(),
+        h.iter().map(|x| x.2).sum::<u64>(),
+    );
+    println!(
+        "S4X measure mode={mode} main_pid={main} main_bytes={m} webcontent_pids={} webcontent_bytes={ws} spi_complete={spi_ok} new_other_helpers={} new_other_bytes={hs}",
+        w.len(),
+        h.len()
+    );
+    for (p, b) in &w {
+        println!("S4X measure webcontent pid={p} bytes={b}");
+    }
+    for (p, n, b) in &h {
+        println!("S4X measure helper pid={p} {n} bytes={b}");
+    }
+    let complete = spi_ok && m > 0 && w.iter().all(|x| x.1 > 0) && h.iter().all(|x| x.2 > 0);
+    println!(
+        "S4X measure proxy_sum_bytes={} complete={complete} (new helper ownership unverified; missing samples count as zero)",
+        m + ws + hs
+    );
+}
+
 fn lazy_mode() -> bool {
     std::env::var("S4X_LAZY").is_ok_and(|v| v == "1")
 }
@@ -191,6 +294,12 @@ fn child(save: bool, dbp: &str) {
         .with_title("S4x")
         .build(&el)
         .expect("win");
+    let measure_on = !save && std::env::var("S4X_MEASURE").is_ok_and(|v| v == "1");
+    let before = if measure_on {
+        webkit_helpers()
+    } else {
+        Vec::new()
+    };
     let logs: Vec<Log> = (0..N).map(|_| Log::default()).collect();
     let mut wvs: Vec<WebView> = Vec::new();
     let (mut stage, mut seen, mut t) = (if save { 0u8 } else { 3 }, [0usize; N], Instant::now());
@@ -348,6 +457,7 @@ fn child(save: bool, dbp: &str) {
                     println!("SPIKE S4X RESULT: PASS deferred activation tab {DEFER_TAB} url+history+scroll after active ready");
                     std::process::exit(0)
                 }
+
                 println!("S4X restored {} tabs", live.len());
                 println!("S4X restore_ms={ms} (WebView build+state set to verified; excludes process spawn, SQLite open, window) target_ms=1000 within_target={}", ms <= 1000);
                 println!("S4X diag active_tab={ACTIVE} active_ready_ms={} verified_{}_ready_ms={ms} (same restore clock; excludes process spawn, SQLite load and window creation; not a gate)", active_ms.expect("active tab verified"), live.len());
@@ -356,6 +466,7 @@ fn child(save: bool, dbp: &str) {
                 // Observation overhead included: <=25 ms initial poll delay, JS poll round-trips, 200 ms retry cadence.
                 let e2e_ms = std::env::var("S4X_SPAWN_NS").ok().and_then(|v| v.parse::<u128>().ok()).and_then(|n0| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_nanos().saturating_sub(n0) / 1_000_000));
                 println!("S4X e2e_ms={} (pre-spawn to verified; includes process/SQLite/window startup and observation overhead: 25 ms poll delay, JS polls, 200 ms retries; excludes teardown) target_ms=1000 within_target={}", e2e_ms.map_or("n/a".into(), |v| v.to_string()), e2e_ms.is_some_and(|v| v <= 1000));
+                if measure_on { measure(if lazy { "lazy" } else { "eager" }, &before, &wvs); }
                 let js = js.into_iter().flatten();
                 // Known limitation: form input is not restored by interactionState; reported, not asserted.
                 for (k, j) in js.enumerate() { let i = live[k]; println!("S4X tab={i} form={} js={j}", j.contains("typed")); }
