@@ -280,11 +280,28 @@ fn win_diag(win: &Window) -> String {
     }
 }
 
-fn post_click(win: &Window) {
-    win.set_focus();
+/// Window is visible, key and on the active Space, so CGEvents reach it. Single non-blocking check.
+fn win_ready(win: &Window) -> bool {
+    use tao::platform::macos::WindowExtMacOS;
+    let w = win.ns_window() as *mut AnyObject;
+    if w.is_null() {
+        return false;
+    }
+    // SAFETY: main thread; plain Objective-C getters on live window.
+    unsafe {
+        let vis: bool = msg_send![w, isVisible];
+        let key: bool = msg_send![w, isKeyWindow];
+        let space: bool = msg_send![w, isOnActiveSpace];
+        let occ: usize = msg_send![w, occlusionState];
+        vis && key && space && occ & 2 != 0
+    }
+}
+
+/// Posts one click. Caller must have passed win_ready. Returns true only if posted.
+fn post_click(win: &Window) -> bool {
     let sf = win.scale_factor();
     let ip = win.inner_position().map(|p| p.to_logical::<f64>(sf)).ok();
-    let Some(ip) = ip else { return };
+    let Some(ip) = ip else { return false };
     let pos = Pt {
         x: ip.x + PROBE_X,
         y: ip.y + PROBE_Y,
@@ -301,6 +318,7 @@ fn post_click(win: &Window) {
             post(CGEventCreateMouseEvent(std::ptr::null_mut(), ty, pos, 0));
         }
     }
+    true
 }
 
 // ---------- state machine ----------
@@ -311,6 +329,7 @@ enum Phase {
     AnimBase,
     AnimBounds,
     Overlay,
+    Gate,
     Post,
     Done,
 }
@@ -341,6 +360,9 @@ struct App {
     title: Option<String>,
     click: bool,
     esc: bool,
+    click_posted: bool,
+    esc_sent: bool,
+    gate_timeout: bool,
     ax: bool,
 }
 
@@ -531,15 +553,29 @@ impl App {
                 );
                 info!("OverlayResult {b}; native hit after: {}", self.hit_after);
                 if self.ax {
-                    post_click(&self.win);
+                    self.win.set_focus();
+                    self.go(Phase::Gate);
+                } else {
+                    self.go(Phase::Post);
                 }
-                self.go(Phase::Post);
             }
-            "OverlayClick" if self.phase == Phase::Post && self.ax && !self.click => {
+            "OverlayClick"
+                if self.phase == Phase::Post
+                    && self.ax
+                    && !self.click
+                    && self.click_posted
+                    && self.hit_after.starts_with("chrome") =>
+            {
                 self.click = true;
+                self.esc_sent = win_ready(&self.win);
+                println!(
+                    "S3 POST-ESC: sent={} | {}",
+                    self.esc_sent,
+                    win_diag(&self.win)
+                );
                 // SAFETY: default source; non-null Create results are owned and released once.
                 unsafe {
-                    for down in [true, false] {
+                    for down in self.esc_sent.then_some([true, false]).into_iter().flatten() {
                         let event = CGEventCreateKeyboardEvent(std::ptr::null_mut(), 53, down);
                         if !event.is_null() {
                             CGEventPost(0, event);
@@ -548,7 +584,7 @@ impl App {
                     }
                 }
             }
-            "Esc" => self.esc = true,
+            "Esc" if self.phase == Phase::Post && self.esc_sent => self.esc = true,
             "Error" => {
                 self.rec("RTT-200x3", "FAIL", format!("chrome error: {b}"));
                 self.finalize();
@@ -575,6 +611,30 @@ impl App {
                         self.rec("ANIM-CADENCE", "FAIL", format!("set_bounds: {e}"));
                         self.finalize();
                     }
+                }
+            }
+            Phase::Gate => {
+                if !self.hit_after.starts_with("chrome") {
+                    println!(
+                        "S3 CLICK-GATE: native hit not chrome ({}), click not posted",
+                        self.hit_after
+                    );
+                    self.go(Phase::Post);
+                } else if win_ready(&self.win) {
+                    self.click_posted = post_click(&self.win);
+                    println!(
+                        "S3 POST-CLICK: posted={} | {}",
+                        self.click_posted,
+                        win_diag(&self.win)
+                    );
+                    self.go(Phase::Post);
+                } else if now.duration_since(self.phase_at) > Duration::from_millis(2000) {
+                    self.gate_timeout = true;
+                    println!(
+                        "S3 CLICK-GATE: TIMEOUT 2000ms, click not posted | {}",
+                        win_diag(&self.win)
+                    );
+                    self.go(Phase::Post);
                 }
             }
             Phase::Post
@@ -642,7 +702,7 @@ impl App {
                 "AXIsProcessTrusted()=false; real click routing / Esc delivery not tested".into(),
             );
         } else {
-            let v = if self.click && self.esc {
+            let v = if self.click_posted && self.esc_sent && self.click && self.esc {
                 "PASS"
             } else {
                 "FAIL"
@@ -650,7 +710,7 @@ impl App {
             self.rec(
                 "CLICK-ESC-DELIVERY",
                 v,
-                format!("AXIsProcessTrusted()=true; CGEvent click on overlay delivered={} Esc keydown delivered={}", self.click, self.esc),
+                format!("AXIsProcessTrusted()=true; CGEvent click on overlay delivered={} Esc keydown delivered={} (click_posted={} esc_sent={} gate_timeout={})", self.click, self.esc, self.click_posted, self.esc_sent, self.gate_timeout),
             );
         }
         // content ipc
@@ -901,6 +961,9 @@ fn main() -> Result<()> {
                         title: None,
                         click: false,
                         esc: false,
+                        click_posted: false,
+                        esc_sent: false,
+                        gate_timeout: false,
                         ax,
                     })
                 })();

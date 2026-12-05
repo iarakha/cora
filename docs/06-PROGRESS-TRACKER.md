@@ -132,6 +132,8 @@ S1 standalone window-only screen (`spikes/s1-window-compare`): 10 interleaved re
 
 S3 Accessibility-enabled release batch: click and Esc delivery passed 4/5. One run received neither click nor Esc despite a visible key window on the active Space. Overall probe: 3 PASS, 1 PARTIAL (animation cadence), 1 FAIL (input delivery). Delivery is demonstrated but not reliable yet. Compositor FPS and macOS 14 remain unverified.
 
+S3 guarded input follow-up: 4/5 release runs passed. In the failed run the probe posted the click with the window visible, key and on the active Space, but received no DOM click. Esc was not sent. Window readiness alone did not resolve the failure; compositor FPS and macOS 14 remain unverified.
+
 ### 3b. Commits by task
 
 | Task | Commit |
