@@ -121,7 +121,7 @@ pub fn save_session(win: &WindowState, store: &mut Store) {
 }
 
 pub fn push_bookmark_status(win: &WindowState, store: Option<&Store>) {
-    let Some(active) = win.tabs.active() else {
+    let Some(active) = win.target_tab() else {
         return;
     };
     let Some(s) = store else {
@@ -224,7 +224,7 @@ pub fn push_site_info(
     settings: &Settings,
     cookie_count_override: Option<usize>,
 ) {
-    let Some(tab) = win.tabs.active() else {
+    let Some(tab) = win.target_tab() else {
         return;
     };
     let (origin, host) = origin_and_host(&tab.url);
@@ -293,7 +293,7 @@ pub fn push_settings_state(
         settings: val,
         search_engines: engines,
         blocker_exceptions: exceptions,
-        is_default_browser: false,
+        is_default_browser: web_ops::is_default_browser(),
         read_only_schema,
         app_version: APP_VERSION.to_owned(),
         blocked_count: 0,
@@ -320,7 +320,7 @@ pub fn open_panel(
         "site_info" | "page_actions" => push_site_info(win, store, settings, None),
         "settings" => push_settings_state(win, store, settings, read_only_schema),
         "share" => {
-            if let Some(tab) = win.tabs.active() {
+            if let Some(tab) = win.target_tab() {
                 let mat = qr::encode_url_qr(&tab.url);
                 win.push_event(&Event::ShareQrCode {
                     url: tab.url.clone(),
@@ -361,7 +361,7 @@ pub fn step_zoom(
     target_pct: Option<u16>,
     delta: i16,
 ) {
-    let Some(tab) = win.tabs.active() else {
+    let Some(tab) = win.target_tab() else {
         return;
     };
     let (origin, _) = origin_and_host(&tab.url);
@@ -402,7 +402,7 @@ pub fn toggle_split_view(
         });
         return Ok(());
     }
-    let Some(active) = win.tabs.active_id() else {
+    let Some(active) = win.target_tab_id() else {
         return Ok(());
     };
     let (tabs, _) = win.tabs.snapshot();
@@ -421,7 +421,7 @@ pub fn toggle_split_view(
                     sec_id,
                     &sec_tab.url,
                     win.private,
-                    !win.private,
+                    win.content_blocking,
                     None,
                 )
                 .map_err(|e| err_info("split_open_failed", e))?;
@@ -478,6 +478,7 @@ pub fn create_private_window(
         split_secondary: None,
         split_ratio_pct: 50,
         split_focused_pane: 1,
+        content_blocking: app.settings.privacy.content_blocking,
         find_query: String::new(),
         find_case_sensitive: false,
         tab_errors: HashMap::new(),
@@ -619,6 +620,8 @@ pub fn handle_m3_m4_command(
                 let _ = win.views.clear_website_data(since, cache, cookies);
             }
             if let Some(win) = app.windows.get(&wid) {
+                push_history(win, app.store.as_ref(), "");
+                push_site_info(win, app.store.as_ref(), &app.settings, None);
                 win.push_event(&Event::Toast {
                     level: ToastLevel::Success,
                     message: "Browsing data cleared".into(),
@@ -806,7 +809,7 @@ pub fn handle_m3_m4_command(
                 let _ = s.set_blocker_exempt(&host, !enabled);
             }
             if let Some(win) = app.windows.get(&wid) {
-                if let Some(tab) = win.tabs.active_id() {
+                if let Some(tab) = win.target_tab_id() {
                     let _ = win
                         .views
                         .sync_tab_blocker(tab, app.settings.privacy.content_blocking && enabled);
@@ -834,12 +837,28 @@ pub fn handle_m3_m4_command(
             }
             return Some(Ok(()));
         }
-        Command::PermissionPromptRespond { .. } => {
+        Command::PermissionPromptRespond {
+            decision, remember, ..
+        } => {
+            if let Some(win) = app.windows.get(&wid)
+                && let Some(tab) = win.target_tab()
+            {
+                let (origin, _) = origin_and_host(&tab.url);
+                if remember && let Some(s) = &app.store {
+                    let dec = PermissionDecision::parse(&decision);
+                    let _ = s.set_permission(&origin, PermissionKind::Camera, dec);
+                }
+                win.push_event(&Event::Toast {
+                    level: ToastLevel::Info,
+                    message: format!("Permission set to {decision}"),
+                    detail: Some(origin),
+                });
+            }
             return Some(Ok(()));
         }
         Command::PagePrint => {
             if let Some(win) = app.windows.get(&wid)
-                && let Some(active) = win.tabs.active_id()
+                && let Some(active) = win.target_tab_id()
             {
                 let _ = win.views.print_tab(active);
             }
@@ -847,7 +866,7 @@ pub fn handle_m3_m4_command(
         }
         Command::PageSave => {
             if let Some(win) = app.windows.get(&wid)
-                && let Some(active) = win.tabs.active_id()
+                && let Some(active) = win.target_tab_id()
             {
                 let _ = win.views.capture_tab_html(active);
             }
@@ -855,51 +874,81 @@ pub fn handle_m3_m4_command(
         }
         Command::PageViewSource => {
             if let Some(win) = app.windows.get(&wid)
-                && let Some(tab) = win.tabs.active()
+                && let Some(tab) = win.target_tab()
             {
                 let _ = win.views.capture_tab_source(tab.id, tab.url.clone());
             }
             return Some(Ok(()));
         }
+        Command::CopyText { text } => {
+            if let Some(win) = app.windows.get(&wid) {
+                match web_ops::copy_to_clipboard(&text) {
+                    Ok(()) => win.push_event(&Event::Toast {
+                        level: ToastLevel::Success,
+                        message: "Link copied".into(),
+                        detail: None,
+                    }),
+                    Err(e) => win.push_event(&Event::Toast {
+                        level: ToastLevel::Error,
+                        message: "Copy failed".into(),
+                        detail: Some(e),
+                    }),
+                }
+            }
+            return Some(Ok(()));
+        }
         Command::ShareAction { service } => {
             if let Some(win) = app.windows.get(&wid)
-                && let Some(tab) = win.tabs.active()
+                && let Some(tab) = win.target_tab()
             {
                 match service.as_str() {
-                    "copy_link" => {
-                        let _ = win.views.inspect_sidebar(&format!(
-                            "navigator.clipboard?.writeText({})",
-                            serde_json::to_string(&tab.url).unwrap_or_default()
-                        ));
-                        win.push_event(&Event::Toast {
+                    "copy_link" => match web_ops::copy_to_clipboard(&tab.url) {
+                        Ok(()) => win.push_event(&Event::Toast {
                             level: ToastLevel::Success,
                             message: "Link copied".into(),
                             detail: None,
-                        });
-                    }
+                        }),
+                        Err(e) => win.push_event(&Event::Toast {
+                            level: ToastLevel::Error,
+                            message: "Copy failed".into(),
+                            detail: Some(e),
+                        }),
+                    },
                     "copy_markdown" => {
                         let md = format!("[{}]({})", tab.title, tab.url);
-                        let _ = win.views.inspect_sidebar(&format!(
-                            "navigator.clipboard?.writeText({})",
-                            serde_json::to_string(&md).unwrap_or_default()
-                        ));
-                        win.push_event(&Event::Toast {
-                            level: ToastLevel::Success,
-                            message: "Markdown link copied".into(),
-                            detail: None,
-                        });
+                        match web_ops::copy_to_clipboard(&md) {
+                            Ok(()) => win.push_event(&Event::Toast {
+                                level: ToastLevel::Success,
+                                message: "Markdown link copied".into(),
+                                detail: None,
+                            }),
+                            Err(e) => win.push_event(&Event::Toast {
+                                level: ToastLevel::Error,
+                                message: "Copy failed".into(),
+                                detail: Some(e),
+                            }),
+                        }
                     }
                     "mail" => {
-                        let _ = web_ops::open_os_target(&format!(
-                            "mailto:?subject={}&body={}",
-                            tab.title, tab.url
-                        ));
+                        let subj = web_ops::percent_encode(&tab.title);
+                        let body = web_ops::percent_encode(&tab.url);
+                        let _ =
+                            web_ops::open_os_target(&format!("mailto:?subject={subj}&body={body}"));
                     }
                     "messages" => {
-                        let _ = web_ops::open_os_target(&format!("sms:&body={}", tab.url));
+                        let body = web_ops::percent_encode(&tab.url);
+                        let _ = web_ops::open_os_target(&format!("sms:&body={body}"));
                     }
                     "airdrop" => {
-                        let _ = web_ops::open_os_target("x-apple.systempreferences:");
+                        if let Err(err) =
+                            web_ops::share_via_macos("com.apple.share.AirDrop.send", &tab.url)
+                        {
+                            win.push_event(&Event::Toast {
+                                level: ToastLevel::Warning,
+                                message: "AirDrop unavailable".into(),
+                                detail: Some(err),
+                            });
+                        }
                     }
                     "qr" => {
                         let mat = qr::encode_url_qr(&tab.url);
@@ -934,10 +983,23 @@ pub fn handle_m3_m4_command(
                     && g.is_boolean()
                 {
                     let enabled = app.settings.privacy.content_blocking;
-                    for win in app.windows.values() {
-                        if let Some(tab) = win.tabs.active_id() {
+                    for win in app.windows.values_mut() {
+                        win.content_blocking = enabled;
+                        if let Some(tab) = win.target_tab_id() {
                             let _ = win.views.sync_tab_blocker(tab, enabled);
                         }
+                    }
+                }
+                if patch
+                    .get("sidebar")
+                    .and_then(|s| s.get("auto_hide"))
+                    .is_some()
+                {
+                    let auto_collapsed = app.settings.sidebar.auto_hide != SidebarAutoHide::Never;
+                    for win in app.windows.values_mut() {
+                        win.sidebar_collapsed = auto_collapsed;
+                        win.sidebar_peeking = false;
+                        let _ = win.apply_sidebar_layout(Some(&app.ui_prefs_path));
                     }
                 }
             }
@@ -1046,17 +1108,11 @@ pub fn handle_m3_m4_command(
                 && win.split_active
             {
                 win.split_focused_pane = if pane == 2 { 2 } else { 1 };
-                let sec_info = win
-                    .split_secondary
-                    .and_then(|id| win.tabs.get(id))
-                    .map(|t| (t.url.clone(), t.title.clone()));
-                win.push_event(&Event::SplitState {
-                    active: true,
-                    ratio_pct: win.split_ratio_pct,
-                    focused_pane: win.split_focused_pane,
-                    secondary_url: sec_info.as_ref().map(|s| s.0.clone()),
-                    secondary_title: sec_info.map(|s| s.1),
-                });
+                if let Some(target_id) = win.target_tab_id() {
+                    let _ = win.views.focus_tab(target_id);
+                }
+                win.push_split_state();
+                win.sync_chrome(&app.menu, focused);
             }
             return Some(Ok(()));
         }
@@ -1069,12 +1125,13 @@ pub fn handle_m3_m4_command(
                     win.split_secondary,
                     win.split_ratio_pct,
                 );
+                win.push_split_state();
             }
             return Some(Ok(()));
         }
         Command::PipToggle => {
             if let Some(win) = app.windows.get(&wid)
-                && let Some(active) = win.tabs.active_id()
+                && let Some(active) = win.target_tab_id()
             {
                 let _ = win.views.request_pip(active);
             }

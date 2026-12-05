@@ -4,8 +4,12 @@
 use crate::{Error, Ev};
 use block2::RcBlock;
 use cora_core::ipc::TabId;
-use objc2::{MainThreadMarker, msg_send, rc::Retained, runtime::AnyObject};
-use objc2_foundation::{NSArray, NSData, NSDate, NSHTTPCookie, NSSet, NSString};
+use objc2::{
+    MainThreadMarker, msg_send,
+    rc::Retained,
+    runtime::{AnyClass, AnyObject},
+};
+use objc2_foundation::{NSArray, NSData, NSDate, NSHTTPCookie, NSSet, NSString, NSURL};
 use objc2_web_kit::{WKHTTPCookieStore, WKWebsiteDataStore};
 use std::{path::PathBuf, process::Command, ptr::NonNull};
 use tao::event_loop::EventLoopProxy;
@@ -311,5 +315,93 @@ fn collect_safari_nodes(
         for child in children {
             collect_safari_nodes(child, next_folder, out);
         }
+    }
+}
+
+/// Percent-encode a query component for `mailto:` / `sms:` URIs.
+pub fn percent_encode(raw: &str) -> String {
+    url::form_urlencoded::byte_serialize(raw.as_bytes()).collect()
+}
+
+/// Write UTF-8 text into the macOS general pasteboard (`NSPasteboard`).
+pub fn copy_to_clipboard(text: &str) -> Result<(), String> {
+    MainThreadMarker::new().ok_or_else(|| "not on main thread".to_owned())?;
+    let cls = AnyClass::get(c"NSPasteboard").ok_or_else(|| "NSPasteboard missing".to_owned())?;
+    let ns_text = NSString::from_str(text);
+    let uti = NSString::from_str("public.utf8-plain-text");
+    // SAFETY: Standard AppKit NSPasteboard write on main thread with retained NSString instances.
+    let ok: bool = unsafe {
+        let pb: Option<Retained<AnyObject>> = msg_send![cls, generalPasteboard];
+        let Some(pb) = pb else {
+            return Err("generalPasteboard unavailable".into());
+        };
+        let _: isize = msg_send![&*pb, clearContents];
+        msg_send![&*pb, setString: &*ns_text, forType: &*uti]
+    };
+    if ok {
+        Ok(())
+    } else {
+        Err("failed to write pasteboard".into())
+    }
+}
+
+/// Trigger a native macOS `NSSharingService` (e.g. AirDrop `"com.apple.share.AirDrop.send"`) for `raw_url`.
+pub fn share_via_macos(service_name: &str, raw_url: &str) -> Result<(), String> {
+    MainThreadMarker::new().ok_or_else(|| "not on main thread".to_owned())?;
+    let ns_str = NSString::from_str(raw_url);
+    let Some(ns_url) = NSURL::URLWithString(&ns_str) else {
+        return Err("invalid URL to share".into());
+    };
+    let cls =
+        AnyClass::get(c"NSSharingService").ok_or_else(|| "NSSharingService missing".to_owned())?;
+    let svc_name = NSString::from_str(service_name);
+    let arr: Retained<NSArray<NSURL>> = NSArray::from_slice(&[&*ns_url]);
+    // SAFETY: Standard AppKit NSSharingService lookup & invocation on main thread.
+    unsafe {
+        let svc: Option<Retained<AnyObject>> = msg_send![cls, sharingServiceNamed: &*svc_name];
+        let Some(svc) = svc else {
+            return Err("Share service unavailable on this Mac".into());
+        };
+        let can: bool = msg_send![&*svc, canPerformWithItems: &*arr];
+        if !can {
+            return Err("Cannot share this page with selected service".into());
+        }
+        let _: () = msg_send![&*svc, performWithItems: &*arr];
+    }
+    Ok(())
+}
+
+/// Check macOS LaunchServices default handler for `https://` URLs (`FR-SET-02`).
+pub fn is_default_browser() -> bool {
+    if MainThreadMarker::new().is_none() {
+        return false;
+    }
+    let Some(ws_cls) = AnyClass::get(c"NSWorkspace") else {
+        return false;
+    };
+    let Some(bundle_cls) = AnyClass::get(c"NSBundle") else {
+        return false;
+    };
+    let probe = NSString::from_str("https://example.com/");
+    let Some(url) = NSURL::URLWithString(&probe) else {
+        return false;
+    };
+    // SAFETY: Querying NSWorkspace default HTTPS handler and comparing NSBundle identifier on main thread.
+    unsafe {
+        let ws: Option<Retained<AnyObject>> = msg_send![ws_cls, sharedWorkspace];
+        let Some(ws) = ws else {
+            return false;
+        };
+        let app_url: Option<Retained<NSURL>> = msg_send![&*ws, URLForApplicationToOpenURL: &*url];
+        let Some(app_url) = app_url else {
+            return false;
+        };
+        let target_bundle: Option<Retained<AnyObject>> =
+            msg_send![bundle_cls, bundleWithURL: &*app_url];
+        let Some(target_bundle) = target_bundle else {
+            return false;
+        };
+        let bid: Option<Retained<NSString>> = msg_send![&*target_bundle, bundleIdentifier];
+        bid.is_some_and(|s| s.to_string() == "app.corabrowser.Cora")
     }
 }

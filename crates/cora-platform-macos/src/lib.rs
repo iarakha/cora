@@ -123,6 +123,10 @@ pub enum Ev {
         tab: TabId,
         url: Option<String>,
     },
+    NewWindowRequested {
+        source_tab: TabId,
+        url: String,
+    },
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -352,6 +356,7 @@ fn content_builder(
     tx: EventLoopProxy<Ev>,
 ) -> WebViewBuilder<'static> {
     let title_tx = tx.clone();
+    let new_win_tx = tx.clone();
     let dl_tx = tx.clone();
     download::with_downloads(
         WebViewBuilder::new()
@@ -372,6 +377,15 @@ fn content_builder(
                     .unwrap_or_default()
             })
             .with_navigation_handler(|url| is_allowed_content_url(&url))
+            .with_new_window_req_handler(move |url, _features| {
+                if is_allowed_content_url(&url) {
+                    let _ = new_win_tx.send_event(Ev::NewWindowRequested {
+                        source_tab: tab,
+                        url,
+                    });
+                }
+                NewWindowResponse::Deny
+            })
             .with_document_title_changed_handler(move |title| {
                 let _ = title_tx.send_event(Ev::TitleChanged { tab, title });
             })
@@ -675,6 +689,10 @@ impl Views {
         if self.active == Some(tab) {
             self.active = None;
         }
+        if self.secondary == Some(tab) {
+            self.secondary = None;
+            self.split_active = false;
+        }
         Ok(())
     }
 
@@ -683,6 +701,10 @@ impl Views {
         let view = self.tabs.remove(&tab)?;
         if self.active == Some(tab) {
             self.active = None;
+        }
+        if self.secondary == Some(tab) {
+            self.secondary = None;
+            self.split_active = false;
         }
         Some(DetachedTab { view, delegate })
     }
@@ -852,6 +874,13 @@ impl Views {
 
     pub fn focus_active_tab(&self) -> Result<(), Error> {
         if let Some(view) = self.active.and_then(|id| self.tabs.get(&id)) {
+            view.focus()?;
+        }
+        Ok(())
+    }
+
+    pub fn focus_tab(&self, tab: TabId) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
             view.focus()?;
         }
         Ok(())

@@ -3,8 +3,8 @@ mod handlers;
 use cora_core::{
     ipc::{Command, ErrorInfo, Event, Request, SecurityState, TabId, ToastLevel},
     palette::{self, PaletteAction, SessionIndex},
-    settings::{Settings, StartupBehavior},
-    tabs::{TabManager, security_for_url},
+    settings::{OpenLinksIn, Settings, SidebarAutoHide, StartupBehavior},
+    tabs::{TabManager, TabRecord, security_for_url},
     ui_prefs::{self, DEFAULT_SIDEBAR_WIDTH, UiPrefs},
 };
 use cora_platform_macos::{
@@ -42,6 +42,7 @@ pub(crate) struct WindowState {
     pub(crate) split_secondary: Option<TabId>,
     pub(crate) split_ratio_pct: u16,
     pub(crate) split_focused_pane: u8,
+    pub(crate) content_blocking: bool,
     pub(crate) find_query: String,
     pub(crate) find_case_sensitive: bool,
     pub(crate) tab_errors: HashMap<TabId, (ErrorKind, String)>,
@@ -85,11 +86,69 @@ pub(crate) fn build_browser_window(target: &EventLoopWindowTarget<Ev>) -> anyhow
 }
 
 impl WindowState {
+    pub(crate) fn target_tab_id(&self) -> Option<TabId> {
+        if self.split_active
+            && self.split_focused_pane == 2
+            && let Some(sec) = self.split_secondary
+            && self.tabs.get(sec).is_some()
+        {
+            return Some(sec);
+        }
+        self.tabs.active_id()
+    }
+
+    pub(crate) fn target_tab(&self) -> Option<&TabRecord> {
+        self.target_tab_id().and_then(|id| self.tabs.get(id))
+    }
+
+    pub(crate) fn push_split_state(&self) {
+        if !self.split_active {
+            self.push_event(&Event::SplitState {
+                active: false,
+                ratio_pct: self.split_ratio_pct,
+                focused_pane: 1,
+                secondary_url: None,
+                secondary_title: None,
+            });
+            return;
+        }
+        let sec_info = self
+            .split_secondary
+            .and_then(|id| self.tabs.get(id))
+            .map(|t| (t.url.clone(), t.title.clone()));
+        self.push_event(&Event::SplitState {
+            active: true,
+            ratio_pct: self.split_ratio_pct,
+            focused_pane: self.split_focused_pane,
+            secondary_url: sec_info.as_ref().map(|s| s.0.clone()),
+            secondary_title: sec_info.map(|s| s.1),
+        });
+    }
+
+    fn clear_split_if_affected(&mut self, affected: TabId) {
+        if self.split_active
+            && (self.split_secondary == Some(affected) || self.tabs.active_id() == Some(affected))
+        {
+            self.split_active = false;
+            self.split_secondary = None;
+            self.split_focused_pane = 1;
+            let _ = self
+                .views
+                .set_split_state(&self.window, false, None, self.split_ratio_pct);
+            self.push_event(&Event::SplitState {
+                active: false,
+                ratio_pct: self.split_ratio_pct,
+                focused_pane: 1,
+                secondary_url: None,
+                secondary_title: None,
+            });
+        }
+    }
+
     fn sync_chrome(&self, menu: &MenuHandle, is_focused: bool) {
         if is_focused {
             let (can_back, can_forward) = self
-                .tabs
-                .active()
+                .target_tab()
                 .map_or((false, false), |t| (t.can_back, t.can_forward));
             menu.sync(
                 can_back,
@@ -108,7 +167,7 @@ impl WindowState {
         {
             tracing::error!(%e, "push TabsChanged failed");
         }
-        if let Some(tab) = self.tabs.active()
+        if let Some(tab) = self.target_tab()
             && let Err(e) = self.views.push_chrome_event(&Event::NavState {
                 tab: tab.id,
                 url: tab.url.clone(),
@@ -163,8 +222,14 @@ impl WindowState {
         focused: bool,
     ) -> anyhow::Result<TabId> {
         let id = self.tabs.open_tab(url.clone());
-        self.views
-            .open_tab_with_options(&self.window, id, &url, self.private, true, None)?;
+        self.views.open_tab_with_options(
+            &self.window,
+            id,
+            &url,
+            self.private,
+            self.content_blocking,
+            None,
+        )?;
         self.sync_chrome(menu, focused);
         Ok(id)
     }
@@ -214,6 +279,7 @@ impl WindowState {
     }
 
     fn close_tab(&mut self, tab: TabId, menu: &MenuHandle, focused: bool) -> Result<(), ErrorInfo> {
+        self.clear_split_if_affected(tab);
         self.tab_errors.remove(&tab);
         let next = self.tabs.close_tab(tab);
         self.views
@@ -238,6 +304,7 @@ impl WindowState {
         focused: bool,
     ) -> Result<(), ErrorInfo> {
         for id in closed {
+            self.clear_split_if_affected(id);
             self.tab_errors.remove(&id);
             self.views
                 .close_tab(id)
@@ -256,7 +323,14 @@ impl WindowState {
         if let Some(closed) = self.tabs.pop_closed_tab() {
             let id = self.tabs.open_tab_at(closed.index, closed.url.clone());
             self.views
-                .open_tab_with_options(&self.window, id, &closed.url, self.private, true, None)
+                .open_tab_with_options(
+                    &self.window,
+                    id,
+                    &closed.url,
+                    self.private,
+                    self.content_blocking,
+                    None,
+                )
                 .map_err(|e| err_info("tab_reopen_failed", e))?;
             self.sync_chrome(menu, focused);
         }
@@ -281,7 +355,14 @@ impl WindowState {
             self.tabs.set_discarded(tab, false);
             self.tabs.set_loading(tab, true, Some(&rec.url));
             self.views
-                .open_tab_with_options(&self.window, tab, &rec.url, self.private, true, None)
+                .open_tab_with_options(
+                    &self.window,
+                    tab,
+                    &rec.url,
+                    self.private,
+                    self.content_blocking,
+                    None,
+                )
                 .map_err(|e| err_info("tab_restore_failed", e))?;
         } else {
             self.views
@@ -389,7 +470,7 @@ impl WindowState {
     }
 
     fn step_find(&self, backwards: bool) -> Result<(), ErrorInfo> {
-        let Some(active) = self.tabs.active_id() else {
+        let Some(active) = self.target_tab_id() else {
             return Ok(());
         };
         self.views
@@ -535,7 +616,7 @@ impl App {
             }
             MenuAction::PrintPage => {
                 if let Some(win) = self.windows.get(&wid)
-                    && let Some(active) = win.tabs.active_id()
+                    && let Some(active) = win.target_tab_id()
                 {
                     let _ = win.views.print_tab(active);
                 }
@@ -543,7 +624,7 @@ impl App {
             }
             MenuAction::SavePage => {
                 if let Some(win) = self.windows.get(&wid)
-                    && let Some(active) = win.tabs.active_id()
+                    && let Some(active) = win.target_tab_id()
                 {
                     let _ = win.views.capture_tab_html(active);
                 }
@@ -551,7 +632,7 @@ impl App {
             }
             MenuAction::ViewSource => {
                 if let Some(win) = self.windows.get(&wid)
-                    && let Some(tab) = win.tabs.active()
+                    && let Some(tab) = win.target_tab()
                 {
                     let _ = win.views.capture_tab_source(tab.id, tab.url.clone());
                 }
@@ -565,7 +646,7 @@ impl App {
             }
             MenuAction::TogglePip => {
                 if let Some(win) = self.windows.get(&wid)
-                    && let Some(active) = win.tabs.active_id()
+                    && let Some(active) = win.target_tab_id()
                 {
                     let _ = win.views.request_pip(active);
                 }
@@ -576,7 +657,7 @@ impl App {
         let Some(win) = self.windows.get_mut(&wid) else {
             return;
         };
-        let active = win.tabs.active_id();
+        let active = win.target_tab_id();
         let res: anyhow::Result<()> = match action {
             MenuAction::NewTab => win
                 .open_user_tab(DEFAULT_HOME_URL.to_owned(), &self.menu, focused)
@@ -661,30 +742,33 @@ impl App {
         tab: TabId,
         target: &EventLoopWindowTarget<Ev>,
     ) -> Result<(), ErrorInfo> {
-        let Some(src) = self.windows.get_mut(&source_wid) else {
+        let Some(win) = self.windows.get_mut(&source_wid) else {
             return Err(ErrorInfo {
                 code: "unknown_window",
                 message: "source window missing".into(),
             });
         };
-        let Some((record, next_active)) = src.tabs.detach_for_window(tab) else {
+        let is_private = win.private;
+        let content_blocking = win.content_blocking;
+        win.clear_split_if_affected(tab);
+        let Some((record, next_active)) = win.tabs.detach_for_window(tab) else {
             return Err(ErrorInfo {
                 code: "unknown_tab",
                 message: format!("unknown tab {}", tab.0),
             });
         };
-        let Some(detached) = src.views.detach_tab_for_window(tab) else {
-            src.tabs.adopt_record(record);
+        let Some(detached) = win.views.detach_tab_for_window(tab) else {
+            win.tabs.adopt_record(record);
             return Err(ErrorInfo {
                 code: "detach_failed",
                 message: "failed to detach tab webview".into(),
             });
         };
-        let err_entry = src.tab_errors.remove(&tab);
+        let err_entry = win.tab_errors.remove(&tab);
         if let Some(next_id) = next_active {
-            let _ = src.views.activate_tab(&src.window, next_id);
+            let _ = win.views.activate_tab(&win.window, next_id);
         }
-        src.sync_chrome(&self.menu, false);
+        win.sync_chrome(&self.menu, false);
 
         let new_window =
             build_browser_window(target).map_err(|e| err_info("new_window_failed", e))?;
@@ -705,7 +789,7 @@ impl App {
             tabs: new_tabs,
             views: new_views,
             chrome_ready: false,
-            private: false,
+            private: is_private,
             sidebar_collapsed: false,
             sidebar_peeking: false,
             modal_overlay: false,
@@ -713,6 +797,7 @@ impl App {
             split_secondary: None,
             split_ratio_pct: 50,
             split_focused_pane: 1,
+            content_blocking,
             find_query: String::new(),
             find_case_sensitive: false,
             tab_errors,
@@ -784,6 +869,12 @@ impl App {
                     });
                     win.sync_chrome(&self.menu, focused);
                     handlers::push_bookmark_status(win, self.store.as_ref());
+                    handlers::push_settings_state(
+                        win,
+                        self.store.as_ref(),
+                        &settings_snapshot,
+                        ro_ver,
+                    );
                     if !win.private
                         && !self.bench
                         && !onboarding_done
@@ -842,7 +933,14 @@ impl App {
             }
             Command::TabDuplicate { tab } => {
                 if let Some((new_id, url)) = win.tabs.duplicate_tab(tab) {
-                    if let Err(e) = win.views.open_tab(&win.window, new_id, &url) {
+                    if let Err(e) = win.views.open_tab_with_options(
+                        &win.window,
+                        new_id,
+                        &url,
+                        win.private,
+                        win.content_blocking,
+                        None,
+                    ) {
                         error = Some(err_info("tab_duplicate_failed", e));
                     } else {
                         win.sync_chrome(&self.menu, focused);
@@ -884,7 +982,7 @@ impl App {
                     return;
                 };
                 let url = handlers::maybe_upgrade_https(&raw_url, &settings_snapshot);
-                if let Some(active) = win.tabs.active_id() {
+                if let Some(active) = win.target_tab_id() {
                     if url != raw_url {
                         win.pending_https_upgrades.insert(active, raw_url);
                     } else {
@@ -894,35 +992,35 @@ impl App {
                     if let Err(e) = win.views.navigate_tab(active, &url) {
                         error = Some(err_info("navigate_failed", e));
                     } else {
-                        let _ = win.views.focus_active_tab();
+                        let _ = win.views.focus_tab(active);
                     }
                     win.sync_chrome(&self.menu, focused);
                     dirty = true;
                 }
             }
             Command::NavBack => {
-                if let Some(active) = win.tabs.active_id()
+                if let Some(active) = win.target_tab_id()
                     && let Err(e) = win.views.go_back(active)
                 {
                     error = Some(err_info("nav_back_failed", e));
                 }
             }
             Command::NavForward => {
-                if let Some(active) = win.tabs.active_id()
+                if let Some(active) = win.target_tab_id()
                     && let Err(e) = win.views.go_forward(active)
                 {
                     error = Some(err_info("nav_forward_failed", e));
                 }
             }
             Command::Reload => {
-                if let Some(active) = win.tabs.active_id()
+                if let Some(active) = win.target_tab_id()
                     && let Err(e) = win.views.reload_tab(active)
                 {
                     error = Some(err_info("reload_failed", e));
                 }
             }
             Command::Stop => {
-                if let Some(active) = win.tabs.active_id() {
+                if let Some(active) = win.target_tab_id() {
                     if let Err(e) = win.views.stop_tab(active) {
                         error = Some(err_info("stop_failed", e));
                     } else {
@@ -1037,16 +1135,14 @@ impl App {
                         return;
                     }
                 }
-                error = Self::execute_palette_action(
-                    win,
-                    &self.menu,
-                    &self.ui_prefs_path,
-                    &tpl,
+                let ctx = PaletteExecCtx {
+                    menu: &self.menu,
+                    prefs_path: &self.ui_prefs_path,
+                    search_tpl: &tpl,
+                    settings: &settings_snapshot,
                     focused,
-                    action,
-                    new_tab,
-                )
-                .err();
+                };
+                error = Self::execute_palette_action(win, &ctx, action, new_tab).err();
             }
             Command::OverviewOpen => {
                 if let Err(err) = win.open_overview_overlay() {
@@ -1078,44 +1174,48 @@ impl App {
 
     fn execute_palette_action(
         win: &mut WindowState,
-        menu: &MenuHandle,
-        prefs_path: &Path,
-        search_tpl: &str,
-        focused: bool,
+        ctx: &PaletteExecCtx<'_>,
         action: PaletteAction,
         new_tab: bool,
     ) -> Result<(), ErrorInfo> {
         match action {
             PaletteAction::Navigate { input } => {
-                let url =
-                    cora_core::resolve_to_url(&input, search_tpl).ok_or_else(|| ErrorInfo {
+                let raw_url =
+                    cora_core::resolve_to_url(&input, ctx.search_tpl).ok_or_else(|| ErrorInfo {
                         code: "invalid_url",
                         message: "unsupported or empty input".into(),
                     })?;
-                Self::open_or_navigate_url(win, menu, focused, url, new_tab)
+                let url = handlers::maybe_upgrade_https(&raw_url, ctx.settings);
+                Self::open_or_navigate_url(win, ctx.menu, ctx.focused, url, Some(raw_url), new_tab)
             }
-            PaletteAction::ActivateTab { tab } => win.activate_tab(tab, menu, focused),
+            PaletteAction::ActivateTab { tab } => win.activate_tab(tab, ctx.menu, ctx.focused),
             PaletteAction::OpenUrl { url, new_tab: nt } => {
-                Self::open_or_navigate_url(win, menu, focused, url, new_tab || nt)
+                let upgraded = handlers::maybe_upgrade_https(&url, ctx.settings);
+                Self::open_or_navigate_url(
+                    win,
+                    ctx.menu,
+                    ctx.focused,
+                    upgraded,
+                    Some(url),
+                    new_tab || nt,
+                )
             }
             PaletteAction::RunCommand { id } => match id.as_str() {
                 "toggle_sidebar" => {
                     win.sidebar_collapsed = !win.sidebar_collapsed;
                     win.sidebar_peeking = false;
-                    win.apply_sidebar_layout(Some(prefs_path))
+                    win.apply_sidebar_layout(Some(ctx.prefs_path))
                 }
                 "new_tab" => win
-                    .open_user_tab(DEFAULT_HOME_URL.to_owned(), menu, focused)
+                    .open_user_tab(DEFAULT_HOME_URL.to_owned(), ctx.menu, ctx.focused)
                     .map(|_| ())
                     .map_err(|e| err_info("tab_new_failed", e)),
                 "close_tab" => win
-                    .tabs
-                    .active_id()
-                    .map(|t| win.close_tab(t, menu, focused))
+                    .target_tab_id()
+                    .map(|t| win.close_tab(t, ctx.menu, ctx.focused))
                     .unwrap_or(Ok(())),
                 "reload" => win
-                    .tabs
-                    .active_id()
+                    .target_tab_id()
                     .map(|t| {
                         win.views
                             .reload_tab(t)
@@ -1131,13 +1231,11 @@ impl App {
                 }
                 "tab_overview" => win.open_overview_overlay(),
                 "nav_back" => win
-                    .tabs
-                    .active_id()
+                    .target_tab_id()
                     .map(|t| win.views.go_back(t).map_err(|e| err_info("back_failed", e)))
                     .unwrap_or(Ok(())),
                 "nav_forward" => win
-                    .tabs
-                    .active_id()
+                    .target_tab_id()
                     .map(|t| {
                         win.views
                             .go_forward(t)
@@ -1154,18 +1252,24 @@ impl App {
         menu: &MenuHandle,
         focused: bool,
         url: String,
+        raw_fallback: Option<String>,
         new_tab: bool,
     ) -> Result<(), ErrorInfo> {
         if new_tab {
             win.open_tab(url, menu, focused)
                 .map(|_| ())
                 .map_err(|e| err_info("tab_new_failed", e))
-        } else if let Some(active) = win.tabs.active_id() {
+        } else if let Some(active) = win.target_tab_id() {
+            if let Some(raw) = raw_fallback
+                && raw != url
+            {
+                win.pending_https_upgrades.insert(active, raw);
+            }
             win.tabs.set_loading(active, true, Some(&url));
             win.views
                 .navigate_tab(active, &url)
                 .map_err(|e| err_info("navigate_failed", e))?;
-            let _ = win.views.focus_active_tab();
+            let _ = win.views.focus_tab(active);
             win.sync_chrome(menu, focused);
             Ok(())
         } else {
@@ -1174,6 +1278,14 @@ impl App {
                 .map_err(|e| err_info("tab_new_failed", e))
         }
     }
+}
+
+struct PaletteExecCtx<'a> {
+    menu: &'a MenuHandle,
+    prefs_path: &'a Path,
+    search_tpl: &'a str,
+    settings: &'a Settings,
+    focused: bool,
 }
 
 fn unknown_tab(tab: TabId) -> ErrorInfo {
@@ -1250,7 +1362,9 @@ fn main() -> anyhow::Result<()> {
     let prefs = ui_prefs::load_ui_prefs(&prefs_path);
     let seq = Arc::new(AtomicU64::new(1));
     let mut views = Views::new(&main_window, t0, tx.clone())?;
-    let collapsed = prefs.sidebar_collapsed || settings.appearance.sidebar_collapsed;
+    let collapsed = prefs.sidebar_collapsed
+        || settings.appearance.sidebar_collapsed
+        || settings.sidebar.auto_hide != SidebarAutoHide::Never;
     views.set_chrome_layout(&main_window, collapsed, false)?;
     let mut main_state = WindowState {
         window: main_window,
@@ -1265,6 +1379,7 @@ fn main() -> anyhow::Result<()> {
         split_secondary: None,
         split_ratio_pct: 50,
         split_focused_pane: 1,
+        content_blocking: settings.privacy.content_blocking,
         find_query: String::new(),
         find_case_sensitive: false,
         tab_errors: HashMap::new(),
@@ -1303,8 +1418,15 @@ fn main() -> anyhow::Result<()> {
             }
         }
         if !restored {
+            let tpl = store.as_ref().map_or_else(
+                || cora_core::DEFAULT_SEARCH_TEMPLATE.to_owned(),
+                Store::default_search_template,
+            );
             let start_url = match settings.general.startup {
-                StartupBehavior::Home => settings.general.home_page.clone(),
+                StartupBehavior::Home => {
+                    cora_core::resolve_to_url(&settings.general.home_page, &tpl)
+                        .unwrap_or_else(|| initial_url.to_owned())
+                }
                 _ => initial_url.to_owned(),
             };
             main_state.open_tab(start_url, &menu_handle, true)?;
@@ -1444,6 +1566,9 @@ fn main() -> anyhow::Result<()> {
                             }
                             handlers::push_bookmark_status(win, app.store.as_ref());
                         }
+                        if win.split_active && win.split_secondary == Some(tab) {
+                            win.push_split_state();
+                        }
                         win.sync_chrome(&app.menu, focused);
                     }
                     if !started {
@@ -1480,6 +1605,9 @@ fn main() -> anyhow::Result<()> {
                             if let Some(ref s) = app.store {
                                 let _ = s.record_visit(&t.url, &t.title);
                             }
+                        }
+                        if win.split_active && win.split_secondary == Some(tab) {
+                            win.push_split_state();
                         }
                         win.sync_chrome(&app.menu, focused);
                     }
@@ -1614,9 +1742,29 @@ fn main() -> anyhow::Result<()> {
             TaoEvent::UserEvent(Ev::HoverUrlChanged { tab, url }) => {
                 if let Some(wid) = app.window_for_tab(tab)
                     && let Some(win) = app.windows.get(&wid)
-                    && win.tabs.active_id() == Some(tab)
+                    && (win.tabs.active_id() == Some(tab) || win.split_secondary == Some(tab))
                 {
                     win.push_event(&Event::HoverUrl { url });
+                }
+            }
+            TaoEvent::UserEvent(Ev::NewWindowRequested { source_tab, url }) => {
+                if let Some(wid) = app.window_for_tab(source_tab) {
+                    let focused = app.focused_window == Some(wid);
+                    let open_mode = app.settings.general.open_links_in;
+                    let upgraded = handlers::maybe_upgrade_https(&url, &app.settings);
+                    if let Some(win) = app.windows.get_mut(&wid) {
+                        if open_mode == OpenLinksIn::CurrentTab {
+                            if upgraded != url {
+                                win.pending_https_upgrades.insert(source_tab, url);
+                            }
+                            win.tabs.set_loading(source_tab, true, Some(&upgraded));
+                            let _ = win.views.navigate_tab(source_tab, &upgraded);
+                            win.sync_chrome(&app.menu, focused);
+                        } else if let Err(e) = win.open_tab(upgraded, &app.menu, focused) {
+                            tracing::error!(%e, "open target=_blank tab failed");
+                        }
+                    }
+                    app.mark_session_dirty();
                 }
             }
             TaoEvent::NewEvents(StartCause::ResumeTimeReached { .. }) => {

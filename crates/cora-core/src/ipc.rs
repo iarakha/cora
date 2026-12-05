@@ -184,6 +184,9 @@ pub enum Command {
     ShareAction {
         service: String,
     },
+    CopyText {
+        text: String,
+    },
     SettingsQuery,
     SettingsUpdate {
         patch: serde_json::Value,
