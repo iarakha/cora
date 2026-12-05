@@ -33,6 +33,8 @@ const WIN2_W: f64 = 800.0;
 const WIN2_H: f64 = 600.0;
 const SWITCH_BUDGET_MS: f64 = 100.0;
 const LEAK_TOLERANCE: f64 = 0.10;
+/// Switches and reparent round trips per extra cycle (CORA_S2_CYCLES > 0). Diagnostic only.
+const SOAK_SWITCHES: usize = 20;
 
 #[derive(Debug)]
 enum UserEvent {
@@ -68,7 +70,12 @@ enum Phase {
     Teardown {
         until: Instant,
     },
-    Cycle {
+    /// Extra cycle: wait for pages, then switch SOAK_SWITCHES times.
+    CycleWait,
+    CycleSwitch,
+    /// Extra cycle: tab 2 -> win2 (stage 0), wait ack, -> win1 (stage 1), wait ack, close.
+    CycleReparent {
+        stage: u8,
         until: Instant,
     },
     Done,
@@ -227,6 +234,12 @@ struct App {
     pending: Option<(u64, usize, Instant, bool)>,
     lat_ms: Vec<f64>,
     reparent_ms: Option<f64>,
+    // Extra-cycle soak samples, kept apart from the gated lat_ms/reparent_ms.
+    soaking: bool,
+    soak_n: usize,
+    soak_lat_ms: Vec<f64>,
+    soak_reparent_ms: Vec<f64>,
+    soak_fails: u32,
     base: Snap,
     after10: Snap,
     after_close: Snap,
@@ -317,8 +330,15 @@ impl App {
             {
                 let ms = at.saturating_duration_since(t0).as_secs_f64() * 1e3;
                 if is_switch {
-                    self.lat_ms.push(ms);
+                    if self.soaking {
+                        self.soak_lat_ms.push(ms);
+                        self.soak_n += 1;
+                    } else {
+                        self.lat_ms.push(ms);
+                    }
                     self.n += 1;
+                } else if self.soaking {
+                    self.soak_reparent_ms.push(ms);
                 } else {
                     self.reparent_ms = Some(ms);
                 }
@@ -528,25 +548,100 @@ impl App {
                             }
                         }
                         self.readies = [false; N_TABS];
-                        self.phase = Phase::Cycle {
-                            until: now + Duration::from_millis(2000),
-                        };
+                        self.soaking = true;
+                        self.soak_n = 0;
+                        self.phase = Phase::CycleWait;
                     } else {
                         self.phase = Phase::Done;
                         self.finish(0);
                     }
                 }
             }
-            Phase::Cycle { until } => {
-                if now >= until {
-                    for slot in self.views.iter_mut() {
-                        *slot = None;
-                    }
-                    self.phase = Phase::Teardown {
-                        until: now + Duration::from_millis(3000),
-                    };
+            Phase::CycleWait => {
+                if self.readies.iter().all(|r| *r) {
+                    self.phase = Phase::CycleSwitch;
                 }
             }
+            Phase::CycleSwitch => {
+                if self.pending.is_none() {
+                    if self.soak_n >= SOAK_SWITCHES {
+                        self.phase = Phase::CycleReparent {
+                            stage: 0,
+                            until: now,
+                        };
+                    } else {
+                        self.start_switch(now);
+                    }
+                }
+            }
+            Phase::CycleReparent { stage, until } => match stage {
+                0 | 2 => {
+                    let to_win2 = stage == 0;
+                    if to_win2 {
+                        match WindowBuilder::new()
+                            .with_title("S2 soak window 2")
+                            .with_inner_size(LogicalSize::new(WIN2_W, WIN2_H))
+                            .build(target)
+                        {
+                            Ok(w) => self.win2 = Some(w),
+                            Err(e) => {
+                                self.reason.push(format!("soak window2 build: {e}"));
+                                self.finish(1);
+                                return;
+                            }
+                        }
+                    }
+                    let (dst, w, h) = if to_win2 {
+                        (self.win2.as_ref().map(|w| w.ns_view()), WIN2_W, WIN2_H)
+                    } else {
+                        (Some(self._win1.ns_view()), WIN_W, WIN_H)
+                    };
+                    if let (Some(Some(v)), Some(dst)) = (self.views.get(2), dst) {
+                        let wv: Retained<wry::WryWebView> = v.webview();
+                        // SAFETY: same contract as `reparent`: live WKWebView, live destination
+                        // content view (win2 / _win1 outlive this call), main thread.
+                        unsafe {
+                            let _: () = msg_send![&*wv, removeFromSuperview];
+                            let d: &AnyObject = &*(dst as *const AnyObject);
+                            let _: () = msg_send![d, addSubview: &*wv];
+                        }
+                        if let Err(e) = v.set_bounds(rect(w, h)) {
+                            error!("soak set_bounds: {e}");
+                        }
+                        let _ = v.set_visible(true);
+                    }
+                    self.seq += 1;
+                    self.eval(2, &format!("__raf({})", self.seq));
+                    self.pending = Some((self.seq, 2, now, false));
+                    self.retries_for_pending = 0;
+                    self.phase = Phase::CycleReparent {
+                        stage: stage + 1,
+                        until: now + Duration::from_secs(3),
+                    };
+                }
+                _ => {
+                    if self.pending.is_some() && now < until {
+                        return;
+                    }
+                    if self.pending.take().is_some() {
+                        self.soak_fails += 1;
+                    }
+                    if stage == 1 {
+                        self.phase = Phase::CycleReparent {
+                            stage: 2,
+                            until: now,
+                        };
+                    } else {
+                        self.win2 = None;
+                        for slot in self.views.iter_mut() {
+                            *slot = None;
+                        }
+                        self.phase = Phase::Teardown {
+                            until: now + Duration::from_millis(3000),
+                        };
+                    }
+                }
+            },
             Phase::Done => {}
         }
     }
@@ -726,6 +821,16 @@ impl App {
                 extra.len()
             );
         }
+        if !self.soak_lat_ms.is_empty() {
+            info!(
+                "soak (diagnostic, not gated): switches={} p95={:.3} ms, reparent round trips={} max ack={:.3} ms, missed reparent acks={}",
+                self.soak_lat_ms.len(),
+                pct(&self.soak_lat_ms, 95.0),
+                self.soak_reparent_ms.len() / 2,
+                self.soak_reparent_ms.iter().copied().fold(0.0, f64::max),
+                self.soak_fails
+            );
+        }
         info!("raf re-requests total: {}", self.retries_total);
         if self.reparent_ms.is_some() && verdict == "PASS" {
             reasons.push("reparent via raw NSView (no wry API)".into());
@@ -801,6 +906,11 @@ fn main() -> Result<()> {
                         pending: None,
                         lat_ms: Vec::with_capacity(SWITCHES),
                         reparent_ms: None,
+                        soaking: false,
+                        soak_n: 0,
+                        soak_lat_ms: Vec::new(),
+                        soak_reparent_ms: Vec::new(),
+                        soak_fails: 0,
                         base,
                         after10: Snap::default(),
                         after_close: Snap::default(),
