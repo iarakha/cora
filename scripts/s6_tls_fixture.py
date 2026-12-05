@@ -7,7 +7,10 @@ Probe: client using Python's default CA configuration must be rejected; server r
 No OS trust change. Exit: 0 PASS, 2 INCONCLUSIVE (control failed), 1 FAIL (marker reachable w/o pin).
 --webkit-probe EXE [--probe-timeout SECS]: after Python control/probe finish, run `EXE cert URL MARKER`
 (bounded, killed on timeout); report child exit/log and ONLY server TLS events seen during that interval.
-Python control events are reported separately. Verdict stays Python-only; child result never changes trust.
+Python control events are reported separately. Python verdict stays Python-only; child result never changes trust.
+Child status (exit 0 PASS, 2 expected PARTIAL, 1 FAIL_OPEN, timeout/other/not-started = TIMEOUT/UNRECOGNIZED/NOT_STARTED)
+is printed on its own line; with --webkit-probe, process exit is nonzero unless child is PASS/PARTIAL:
+exit 1 = child FAIL_OPEN; exit 3 = any other child result (TIMEOUT, UNRECOGNIZED, NOT_STARTED).
 Usage: s6_tls_fixture.py [--hold SECS]   (hold: keep server up and print URL for `s6_find_private cert URL MARKER`)
        s6_tls_fixture.py --selftest
 """
@@ -79,6 +82,17 @@ def fetch(port, ctx):
         return {"ok": False, "error": f"{type(e).__name__}: {e}"}
 
 
+CHILD = {0: "PASS", 2: "PARTIAL", 1: "FAIL_OPEN"}
+
+
+def child_status(r):
+    if not r.get("started"):
+        return "NOT_STARTED"
+    if r.get("timed_out"):
+        return "TIMEOUT"
+    return CHILD.get(r.get("exit"), "UNRECOGNIZED")
+
+
 def run_probe(exe, srv, c, url, timeout):
     """Run bounded child; return exit/log plus only server events appended during its interval."""
     start = len(srv.events)
@@ -100,6 +114,7 @@ def run_probe(exe, srv, c, url, timeout):
     with open(log, "rb") as f:
         r["log_tail"] = f.read()[-4000:].decode(errors="replace")
     r["tls_events"] = list(srv.events[start:])
+    r["status"] = child_status(r)
     return r
 
 
@@ -130,7 +145,13 @@ def run(hold=0.0, wk=None, probe_timeout=30.0):
                 time.sleep(hold)
                 print(f"TLS EVENTS: {srv.events!r}", flush=True)
             print(f"S6 TLS FIXTURE VERDICT (Python only): {verdict}")
-            return {"PASS": 0, "INCONCLUSIVE": 2}.get(verdict, 1)
+            code = {"PASS": 0, "INCONCLUSIVE": 2}.get(verdict, 1)
+            if wk:
+                st = out["webkit_probe"]["status"]
+                print(f"S6 WEBKIT CHILD STATUS: {st}")
+                if code == 0 and st not in ("PASS", "PARTIAL"):
+                    code = 1 if st == "FAIL_OPEN" else 3
+            return code
         finally:
             srv.close()
 
@@ -159,12 +180,22 @@ def selftest():
             open(sh, "w").write("#!/bin/sh\necho hi $2\nexit 3\n"); os.chmod(sh, 0o755)
             r = run_probe(sh, s, c, "u", 5)
             assert r["exit"] == 3 and "hi u" in r["log_tail"] and r["tls_events"] == [], r
-            open(sh, "w").write("#!/bin/sh\nsleep 30\n")
+            open(sh, "w").write("#!/bin/sh\nexec sleep 30\n")
             t = time.time(); r = run_probe(sh, s, c, "u", 1)
             assert r["timed_out"] and time.time() - t < 5, r
             assert not run_probe(os.path.join(d, "nope"), s, c, "u", 1)["started"]
         finally:
             s.close()
+    # fake child exit statuses -> status mapping (no server needed beyond events list)
+    class S: events = []
+    with tempfile.TemporaryDirectory() as d:
+        c = os.path.join(d, "c.pem"); sh = os.path.join(d, "p.sh")
+        for body, want, to in [("exit 0", "PASS", 5), ("exit 2", "PARTIAL", 5), ("exit 1", "FAIL_OPEN", 5),
+                               ("exit 7", "UNRECOGNIZED", 5), ("kill -9 $$", "UNRECOGNIZED", 5), ("exec sleep 30", "TIMEOUT", 1)]:
+            open(sh, "w").write("#!/bin/sh\n" + body + "\n"); os.chmod(sh, 0o755)
+            got = run_probe(sh, S, c, "u", to)["status"]
+            assert got == want, (body, got)
+        assert run_probe(os.path.join(d, "nope"), S, c, "u", 1)["status"] == "NOT_STARTED"
     print("selftest ok")
 
 
