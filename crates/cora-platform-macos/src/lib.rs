@@ -438,14 +438,24 @@ impl Views {
         Ok(())
     }
 
-    pub fn probe_tab(&self, tab: TabId) -> Result<(), Error> {
+    pub fn inspect_tab(
+        &self,
+        tab: TabId,
+        script: &str,
+        cb: impl Fn(String) + Send + 'static,
+    ) -> Result<(), Error> {
         if let Some(view) = self.tabs.get(&tab) {
-            view.evaluate_script_with_callback(
-                r#"JSON.stringify({title:document.title,href:location.href,ipc:typeof window.ipc})"#,
-                move |res| tracing::info!(tab = tab.0, result = %res, "content probe"),
-            )?;
+            view.evaluate_script_with_callback(script, cb)?;
         }
         Ok(())
+    }
+
+    pub fn probe_tab(&self, tab: TabId) -> Result<(), Error> {
+        self.inspect_tab(
+            tab,
+            r#"JSON.stringify({title:document.title,href:location.href,ipc:typeof window.ipc})"#,
+            move |res| tracing::info!(tab = tab.0, result = %res, "content probe"),
+        )
     }
 
     pub fn resize(&self, window: &Window) -> Result<(), Error> {
