@@ -114,6 +114,8 @@ S5 attachment rerun passed with a private destination and a two-second observati
 
 S1 chrome-first experiment (`CORA_BENCH_DEFER_CONTENT=1` with `CORA_BENCH=1`): eight interleaved release runs without cache purge. Median chrome-ready IPC was 536.55 ms control and 470.25 ms deferred; median content page-finished was 466.55 ms control and 537.8 ms deferred. Both clocks start in main. Deferred content trades earlier chrome readiness for later content completion in this sample; default startup and acceptance gates are unchanged. This is not cold-start or compositor evidence.
 
+S6 correlated rerun (`python3 scripts/s6_tls_fixture.py --webkit-probe target/release/examples/s6_find_private --probe-timeout 35`): the Python control read the marker. During the separate WebKit interval, the server recorded two `SSLV3_ALERT_CERTIFICATE_UNKNOWN` alerts. The probe exited 2 without timing out; body inspection remained unverified. This does not close S6.
+
 ### 3b. Commits by task
 
 | Task | Commit |

@@ -5,10 +5,13 @@ Isolated temp self-signed cert (127.0.0.1 SAN), TLS server on ephemeral port.
 Positive control: client pinning ONLY this cert must read the marker (bounded).
 Probe: client using Python's default CA configuration must be rejected; server records TLS alert.
 No OS trust change. Exit: 0 PASS, 2 INCONCLUSIVE (control failed), 1 FAIL (marker reachable w/o pin).
+--webkit-probe EXE [--probe-timeout SECS]: after Python control/probe finish, run `EXE cert URL MARKER`
+(bounded, killed on timeout); report child exit/log and ONLY server TLS events seen during that interval.
+Python control events are reported separately. Verdict stays Python-only; child result never changes trust.
 Usage: s6_tls_fixture.py [--hold SECS]   (hold: keep server up and print URL for `s6_find_private cert URL MARKER`)
        s6_tls_fixture.py --selftest
 """
-import http.client, json, os, socket, ssl, subprocess, sys, tempfile, threading, time
+import argparse, http.client, json, os, socket, ssl, subprocess, sys, tempfile, threading, time
 
 MARKER = "CORA_S6_FIXTURE_MARKER"
 TIMEOUT = 5.0
@@ -76,7 +79,31 @@ def fetch(port, ctx):
         return {"ok": False, "error": f"{type(e).__name__}: {e}"}
 
 
-def run(hold=0.0):
+def run_probe(exe, srv, c, url, timeout):
+    """Run bounded child; return exit/log plus only server events appended during its interval."""
+    start = len(srv.events)
+    log = os.path.join(os.path.dirname(c), "probe.log")
+    r = {"exe": exe, "timeout": timeout}
+    with open(log, "wb") as f:
+        try:
+            p = subprocess.Popen([exe, "cert", url, MARKER], stdout=f, stderr=subprocess.STDOUT)
+        except OSError as e:
+            r.update(started=False, error=f"{type(e).__name__}: {e}")
+            p = None
+        if p:
+            try:
+                r.update(started=True, exit=p.wait(timeout=timeout), timed_out=False)
+            except subprocess.TimeoutExpired:
+                p.kill()
+                r.update(started=True, exit=p.wait(), timed_out=True)
+    time.sleep(0.3)
+    with open(log, "rb") as f:
+        r["log_tail"] = f.read()[-4000:].decode(errors="replace")
+    r["tls_events"] = list(srv.events[start:])
+    return r
+
+
+def run(hold=0.0, wk=None, probe_timeout=30.0):
     with tempfile.TemporaryDirectory(prefix="s6tls-") as d:
         c, k = make_cert(d)
         srv = Server(c, k)
@@ -94,6 +121,9 @@ def run(hold=0.0):
                 verdict = "PASS"
             out = {"url": f"https://127.0.0.1:{srv.port}/", "marker": MARKER, "control": control,
                    "probe": probe, "server_alerts": alerts, "verdict": verdict}
+            if wk:
+                out["python_tls_events"] = list(srv.events)  # control+probe only; child not started yet
+                out["webkit_probe"] = run_probe(wk, srv, c, out["url"], probe_timeout)
             print(json.dumps(out, indent=1))
             if hold and verdict == "PASS":
                 print(f"HOLD {hold}s: s6_find_private cert {out['url']} {MARKER}", flush=True)
@@ -118,17 +148,38 @@ def selftest():
             assert not fetch(p, ssl.create_default_context())["ok"] and time.time() - t < TIMEOUT + 1
         finally:
             s.close()
+    # probe isolation: child gets only events after start; timeout kills; log captured.
+    with tempfile.TemporaryDirectory() as d:
+        c, k = make_cert(d)
+        s = Server(c, k)
+        try:
+            fetch(s.port, ssl.create_default_context())  # python event, must not leak into child interval
+            time.sleep(0.3)
+            sh = os.path.join(d, "p.sh")
+            open(sh, "w").write("#!/bin/sh\necho hi $2\nexit 3\n"); os.chmod(sh, 0o755)
+            r = run_probe(sh, s, c, "u", 5)
+            assert r["exit"] == 3 and "hi u" in r["log_tail"] and r["tls_events"] == [], r
+            open(sh, "w").write("#!/bin/sh\nsleep 30\n")
+            t = time.time(); r = run_probe(sh, s, c, "u", 1)
+            assert r["timed_out"] and time.time() - t < 5, r
+            assert not run_probe(os.path.join(d, "nope"), s, c, "u", 1)["started"]
+        finally:
+            s.close()
     print("selftest ok")
 
 
 if __name__ == "__main__":
-    if "--selftest" in sys.argv:
+    ap = argparse.ArgumentParser(description="S6 TLS fixture")
+    ap.add_argument("--hold", type=float, default=0.0)
+    ap.add_argument("--webkit-probe")
+    ap.add_argument("--probe-timeout", type=float, default=30.0)
+    ap.add_argument("--selftest", action="store_true")
+    a = ap.parse_args()
+    if a.selftest:
         selftest()
     else:
-        try:
-            hold = float(sys.argv[2]) if len(sys.argv) == 3 and sys.argv[1] == "--hold" else 0.0
-            if (len(sys.argv) != 1 and not (len(sys.argv) == 3 and sys.argv[1] == "--hold")) or not 0 <= hold <= 120:
-                raise ValueError
-        except ValueError:
-            sys.exit("usage: s6_tls_fixture.py [--hold SECS (0..120) | --selftest]")
-        sys.exit(run(hold))
+        if not 0 <= a.hold <= 120 or not 1 <= a.probe_timeout <= 120:
+            ap.error("--hold 0..120, --probe-timeout 1..120")
+        if a.webkit_probe and not os.access(a.webkit_probe, os.X_OK):
+            ap.error("--webkit-probe not executable")
+        sys.exit(run(a.hold, a.webkit_probe, a.probe_timeout))
