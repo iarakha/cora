@@ -33,6 +33,7 @@ fn tab(n: i64) -> SessionTab {
 fn spawn_writer(
     mut store: Store,
     writes: Arc<AtomicUsize>,
+    armed: Arc<AtomicUsize>, // bumped after each snapshot's deadline is armed
 ) -> (mpsc::Sender<Vec<SessionTab>>, JoinHandle<Result<(), Error>>) {
     let (tx, rx) = mpsc::channel::<Vec<SessionTab>>();
     let h = thread::spawn(move || {
@@ -47,6 +48,7 @@ fn spawn_writer(
                 Ok(s) => {
                     pending = Some(s);
                     deadline = Instant::now() + DEBOUNCE;
+                    armed.fetch_add(1, SeqCst);
                 }
                 Err(RecvTimeoutError::Timeout) | Err(RecvTimeoutError::Disconnected) => {
                     let closed = !matches!(msg, Err(RecvTimeoutError::Timeout));
@@ -86,6 +88,7 @@ fn run() -> Result<(), String> {
     let (tx, h) = spawn_writer(
         Store::open(&path).map_err(|e| e.to_string())?,
         writes.clone(),
+        Arc::new(AtomicUsize::new(0)),
     );
 
     // Burst of 5 snapshots, 100 ms apart: each restarts the deadline.
@@ -154,14 +157,18 @@ fn full(base: i64) -> Vec<SessionTab> {
 /// Child: commit snapshot A, handshake, queue B (pending debounce), handshake, park.
 fn child(path: &str) -> Result<(), String> {
     let writes = Arc::new(AtomicUsize::new(0));
+    let armed = Arc::new(AtomicUsize::new(0));
     let (tx, _h) = spawn_writer(
         Store::open(std::path::Path::new(path)).map_err(|e| e.to_string())?,
         writes.clone(),
+        armed.clone(),
     );
     tx.send(full(100)).map_err(|e| e.to_string())?;
     wait_writes(&writes, 1)?;
     println!("COMMITTED");
     tx.send(full(200)).map_err(|e| e.to_string())?;
+    wait_writes(&armed, 2)?; // writer armed B's deadline; B still uncommitted
+    check(writes.load(SeqCst) == 1, "B committed before PENDING")?;
     println!("PENDING");
     thread::sleep(Duration::from_secs(30)); // bounded; parent kills long before
     Ok(())
