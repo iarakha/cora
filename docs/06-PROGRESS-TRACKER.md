@@ -102,6 +102,8 @@ S4 review follow-up (`7bc3ef9`): the writer acknowledges the second snapshot aft
 
 M0 exit blockers: S1 formal cold-start timing and S3 real click/Esc and compositor evidence are missing; both still need macOS 14 coverage. S2 cold-baseline RSS still fails. S4 consistently meeting the end-to-end target is unproven. S5 pause and production resume handling, and S6 certificate error UI and proceed-once, are unresolved. No fallback approval or threshold change is implied by the spike results.
 
+Review follow-up: S1 benchmark runner self-test covers silent child timeout and cleanup. Two non-purged release launches took 1935.4 ms and 487.2 ms; warm verdict FAIL (500 ms limit). No cold result. S5 release verified HTTP Range starts `[0, 26476544]`, with the resumed offset exactly matching bytes on disk at cancellation. S6 release rejected incomplete fixture arguments (exit 1); fixture mode cannot report full S6 PASS. S3 local preflight: Accessibility not trusted and `xctrace` unavailable.
+
 ### 3b. Commits by task
 
 | Task | Commit |
