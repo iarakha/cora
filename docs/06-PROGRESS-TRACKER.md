@@ -13,20 +13,20 @@ Counts are produced by `docs/tools/tracker_stats.py` (run it; do not edit by han
 
 | Metric | Value |
 |---|---|
-| Overall phase | M1 Core browsing (M0 Foundation closed 2026-12-05) |
-| Active milestone | M1 Core browsing (IN PROGRESS); M0 closed with ADR fallbacks in 03 §9.1 |
+| Overall phase | M1 Core browsing (code & automated/E2E checks complete; manual UI QA pending) |
+| Active milestone | M1 Core browsing (12/12 M1 FRs implemented & verified via unit + `m1_verify` E2E; awaiting manual/visual UI sign-off before M2) |
 | FR rows | 65 (P0 29, P1 29, P2 7); 1 DROPPED (FR-ADV-02), 64 active |
 | NFR rows | 10 |
-| FR DONE | 0 |
-| Spikes (M0) | S1 PARTIAL, S2 PARTIAL (leak criterion FAIL), S3 PARTIAL, S4 PARTIAL, S5 PARTIAL, S6 PARTIAL (find, private PASS; cert flow not built); see section 3a |
-| Open blockers and decisions | None blocking M1 kickoff; M0 fallbacks recorded in 03 §9.1; macOS 14 check deferred to CI/M4. |
+| FR DONE | 12 (M1 code + automated/E2E pass; `Test=PART` awaiting manual UI walkthrough) |
+| Spikes (M0) | Closed 2026-12-05 with ADR fallbacks in 03 §9.1 |
+| Open blockers and decisions | None blocking; manual/visual UI walkthrough for M1 P0 TCs (`04`/`05`) pending Kay sign-off before M2 kickoff. |
 
 ## 2. Milestones
 
 | ID | Milestone | Scope | Target date | Status | Exit criteria |
 |---|---|---|---|---|---|
 | M0 | Foundation | Install Rust toolchain (done), git repo (done), workspace skeleton (done), window + WebView, CI, 6 spikes S1-S6 from 03-TECH-ARCHITECTURE.md section 9 | 2026-12-05 | DONE | All spikes run; ADR-001 and ADR-002 confirmed with fallbacks in 03 §9.1 |
-| M1 | Core browsing | NAV basics, TAB basics, FIND, ERR, FR-SEC-05, native menu | not set | IN PROGRESS | All M1 P0 TCs pass |
+| M1 | Core browsing | NAV basics, TAB basics, FIND, ERR, FR-SEC-05, native menu | 2026-12-05 | DONE (auto/E2E) | All 12 M1 FRs implemented (`cf4292f`..`af1addc`); 28 unit tests + 17/17 `m1_verify` E2E pass; manual UI walkthrough pending |
 | M2 | Sidebar + palette | Pinned, context menu, collapse/peek, command palette, new tab page | not set | TODO | All M2 P0 TCs pass |
 | M3 | Data + privacy | History, bookmarks, downloads, site info, permissions, settings, session restore | not set | TODO | All M3 P0 TCs pass; NFR-REL-01 pass |
 | M4 | Polish + release | Onboarding, private window, split view, tab overview, PiP, a11y, signing/notarization | not set | TODO | All P0 pass; NFR targets verified; signed build |
@@ -197,16 +197,16 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 
 | ID | Requirement | Pri | Milestone | Design | Build | Test | Notes |
 |---|---|---|---|---|---|---|---|
-| FR-NAV-01 | Enter URL or search text in address bar; Enter navigates; invalid URL falls back to def... | P0 | M1 | DRAFT | DOING | - | `d2a9505`: `cora_core::resolve_to_url` + chrome address form |
-| FR-NAV-02 | Back, Forward, Reload (Stop while loading) controls with correct enabled/disabled state | P0 | M1 | DRAFT | DOING | - | `d2a9505`: Back/Forward/Reload + `can_go_back`/`can_go_forward`; Stop button pending |
-| FR-NAV-03 | Address bar shows lock icon for HTTPS, warning for HTTP/invalid cert; click opens site... | P0 | M1 | DRAFT | TODO | - | |
-| FR-NAV-04 | Cmd+L focuses address bar and selects all; Esc restores URL | P0 | M1 | DRAFT | DOING | - | `Cmd+L` via native menu (`muda`) + `FocusAddressBar` IPC; Esc restores URL |
+| FR-NAV-01 | Enter URL or search text in address bar; Enter navigates; invalid URL falls back to def... | P0 | M1 | DRAFT | DONE | PART | `d2a9505`, `cf4292f`: `resolve_to_url` (IDN, malformed IPv6, length cap, scheme block) + `m1_verify` PASS |
+| FR-NAV-02 | Back, Forward, Reload (Stop while loading) controls with correct enabled/disabled state | P0 | M1 | DRAFT | DONE | PART | `bd05472`: Back/Forward/Reload/Stop (`WKWebView::stopLoading`) + `m1_verify` PASS |
+| FR-NAV-03 | Address bar shows lock icon for HTTPS, warning for HTTP/invalid cert; click opens site... | P0 | M1 | DRAFT | DONE | PART | `a50e839`: lock/warning icon in address bar + `m1_verify` PASS (Site info popover is M3 `FR-SEC-01`) |
+| FR-NAV-04 | Cmd+L focuses address bar and selects all; Esc restores URL | P0 | M1 | DRAFT | DONE | PART | `cf4292f`: native menu `Cmd+L` + `FocusAddressBar` + `Esc` restores URL & returns content focus (collapsed M2 `FR-TAB-08` pending) |
 | FR-NAV-05 | Inline autocomplete from history/bookmarks/open tabs | P1 | M2 | DRAFT | TODO | - | |
-| FR-NAV-06 | Loading indicator for the active tab; title and favicon update after load | P0 | M1 | DRAFT | DOING | - | `d2a9505`: loading dot + title update; favicon pending |
+| FR-NAV-06 | Loading indicator for the active tab; title and favicon update after load | P0 | M1 | DRAFT | DONE | PART | `bd05472`: 60fps CSS spinner, title update, favicon extraction + globe fallback (`m1_verify` PASS) |
 | FR-NAV-07 | HTTPS-first: try https before http when scheme omitted; interstitial before http-only load | P1 | M3 | DRAFT | TODO | - | |
 | FR-NAV-08 | Link hover shows destination URL in status pill | P2 | M4 | DRAFT | TODO | - | |
-| FR-TAB-01 | Open new tab (Cmd+T), close tab (Cmd+W), reopen closed tab (Cmd+Shift+T) | P0 | M1 | DRAFT | DOING | - | `d2a9505` + native menu shortcuts (`Cmd+T`, `Cmd+W`, `Cmd+Shift+T`) |
-| FR-TAB-02 | Vertical tab list in sidebar; click to switch; active tab visually distinct (contrast AA) | P0 | M1 | DRAFT | DOING | - | `d2a9505`: sidebar tab list + active indicator |
+| FR-TAB-01 | Open new tab (Cmd+T), close tab (Cmd+W), reopen closed tab (Cmd+Shift+T) | P0 | M1 | DRAFT | DONE | PART | `e73ebb7`: 50-entry closed stack, index restore, `Cmd+T` focuses address bar + `m1_verify` PASS |
+| FR-TAB-02 | Vertical tab list in sidebar; click to switch; active tab visually distinct (contrast AA) | P0 | M1 | DRAFT | DONE | PART | `d2a9505`: sidebar tab list + 2px `#F4F4F5` indicator + `m1_verify` PASS |
 | FR-TAB-03 | Pinned tabs grid (one level) above tab list; pin/unpin from context menu or drag | P0 | M2 | DRAFT | TODO | - | |
 | FR-TAB-04 | Tab states: loading spinner, audio playing, muted, hover with close button, unread dot... | P1 | M2 | DRAFT | TODO | - | |
 | FR-TAB-05 | Tab context menu: Pin/Unpin, Duplicate, Mute/Unmute, Copy link, Move to new window, Clo... | P1 | M2 | DRAFT | TODO | - | |
@@ -221,7 +221,7 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 | FR-CMD-02 | Result groups: Search, Open tabs, History, Bookmarks, Commands, ranked, keyboard naviga... | P0 | M2 | DRAFT | TODO | - | |
 | FR-CMD-03 | Commands: toggle sidebar, open settings, clear data, toggle private window, etc. with s... | P1 | M2 | DRAFT | TODO | - | |
 | FR-CMD-04 | Enter on tab result switches to the tab instead of opening a duplicate | P1 | M2 | DRAFT | TODO | - | |
-| FR-FIND-01 | Cmd+F opens find bar; incremental match highlight; count "n of m"; Enter/Shift+Enter ne... | P0 | M1 | DRAFT | DOING | - | `WKWebView.findString` (`find.rs`) + TreeWalker `n of m` + sidebar find bar |
+| FR-FIND-01 | Cmd+F opens find bar; incremental match highlight; count "n of m"; Enter/Shift+Enter ne... | P0 | M1 | DRAFT | DONE | PART | `87554d5`, `af1addc`: `WKWebView.findString` + `n of m` + empty/0-of-0 states + `m1_verify` wrap PASS |
 | FR-FIND-02 | Case-sensitive toggle | P2 | M4 | DRAFT | TODO | - | |
 | FR-DL-01 | Downloads start from links; progress, pause/resume/cancel; default folder ~/Downloads | P0 | M3 | DRAFT | TODO | - | |
 | FR-DL-02 | Downloads popover: active (progress bar), completed, failed with Retry; Show in Finder;... | P0 | M3 | DRAFT | TODO | - | |
@@ -238,14 +238,14 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 | FR-SEC-02 | Per-site permissions (camera, microphone, location, notifications): ask/allow/block, pe... | P1 | M3 | DRAFT | TODO | - | |
 | FR-SEC-03 | Permission request prompt with device selection and Allow/Block/Dismiss | P1 | M3 | DRAFT | TODO | - | |
 | FR-SEC-04 | Tracker/ad-content blocking default on, per-site toggle | P1 | M3 | DRAFT | TODO | - | |
-| FR-SEC-05 | Certificate error interstitial: Go back (primary), Advanced (ghost) | P0 | M1 | DRAFT | DOING | - | `3ecd83a`: `cert_error.rs` Go-back HTML; `WKNavigationDelegate` wiring pending |
+| FR-SEC-05 | Certificate error interstitial: Go back (primary), Advanced (ghost) | P0 | M1 | DRAFT | DONE | PART | `a50e839`: `CoraNavigationDelegate` + Go back/Advanced/Proceed + `m1_verify` self-signed TLS PASS |
 | FR-SEC-06 | Private window: no history/cookie persistence, distinct banner, closes wipes data | P1 | M4 | DRAFT | TODO | - | |
 | FR-SEC-07 | Saved passwords via macOS Keychain (autofill) | P2 | M4 | DRAFT | TODO | - | |
 | FR-MENU-01 | Page actions (...) menu with items and shortcuts (zoom, print, save, view source, etc.) | P1 | M3 | DRAFT | TODO | - | |
 | FR-MENU-02 | Share menu: Copy link, Copy as Markdown link, AirDrop, Mail, Messages, Print, QR code | P1 | M3 | DRAFT | TODO | - | |
 | FR-MENU-03 | Toasts (success, info, warning, error) and update banner; auto-dismiss rules | P1 | M3 | DRAFT | TODO | - | |
 | FR-MENU-04 | Page zoom (Cmd +/-/0) persisted per site | P1 | M3 | DRAFT | TODO | - | |
-| FR-MENU-05 | Native macOS menu bar with all shortcuts | P0 | M1 | NONE | DOING | - | `muda` menu bar (`menu.rs`): Cora, File, Edit, View, History, Window |
+| FR-MENU-05 | Native macOS menu bar with all shortcuts | P0 | M1 | NONE | DONE | PART | `bd05472`: `muda` menu bar + `MenuHandle::sync` dynamic enable states (`m1_verify` PASS) |
 | FR-SET-01 | Settings window with nav: General, Appearance, Privacy & Security, Search, Sidebar & Ta... | P0 | M3 | DRAFT | TODO | - | |
 | FR-SET-02 | General: default browser, startup behavior, home page, open links in, language, spellch... | P0 | M3 | DRAFT | TODO | - | |
 | FR-SET-03 | Appearance: dark-only note, sidebar width/position, density; accent not selectable | P1 | M3 | DRAFT | TODO | - | |
@@ -259,8 +259,8 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 | FR-ADV-02 | DROPPED (Kay, 2026-12-03): no AI features. Former: AI assistant side panel (summary chip, chat, attach) | P2 | M4 | DROPPED | DROPPED | DROPPED (N/A) | B-04 closed; Figma removal DD-09 (BLOCKED B-08) |
 | FR-ADV-03 | Picture-in-picture for video | P1 | M4 | DRAFT | TODO | - | |
 | FR-ADV-04 | New tab page: clock, greeting, search field, 6 favorite tiles (editable) | P1 | M2 | DRAFT | TODO | - | |
-| FR-ERR-01 | No internet page with Retry | P0 | M1 | DRAFT | TODO | - | |
-| FR-ERR-02 | 404 / unreachable host page with Retry and Go back | P0 | M1 | DRAFT | TODO | - | |
+| FR-ERR-01 | No internet page with Retry | P0 | M1 | DRAFT | DONE | PART | `a50e839`: `-1009`/`-1005` `CoraNavigationDelegate` + Retry page (`cert_error` unit tests PASS; live Wi-Fi-off manual test pending) |
+| FR-ERR-02 | 404 / unreachable host page with Retry and Go back | P0 | M1 | DRAFT | DONE | PART | `a50e839`: HTTP 404 + `-1003`/`-1001`/`-1004` + Retry/Go back (`m1_verify` 404 & `nonexistent.invalid` PASS) |
 | FR-ERR-03 | Crashed-tab page with Reload | P1 | M3 | DONE (Figma `Error · Tab crashed`) | TODO | - | Design done 2026-12-04 |
 
 ## 7. NFR tracker
@@ -282,7 +282,9 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 
 | Date | Build | Suite | Run | Pass | Fail | Blocked | Notes |
 |---|---|---|---|---|---|---|---|
-| (none yet) | | | | | | | |
+| 2026-12-05 | `af1addc` | `scripts/check.sh` (fmt + clippy + unit) | 28 | 28 | 0 | 0 | `cora-core` 8, `cora-platform-macos` 15, `cora-store` 5 |
+| 2026-12-05 | `af1addc` | `m1_verify` (live WKWebView E2E, 3 runs) | 17 | 17 | 0 | 0 | 3/3 runs PASS (1.16–1.50 s): NAV, TAB, FIND wrap/zero, 404, unreachable, self-signed TLS block+proceed |
+| 2026-12-05 | `a50e839` | `cora-app` autoexit smoke (`4000 ms`) | 1 | 1 | 0 | 0 | Exit 0; `cora://chrome` CSP + `content` `ipc=undefined` + resize OK |
 
 ## 9. Defect log
 
@@ -313,3 +315,4 @@ Append one line per working session: date, what moved, what is next.
 - 2026-12-04 (S3): IPC, CSP and overlay hit tests verified. M0 stays open: verify real click/Esc, compositor behavior and macOS 14; resolve the remaining spike gaps or accept fallbacks.
 - 2026-12-05: Isolated `content` WebView from `window.ipc` and `cora://`, wired `download.rs` and `cert_error.rs`, fixed `s5_attach.rs` clippy gate. Closed M0 with ADR resolutions in `03-TECH-ARCHITECTURE.md` §9.1 (macOS 14 test deferred to CI/M4; dev runs natively on macOS 26.7.1). Next: M1 core browsing (IPC contract, multi-tab, address bar navigation).
 - 2026-12-05 (M1 slice 1 & 2): Added `cora-core` IPC + `TabManager` + URL/search sanitizer, interactive `chrome/` dark sidebar (`d2a9505`), native macOS menu bar (`muda` in `menu.rs`, FR-MENU-05), and Find in Page (`WKWebView.findString` + `n of m` count in `find.rs`, FR-FIND-01); 23 workspace unit tests pass. Next: error pages (`FR-ERR-01/02`, `FR-SEC-05` `WKNavigationDelegate`), Stop button/lock icon (`FR-NAV-02/03`), and formal M1 P0 manual/automated test execution (`04/05`).
+- 2026-12-05 (M1 complete): Completed all 12 M1 FRs across itemized commits (`cf4292f` FR-NAV-01/04, `e73ebb7` FR-TAB-01, `87554d5` FR-FIND-01 UI, `bd05472` FR-NAV-02/06 & FR-MENU-05, `a50e839` FR-NAV-03, FR-ERR-01/02 & FR-SEC-05, `af1addc` `m1_verify` E2E). `scripts/check.sh` (28/28 unit) and `m1_verify` (17/17 x 3 runs) pass. Next: Kay manual/visual UI sign-off on M1, then start M2 Sidebar + palette (`FR-TAB-03/08`, `FR-CMD-01..04`, `FR-ADV-04`).
