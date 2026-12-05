@@ -133,6 +133,7 @@
     if (ev.key === "Escape") {
       addressInput.value = activeTabUrl;
       addressInput.blur();
+      send("focus_content");
     }
   });
 

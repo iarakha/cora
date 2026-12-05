@@ -273,6 +273,11 @@ impl AppState {
                     }
                 }
             }
+            Command::FocusContent => {
+                if let Err(e) = self.views.focus_active_tab() {
+                    error = Some(err_info("focus_content_failed", e));
+                }
+            }
         }
         self.send_response(req.id, error);
     }

@@ -47,6 +47,7 @@ pub enum Command {
     FindNext,
     FindPrev,
     FindClear,
+    FocusContent,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]

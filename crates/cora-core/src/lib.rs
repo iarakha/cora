@@ -110,4 +110,26 @@ mod tests {
             Some("https://duckduckgo.com/?q=rust+%26+macos")
         );
     }
+
+    #[test]
+    fn url_input_handles_idn_malformed_ipv6_and_max_length() {
+        assert_eq!(
+            resolve_input("example.com"),
+            Some(Target::Url("https://example.com/".into()))
+        );
+        assert_eq!(
+            resolve_input("cora browser"),
+            Some(Target::Search("cora browser".into()))
+        );
+        assert_eq!(resolve_input(""), None);
+        assert_eq!(
+            resolve_input("http://[::1"),
+            Some(Target::Search("http://[::1".into()))
+        );
+        assert_eq!(
+            resolve_input("bücher.de"),
+            Some(Target::Url("https://xn--bcher-kva.de/".into()))
+        );
+        assert_eq!(resolve_input(&"x".repeat(4096)), None);
+    }
 }
