@@ -128,6 +128,8 @@ S1 cold protocol diagnostic (`39d7140`): 1147.8/1251.0 ms, both over 1000 ms. Ru
 
 S1 operator cold A/B (`d298f91`, `--cold --ab --runs 10 --phases`): all ten runs captured both milestones; neither arm met the 1000 ms chrome-ready limit in any run. A (eager): chrome median 1256.6 ms, p95/max 1305.0 ms; content median 1152.7 ms. B (deferred): chrome median 1222.2 ms, p95/max 1314.3 ms; content median 1319.9 ms. B lowered the chrome median by 34.4 ms and raised the content median by 167.2 ms. Keep the default eager path; cold-start gate remains FAIL.
 
+S1 standalone window-only screen (`spikes/s1-window-compare`): 10 interleaved release runs per toolkit, without purge. Main to window handle median: tao 114.86 ms, winit 127.22 ms. Window creation call median: tao 49.56 ms, winit 44.63 ms. Both create inside their event loop, at tao Init and winit resumed respectively. No overall advantage was observed for winit in this screen. Keep tao; WebView, compositor, and cold-start acceptance were not tested by this probe.
+
 ### 3b. Commits by task
 
 | Task | Commit |
