@@ -122,6 +122,8 @@ S1 operator-run cold benchmark (`scripts/s1_cold_start.py --cold --runs 5`): 152
 
 S1 second operator-run cold batch: 1218.0/1125.1/1173.6/1216.1/1128.3 ms. Median 1173.6 ms, p95/max 1218.0 ms. All five produced timings; none met 1000 ms. Verdict FAIL. The lower median does not establish a code-level improvement.
 
+S1 operator cold phase diagnostic (`--cold --runs 2 --phases`): 1294.5/1352.3 ms (median 1323.4 ms), both over 1000 ms. Main entry to native window built: 369.9/412.6 ms; native window to sidebar WebView built: 283.4/315.7 ms; sidebar build to window/Views ready: 33.8/35.6 ms; then to chrome-ready IPC: 607.4/588.4 ms. The post-build interval is the largest measured segment, not a root-cause attribution or compositor timing.
+
 ### 3b. Commits by task
 
 | Task | Commit |
