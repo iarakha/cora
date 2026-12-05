@@ -5,7 +5,7 @@ Cold = main_entry -> chrome_ready_ipc ms from CORA_BENCH=1 stderr.
 Cold label is NEVER automatic: operator must run `sudo purge` themselves before each run
 and confirm at the prompt (needs a TTY). Without --cold, runs are labelled "warm".
 Usage:
-  scripts/s1_cold_start.py [--bin PATH] [--runs 5] [--timeout 15] [--cold]
+  scripts/s1_cold_start.py [--bin PATH] [--runs 5] [--timeout 15] [--cold] [--phases]
   scripts/s1_cold_start.py --parse LOGFILE   # parse saved stderr, no launch
   scripts/s1_cold_start.py --selftest        # non-GUI check
 """
@@ -29,6 +29,18 @@ def parse(text):
     if "main_entry" in ev and "chrome_ready_ipc" in ev:
         return ev["chrome_ready_ipc"] - ev["main_entry"]
     return None
+
+
+def events(text):
+    """All complete CORA_BENCH events in order: [(name, ms)]."""
+    out = []
+    for ln in text.splitlines():
+        if ln.startswith("CORA_BENCH event="):
+            try:
+                out.append((ln.split("event=", 1)[1].split()[0], float(ln.rsplit("ms=", 1)[1])))
+            except (IndexError, ValueError):
+                pass
+    return out
 
 
 def p95(v):
@@ -64,7 +76,7 @@ def reap(p):
             p.stderr.close()
 
 
-def collect(p, timeout):
+def collect(p, timeout, phases=None):
     """Read p.stderr until chrome_ready_ipc, EOF or deadline (select: silent child can't hang us)."""
     fd, buf, t_end = p.stderr.fileno(), b"", time.monotonic() + timeout
     done = re.compile(rb"event=chrome_ready_ipc[^\n]*\n")  # need full line: partial ms= would mis-parse
@@ -76,14 +88,17 @@ def collect(p, timeout):
         if not chunk:
             break
         buf += chunk
-    return parse(buf[:buf.rfind(b"\n") + 1].decode(errors="replace"))  # drop unterminated tail
+    text = buf[:buf.rfind(b"\n") + 1].decode(errors="replace")  # drop unterminated tail
+    if phases is not None:
+        phases.extend(events(text))
+    return parse(text)
 
 
-def run_once(binp, timeout, argv=None):
+def run_once(binp, timeout, argv=None, phases=None):
     env = dict(os.environ, CORA_BENCH="1")
     p = subprocess.Popen(argv or [binp], env=env, stderr=subprocess.PIPE, stdout=subprocess.DEVNULL)
     try:
-        return collect(p, timeout)
+        return collect(p, timeout, phases)
     finally:
         reap(p)
 
@@ -114,6 +129,12 @@ def selftest():
     code = ("import sys; sys.stderr.write('CORA_BENCH event=main_entry pid=1 ms=0.0\\n"
             "CORA_BENCH event=chrome_ready_ipc ms=5')")
     assert run_once(None, 5, [sys.executable, "-c", code]) is None
+    # phases opt-in: ordered, complete lines only, return value unchanged
+    ph = []
+    code = ("import sys; sys.stderr.write('CORA_BENCH event=main_entry pid=1 ms=0.0\\nnoise\\n"
+            "CORA_BENCH event=x ms=2.0\\nCORA_BENCH event=chrome_ready_ipc ms=5.5\\n')")
+    assert run_once(None, 5, [sys.executable, "-c", code], ph) == 5.5
+    assert ph == [("main_entry", 0.0), ("x", 2.0), ("chrome_ready_ipc", 5.5)], ph
     log = "CORA_BENCH event=main_entry pid=1 ms=0.0\nnoise\nCORA_BENCH event=chrome_ready_ipc ms=812.5\n"
     assert parse(log) == 812.5
     assert parse("CORA_BENCH event=main_entry pid=1 ms=0.0\n") is None
@@ -131,6 +152,7 @@ def main():
     a.add_argument("--runs", type=int, default=5)
     a.add_argument("--timeout", type=float, default=15)
     a.add_argument("--cold", action="store_true")
+    a.add_argument("--phases", action="store_true", help="print all CORA_BENCH events per run")
     a.add_argument("--parse")
     a.add_argument("--selftest", action="store_true")
     a = a.parse_args()
@@ -154,8 +176,11 @@ def main():
             input(f"run {i}/{a.runs}: Cora quit; in another shell run `sudo purge`, then press Enter ")
             if subprocess.run(["pgrep", "-x", "cora-app"], capture_output=True).returncode == 0:
                 sys.exit("cora-app started during prompt; quit it first")
-        v = run_once(a.bin, a.timeout)
+        ph = [] if a.phases else None
+        v = run_once(a.bin, a.timeout, phases=ph)
         print(f"run {i}: {'FAIL no chrome_ready' if v is None else f'{v:.1f} ms'} ({label})")
+        for n, ms in ph or []:
+            print(f"  phase {n} {ms:.1f}")
         if v is not None:
             vals.append(v)
         time.sleep(1)
