@@ -6,7 +6,9 @@
 //!   private <tag>                          Part B: with_incognito(true) window, browse, close
 //!   control <tag>                          Part B control: normal window (residue expected)
 //!   check <tagP> <portP> <tagC> <portC>    Part B: scan ~/Library/{WebKit,Caches,HTTPStorages,Cookies}
-//!   cert                                   Part C: https://expired.badssl.com/ observation
+//!   cert [url marker]                      Part C: default https://expired.badssl.com/ observation;
+//!                                          with url+marker (local TLS fixture): PASS iff no page-load
+//!                                          Finished for url AND body text lacks marker (fail-closed)
 //! Exit codes: 0 PASS, 2 PARTIAL, 1 FAIL. Final stdout line: `SPIKE S6 RESULT: ...`
 //! (run modes `private`/`control` print `S6B ...` info lines only; `check` decides Part B.)
 
@@ -665,10 +667,16 @@ struct CertRun {
     t0: Instant,
     queried: bool,
     expired_finished: bool,
+    asked: bool,
 }
 
-fn run_cert() -> anyhow::Result<()> {
-    let url = "https://expired.badssl.com/";
+fn run_cert(arg: Option<(String, String)>) -> anyhow::Result<()> {
+    let fixture = arg.is_some();
+    let (url, marker) =
+        arg.unwrap_or_else(|| ("https://expired.badssl.com/".into(), String::new()));
+    let url = url.as_str();
+    let host = url.split('/').nth(2).unwrap_or(url).to_string();
+    let body: Queue<String> = queue();
     let el = EventLoop::new();
     let win = make_window(&el, "S6 cert")?;
     let events: Queue<String> = queue();
@@ -696,11 +704,12 @@ fn run_cert() -> anyhow::Result<()> {
         t0: Instant::now(),
         queried: false,
         expired_finished: false,
+        asked: false,
     };
     el.run(move |_event, _, flow| {
         *flow = ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(50));
         while let Some(e) = pop(&run.events) {
-            if e.starts_with("page-load Finished") && e.contains("expired.badssl.com") {
+            if e.starts_with("page-load Finished") && e.contains(&host) {
                 run.expired_finished = true;
             }
             println!("S6C event: {e}");
@@ -708,6 +717,26 @@ fn run_cert() -> anyhow::Result<()> {
         if run.queried || run.t0.elapsed() < Duration::from_secs(8) {
             return;
         }
+        if fixture && !run.asked {
+            run.asked = true;
+            let b = body.clone();
+            let _ = run.wv.evaluate_script_with_callback(
+                "document.body ? document.body.innerText : ''",
+                move |r| push(&b, r),
+            );
+            return;
+        }
+        let text = if fixture {
+            match pop(&body) {
+                Some(t) => t,
+                None if run.t0.elapsed() < Duration::from_secs(12) => return,
+                None => {
+                    finish(2, "PARTIAL fixture body callback missing; content rejection unverified".to_string());
+                }
+            }
+        } else {
+            String::new()
+        };
         run.queried = true;
         let wk = run.wv.webview();
         // SAFETY: main thread; these are plain read-only WKWebView properties.
@@ -719,14 +748,24 @@ fn run_cert() -> anyhow::Result<()> {
             )
         };
         println!("S6C after 8s: URL={u:?} title={title:?} isLoading={loading}");
-        let line = if run.expired_finished {
+        let leaked = fixture && text.contains(&marker);
+        if fixture {
+            println!("S6C body-text={text} marker-present={leaked}");
+        }
+        let line = if fixture {
+            if run.expired_finished || leaked {
+                format!("FAIL fixture content reachable (finished={}, marker-present={leaked})", run.expired_finished)
+            } else {
+                format!("PASS fail-closed: no page-load Finished for fixture, body text lacks marker (URL={u:?}); error UI / proceed-once NOT implemented")
+            }
+        } else if run.expired_finished {
             "FAIL page finished on expired.badssl.com; cert error not enforced".to_string()
         } else {
             format!(
                 "PARTIAL no page load on expired cert (URL={u:?}, title={title:?}); no error page; wry 0.58.2 has no challenge hook, custom WKNavigationDelegate needed for Advanced flow (not built)"
             )
         };
-        let code = if line.starts_with("FAIL") { 1 } else { 2 };
+        let code = if line.starts_with("FAIL") { 1 } else if line.starts_with("PASS") { 0 } else { 2 };
         finish(code, line);
     })
 }
@@ -743,7 +782,10 @@ fn main() -> anyhow::Result<()> {
         Some("private") => run_browse(true, tag(1)?),
         Some("control") => run_browse(false, tag(1)?),
         Some("check") => run_check(&args[1..]),
-        Some("cert") => run_cert(),
+        Some("cert") => run_cert(match (args.get(1), args.get(2)) {
+            (Some(u), Some(m)) => Some((u.clone(), m.clone())),
+            _ => None,
+        }),
         _ => {
             eprintln!(
                 "usage: s6_find_private find | private <tag> | control <tag> | check <tagP> <portP> <tagC> <portC> | cert"
