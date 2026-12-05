@@ -1,13 +1,16 @@
+mod handlers;
+
 use cora_core::{
-    DEFAULT_SEARCH_TEMPLATE,
-    ipc::{Command, ErrorInfo, Event, Request, SecurityState, TabId},
+    ipc::{Command, ErrorInfo, Event, Request, SecurityState, TabId, ToastLevel},
     palette::{self, PaletteAction, SessionIndex},
+    settings::{Settings, StartupBehavior},
     tabs::{TabManager, security_for_url},
     ui_prefs::{self, DEFAULT_SIDEBAR_WIDTH, UiPrefs},
 };
 use cora_platform_macos::{
-    ErrorAction, ErrorKind, Ev, MenuAction, MenuHandle, TOPBAR_H, Views, cert_error,
+    ErrorAction, ErrorKind, Ev, MenuAction, MenuHandle, TOPBAR_H, Views, cert_error, web_ops,
 };
+use cora_store::Store;
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
@@ -23,47 +26,52 @@ use tao::{
 };
 
 const DEFAULT_HOME_URL: &str = "cora://newtab/index.html";
-const AUDIO_POLL_INTERVAL: Duration = Duration::from_millis(1200);
+const AUDIO_POLL_INTERVAL: Duration = Duration::from_millis(900);
+const SESSION_DEBOUNCE: Duration = Duration::from_millis(500);
 
-struct WindowState {
-    window: Window,
-    tabs: TabManager,
-    views: Views,
-    chrome_ready: bool,
-    sidebar_collapsed: bool,
-    sidebar_peeking: bool,
-    modal_overlay: bool,
-    find_query: String,
-    find_case_sensitive: bool,
-    tab_errors: HashMap<TabId, (ErrorKind, String)>,
+pub(crate) struct WindowState {
+    pub(crate) window: Window,
+    pub(crate) tabs: TabManager,
+    pub(crate) views: Views,
+    pub(crate) chrome_ready: bool,
+    pub(crate) private: bool,
+    pub(crate) sidebar_collapsed: bool,
+    pub(crate) sidebar_peeking: bool,
+    pub(crate) modal_overlay: bool,
+    pub(crate) split_active: bool,
+    pub(crate) split_secondary: Option<TabId>,
+    pub(crate) split_ratio_pct: u16,
+    pub(crate) split_focused_pane: u8,
+    pub(crate) find_query: String,
+    pub(crate) find_case_sensitive: bool,
+    pub(crate) tab_errors: HashMap<TabId, (ErrorKind, String)>,
+    pub(crate) pending_https_upgrades: HashMap<TabId, String>,
 }
 
-struct App {
-    t0: Instant,
-    tx: EventLoopProxy<Ev>,
-    menu: MenuHandle,
-    seq: Arc<AtomicU64>,
-    bench: bool,
-    initial_url: &'static str,
-    ui_prefs_path: PathBuf,
-    session_index: SessionIndex,
-    windows: HashMap<WindowId, WindowState>,
-    focused_window: Option<WindowId>,
+pub(crate) struct App {
+    pub(crate) t0: Instant,
+    pub(crate) tx: EventLoopProxy<Ev>,
+    pub(crate) menu: MenuHandle,
+    pub(crate) seq: Arc<AtomicU64>,
+    pub(crate) bench: bool,
+    pub(crate) initial_url: &'static str,
+    pub(crate) ui_prefs_path: PathBuf,
+    pub(crate) settings_path: PathBuf,
+    pub(crate) settings: Settings,
+    pub(crate) settings_read_only_version: Option<u32>,
+    pub(crate) store: Option<Store>,
+    pub(crate) dirty_session_at: Option<Instant>,
+    pub(crate) active_downloads: HashMap<String, i64>,
+    pub(crate) session_index: SessionIndex,
+    pub(crate) windows: HashMap<WindowId, WindowState>,
+    pub(crate) focused_window: Option<WindowId>,
 }
 
 fn default_ui_prefs_path() -> PathBuf {
-    if let Some(dir) = std::env::var_os("CORA_STATE_DIR") {
-        return PathBuf::from(dir).join("ui_prefs.json");
-    }
-    let home = std::env::var_os("HOME").unwrap_or_default();
-    PathBuf::from(home)
-        .join("Library")
-        .join("Application Support")
-        .join("Cora")
-        .join("ui_prefs.json")
+    handlers::data_dir().join("ui_prefs.json")
 }
 
-fn build_browser_window(target: &EventLoopWindowTarget<Ev>) -> anyhow::Result<Window> {
+pub(crate) fn build_browser_window(target: &EventLoopWindowTarget<Ev>) -> anyhow::Result<Window> {
     Ok(WindowBuilder::new()
         .with_title("Cora")
         .with_theme(Some(Theme::Dark))
@@ -115,7 +123,7 @@ impl WindowState {
         }
     }
 
-    fn push_event(&self, event: &Event) {
+    pub(crate) fn push_event(&self, event: &Event) {
         if self.chrome_ready
             && let Err(e) = self.views.push_chrome_event(event)
         {
@@ -123,7 +131,10 @@ impl WindowState {
         }
     }
 
-    fn apply_sidebar_layout(&mut self, prefs_path: Option<&Path>) -> Result<(), ErrorInfo> {
+    pub(crate) fn apply_sidebar_layout(
+        &mut self,
+        prefs_path: Option<&Path>,
+    ) -> Result<(), ErrorInfo> {
         let overlay = self.modal_overlay || (self.sidebar_collapsed && self.sidebar_peeking);
         self.views
             .set_chrome_layout(&self.window, self.sidebar_collapsed, overlay)
@@ -145,9 +156,15 @@ impl WindowState {
         Ok(())
     }
 
-    fn open_tab(&mut self, url: String, menu: &MenuHandle, focused: bool) -> anyhow::Result<TabId> {
+    pub(crate) fn open_tab(
+        &mut self,
+        url: String,
+        menu: &MenuHandle,
+        focused: bool,
+    ) -> anyhow::Result<TabId> {
         let id = self.tabs.open_tab(url.clone());
-        self.views.open_tab(&self.window, id, &url)?;
+        self.views
+            .open_tab_with_options(&self.window, id, &url, self.private, true, None)?;
         self.sync_chrome(menu, focused);
         Ok(id)
     }
@@ -239,7 +256,7 @@ impl WindowState {
         if let Some(closed) = self.tabs.pop_closed_tab() {
             let id = self.tabs.open_tab_at(closed.index, closed.url.clone());
             self.views
-                .open_tab(&self.window, id, &closed.url)
+                .open_tab_with_options(&self.window, id, &closed.url, self.private, true, None)
                 .map_err(|e| err_info("tab_reopen_failed", e))?;
             self.sync_chrome(menu, focused);
         }
@@ -258,9 +275,19 @@ impl WindowState {
                 message: format!("unknown tab {}", tab.0),
             });
         }
-        self.views
-            .activate_tab(&self.window, tab)
-            .map_err(|e| err_info("tab_activate_failed", e))?;
+        if !self.views.has_tab_view(tab)
+            && let Some(rec) = self.tabs.get(tab).cloned()
+        {
+            self.tabs.set_discarded(tab, false);
+            self.tabs.set_loading(tab, true, Some(&rec.url));
+            self.views
+                .open_tab_with_options(&self.window, tab, &rec.url, self.private, true, None)
+                .map_err(|e| err_info("tab_restore_failed", e))?;
+        } else {
+            self.views
+                .activate_tab(&self.window, tab)
+                .map_err(|e| err_info("tab_activate_failed", e))?;
+        }
         self.sync_chrome(menu, focused);
         Ok(())
     }
@@ -273,6 +300,14 @@ impl WindowState {
         menu: &MenuHandle,
         focused: bool,
     ) {
+        if let Some(http_fallback) = self.pending_https_upgrades.remove(&tab)
+            && kind == ErrorKind::UnreachableHost
+        {
+            self.tabs.set_loading(tab, true, Some(&http_fallback));
+            let _ = self.views.navigate_tab(tab, &http_fallback);
+            self.sync_chrome(menu, focused);
+            return;
+        }
         let failed_url = if raw_url.is_empty() {
             self.tabs
                 .get(tab)
@@ -294,6 +329,7 @@ impl WindowState {
             ErrorKind::PageNotFound => "Page not found",
             ErrorKind::UnreachableHost => "Site can’t be reached",
             ErrorKind::Certificate => "Connection not private",
+            ErrorKind::Crashed => "Tab crashed",
         };
         self.tabs.set_title(tab, title);
         let can_back = self.views.has_error_back_target(tab);
@@ -386,11 +422,157 @@ impl App {
             .or_else(|| self.windows.keys().next().copied())
     }
 
-    fn handle_menu(&mut self, action: MenuAction) {
+    fn mark_session_dirty(&mut self) {
+        if !self.bench {
+            self.dirty_session_at = Some(Instant::now() + SESSION_DEBOUNCE);
+        }
+    }
+
+    fn flush_session_now(&mut self) {
+        self.dirty_session_at = None;
+        if let Some(store) = &mut self.store
+            && let Some(win) = self.windows.values().find(|w| !w.private)
+        {
+            handlers::save_session(win, store);
+        }
+    }
+
+    fn handle_menu(&mut self, action: MenuAction, target: &EventLoopWindowTarget<Ev>) {
         let Some(wid) = self.target_window_id() else {
             return;
         };
         let focused = self.focused_window == Some(wid);
+        match action {
+            MenuAction::NewPrivateWindow => {
+                if let Err(e) = handlers::create_private_window(self, target) {
+                    tracing::error!(?e, "private window failed");
+                }
+                return;
+            }
+            MenuAction::OpenHistory => {
+                let (store, settings, ro) = (
+                    self.store.as_ref(),
+                    &self.settings,
+                    self.settings_read_only_version,
+                );
+                if let Some(win) = self.windows.get_mut(&wid) {
+                    let _ = handlers::open_panel(win, store, settings, ro, "history", None);
+                }
+                return;
+            }
+            MenuAction::ClearData => {
+                let (store, settings, ro) = (
+                    self.store.as_ref(),
+                    &self.settings,
+                    self.settings_read_only_version,
+                );
+                if let Some(win) = self.windows.get_mut(&wid) {
+                    let _ = handlers::open_panel(win, store, settings, ro, "clear_data", None);
+                }
+                return;
+            }
+            MenuAction::AddBookmark => {
+                let (store, settings, ro) = (
+                    self.store.as_ref(),
+                    &self.settings,
+                    self.settings_read_only_version,
+                );
+                if let Some(win) = self.windows.get_mut(&wid) {
+                    let _ = handlers::open_panel(win, store, settings, ro, "add_bookmark", None);
+                }
+                return;
+            }
+            MenuAction::OpenBookmarks => {
+                let (store, settings, ro) = (
+                    self.store.as_ref(),
+                    &self.settings,
+                    self.settings_read_only_version,
+                );
+                if let Some(win) = self.windows.get_mut(&wid) {
+                    let _ = handlers::open_panel(win, store, settings, ro, "bookmarks", None);
+                }
+                return;
+            }
+            MenuAction::OpenDownloads => {
+                let (store, settings, ro) = (
+                    self.store.as_ref(),
+                    &self.settings,
+                    self.settings_read_only_version,
+                );
+                if let Some(win) = self.windows.get_mut(&wid) {
+                    let _ = handlers::open_panel(win, store, settings, ro, "downloads", None);
+                }
+                return;
+            }
+            MenuAction::OpenSettings => {
+                let (store, settings, ro) = (
+                    self.store.as_ref(),
+                    &self.settings,
+                    self.settings_read_only_version,
+                );
+                if let Some(win) = self.windows.get_mut(&wid) {
+                    let _ = handlers::open_panel(win, store, settings, ro, "settings", None);
+                }
+                return;
+            }
+            MenuAction::ZoomIn => {
+                if let Some(win) = self.windows.get_mut(&wid) {
+                    handlers::step_zoom(win, self.store.as_ref(), None, 10);
+                }
+                return;
+            }
+            MenuAction::ZoomOut => {
+                if let Some(win) = self.windows.get_mut(&wid) {
+                    handlers::step_zoom(win, self.store.as_ref(), None, -10);
+                }
+                return;
+            }
+            MenuAction::ZoomReset => {
+                if let Some(win) = self.windows.get_mut(&wid) {
+                    handlers::step_zoom(win, self.store.as_ref(), Some(100), 0);
+                }
+                return;
+            }
+            MenuAction::PrintPage => {
+                if let Some(win) = self.windows.get(&wid)
+                    && let Some(active) = win.tabs.active_id()
+                {
+                    let _ = win.views.print_tab(active);
+                }
+                return;
+            }
+            MenuAction::SavePage => {
+                if let Some(win) = self.windows.get(&wid)
+                    && let Some(active) = win.tabs.active_id()
+                {
+                    let _ = win.views.capture_tab_html(active);
+                }
+                return;
+            }
+            MenuAction::ViewSource => {
+                if let Some(win) = self.windows.get(&wid)
+                    && let Some(tab) = win.tabs.active()
+                {
+                    let _ = win.views.capture_tab_source(tab.id, tab.url.clone());
+                }
+                return;
+            }
+            MenuAction::ToggleSplit => {
+                if let Some(win) = self.windows.get_mut(&wid) {
+                    let _ = handlers::toggle_split_view(win, &self.menu, focused);
+                }
+                return;
+            }
+            MenuAction::TogglePip => {
+                if let Some(win) = self.windows.get(&wid)
+                    && let Some(active) = win.tabs.active_id()
+                {
+                    let _ = win.views.request_pip(active);
+                }
+                return;
+            }
+            _ => {}
+        }
         let Some(win) = self.windows.get_mut(&wid) else {
             return;
         };
@@ -413,7 +595,6 @@ impl App {
                 .focus_sidebar()
                 .map(|()| win.push_event(&Event::FocusAddressBar))
                 .map_err(Into::into),
-            MenuAction::SavePage => Ok(()),
             MenuAction::Find => win
                 .views
                 .focus_sidebar()
@@ -466,7 +647,9 @@ impl App {
             MenuAction::TabOverview => win
                 .open_overview_overlay()
                 .map_err(|e| anyhow::anyhow!(e.message)),
+            _ => Ok(()),
         };
+        self.mark_session_dirty();
         if let Err(e) = res {
             tracing::error!(?action, %e, "menu action failed");
         }
@@ -522,12 +705,18 @@ impl App {
             tabs: new_tabs,
             views: new_views,
             chrome_ready: false,
+            private: false,
             sidebar_collapsed: false,
             sidebar_peeking: false,
             modal_overlay: false,
+            split_active: false,
+            split_secondary: None,
+            split_ratio_pct: 50,
+            split_focused_pane: 1,
             find_query: String::new(),
             find_case_sensitive: false,
             tab_errors,
+            pending_https_upgrades: HashMap::new(),
         };
         self.windows.insert(new_wid, state);
         self.focused_window = Some(new_wid);
@@ -558,7 +747,19 @@ impl App {
             }
             return;
         }
+        if let Some(res) = handlers::handle_m3_m4_command(self, wid, req.cmd.clone(), target) {
+            if let Some(w) = self.windows.get(&wid) {
+                w.send_response(req.id, res.err());
+            }
+            self.mark_session_dirty();
+            return;
+        }
+        let tpl = handlers::search_template(self);
+        let settings_snapshot = self.settings.clone();
+        let ro_ver = self.settings_read_only_version;
+        let onboarding_done = self.settings.general.onboarding_done;
         let focused = self.focused_window == Some(wid);
+        let mut dirty = false;
         let Some(win) = self.windows.get_mut(&wid) else {
             return;
         };
@@ -578,16 +779,36 @@ impl App {
                         tracing::error!(%e, "deferred tab open failed");
                     }
                     let _ = win.apply_sidebar_layout(None);
+                    win.push_event(&Event::PrivateMode {
+                        private: win.private,
+                    });
                     win.sync_chrome(&self.menu, focused);
+                    handlers::push_bookmark_status(win, self.store.as_ref());
+                    if !win.private
+                        && !self.bench
+                        && !onboarding_done
+                        && std::env::var_os("CORA_SPIKE_AUTOEXIT_MS").is_none()
+                    {
+                        let _ = handlers::open_panel(
+                            win,
+                            self.store.as_ref(),
+                            &settings_snapshot,
+                            ro_ver,
+                            "onboarding",
+                            None,
+                        );
+                    }
                 }
             }
             Command::TabNew { url } => {
                 let target_url = url
                     .as_deref()
-                    .and_then(|u| cora_core::resolve_to_url(u, DEFAULT_SEARCH_TEMPLATE))
+                    .and_then(|u| cora_core::resolve_to_url(u, &tpl))
                     .unwrap_or_else(|| DEFAULT_HOME_URL.to_owned());
                 if let Err(e) = win.open_user_tab(target_url, &self.menu, focused) {
                     error = Some(err_info("tab_new_failed", e));
+                } else {
+                    dirty = true;
                 }
             }
             Command::TabActivate { tab } => {
@@ -654,7 +875,7 @@ impl App {
             }
             Command::TabMoveToNewWindow { .. } => unreachable!(),
             Command::Navigate { input } => {
-                let Some(url) = cora_core::resolve_to_url(&input, DEFAULT_SEARCH_TEMPLATE) else {
+                let Some(raw_url) = cora_core::resolve_to_url(&input, &tpl) else {
                     error = Some(ErrorInfo {
                         code: "invalid_url",
                         message: "unsupported or empty input".into(),
@@ -662,7 +883,13 @@ impl App {
                     win.send_response(req.id, error);
                     return;
                 };
+                let url = handlers::maybe_upgrade_https(&raw_url, &settings_snapshot);
                 if let Some(active) = win.tabs.active_id() {
+                    if url != raw_url {
+                        win.pending_https_upgrades.insert(active, raw_url);
+                    } else {
+                        win.pending_https_upgrades.remove(&active);
+                    }
                     win.tabs.set_loading(active, true, Some(&url));
                     if let Err(e) = win.views.navigate_tab(active, &url) {
                         error = Some(err_info("navigate_failed", e));
@@ -670,6 +897,7 @@ impl App {
                         let _ = win.views.focus_active_tab();
                     }
                     win.sync_chrome(&self.menu, focused);
+                    dirty = true;
                 }
             }
             Command::NavBack => {
@@ -780,11 +1008,40 @@ impl App {
             }
             Command::PaletteExecute { action, new_tab } => {
                 let _ = win.close_modal_overlay();
+                if let PaletteAction::RunCommand { ref id } = action {
+                    let mapped = match id.as_str() {
+                        "open_settings" => Some(Command::OpenPanel {
+                            panel: "settings".into(),
+                        }),
+                        "clear_data" => Some(Command::OpenPanel {
+                            panel: "clear_data".into(),
+                        }),
+                        "new_private_window" => Some(Command::PrivateWindowNew),
+                        "open_history" => Some(Command::OpenPanel {
+                            panel: "history".into(),
+                        }),
+                        "open_bookmarks" => Some(Command::OpenPanel {
+                            panel: "bookmarks".into(),
+                        }),
+                        "add_bookmark" => Some(Command::BookmarkPopoverOpen),
+                        "open_downloads" => Some(Command::OpenPanel {
+                            panel: "downloads".into(),
+                        }),
+                        "toggle_split" => Some(Command::SplitToggle),
+                        "toggle_pip" => Some(Command::PipToggle),
+                        _ => None,
+                    };
+                    if let Some(cmd) = mapped {
+                        win.send_response(req.id, None);
+                        let _ = handlers::handle_m3_m4_command(self, wid, cmd, target);
+                        return;
+                    }
+                }
                 error = Self::execute_palette_action(
                     win,
                     &self.menu,
                     &self.ui_prefs_path,
-                    &mut self.session_index,
+                    &tpl,
                     focused,
                     action,
                     new_tab,
@@ -811,27 +1068,30 @@ impl App {
                 );
                 win.push_event(&Event::AutocompleteSuggestion { suggestion });
             }
+            _ => {}
         }
         win.send_response(req.id, error);
+        if dirty {
+            self.mark_session_dirty();
+        }
     }
 
     fn execute_palette_action(
         win: &mut WindowState,
         menu: &MenuHandle,
         prefs_path: &Path,
-        index: &mut SessionIndex,
+        search_tpl: &str,
         focused: bool,
         action: PaletteAction,
         new_tab: bool,
     ) -> Result<(), ErrorInfo> {
         match action {
             PaletteAction::Navigate { input } => {
-                let url = cora_core::resolve_to_url(&input, DEFAULT_SEARCH_TEMPLATE).ok_or_else(
-                    || ErrorInfo {
+                let url =
+                    cora_core::resolve_to_url(&input, search_tpl).ok_or_else(|| ErrorInfo {
                         code: "invalid_url",
                         message: "unsupported or empty input".into(),
-                    },
-                )?;
+                    })?;
                 Self::open_or_navigate_url(win, menu, focused, url, new_tab)
             }
             PaletteAction::ActivateTab { tab } => win.activate_tab(tab, menu, focused),
@@ -884,10 +1144,6 @@ impl App {
                             .map_err(|e| err_info("forward_failed", e))
                     })
                     .unwrap_or(Ok(())),
-                "clear_data" => {
-                    index.clear_history();
-                    Ok(())
-                }
                 _ => Ok(()),
             },
         }
@@ -969,29 +1225,96 @@ fn main() -> anyhow::Result<()> {
     let main_wid = main_window.id();
     mark("window_built");
 
+    let data_dir = handlers::data_dir();
+    let _ = std::fs::create_dir_all(&data_dir);
+    let settings_path = data_dir.join("settings.toml");
+    let settings_load =
+        Settings::load(&settings_path).unwrap_or_else(|_| cora_core::settings::LoadResult {
+            settings: Settings::default(),
+            warnings: vec!["Failed to load settings.toml; using defaults".into()],
+            read_only_future_schema: None,
+        });
+    for w in &settings_load.warnings {
+        tracing::warn!(%w, "settings warning");
+    }
+    let settings = settings_load.settings;
+    let store = match Store::open(data_dir.join("cora.db")) {
+        Ok(s) => Some(s),
+        Err(e) => {
+            tracing::error!(%e, "failed to open SQLite store");
+            None
+        }
+    };
+
     let prefs_path = default_ui_prefs_path();
     let prefs = ui_prefs::load_ui_prefs(&prefs_path);
     let seq = Arc::new(AtomicU64::new(1));
     let mut views = Views::new(&main_window, t0, tx.clone())?;
-    views.set_chrome_layout(&main_window, prefs.sidebar_collapsed, false)?;
+    let collapsed = prefs.sidebar_collapsed || settings.appearance.sidebar_collapsed;
+    views.set_chrome_layout(&main_window, collapsed, false)?;
     let mut main_state = WindowState {
         window: main_window,
         tabs: TabManager::with_shared_seq(seq.clone()),
         views,
         chrome_ready: false,
-        sidebar_collapsed: prefs.sidebar_collapsed,
+        private: false,
+        sidebar_collapsed: collapsed,
         sidebar_peeking: false,
         modal_overlay: false,
+        split_active: false,
+        split_secondary: None,
+        split_ratio_pct: 50,
+        split_focused_pane: 1,
         find_query: String::new(),
         find_case_sensitive: false,
         tab_errors: HashMap::new(),
+        pending_https_upgrades: HashMap::new(),
     };
     if !defer {
-        main_state.open_tab(initial_url.to_owned(), &menu_handle, true)?;
+        let mut restored = false;
+        if settings.general.startup == StartupBehavior::Restore
+            && std::env::var_os("CORA_SPIKE_AUTOEXIT_MS").is_none()
+            && let Some(ref s) = store
+            && let Ok(saved) = s.load_session()
+            && !saved.is_empty()
+        {
+            let items: Vec<(String, String, bool, bool)> = saved
+                .iter()
+                .map(|r| (r.url.clone(), r.title.clone(), r.pinned, r.active))
+                .collect();
+            let (_ids, active_id) = main_state.tabs.restore_tabs(items);
+            if let Some(act_id) = active_id
+                && let Some(act_rec) = main_state.tabs.get(act_id).cloned()
+            {
+                let blob = saved
+                    .iter()
+                    .find(|r| r.active)
+                    .and_then(|r| r.interaction_state.as_deref());
+                main_state.tabs.set_discarded(act_id, false);
+                main_state.views.open_tab_with_options(
+                    &main_state.window,
+                    act_id,
+                    &act_rec.url,
+                    false,
+                    settings.privacy.content_blocking,
+                    blob,
+                )?;
+                restored = true;
+            }
+        }
+        if !restored {
+            let start_url = match settings.general.startup {
+                StartupBehavior::Home => settings.general.home_page.clone(),
+                _ => initial_url.to_owned(),
+            };
+            main_state.open_tab(start_url, &menu_handle, true)?;
+        }
     }
 
     let mut session_index = SessionIndex::new();
-    session_index.add_bookmark("https://example.com/", "Example Domain");
+    if let Some(ref s) = store {
+        handlers::load_palette_from_store(s, &mut session_index);
+    }
 
     let mut app = App {
         t0,
@@ -1001,6 +1324,12 @@ fn main() -> anyhow::Result<()> {
         bench,
         initial_url,
         ui_prefs_path: prefs_path,
+        settings_path,
+        settings,
+        settings_read_only_version: settings_load.read_only_future_schema,
+        store,
+        dirty_session_at: None,
+        active_downloads: HashMap::new(),
         session_index,
         windows: HashMap::from([(main_wid, main_state)]),
         focused_window: Some(main_wid),
@@ -1020,6 +1349,7 @@ fn main() -> anyhow::Result<()> {
             .map(|s| s.0)
             .into_iter()
             .chain(exit_at)
+            .chain(app.dirty_session_at)
             .chain(std::iter::once(next_audio_poll))
             .min();
         *flow = next_tick.map_or(ControlFlow::Wait, ControlFlow::WaitUntil);
@@ -1034,7 +1364,7 @@ fn main() -> anyhow::Result<()> {
             }) => {
                 tracing::warn!(%err, "rejected invalid chrome ipc");
             }
-            TaoEvent::UserEvent(Ev::Menu(action)) => app.handle_menu(action),
+            TaoEvent::UserEvent(Ev::Menu(action)) => app.handle_menu(action, target),
             TaoEvent::UserEvent(Ev::SidebarFinished(wid)) => {
                 mark("page_finished pane=Sidebar");
                 if wid == main_wid {
@@ -1080,22 +1410,44 @@ fn main() -> anyhow::Result<()> {
                 }
                 if let Some(wid) = app.window_for_tab(tab) {
                     let focused = app.focused_window == Some(wid);
+                    let is_private = app.windows.get(&wid).is_some_and(|w| w.private);
+                    let content_blocking = app.settings.privacy.content_blocking;
                     if let Some(win) = app.windows.get_mut(&wid) {
                         win.tab_errors.remove(&tab);
+                        if !started {
+                            win.pending_https_upgrades.remove(&tab);
+                        }
                         win.tabs.set_loading(tab, started, Some(&url));
                         let sec = security_for_url(&url, win.views.is_insecure_url(&url));
                         win.tabs.set_security(tab, sec);
                         let (can_back, can_forward) = win.views.nav_capabilities(tab);
                         win.tabs.set_nav_capabilities(tab, can_back, can_forward);
-                        if !started && !url.is_empty() {
-                            let title = win
-                                .tabs
-                                .get(tab)
-                                .map(|t| t.title.clone())
-                                .unwrap_or_else(|| url.clone());
-                            app.session_index.record_visit(&url, &title);
+                        if !started {
+                            let (origin, host) = handlers::origin_and_host(&url);
+                            if let Some(ref s) = app.store {
+                                let zoom = s.get_site_zoom(&origin).unwrap_or(1.0);
+                                let _ = win.views.set_tab_zoom(tab, zoom);
+                                let exempt = s.is_blocker_exempt(&host).unwrap_or(false);
+                                let _ =
+                                    win.views.sync_tab_blocker(tab, content_blocking && !exempt);
+                            }
+                            if !url.is_empty() && !is_private {
+                                let title = win
+                                    .tabs
+                                    .get(tab)
+                                    .map(|t| t.title.clone())
+                                    .unwrap_or_else(|| url.clone());
+                                app.session_index.record_visit(&url, &title);
+                                if let Some(ref s) = app.store {
+                                    let _ = s.record_visit(&url, &title);
+                                }
+                            }
+                            handlers::push_bookmark_status(win, app.store.as_ref());
                         }
                         win.sync_chrome(&app.menu, focused);
+                    }
+                    if !started {
+                        app.mark_session_dirty();
                     }
                 }
             }
@@ -1118,10 +1470,16 @@ fn main() -> anyhow::Result<()> {
             TaoEvent::UserEvent(Ev::TitleChanged { tab, title }) => {
                 if let Some(wid) = app.window_for_tab(tab) {
                     let focused = app.focused_window == Some(wid);
+                    let is_private = app.windows.get(&wid).is_some_and(|w| w.private);
                     if let Some(win) = app.windows.get_mut(&wid) {
                         win.tabs.set_title(tab, &title);
-                        if let Some(t) = win.tabs.get(tab) {
+                        if let Some(t) = win.tabs.get(tab)
+                            && !is_private
+                        {
                             app.session_index.record_visit(&t.url, &t.title);
+                            if let Some(ref s) = app.store {
+                                let _ = s.record_visit(&t.url, &t.title);
+                            }
                         }
                         win.sync_chrome(&app.menu, focused);
                     }
@@ -1187,18 +1545,84 @@ fn main() -> anyhow::Result<()> {
                 }
             }
             TaoEvent::UserEvent(Ev::Download(event)) => {
-                use cora_platform_macos::DownloadEvent::*;
-                match event {
-                    Started { path, .. } => tracing::info!(?path, "download started"),
-                    Rejected { reason, .. } => tracing::warn!(%reason, "download rejected"),
-                    Completed { path, success, .. } => {
-                        tracing::info!(?path, success, "download completed")
+                handlers::handle_download_event(&mut app, event)
+            }
+            TaoEvent::UserEvent(Ev::WebProcessTerminated { tab }) => {
+                if let Some(wid) = app.window_for_tab(tab) {
+                    let focused = app.focused_window == Some(wid);
+                    if let Some(win) = app.windows.get_mut(&wid) {
+                        let url = win.tabs.get(tab).map(|t| t.url.clone()).unwrap_or_default();
+                        win.handle_navigation_failed(
+                            tab,
+                            ErrorKind::Crashed,
+                            url,
+                            &app.menu,
+                            focused,
+                        );
                     }
+                }
+            }
+            TaoEvent::UserEvent(Ev::CookieCount { tab, count }) => {
+                if let Some(wid) = app.window_for_tab(tab)
+                    && let Some(win) = app.windows.get(&wid)
+                {
+                    handlers::push_site_info(win, app.store.as_ref(), &app.settings, Some(count));
+                }
+            }
+            TaoEvent::UserEvent(Ev::WebsiteDataCleared) => {
+                tracing::info!("WebKit website data cleared");
+            }
+            TaoEvent::UserEvent(Ev::PageHtmlCaptured { tab, title, html }) => {
+                if let Some(wid) = app.window_for_tab(tab)
+                    && let Some(win) = app.windows.get(&wid)
+                {
+                    match web_ops::save_html_to_downloads(&title, &html) {
+                        Ok(path) => win.push_event(&Event::Toast {
+                            level: ToastLevel::Success,
+                            message: "Page saved to Downloads".into(),
+                            detail: Some(path.to_string_lossy().into_owned()),
+                        }),
+                        Err(err) => win.push_event(&Event::Toast {
+                            level: ToastLevel::Error,
+                            message: "Save page failed".into(),
+                            detail: Some(err),
+                        }),
+                    }
+                }
+            }
+            TaoEvent::UserEvent(Ev::PageSourceCaptured { tab, url, source }) => {
+                if let Some(wid) = app.window_for_tab(tab)
+                    && let Some(win) = app.windows.get_mut(&wid)
+                {
+                    win.modal_overlay = true;
+                    let _ = win.apply_sidebar_layout(None);
+                    win.push_event(&Event::PageSource { url, source });
+                }
+            }
+            TaoEvent::UserEvent(Ev::PipResult { tab, ok }) => {
+                if !ok
+                    && let Some(wid) = app.window_for_tab(tab)
+                    && let Some(win) = app.windows.get(&wid)
+                {
+                    win.push_event(&Event::Toast {
+                        level: ToastLevel::Info,
+                        message: "No active video for Picture-in-Picture".into(),
+                        detail: None,
+                    });
+                }
+            }
+            TaoEvent::UserEvent(Ev::HoverUrlChanged { tab, url }) => {
+                if let Some(wid) = app.window_for_tab(tab)
+                    && let Some(win) = app.windows.get(&wid)
+                    && win.tabs.active_id() == Some(tab)
+                {
+                    win.push_event(&Event::HoverUrl { url });
                 }
             }
             TaoEvent::NewEvents(StartCause::ResumeTimeReached { .. }) => {
                 let now = Instant::now();
                 if exit_at.is_some_and(|t| now >= t) {
+                    app.flush_session_now();
                     tracing::info!(ms = t0.elapsed().as_millis() as u64, "autoexit");
                     *flow = ControlFlow::Exit;
                 } else if steps.first().is_some_and(|s| now >= s.0) {
@@ -1208,12 +1632,16 @@ fn main() -> anyhow::Result<()> {
                         win.window.set_inner_size(LogicalSize::new(w, h));
                     }
                 }
+                if app.dirty_session_at.is_some_and(|t| now >= t) {
+                    app.flush_session_now();
+                }
                 if now >= next_audio_poll {
                     next_audio_poll = now + AUDIO_POLL_INTERVAL;
                     if !bench {
                         for win in app.windows.values() {
                             if let Some(active) = win.tabs.active_id() {
                                 let _ = win.views.poll_audio_state(active);
+                                let _ = win.views.poll_hover_url(active);
                             }
                         }
                     }
@@ -1234,6 +1662,7 @@ fn main() -> anyhow::Result<()> {
                 event: WindowEvent::CloseRequested,
                 ..
             } => {
+                app.flush_session_now();
                 app.windows.remove(&window_id);
                 if app.focused_window == Some(window_id) {
                     app.focused_window = app.windows.keys().next().copied();

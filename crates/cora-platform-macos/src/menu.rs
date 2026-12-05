@@ -12,10 +12,13 @@ use tao::event_loop::EventLoopProxy;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuAction {
     NewTab,
+    NewPrivateWindow,
     CloseTab,
     ReopenTab,
     FocusAddressBar,
     SavePage,
+    PrintPage,
+    ViewSource,
     Reload,
     Back,
     Forward,
@@ -28,16 +31,30 @@ pub enum MenuAction {
     TabPrev,
     TabNext,
     TabJump(u8),
+    OpenHistory,
+    ClearData,
+    AddBookmark,
+    OpenBookmarks,
+    OpenDownloads,
+    OpenSettings,
+    ZoomIn,
+    ZoomOut,
+    ZoomReset,
+    ToggleSplit,
+    TogglePip,
 }
 
 impl MenuAction {
     fn id_str(self) -> &'static str {
         match self {
             Self::NewTab => "cora.new_tab",
+            Self::NewPrivateWindow => "cora.new_private",
             Self::CloseTab => "cora.close_tab",
             Self::ReopenTab => "cora.reopen_tab",
             Self::FocusAddressBar => "cora.focus_address",
             Self::SavePage => "cora.save_page",
+            Self::PrintPage => "cora.print_page",
+            Self::ViewSource => "cora.view_source",
             Self::Reload => "cora.reload",
             Self::Back => "cora.back",
             Self::Forward => "cora.forward",
@@ -58,16 +75,30 @@ impl MenuAction {
             Self::TabJump(7) => "cora.tab_7",
             Self::TabJump(8) => "cora.tab_8",
             Self::TabJump(_) => "cora.tab_9",
+            Self::OpenHistory => "cora.open_history",
+            Self::ClearData => "cora.clear_data",
+            Self::AddBookmark => "cora.add_bookmark",
+            Self::OpenBookmarks => "cora.open_bookmarks",
+            Self::OpenDownloads => "cora.open_downloads",
+            Self::OpenSettings => "cora.open_settings",
+            Self::ZoomIn => "cora.zoom_in",
+            Self::ZoomOut => "cora.zoom_out",
+            Self::ZoomReset => "cora.zoom_reset",
+            Self::ToggleSplit => "cora.toggle_split",
+            Self::TogglePip => "cora.toggle_pip",
         }
     }
 
     pub fn from_menu_id(id: &MenuId) -> Option<Self> {
         match id.as_ref() {
             "cora.new_tab" => Some(Self::NewTab),
+            "cora.new_private" => Some(Self::NewPrivateWindow),
             "cora.close_tab" => Some(Self::CloseTab),
             "cora.reopen_tab" => Some(Self::ReopenTab),
             "cora.focus_address" => Some(Self::FocusAddressBar),
             "cora.save_page" => Some(Self::SavePage),
+            "cora.print_page" => Some(Self::PrintPage),
+            "cora.view_source" => Some(Self::ViewSource),
             "cora.reload" => Some(Self::Reload),
             "cora.back" => Some(Self::Back),
             "cora.forward" => Some(Self::Forward),
@@ -88,6 +119,17 @@ impl MenuAction {
             "cora.tab_7" => Some(Self::TabJump(7)),
             "cora.tab_8" => Some(Self::TabJump(8)),
             "cora.tab_9" => Some(Self::TabJump(9)),
+            "cora.open_history" => Some(Self::OpenHistory),
+            "cora.clear_data" => Some(Self::ClearData),
+            "cora.add_bookmark" => Some(Self::AddBookmark),
+            "cora.open_bookmarks" => Some(Self::OpenBookmarks),
+            "cora.open_downloads" => Some(Self::OpenDownloads),
+            "cora.open_settings" => Some(Self::OpenSettings),
+            "cora.zoom_in" => Some(Self::ZoomIn),
+            "cora.zoom_out" => Some(Self::ZoomOut),
+            "cora.zoom_reset" => Some(Self::ZoomReset),
+            "cora.toggle_split" => Some(Self::ToggleSplit),
+            "cora.toggle_pip" => Some(Self::TogglePip),
             _ => None,
         }
     }
@@ -138,6 +180,13 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<(Menu, MenuHandle), muda::
                 }),
             ),
             &PredefinedMenuItem::separator(),
+            &item(
+                MenuAction::OpenSettings,
+                "Settings...",
+                Modifiers::META,
+                Code::Comma,
+            ),
+            &PredefinedMenuItem::separator(),
             &PredefinedMenuItem::hide(Some("Hide Cora")),
             &PredefinedMenuItem::hide_others(Some("Hide Others")),
             &PredefinedMenuItem::show_all(Some("Show All")),
@@ -160,13 +209,18 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<(Menu, MenuHandle), muda::
         Modifiers::META,
         Code::KeyS,
     );
-    save_page.set_enabled(false);
 
     let file_menu = Submenu::with_items(
         "File",
         true,
         &[
             &item(MenuAction::NewTab, "New Tab", Modifiers::META, Code::KeyT),
+            &item(
+                MenuAction::NewPrivateWindow,
+                "New Private Window",
+                Modifiers::META | Modifiers::SHIFT,
+                Code::KeyN,
+            ),
             &reopen_tab,
             &item(
                 MenuAction::FocusAddressBar,
@@ -182,6 +236,13 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<(Menu, MenuHandle), muda::
             ),
             &PredefinedMenuItem::separator(),
             &save_page,
+            &item(
+                MenuAction::PrintPage,
+                "Print...",
+                Modifiers::META,
+                Code::KeyP,
+            ),
+            &PredefinedMenuItem::separator(),
             &item(
                 MenuAction::CloseTab,
                 "Close Tab",
@@ -240,7 +301,39 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<(Menu, MenuHandle), muda::
                 Modifiers::META | Modifiers::SHIFT,
                 Code::KeyA,
             ),
+            &item(
+                MenuAction::ToggleSplit,
+                "Toggle Split View",
+                Modifiers::META | Modifiers::ALT,
+                Code::KeyS,
+            ),
+            &item(
+                MenuAction::TogglePip,
+                "Picture in Picture",
+                Modifiers::META | Modifiers::ALT,
+                Code::KeyP,
+            ),
             &PredefinedMenuItem::separator(),
+            &item(MenuAction::ZoomIn, "Zoom In", Modifiers::META, Code::Equal),
+            &item(
+                MenuAction::ZoomOut,
+                "Zoom Out",
+                Modifiers::META,
+                Code::Minus,
+            ),
+            &item(
+                MenuAction::ZoomReset,
+                "Actual Size",
+                Modifiers::META,
+                Code::Digit0,
+            ),
+            &PredefinedMenuItem::separator(),
+            &item(
+                MenuAction::ViewSource,
+                "View Page Source",
+                Modifiers::META | Modifiers::ALT,
+                Code::KeyU,
+            ),
             &item(
                 MenuAction::Reload,
                 "Reload Page",
@@ -260,7 +353,46 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<(Menu, MenuHandle), muda::
     );
     forward.set_enabled(false);
 
-    let history_menu = Submenu::with_items("History", true, &[&back, &forward])?;
+    let history_menu = Submenu::with_items(
+        "History",
+        true,
+        &[
+            &back,
+            &forward,
+            &PredefinedMenuItem::separator(),
+            &item(
+                MenuAction::OpenHistory,
+                "Show All History",
+                Modifiers::META,
+                Code::KeyY,
+            ),
+            &item(
+                MenuAction::ClearData,
+                "Clear Browsing Data...",
+                Modifiers::META | Modifiers::SHIFT,
+                Code::Backspace,
+            ),
+        ],
+    )?;
+
+    let bookmarks_menu = Submenu::with_items(
+        "Bookmarks",
+        true,
+        &[
+            &item(
+                MenuAction::AddBookmark,
+                "Bookmark This Page...",
+                Modifiers::META,
+                Code::KeyD,
+            ),
+            &item(
+                MenuAction::OpenBookmarks,
+                "Bookmark Manager",
+                Modifiers::META | Modifiers::ALT,
+                Code::KeyB,
+            ),
+        ],
+    )?;
 
     let j1 = item(
         MenuAction::TabJump(1),
@@ -346,6 +478,13 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<(Menu, MenuHandle), muda::
             &j8,
             &j9,
             &PredefinedMenuItem::separator(),
+            &item(
+                MenuAction::OpenDownloads,
+                "Downloads",
+                Modifiers::META | Modifiers::SHIFT,
+                Code::KeyJ,
+            ),
+            &PredefinedMenuItem::separator(),
             &PredefinedMenuItem::fullscreen(None),
         ],
     )?;
@@ -356,6 +495,7 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<(Menu, MenuHandle), muda::
         &edit_menu,
         &view_menu,
         &history_menu,
+        &bookmarks_menu,
         &window_menu,
     ])?;
 
@@ -385,6 +525,7 @@ mod tests {
     fn maps_menu_ids_to_actions() {
         for action in [
             MenuAction::NewTab,
+            MenuAction::NewPrivateWindow,
             MenuAction::CloseTab,
             MenuAction::ReopenTab,
             MenuAction::FocusAddressBar,
@@ -395,6 +536,8 @@ mod tests {
             MenuAction::FindNext,
             MenuAction::FindPrev,
             MenuAction::SavePage,
+            MenuAction::PrintPage,
+            MenuAction::ViewSource,
             MenuAction::ToggleSidebar,
             MenuAction::CommandPalette,
             MenuAction::TabOverview,
@@ -402,6 +545,17 @@ mod tests {
             MenuAction::TabNext,
             MenuAction::TabJump(1),
             MenuAction::TabJump(9),
+            MenuAction::OpenHistory,
+            MenuAction::ClearData,
+            MenuAction::AddBookmark,
+            MenuAction::OpenBookmarks,
+            MenuAction::OpenDownloads,
+            MenuAction::OpenSettings,
+            MenuAction::ZoomIn,
+            MenuAction::ZoomOut,
+            MenuAction::ZoomReset,
+            MenuAction::ToggleSplit,
+            MenuAction::TogglePip,
         ] {
             assert_eq!(
                 MenuAction::from_menu_id(&MenuId::new(action.id_str())),

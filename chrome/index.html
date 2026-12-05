@@ -5,6 +5,7 @@
   <title>Cora</title>
   <link rel="stylesheet" href="cora://chrome/tokens.css">
   <link rel="stylesheet" href="cora://chrome/style.css">
+  <script defer src="cora://chrome/panels.js"></script>
   <script defer src="cora://chrome/app.js"></script>
 </head>
 <body>
@@ -39,6 +40,8 @@
       </div>
     </header>
 
+    <div id="private-banner" class="private-banner" role="status" hidden>Private window — Not saved to history or cookies</div>
+
     <div class="nav-row">
       <button id="btn-back" class="icon-btn" type="button" title="Back" aria-label="Back" disabled>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
@@ -49,12 +52,18 @@
       <button id="btn-reload" class="icon-btn" type="button" title="Reload (Cmd+R)" aria-label="Reload">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M8 16H3v5"/></svg>
       </button>
+      <button id="btn-downloads" class="icon-btn" type="button" title="Downloads (Cmd+Shift+J)" aria-label="Downloads">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+      </button>
+      <button id="btn-page-actions" class="icon-btn" type="button" title="Page actions" aria-label="Page actions">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+      </button>
     </div>
 
     <form id="address-form" class="address-wrap">
-      <span id="security-icon" class="security-icon" role="img" aria-label="Page">
+      <button id="security-icon" class="security-icon security-btn" type="button" aria-label="Page" title="Site info">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20Z"/></svg>
-      </span>
+      </button>
       <input
         id="address-input"
         type="text"
@@ -64,7 +73,15 @@
         placeholder="Search or enter URL"
         aria-label="Address bar"
       >
+      <button id="btn-bookmark" class="icon-btn sm" type="button" title="Bookmark this page (Cmd+D)" aria-label="Bookmark this page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+      </button>
     </form>
+
+    <div id="split-bar" class="split-bar" hidden>
+      <button type="button" class="split-pane-btn active" data-pane="1">Pane 1</button>
+      <button type="button" class="split-pane-btn" data-pane="2">Pane 2</button>
+    </div>
 
     <div id="find-bar" class="find-bar" hidden>
       <input
@@ -76,6 +93,7 @@
         aria-label="Find in page"
       >
       <span id="find-count" class="find-count" hidden>0 of 0</span>
+      <button id="btn-find-case" class="icon-btn sm" type="button" title="Match case" aria-label="Match case" aria-pressed="false">Aa</button>
       <button id="btn-find-prev" class="icon-btn sm" type="button" title="Previous match (Shift+Enter)" aria-label="Previous match" disabled>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>
       </button>
@@ -95,8 +113,27 @@
     <div class="section-label">Tabs</div>
     <ul id="tab-list" class="tab-list" role="tablist" aria-label="Open tabs"></ul>
 
+    <div class="sidebar-footer" aria-label="Utilities">
+      <button id="btn-history" class="icon-btn sm" type="button" title="History (Cmd+Y)" aria-label="History">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+      </button>
+      <button id="btn-bookmarks" class="icon-btn sm" type="button" title="Bookmarks (Opt+Cmd+B)" aria-label="Bookmarks">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
+      </button>
+      <button id="btn-settings" class="icon-btn sm" type="button" title="Settings (Cmd+,)" aria-label="Settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+    </div>
+
     <ul id="tab-context-menu" class="context-menu" role="menu" aria-label="Tab actions" hidden></ul>
   </aside>
+
+  <ul id="toast-stack" class="toast-stack" aria-live="polite" hidden></ul>
+  <div id="hover-url-pill" class="hover-url-pill" hidden></div>
+
+  <div id="panel-overlay" class="overlay-scrim" hidden>
+    <div id="panel-modal" class="panel-modal" role="dialog" aria-modal="true" aria-label="Browser panel"></div>
+  </div>
 
   <div id="palette-overlay" class="overlay-scrim" hidden>
     <div id="palette-modal" class="palette-modal" role="dialog" aria-modal="true" aria-label="Command palette">

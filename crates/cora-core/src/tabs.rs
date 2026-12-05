@@ -29,6 +29,7 @@ pub struct TabRecord {
     pub can_back: bool,
     pub can_forward: bool,
     pub security: SecurityState,
+    pub discarded: bool,
 }
 
 pub fn security_for_url(url: &str, insecure_proceeded: bool) -> SecurityState {
@@ -60,6 +61,7 @@ impl TabRecord {
             audio_playing: self.audio_playing,
             muted: self.muted,
             unread: self.unread,
+            discarded: self.discarded,
         }
     }
 }
@@ -113,6 +115,54 @@ impl TabManager {
         !self.closed_tabs.is_empty()
     }
 
+    pub fn set_discarded(&mut self, id: TabId, discarded: bool) {
+        if let Some(t) = self.tabs.iter_mut().find(|t| t.id == id) {
+            t.discarded = discarded;
+            if discarded {
+                t.loading = false;
+            }
+        }
+    }
+
+    pub fn restore_tabs(
+        &mut self,
+        items: impl IntoIterator<Item = (String, String, bool, bool)>,
+    ) -> (Vec<TabId>, Option<TabId>) {
+        self.tabs.clear();
+        self.active = None;
+        let mut ids = Vec::new();
+        let mut active_id = None;
+        for (url, title, pinned, is_active) in items {
+            let id = self.alloc_id();
+            let sec = security_for_url(&url, false);
+            self.tabs.push(TabRecord {
+                id,
+                url,
+                title,
+                favicon: None,
+                loading: false,
+                pinned,
+                unpinned_index: None,
+                audio_playing: false,
+                muted: false,
+                unread: false,
+                can_back: false,
+                can_forward: false,
+                security: sec,
+                discarded: !is_active,
+            });
+            ids.push(id);
+            if is_active {
+                active_id = Some(id);
+            }
+        }
+        let chosen = active_id.or_else(|| ids.first().copied());
+        if let Some(act) = chosen {
+            self.activate(act);
+        }
+        (ids, chosen)
+    }
+
     /// Create a new tab at the end and make it active.
     pub fn open_tab(&mut self, url: impl Into<String>) -> TabId {
         self.open_tab_at(self.tabs.len(), url)
@@ -143,6 +193,7 @@ impl TabManager {
                 can_back: false,
                 can_forward: false,
                 security: security_for_url(&url, false),
+                discarded: false,
             },
         );
         self.active = Some(id);
@@ -223,6 +274,7 @@ impl TabManager {
                 can_back: false,
                 can_forward: false,
                 security: security_for_url(&url, false),
+                discarded: false,
             },
         );
         self.active = Some(new_id);

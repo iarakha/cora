@@ -21,14 +21,17 @@ use wry::{
 };
 
 mod appearance;
+pub mod blocker;
 pub mod cert_error;
 mod download;
 mod find;
 pub mod menu;
 mod navigation;
+pub mod web_ops;
 pub use cert_error::{ErrorAction, ErrorKind};
 pub use download::DownloadEvent;
 pub use menu::{MenuAction, MenuHandle, install_menu};
+use wry::WebViewExtMacOS;
 
 pub const SIDEBAR_W: f64 = 260.0;
 pub const TOPBAR_H: f64 = 48.0;
@@ -39,6 +42,7 @@ const CHROME_HTML: &str = include_str!("../../../chrome/index.html");
 const CHROME_TOKENS_CSS: &str = include_str!("../../../chrome/tokens.css");
 const CHROME_CSS: &str = include_str!("../../../chrome/style.css");
 const CHROME_JS: &str = include_str!("../../../chrome/app.js");
+const CHROME_PANELS_JS: &str = include_str!("../../../chrome/panels.js");
 const NEWTAB_HTML: &str = include_str!("../../../chrome/newtab.html");
 const NEWTAB_CSS: &str = include_str!("../../../chrome/newtab.css");
 const NEWTAB_JS: &str = include_str!("../../../chrome/newtab.js");
@@ -93,6 +97,32 @@ pub enum Ev {
         total_matches: usize,
     },
     Download(DownloadEvent),
+    WebProcessTerminated {
+        tab: TabId,
+    },
+    CookieCount {
+        tab: TabId,
+        count: usize,
+    },
+    WebsiteDataCleared,
+    PageHtmlCaptured {
+        tab: TabId,
+        title: String,
+        html: String,
+    },
+    PageSourceCaptured {
+        tab: TabId,
+        url: String,
+        source: String,
+    },
+    PipResult {
+        tab: TabId,
+        ok: bool,
+    },
+    HoverUrlChanged {
+        tab: TabId,
+        url: Option<String>,
+    },
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -119,7 +149,11 @@ pub struct Views {
     tabs: HashMap<TabId, WebView>,
     delegates: HashMap<TabId, Retained<navigation::CoraNavigationDelegate>>,
     allowed_insecure_hosts: Rc<RefCell<HashSet<String>>>,
+    blocker: blocker::BlockerHandle,
     active: Option<TabId>,
+    secondary: Option<TabId>,
+    split_active: bool,
+    split_ratio_pct: u16,
     sidebar_collapsed: bool,
     overlay_open: bool,
     t0: Instant,
@@ -171,6 +205,38 @@ fn content_rect_for(window: &Window, collapsed: bool) -> Rect {
     }
 }
 
+fn content_rects_for_split(
+    window: &Window,
+    collapsed: bool,
+    split_active: bool,
+    ratio_pct: u16,
+) -> (Rect, Option<Rect>) {
+    let base = content_rect_for(window, collapsed);
+    if !split_active {
+        return (base, None);
+    }
+    let s = window.inner_size().to_logical::<f64>(window.scale_factor());
+    let origin_x = if collapsed {
+        CARD_INSET
+    } else {
+        SIDEBAR_W + CARD_INSET
+    };
+    let origin_y = if collapsed { TOPBAR_H } else { CARD_INSET };
+    let total_w = (s.width - origin_x - CARD_INSET).max(0.0);
+    let total_h = (s.height - origin_y - CARD_INSET).max(0.0);
+    let gap = CARD_INSET;
+    if total_w < 640.0 + gap {
+        return (base, None);
+    }
+    let ratio = f64::from(ratio_pct.clamp(25, 75)) / 100.0;
+    let w1 = ((total_w - gap) * ratio).round();
+    let w2 = (total_w - gap - w1).max(0.0);
+    (
+        rect(origin_x, origin_y, w1, total_h),
+        Some(rect(origin_x + w1 + gap, origin_y, w2, total_h)),
+    )
+}
+
 fn is_chrome_origin(uri: &Uri) -> bool {
     uri.scheme_str() == Some("cora") && uri.host() == Some("chrome")
 }
@@ -214,6 +280,11 @@ fn chrome_asset(path: &str) -> (u16, &'static str, &'static [u8]) {
         "/tokens.css" => (200, "text/css; charset=utf-8", CHROME_TOKENS_CSS.as_bytes()),
         "/style.css" => (200, "text/css; charset=utf-8", CHROME_CSS.as_bytes()),
         "/app.js" => (200, "text/javascript; charset=utf-8", CHROME_JS.as_bytes()),
+        "/panels.js" => (
+            200,
+            "text/javascript; charset=utf-8",
+            CHROME_PANELS_JS.as_bytes(),
+        ),
         _ => (404, "text/plain; charset=utf-8", b"not found"),
     }
 }
@@ -274,11 +345,17 @@ fn sidebar_builder(
         })
 }
 
-fn content_builder(tab: TabId, t0: Instant, tx: EventLoopProxy<Ev>) -> WebViewBuilder<'static> {
+fn content_builder(
+    tab: TabId,
+    incognito: bool,
+    t0: Instant,
+    tx: EventLoopProxy<Ev>,
+) -> WebViewBuilder<'static> {
     let title_tx = tx.clone();
     let dl_tx = tx.clone();
     download::with_downloads(
         WebViewBuilder::new()
+            .with_incognito(incognito)
             .with_background_color((14, 14, 16, 255))
             .with_back_forward_navigation_gestures(true)
             .with_custom_protocol("cora".into(), move |_id, req| {
@@ -319,12 +396,18 @@ impl Views {
             .with_url("cora://chrome/index.html")
             .build_as_child(window)?;
         bench_mark(t0, "sidebar_webview_built");
+        let blocker = blocker::BlockerHandle::default();
+        blocker.ensure_compiled();
         Ok(Self {
             sidebar,
             tabs: HashMap::new(),
             delegates: HashMap::new(),
             allowed_insecure_hosts: Rc::new(RefCell::new(HashSet::new())),
+            blocker,
             active: None,
+            secondary: None,
+            split_active: false,
+            split_ratio_pct: 50,
             sidebar_collapsed: false,
             overlay_open: false,
             t0,
@@ -346,20 +429,60 @@ impl Views {
         if overlay {
             navigation::bring_webview_to_front(&self.sidebar, window)?;
         }
-        if collapsed_changed && let Some(view) = self.active.and_then(|id| self.tabs.get(&id)) {
-            view.set_bounds(content_rect_for(window, collapsed))?;
+        if collapsed_changed {
+            self.apply_content_bounds(window)?;
+        }
+        Ok(())
+    }
+
+    fn apply_content_bounds(&self, window: &Window) -> Result<(), Error> {
+        let (r1, r2) = content_rects_for_split(
+            window,
+            self.sidebar_collapsed,
+            self.split_active && self.secondary.is_some(),
+            self.split_ratio_pct,
+        );
+        if let Some(view) = self.active.and_then(|id| self.tabs.get(&id)) {
+            view.set_bounds(r1)?;
+        }
+        if let (Some(sec_id), Some(bounds2)) = (self.secondary, r2)
+            && let Some(view2) = self.tabs.get(&sec_id)
+        {
+            view2.set_bounds(bounds2)?;
+            view2.set_visible(true)?;
         }
         Ok(())
     }
 
     pub fn open_tab(&mut self, window: &Window, tab: TabId, url: &str) -> Result<(), Error> {
-        if let Some(prev) = self.active.and_then(|id| self.tabs.get(&id)) {
+        self.open_tab_with_options(window, tab, url, false, true, None)
+    }
+
+    pub fn open_tab_with_options(
+        &mut self,
+        window: &Window,
+        tab: TabId,
+        url: &str,
+        incognito: bool,
+        block_trackers: bool,
+        restored_state: Option<&[u8]>,
+    ) -> Result<(), Error> {
+        if let Some(prev) = self.active.and_then(|id| self.tabs.get(&id))
+            && !self.split_active
+        {
             prev.set_visible(false)?;
         }
-        let view = content_builder(tab, self.t0, self.tx.clone())
-            .with_bounds(content_rect_for(window, self.sidebar_collapsed))
-            .with_url(url)
-            .build_as_child(window)?;
+        let (r1, _) = content_rects_for_split(
+            window,
+            self.sidebar_collapsed,
+            self.split_active && self.secondary.is_some(),
+            self.split_ratio_pct,
+        );
+        let mut builder = content_builder(tab, incognito, self.t0, self.tx.clone()).with_bounds(r1);
+        if restored_state.is_none() {
+            builder = builder.with_url(url);
+        }
+        let view = builder.build_as_child(window)?;
         appearance::apply_content_card_style(&view)?;
         navigation::bring_webview_to_front(&self.sidebar, window)?;
         let delegate = navigation::attach_delegate(
@@ -368,25 +491,179 @@ impl Views {
             self.tx.clone(),
             self.allowed_insecure_hosts.clone(),
         )?;
+        let _ = self.blocker.sync_webview(&view.webview(), block_trackers);
+        if let Some(bytes) = restored_state {
+            let _ = web_ops::restore_interaction_state(&view, bytes);
+        }
         self.delegates.insert(tab, delegate);
         self.tabs.insert(tab, view);
         self.active = Some(tab);
+        self.apply_content_bounds(window)?;
         bench_mark(self.t0, "content_webview_built");
         Ok(())
+    }
+
+    pub fn has_tab_view(&self, tab: TabId) -> bool {
+        self.tabs.contains_key(&tab)
     }
 
     pub fn activate_tab(&mut self, window: &Window, tab: TabId) -> Result<(), Error> {
         if self.active == Some(tab) {
             return Ok(());
         }
-        if let Some(prev) = self.active.and_then(|id| self.tabs.get(&id)) {
+        if let Some(prev) = self.active.and_then(|id| self.tabs.get(&id))
+            && self.secondary != self.active
+        {
             prev.set_visible(false)?;
         }
         if let Some(next) = self.tabs.get(&tab) {
-            next.set_bounds(content_rect_for(window, self.sidebar_collapsed))?;
-            next.set_visible(true)?;
             self.active = Some(tab);
+            self.apply_content_bounds(window)?;
+            next.set_visible(true)?;
         }
+        Ok(())
+    }
+
+    pub fn set_split_state(
+        &mut self,
+        window: &Window,
+        active: bool,
+        secondary: Option<TabId>,
+        ratio_pct: u16,
+    ) -> Result<(), Error> {
+        if let Some(old_sec) = self.secondary
+            && (!active || secondary != Some(old_sec))
+            && self.active != Some(old_sec)
+            && let Some(v) = self.tabs.get(&old_sec)
+        {
+            let _ = v.set_visible(false);
+        }
+        self.split_active = active && secondary.is_some();
+        self.secondary = if self.split_active { secondary } else { None };
+        self.split_ratio_pct = ratio_pct.clamp(25, 75);
+        self.apply_content_bounds(window)
+    }
+
+    pub fn discard_tab(&mut self, tab: TabId) -> Result<(), Error> {
+        if self.active == Some(tab) || self.secondary == Some(tab) {
+            return Ok(());
+        }
+        self.delegates.remove(&tab);
+        if let Some(view) = self.tabs.remove(&tab) {
+            let _ = view.set_visible(false);
+        }
+        Ok(())
+    }
+
+    pub fn capture_tab_state(&self, tab: TabId) -> Option<Vec<u8>> {
+        self.tabs
+            .get(&tab)
+            .and_then(web_ops::capture_interaction_state)
+    }
+
+    pub fn set_tab_zoom(&self, tab: TabId, zoom: f64) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            web_ops::set_page_zoom(view, zoom)?;
+        }
+        Ok(())
+    }
+
+    pub fn sync_tab_blocker(&self, tab: TabId, enable: bool) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            self.blocker.sync_webview(&view.webview(), enable)?;
+        }
+        Ok(())
+    }
+
+    pub fn fetch_cookie_count(&self, tab: TabId, host: String) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            web_ops::fetch_cookie_count(view, host, tab, self.tx.clone())?;
+        }
+        Ok(())
+    }
+
+    pub fn clear_website_data(
+        &self,
+        since_unix_secs: f64,
+        cache: bool,
+        cookies: bool,
+    ) -> Result<(), Error> {
+        web_ops::clear_website_data(since_unix_secs, cache, cookies, self.tx.clone())
+    }
+
+    pub fn print_tab(&self, tab: TabId) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            view.evaluate_script("window.print()")?;
+        }
+        Ok(())
+    }
+
+    pub fn request_pip(&self, tab: TabId) -> Result<(), Error> {
+        let Some(view) = self.tabs.get(&tab) else {
+            return Ok(());
+        };
+        let tx = self.tx.clone();
+        let js = r#"(() => { const v = document.querySelector('video'); if (!v || !v.requestPictureInPicture) return 'false'; if (document.pictureInPictureElement) { document.exitPictureInPicture().catch(()=>{}); return 'true'; } v.requestPictureInPicture().catch(()=>{}); return 'true'; })()"#;
+        view.evaluate_script_with_callback(js, move |res| {
+            let ok = res.contains("true");
+            let _ = tx.send_event(Ev::PipResult { tab, ok });
+        })?;
+        Ok(())
+    }
+
+    pub fn capture_tab_html(&self, tab: TabId) -> Result<(), Error> {
+        let Some(view) = self.tabs.get(&tab) else {
+            return Ok(());
+        };
+        let tx = self.tx.clone();
+        let js = r#"JSON.stringify({title: document.title || 'page', html: document.documentElement ? document.documentElement.outerHTML : ''})"#;
+        view.evaluate_script_with_callback(js, move |raw| {
+            let parsed = serde_json::from_str::<String>(&raw)
+                .ok()
+                .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+                .or_else(|| serde_json::from_str::<serde_json::Value>(&raw).ok());
+            if let Some(val) = parsed {
+                let title = val["title"].as_str().unwrap_or("page").to_owned();
+                let html = val["html"].as_str().unwrap_or("").to_owned();
+                let _ = tx.send_event(Ev::PageHtmlCaptured { tab, title, html });
+            }
+        })?;
+        Ok(())
+    }
+
+    pub fn capture_tab_source(&self, tab: TabId, url: String) -> Result<(), Error> {
+        let Some(view) = self.tabs.get(&tab) else {
+            return Ok(());
+        };
+        let tx = self.tx.clone();
+        let js = r#"document.documentElement ? document.documentElement.outerHTML : ''"#;
+        view.evaluate_script_with_callback(js, move |raw| {
+            let decoded = serde_json::from_str::<String>(&raw).unwrap_or(raw);
+            let _ = tx.send_event(Ev::PageSourceCaptured {
+                tab,
+                url: url.clone(),
+                source: decoded,
+            });
+        })?;
+        Ok(())
+    }
+
+    pub fn poll_hover_url(&self, tab: TabId) -> Result<(), Error> {
+        let Some(view) = self.tabs.get(&tab) else {
+            return Ok(());
+        };
+        let tx = self.tx.clone();
+        let js = r#"(() => { const a = document.querySelector('a:hover'); return a && a.href ? a.href : ''; })()"#;
+        view.evaluate_script_with_callback(js, move |raw| {
+            let decoded = serde_json::from_str::<String>(&raw).unwrap_or(raw);
+            let cleaned = decoded.trim();
+            let url = if cleaned.is_empty() {
+                None
+            } else {
+                Some(cleaned.chars().take(512).collect())
+            };
+            let _ = tx.send_event(Ev::HoverUrlChanged { tab, url });
+        })?;
         Ok(())
     }
 
@@ -648,7 +925,6 @@ impl Views {
 
     pub fn resize(&self, window: &Window) -> Result<(), Error> {
         let s = window.inner_size().to_logical::<f64>(window.scale_factor());
-        let card = content_rect_for(window, self.sidebar_collapsed);
         tracing::info!(
             win_w = s.width,
             win_h = s.height,
@@ -660,9 +936,7 @@ impl Views {
             self.sidebar_collapsed,
             self.overlay_open,
         ))?;
-        if let Some(view) = self.active.and_then(|id| self.tabs.get(&id)) {
-            view.set_bounds(card)?;
-        }
+        self.apply_content_bounds(window)?;
         Ok(())
     }
 }

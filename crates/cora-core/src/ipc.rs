@@ -109,6 +109,111 @@ pub enum Command {
     AutocompleteQuery {
         prefix: String,
     },
+    // M3: History (FR-HIS-01..04)
+    HistoryQuery {
+        query: String,
+    },
+    HistoryDelete {
+        id: i64,
+    },
+    ClearData {
+        range: String,
+        history: bool,
+        cache: bool,
+        cookies: bool,
+    },
+    // M3: Bookmarks (FR-BKM-01..03)
+    BookmarkPopoverOpen,
+    BookmarkSave {
+        title: String,
+        url: String,
+        folder_id: Option<i64>,
+        new_folder: Option<String>,
+    },
+    BookmarkRemove {
+        id: Option<i64>,
+        url: Option<String>,
+    },
+    BookmarksQuery {
+        folder_id: Option<i64>,
+        query: String,
+    },
+    BookmarksImport {
+        source: String,
+    },
+    // M3: Downloads (FR-DL-01..04)
+    DownloadsQuery,
+    DownloadShowInFinder {
+        id: i64,
+    },
+    DownloadOpen {
+        id: i64,
+        confirmed_executable: bool,
+    },
+    DownloadRetry {
+        id: i64,
+    },
+    DownloadCancel {
+        id: i64,
+    },
+    DownloadsClear,
+    // M3: Site info, permissions, blocker, zoom (FR-SEC-01..04, FR-MENU-04)
+    SiteInfoQuery,
+    SitePermissionSet {
+        origin: String,
+        permission: String,
+        decision: String,
+    },
+    SiteBlockerToggle {
+        host: String,
+        enabled: bool,
+    },
+    SiteZoomStep {
+        delta_pct: i16,
+    },
+    SiteZoomReset,
+    PermissionPromptRespond {
+        request_id: u64,
+        decision: String,
+        remember: bool,
+    },
+    // M3: Menus, share, settings, updates (FR-MENU-01..03, FR-SET-01..08)
+    PagePrint,
+    PageSave,
+    PageViewSource,
+    ShareAction {
+        service: String,
+    },
+    SettingsQuery,
+    SettingsUpdate {
+        patch: serde_json::Value,
+    },
+    SearchEngineAdd {
+        name: String,
+        url_template: String,
+    },
+    SearchEngineSetDefault {
+        keyword: String,
+    },
+    CheckForUpdates,
+    SetDefaultBrowser,
+    // M4: Private, split view, PiP, onboarding, tab discard
+    PrivateWindowNew,
+    SplitToggle,
+    SplitFocusPane {
+        pane: u8,
+    },
+    SplitRatioSet {
+        ratio_pct: u16,
+    },
+    PipToggle,
+    OnboardingFinish,
+    TabDiscard {
+        tab: TabId,
+    },
+    OpenPanel {
+        panel: String,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -122,6 +227,68 @@ pub struct TabView {
     pub audio_playing: bool,
     pub muted: bool,
     pub unread: bool,
+    pub discarded: bool,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ToastLevel {
+    Success,
+    Info,
+    Warning,
+    Error,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct HistoryItemView {
+    pub id: i64,
+    pub url: String,
+    pub title: String,
+    pub visited_at: i64,
+    pub visit_count: i64,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct FolderView {
+    pub id: i64,
+    pub name: String,
+    pub count: i64,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct BookmarkView {
+    pub id: i64,
+    pub folder_id: Option<i64>,
+    pub folder_name: String,
+    pub title: String,
+    pub url: String,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct DownloadView {
+    pub id: i64,
+    pub source_url: String,
+    pub target_path: String,
+    pub filename: String,
+    pub total_bytes: Option<i64>,
+    pub received_bytes: i64,
+    pub state: String,
+    pub error: Option<String>,
+    pub is_executable: bool,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct SitePermissionView {
+    pub permission: String,
+    pub decision: String,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct SearchEngineView {
+    pub name: String,
+    pub keyword: String,
+    pub url_template: String,
+    pub is_default: bool,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -184,6 +351,85 @@ pub enum Event {
     CloseOverlays,
     AutocompleteSuggestion {
         suggestion: Option<AutocompleteMatch>,
+    },
+    HistoryList {
+        entries: Vec<HistoryItemView>,
+    },
+    BookmarkStatus {
+        url: String,
+        bookmarked: bool,
+        bookmark: Option<BookmarkView>,
+        folders: Vec<FolderView>,
+    },
+    BookmarksData {
+        folders: Vec<FolderView>,
+        bookmarks: Vec<BookmarkView>,
+    },
+    DownloadsList {
+        items: Vec<DownloadView>,
+    },
+    SiteInfo {
+        origin: String,
+        host: String,
+        security: SecurityState,
+        cert_summary: String,
+        cookie_count: usize,
+        zoom_pct: u16,
+        blocker_enabled: bool,
+        blocker_exempt: bool,
+        permissions: Vec<SitePermissionView>,
+    },
+    OpenPanel {
+        panel: String,
+        section: Option<String>,
+    },
+    PermissionPrompt {
+        request_id: u64,
+        origin: String,
+        permission: String,
+        devices: Vec<String>,
+    },
+    Toast {
+        level: ToastLevel,
+        message: String,
+        detail: Option<String>,
+    },
+    ShareQrCode {
+        url: String,
+        title: String,
+        size: u16,
+        path_d: String,
+    },
+    SettingsState {
+        settings: serde_json::Value,
+        search_engines: Vec<SearchEngineView>,
+        blocker_exceptions: Vec<String>,
+        is_default_browser: bool,
+        read_only_schema: Option<u32>,
+        app_version: String,
+        blocked_count: u64,
+    },
+    PrivateMode {
+        private: bool,
+    },
+    SplitState {
+        active: bool,
+        ratio_pct: u16,
+        focused_pane: u8,
+        secondary_url: Option<String>,
+        secondary_title: Option<String>,
+    },
+    HoverUrl {
+        url: Option<String>,
+    },
+    ExecutableDownloadPrompt {
+        id: i64,
+        filename: String,
+        path: String,
+    },
+    PageSource {
+        url: String,
+        source: String,
     },
 }
 

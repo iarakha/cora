@@ -13,10 +13,19 @@
   const findCount = document.getElementById("find-count");
   const btnFindPrev = document.getElementById("btn-find-prev");
   const btnFindNext = document.getElementById("btn-find-next");
+  const btnFindCase = document.getElementById("btn-find-case");
   const btnFindClose = document.getElementById("btn-find-close");
   const btnBack = document.getElementById("btn-back");
   const btnForward = document.getElementById("btn-forward");
   const btnReload = document.getElementById("btn-reload");
+  const btnDownloads = document.getElementById("btn-downloads");
+  const btnPageActions = document.getElementById("btn-page-actions");
+  const btnBookmark = document.getElementById("btn-bookmark");
+  const btnHistory = document.getElementById("btn-history");
+  const btnBookmarks = document.getElementById("btn-bookmarks");
+  const btnSettings = document.getElementById("btn-settings");
+  let activeTabTitle = "";
+  let findCaseSensitive = false;
   const btnSidebarToggle = document.getElementById("btn-sidebar-toggle");
   const btnNewTab = document.getElementById("btn-new-tab");
   const peekTopStrip = document.getElementById("peek-top-strip");
@@ -376,7 +385,10 @@
 
       li.appendChild(makeTabIcon(tab));
 
-      const titleText = tab.title || tab.url || "New Tab";
+    const titleText = tab.title || tab.url || "New Tab";
+      if (tab.id === active) {
+        activeTabTitle = titleText;
+      }
       const title = document.createElement("span");
       title.className = "tab-title";
       title.textContent = titleText;
@@ -468,6 +480,7 @@
       return;
     }
     activeTabUrl = ev.url;
+    activeTabTitle = ev.title || ev.url;
     addressInput.title = ev.url;
     setReloadMode(Boolean(ev.loading));
     setSecurityIcon(ev.security || "neutral");
@@ -580,6 +593,7 @@
 
   function openOverview() {
     closeContextMenu();
+    if (window.CoraPanels) window.CoraPanels.closePanel();
     paletteOverlay.hidden = true;
     overviewOverlay.hidden = false;
     overviewSearch.value = "";
@@ -589,6 +603,7 @@
 
   function openPalette(mode) {
     closeContextMenu();
+    if (window.CoraPanels) window.CoraPanels.closePanel();
     overviewOverlay.hidden = true;
     paletteOverlay.hidden = false;
     paletteInput.value = "";
@@ -613,6 +628,9 @@
     if (!overviewOverlay.hidden) {
       overviewOverlay.hidden = true;
       overviewGrid.replaceChildren();
+      closed = true;
+    }
+    if (window.CoraPanels && window.CoraPanels.closePanel()) {
       closed = true;
     }
     if (closed) {
@@ -771,6 +789,11 @@
             findBar.classList.toggle("no-matches", ev.total_matches === 0);
           }
         }
+      } else if (window.CoraPanels && window.CoraPanels.handleEvent(ev)) {
+        if (ev.type === "open_panel") {
+          paletteOverlay.hidden = true;
+          overviewOverlay.hidden = true;
+        }
       }
     },
   };
@@ -868,8 +891,18 @@
   findInput.addEventListener("input", () => {
     const q = findInput.value;
     setFindEmptyState(q.length === 0);
-    send("find_query", { query: q, case_sensitive: false });
+    send("find_query", { query: q, case_sensitive: findCaseSensitive });
   });
+
+  if (btnFindCase) {
+    btnFindCase.addEventListener("click", () => {
+      findCaseSensitive = !findCaseSensitive;
+      btnFindCase.setAttribute("aria-pressed", String(findCaseSensitive));
+      if (findInput.value) {
+        send("find_query", { query: findInput.value, case_sensitive: findCaseSensitive });
+      }
+    });
+  }
 
   findInput.addEventListener("keydown", (ev) => {
     if (ev.key === "Enter") {
@@ -890,6 +923,34 @@
   btnReload.addEventListener("click", () => send(activeLoading ? "stop" : "reload"));
   btnSidebarToggle.addEventListener("click", () => send("sidebar_toggle"));
   btnNewTab.addEventListener("click", () => send("tab_new", { url: null }));
+  securityIcon.addEventListener("click", () => send("open_panel", { panel: "site_info" }));
+  if (btnBookmark) {
+    btnBookmark.addEventListener("click", () => send("bookmark_popover_open", {}));
+  }
+  if (btnDownloads) {
+    btnDownloads.addEventListener("click", () => send("open_panel", { panel: "downloads" }));
+  }
+  if (btnPageActions) {
+    btnPageActions.addEventListener("click", () => send("open_panel", { panel: "page_actions" }));
+  }
+  if (btnHistory) {
+    btnHistory.addEventListener("click", () => send("open_panel", { panel: "history" }));
+  }
+  if (btnBookmarks) {
+    btnBookmarks.addEventListener("click", () => send("open_panel", { panel: "bookmarks" }));
+  }
+  if (btnSettings) {
+    btnSettings.addEventListener("click", () => send("open_panel", { panel: "settings" }));
+  }
+  window.CoraChromeOpenFind = openFindBar;
+  if (window.CoraPanels) {
+    window.CoraPanels.init({
+      send,
+      getActiveUrl: () => activeTabUrl,
+      getActiveTitle: () => activeTabTitle,
+      closeAll: closeOverlays,
+    });
+  }
 
   sidebar.addEventListener("mousemove", (ev) => {
     if (sidebarCollapsed && !sidebarPeeking && ev.clientX <= 12) {
@@ -954,6 +1015,11 @@
   });
   window.addEventListener("blur", closeContextMenu);
   document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && window.CoraPanels && window.CoraPanels.isOpen()) {
+      ev.preventDefault();
+      closeOverlays();
+      return;
+    }
     if (contextMenu.hidden) {
       return;
     }

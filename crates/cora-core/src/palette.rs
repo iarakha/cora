@@ -128,9 +128,45 @@ const COMMANDS: &[BuiltinCmd] = &[
     },
     BuiltinCmd {
         id: "new_private_window",
-        title: "Toggle private window",
+        title: "New private window",
         keywords: "incognito private window",
         shortcut: "⌘⇧N",
+    },
+    BuiltinCmd {
+        id: "open_history",
+        title: "Open History",
+        keywords: "history visited pages recent",
+        shortcut: "⌘Y",
+    },
+    BuiltinCmd {
+        id: "open_bookmarks",
+        title: "Open Bookmarks",
+        keywords: "bookmarks saved folders",
+        shortcut: "⌥⌘B",
+    },
+    BuiltinCmd {
+        id: "add_bookmark",
+        title: "Bookmark this page",
+        keywords: "bookmark save star",
+        shortcut: "⌘D",
+    },
+    BuiltinCmd {
+        id: "open_downloads",
+        title: "Open Downloads",
+        keywords: "downloads files",
+        shortcut: "⌘⇧J",
+    },
+    BuiltinCmd {
+        id: "toggle_split",
+        title: "Toggle Split View",
+        keywords: "split view side by side",
+        shortcut: "⌥⌘S",
+    },
+    BuiltinCmd {
+        id: "toggle_pip",
+        title: "Toggle Picture-in-Picture",
+        keywords: "pip video floating",
+        shortcut: "⌥⌘P",
     },
 ];
 
@@ -191,6 +227,19 @@ impl SessionIndex {
 
     pub fn clear_history(&mut self) {
         self.history.clear();
+    }
+
+    pub fn replace_history(&mut self, items: Vec<HistoryEntry>) {
+        self.history = items;
+        self.history.truncate(MAX_HISTORY_ENTRIES);
+    }
+
+    pub fn replace_bookmarks(&mut self, items: Vec<BookmarkEntry>) {
+        self.bookmarks = items;
+    }
+
+    pub fn remove_bookmark(&mut self, url: &str) {
+        self.bookmarks.retain(|b| b.url != url.trim());
     }
 
     pub fn history(&self) -> &[HistoryEntry] {
@@ -411,6 +460,7 @@ mod tests {
             audio_playing: false,
             muted: false,
             unread: false,
+            discarded: false,
         }
     }
 

@@ -1,0 +1,1056 @@
+(() => {
+  const overlay = document.getElementById("panel-overlay");
+  const modal = document.getElementById("panel-modal");
+  const toastStack = document.getElementById("toast-stack");
+  const hoverPill = document.getElementById("hover-url-pill");
+  const privateBanner = document.getElementById("private-banner");
+  const splitBar = document.getElementById("split-bar");
+  const btnBookmark = document.getElementById("btn-bookmark");
+
+  let sendFn = () => {};
+  let getActiveUrl = () => "";
+  let getActiveTitle = () => "";
+  let closeAllFn = () => {};
+  let currentPanel = null;
+  let settingsSection = "general";
+  let selectedFolderId = null;
+  let activeQrData = null;
+
+  const state = {
+    history: [],
+    bookmarkStatus: { url: "", bookmarked: false, bookmark: null, folders: [] },
+    bookmarksData: { folders: [], bookmarks: [] },
+    downloads: [],
+    siteInfo: null,
+    settingsState: null,
+    permissionPrompt: null,
+    sourceViewer: null,
+    execPrompt: null,
+    splitState: { active: false, ratio_pct: 50, focused_pane: 1 },
+    onboardingStep: 1,
+  };
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function svgIcon(paths, size = 16) {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("width", String(size));
+    svg.setAttribute("height", String(size));
+    svg.setAttribute("aria-hidden", "true");
+    for (const d of paths) {
+      const p = document.createElementNS(ns, "path");
+      p.setAttribute("d", d);
+      svg.appendChild(p);
+    }
+    return svg;
+  }
+
+  function showToast(level, message, detail) {
+    toastStack.hidden = false;
+    while (toastStack.children.length >= 3) {
+      toastStack.lastElementChild.remove();
+    }
+    const li = el("li", `toast-item toast-${level || "info"}`);
+    const body = el("div", "toast-body");
+    body.appendChild(el("div", "toast-msg", message));
+    if (detail) {
+      body.appendChild(el("div", "toast-detail", detail));
+    }
+    const closeBtn = el("button", "icon-btn sm", "×");
+    closeBtn.type = "button";
+    closeBtn.setAttribute("aria-label", "Dismiss notification");
+    closeBtn.addEventListener("click", () => {
+      li.remove();
+      if (toastStack.children.length === 0) toastStack.hidden = true;
+    });
+    li.append(body, closeBtn);
+    toastStack.prepend(li);
+
+    if (level === "success" || level === "info") {
+      let timer = setTimeout(() => {
+        li.remove();
+        if (toastStack.children.length === 0) toastStack.hidden = true;
+      }, 4000);
+      li.addEventListener("mouseenter", () => {
+        clearTimeout(timer);
+      });
+      li.addEventListener("mouseleave", () => {
+        timer = setTimeout(() => {
+          li.remove();
+          if (toastStack.children.length === 0) toastStack.hidden = true;
+        }, 2000);
+      });
+    }
+  }
+
+  function formatDayGroup(epochMs) {
+    const d = new Date(epochMs);
+    const now = new Date();
+    const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const startYesterday = startToday - 86_400_000;
+    if (epochMs >= startToday) return "Today";
+    if (epochMs >= startYesterday) return "Yesterday";
+    return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  }
+
+  function formatBytes(n) {
+    if (typeof n !== "number" || n < 0) return "";
+    if (n < 1024) return `${n} B`;
+    if (n < 1048576) return `${(n / 1024).toFixed(1)} KB`;
+    return `${(n / 1048576).toFixed(1)} MB`;
+  }
+
+  function openPanel(name, section) {
+    currentPanel = name;
+    if (section) settingsSection = section;
+    modal.className = `panel-modal panel-size-${panelSizeClass(name)}`;
+    overlay.hidden = false;
+    renderCurrentPanel();
+    if (name === "history") sendFn("history_query", { query: "" });
+    if (name === "bookmarks") sendFn("bookmarks_query", { folder_id: selectedFolderId, query: "" });
+    if (name === "downloads") sendFn("downloads_query", {});
+    if (name === "site_info") sendFn("site_info_query", {});
+    if (name === "settings") sendFn("settings_query", {});
+    if (name === "share") sendFn("share_action", { service: "qr" });
+  }
+
+  function panelSizeClass(name) {
+    if (name === "settings" || name === "bookmarks" || name === "history" || name === "view_source") {
+      return "wide";
+    }
+    if (name === "onboarding") return "medium";
+    return "compact";
+  }
+
+  function closePanel() {
+    if (!overlay.hidden) {
+      overlay.hidden = true;
+      modal.replaceChildren();
+      currentPanel = null;
+      return true;
+    }
+    return false;
+  }
+
+  function headerRow(titleText, extraNode) {
+    const head = el("div", "panel-header");
+    head.appendChild(el("h2", "panel-title", titleText));
+    const right = el("div", "panel-header-actions");
+    if (extraNode) right.appendChild(extraNode);
+    const closeBtn = el("button", "icon-btn", null);
+    closeBtn.type = "button";
+    closeBtn.setAttribute("aria-label", "Close panel");
+    closeBtn.appendChild(svgIcon(["M18 6 6 18M6 6l12 12"]));
+    closeBtn.addEventListener("click", closeAllFn);
+    right.appendChild(closeBtn);
+    head.appendChild(right);
+    return head;
+  }
+
+  function renderAddBookmark() {
+    const bs = state.bookmarkStatus;
+    const url = (bs.bookmark && bs.bookmark.url) || getActiveUrl();
+    const curTitle = (bs.bookmark && bs.bookmark.title) || getActiveTitle() || url;
+    modal.appendChild(headerRow(bs.bookmarked ? "Edit bookmark" : "Bookmark this page"));
+
+    const form = el("form", "panel-form");
+    const lTitle = el("label", "field-label", "Name");
+    const iTitle = el("input", "panel-input");
+    iTitle.value = curTitle;
+    lTitle.appendChild(iTitle);
+
+    const lFolder = el("label", "field-label", "Folder");
+    const sel = el("select", "panel-input");
+    for (const f of bs.folders || []) {
+      const opt = el("option", null, f.name);
+      opt.value = String(f.id);
+      if (bs.bookmark && bs.bookmark.folder_id === f.id) opt.selected = true;
+      sel.appendChild(opt);
+    }
+    lFolder.appendChild(sel);
+
+    const lNewFolder = el("label", "field-label", "Or create new folder");
+    const iNewFolder = el("input", "panel-input");
+    iNewFolder.placeholder = "Optional folder name";
+    lNewFolder.appendChild(iNewFolder);
+
+    const actions = el("div", "panel-actions");
+    if (bs.bookmarked) {
+      const rmBtn = el("button", "panel-btn danger", "Remove");
+      rmBtn.type = "button";
+      rmBtn.addEventListener("click", () => {
+        sendFn("bookmark_remove", { id: bs.bookmark ? bs.bookmark.id : null, url });
+        closeAllFn();
+      });
+      actions.appendChild(rmBtn);
+    }
+    const cancelBtn = el("button", "panel-btn ghost", "Cancel");
+    cancelBtn.type = "button";
+    cancelBtn.addEventListener("click", closeAllFn);
+    const saveBtn = el("button", "panel-btn primary", "Save");
+    saveBtn.type = "submit";
+    iTitle.addEventListener("input", () => {
+      saveBtn.disabled = iTitle.value.trim().length === 0;
+    });
+    actions.append(cancelBtn, saveBtn);
+
+    form.append(lTitle, lFolder, lNewFolder, actions);
+    form.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const title = iTitle.value.trim();
+      if (!title) return;
+      const folderId = sel.value ? Number(sel.value) : null;
+      const newFolder = iNewFolder.value.trim() || null;
+      sendFn("bookmark_save", { title, url, folder_id: folderId, new_folder: newFolder });
+      closeAllFn();
+    });
+    modal.appendChild(form);
+    setTimeout(() => {
+      iTitle.focus();
+      iTitle.select();
+    }, 0);
+  }
+
+  function renderHistory() {
+    const clearBtn = el("button", "panel-btn ghost sm", "Clear data...");
+    clearBtn.type = "button";
+    clearBtn.addEventListener("click", () => openPanel("clear_data"));
+    modal.appendChild(headerRow("History", clearBtn));
+
+    const search = el("input", "panel-input");
+    search.placeholder = "Search history...";
+    search.setAttribute("aria-label", "Search history");
+    search.addEventListener("input", () => {
+      sendFn("history_query", { query: search.value });
+    });
+    const wrap = el("div", "panel-body-col");
+    wrap.appendChild(search);
+
+    const list = el("div", "panel-scroll");
+    if (state.history.length === 0) {
+      list.appendChild(el("div", "panel-empty", "No matching history"));
+    } else {
+      let lastGroup = null;
+      for (const item of state.history) {
+        const grp = formatDayGroup(item.visited_at);
+        if (grp !== lastGroup) {
+          lastGroup = grp;
+          list.appendChild(el("div", "panel-group-label", grp));
+        }
+        const row = el("div", "panel-list-row");
+        const main = el("button", "panel-list-main", null);
+        main.type = "button";
+        main.append(
+          el("span", "panel-row-title", item.title || item.url),
+          el("span", "panel-row-sub", item.url),
+        );
+        main.addEventListener("click", () => {
+          sendFn("navigate", { input: item.url });
+          closeAllFn();
+        });
+        const del = el("button", "icon-btn sm", null);
+        del.type = "button";
+        del.setAttribute("aria-label", `Remove ${item.title || item.url} from history`);
+        del.appendChild(svgIcon(["M18 6 6 18M6 6l12 12"]));
+        del.addEventListener("click", () => sendFn("history_delete", { id: item.id }));
+        row.append(main, del);
+        list.appendChild(row);
+      }
+    }
+    wrap.appendChild(list);
+    modal.appendChild(wrap);
+    setTimeout(() => search.focus(), 0);
+  }
+
+  function renderBookmarks() {
+    const impRow = el("div", "panel-inline-group");
+    for (const src of ["chrome", "arc", "safari"]) {
+      const b = el("button", "panel-btn ghost sm", `Import ${src[0].toUpperCase()}${src.slice(1)}`);
+      b.type = "button";
+      b.addEventListener("click", () => sendFn("bookmarks_import", { source: src }));
+      impRow.appendChild(b);
+    }
+    modal.appendChild(headerRow("Bookmarks", impRow));
+
+    const split = el("div", "panel-split");
+    const nav = el("div", "panel-nav");
+    const allBtn = el("button", `panel-nav-item${selectedFolderId === null ? " active" : ""}`, "All Bookmarks");
+    allBtn.type = "button";
+    allBtn.addEventListener("click", () => {
+      selectedFolderId = null;
+      sendFn("bookmarks_query", { folder_id: null, query: "" });
+    });
+    nav.appendChild(allBtn);
+
+    for (const f of state.bookmarksData.folders) {
+      const fb = el("button", `panel-nav-item${selectedFolderId === f.id ? " active" : ""}`, `${f.name} (${f.count})`);
+      fb.type = "button";
+      fb.addEventListener("click", () => {
+        selectedFolderId = f.id;
+        sendFn("bookmarks_query", { folder_id: f.id, query: "" });
+      });
+      nav.appendChild(fb);
+    }
+
+    const content = el("div", "panel-body-col");
+    const search = el("input", "panel-input");
+    search.placeholder = "Search bookmarks...";
+    search.setAttribute("aria-label", "Search bookmarks");
+    search.addEventListener("input", () => {
+      sendFn("bookmarks_query", { folder_id: selectedFolderId, query: search.value });
+    });
+    content.appendChild(search);
+
+    const list = el("div", "panel-scroll");
+    const bkms = state.bookmarksData.bookmarks;
+    if (bkms.length === 0) {
+      list.appendChild(el("div", "panel-empty", "No bookmarks in this folder"));
+    } else {
+      for (const b of bkms) {
+        const row = el("div", "panel-list-row");
+        const main = el("button", "panel-list-main", null);
+        main.type = "button";
+        main.append(
+          el("span", "panel-row-title", b.title),
+          el("span", "panel-row-sub", b.url),
+        );
+        main.addEventListener("click", () => {
+          sendFn("navigate", { input: b.url });
+          closeAllFn();
+        });
+        const del = el("button", "icon-btn sm", null);
+        del.type = "button";
+        del.setAttribute("aria-label", `Delete ${b.title}`);
+        del.appendChild(svgIcon(["M3 6h18", "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6", "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"]));
+        del.addEventListener("click", () => sendFn("bookmark_remove", { id: b.id, url: b.url }));
+        row.append(main, del);
+        list.appendChild(row);
+      }
+    }
+    content.appendChild(list);
+    split.append(nav, content);
+    modal.appendChild(split);
+  }
+
+  function renderClearData() {
+    modal.appendChild(headerRow("Clear browsing data"));
+    const body = el("div", "panel-form");
+    let chosenRange = "hour";
+    const seg = el("div", "panel-segmented");
+    const ranges = [
+      ["hour", "Last hour"],
+      ["day", "Last 24 hours"],
+      ["week", "Last 7 days"],
+      ["all", "All time"],
+    ];
+    for (const [val, label] of ranges) {
+      const btn = el("button", `panel-seg-btn${val === chosenRange ? " active" : ""}`, label);
+      btn.type = "button";
+      btn.addEventListener("click", () => {
+        chosenRange = val;
+        for (const s of seg.querySelectorAll(".panel-seg-btn")) s.classList.remove("active");
+        btn.classList.add("active");
+      });
+      seg.appendChild(btn);
+    }
+
+    const mkCheck = (text, checked) => {
+      const lbl = el("label", "panel-check");
+      const inp = document.createElement("input");
+      inp.type = "checkbox";
+      inp.checked = checked;
+      lbl.append(inp, el("span", null, text));
+      return { lbl, inp };
+    };
+    const cHist = mkCheck("Browsing history", true);
+    const cCache = mkCheck("Cached images and files", true);
+    const cCookies = mkCheck("Cookies and site data", false);
+
+    const actions = el("div", "panel-actions");
+    const cancel = el("button", "panel-btn ghost", "Cancel");
+    cancel.type = "button";
+    cancel.addEventListener("click", closeAllFn);
+    const clear = el("button", "panel-btn danger-fill", "Clear data");
+    clear.type = "button";
+    clear.addEventListener("click", () => {
+      sendFn("clear_data", {
+        range: chosenRange,
+        history: cHist.inp.checked,
+        cache: cCache.inp.checked,
+        cookies: cCookies.inp.checked,
+      });
+      closeAllFn();
+    });
+    actions.append(cancel, clear);
+    body.append(el("div", "field-label", "Time range"), seg, cHist.lbl, cCache.lbl, cCookies.lbl, actions);
+    modal.appendChild(body);
+  }
+
+  function renderDownloads() {
+    const clr = el("button", "panel-btn ghost sm", "Clear");
+    clr.type = "button";
+    clr.hidden = state.downloads.length === 0;
+    clr.addEventListener("click", () => sendFn("downloads_clear", {}));
+    modal.appendChild(headerRow("Downloads", clr));
+
+    const list = el("div", "panel-scroll");
+    if (state.downloads.length === 0) {
+      list.appendChild(el("div", "panel-empty", "No downloads"));
+    } else {
+      for (const dl of state.downloads) {
+        const row = el("div", "panel-dl-row");
+        const top = el("div", "panel-dl-top");
+        top.appendChild(el("span", "panel-row-title", dl.filename));
+        const meta = dl.total_bytes
+          ? `${formatBytes(dl.received_bytes)} / ${formatBytes(dl.total_bytes)}`
+          : dl.state;
+        top.appendChild(el("span", "panel-row-sub", meta));
+        row.appendChild(top);
+
+        if (dl.state === "active") {
+          const track = el("div", "dl-progress-track");
+          const bar = el("div", "dl-progress-bar");
+          const pct = dl.total_bytes && dl.total_bytes > 0
+            ? Math.min(100, Math.round((dl.received_bytes / dl.total_bytes) * 100))
+            : 45;
+          bar.style.width = `${pct}%`;
+          track.appendChild(bar);
+          row.appendChild(track);
+        }
+        if (dl.error) {
+          row.appendChild(el("div", "panel-error-text", dl.error));
+        }
+        const btns = el("div", "panel-inline-group");
+        if (dl.state === "completed") {
+          const openBtn = el("button", "panel-btn ghost sm", "Open");
+          openBtn.type = "button";
+          openBtn.addEventListener("click", () => {
+            sendFn("download_open", { id: dl.id, confirmed_executable: false });
+          });
+          const finderBtn = el("button", "panel-btn ghost sm", "Show in Finder");
+          finderBtn.type = "button";
+          finderBtn.addEventListener("click", () => sendFn("download_show_in_finder", { id: dl.id }));
+          btns.append(openBtn, finderBtn);
+        } else if (dl.state === "failed" || dl.state === "cancelled") {
+          const retryBtn = el("button", "panel-btn ghost sm", "Retry");
+          retryBtn.type = "button";
+          retryBtn.addEventListener("click", () => sendFn("download_retry", { id: dl.id }));
+          btns.appendChild(retryBtn);
+        } else if (dl.state === "active") {
+          const cancelBtn = el("button", "panel-btn ghost sm", "Cancel");
+          cancelBtn.type = "button";
+          cancelBtn.addEventListener("click", () => sendFn("download_cancel", { id: dl.id }));
+          btns.appendChild(cancelBtn);
+        }
+        row.appendChild(btns);
+        list.appendChild(row);
+      }
+    }
+    if (state.execPrompt) {
+      const box = el("div", "panel-warn-box");
+      box.appendChild(el("div", "panel-row-title", `Open executable "${state.execPrompt.filename}"?`));
+      box.appendChild(el("div", "panel-row-sub", "Executables can modify your Mac. Only open files from trusted sources."));
+      const row = el("div", "panel-actions");
+      const no = el("button", "panel-btn ghost sm", "Cancel");
+      no.type = "button";
+      no.addEventListener("click", () => {
+        state.execPrompt = null;
+        renderCurrentPanel();
+      });
+      const yes = el("button", "panel-btn danger sm", "Open anyway");
+      yes.type = "button";
+      yes.addEventListener("click", () => {
+        const id = state.execPrompt.id;
+        state.execPrompt = null;
+        sendFn("download_open", { id, confirmed_executable: true });
+        renderCurrentPanel();
+      });
+      row.append(no, yes);
+      box.appendChild(row);
+      list.prepend(box);
+    }
+    modal.appendChild(list);
+  }
+
+  function renderSiteInfo() {
+    modal.appendChild(headerRow("Site info"));
+    const info = state.siteInfo;
+    if (!info) {
+      modal.appendChild(el("div", "panel-empty", "Loading site details..."));
+      return;
+    }
+    const body = el("div", "panel-form");
+    const statusText = info.security === "secure" ? "Connection is secure" : "Connection is not secure";
+    const statusRow = el("div", `site-status ${info.security}`);
+    statusRow.append(el("span", "panel-row-title", statusText), el("span", "panel-row-sub", info.cert_summary));
+    body.appendChild(statusRow);
+    body.appendChild(el("div", "panel-row-sub", `Origin: ${info.origin || "local"} · Cookies: ${info.cookie_count}`));
+
+    const zoomRow = el("div", "panel-list-row");
+    zoomRow.appendChild(el("span", "panel-row-title", `Zoom (${info.zoom_pct}%)`));
+    const zGrp = el("div", "panel-inline-group");
+    const zOut = el("button", "panel-btn ghost sm", "−");
+    zOut.type = "button";
+    zOut.addEventListener("click", () => sendFn("site_zoom_step", { delta_pct: -10 }));
+    const zReset = el("button", "panel-btn ghost sm", "100%");
+    zReset.type = "button";
+    zReset.disabled = info.zoom_pct === 100;
+    zReset.addEventListener("click", () => sendFn("site_zoom_reset", {}));
+    const zIn = el("button", "panel-btn ghost sm", "+");
+    zIn.type = "button";
+    zIn.addEventListener("click", () => sendFn("site_zoom_step", { delta_pct: 10 }));
+    zGrp.append(zOut, zReset, zIn);
+    zoomRow.appendChild(zGrp);
+    body.appendChild(zoomRow);
+
+    if (info.host) {
+      const blkRow = el("div", "panel-list-row");
+      blkRow.appendChild(el("span", "panel-row-title", "Tracker & ad blocking"));
+      const blkBtn = el("button", "panel-btn ghost sm", info.blocker_exempt ? "Off for site" : "On for site");
+      blkBtn.type = "button";
+      blkBtn.addEventListener("click", () => {
+        sendFn("site_blocker_toggle", { host: info.host, enabled: info.blocker_exempt });
+      });
+      blkRow.appendChild(blkBtn);
+      body.appendChild(blkRow);
+    }
+
+    body.appendChild(el("div", "panel-group-label", "Permissions"));
+    for (const p of info.permissions) {
+      const prow = el("div", "panel-list-row");
+      prow.appendChild(el("span", "panel-row-title", p.permission[0].toUpperCase() + p.permission.slice(1)));
+      const sel = el("select", "panel-input compact");
+      for (const optVal of ["ask", "allow", "block"]) {
+        const opt = el("option", null, optVal[0].toUpperCase() + optVal.slice(1));
+        opt.value = optVal;
+        opt.selected = p.decision === optVal;
+        sel.appendChild(opt);
+      }
+      sel.addEventListener("change", () => {
+        sendFn("site_permission_set", { origin: info.origin, permission: p.permission, decision: sel.value });
+      });
+      prow.appendChild(sel);
+      body.appendChild(prow);
+    }
+    modal.appendChild(body);
+  }
+
+  function renderPageActions() {
+    modal.appendChild(headerRow("Page actions"));
+    const body = el("div", "panel-menu-list");
+    const zoom = state.siteInfo ? state.siteInfo.zoom_pct : 100;
+    const zRow = el("div", "panel-list-row");
+    zRow.appendChild(el("span", "panel-row-title", "Zoom"));
+    const zGrp = el("div", "panel-inline-group");
+    const zm = el("button", "panel-btn ghost sm", "−");
+    zm.type = "button";
+    zm.addEventListener("click", () => sendFn("site_zoom_step", { delta_pct: -10 }));
+    const zr = el("button", "panel-btn ghost sm", `${zoom}%`);
+    zr.type = "button";
+    zr.disabled = zoom === 100;
+    zr.addEventListener("click", () => sendFn("site_zoom_reset", {}));
+    const zp = el("button", "panel-btn ghost sm", "+");
+    zp.type = "button";
+    zp.addEventListener("click", () => sendFn("site_zoom_step", { delta_pct: 10 }));
+    zGrp.append(zm, zr, zp);
+    zRow.appendChild(zGrp);
+    body.appendChild(zRow);
+
+    const actions = [
+      ["Find in page", "⌘F", () => { closeAllFn(); window.CoraChromeOpenFind && window.CoraChromeOpenFind(); }],
+      ["Save page as...", "⌘S", () => { sendFn("page_save", {}); closeAllFn(); }],
+      ["Print...", "⌘P", () => { sendFn("page_print", {}); closeAllFn(); }],
+      ["View page source", "⌥⌘U", () => sendFn("page_view_source", {})],
+      ["Share...", "", () => openPanel("share")],
+      ["Toggle Split View", "⌥⌘S", () => { sendFn("split_toggle", {}); closeAllFn(); }],
+      ["Picture-in-Picture", "⌥⌘P", () => { sendFn("pip_toggle", {}); closeAllFn(); }],
+    ];
+    for (const [label, sc, fn] of actions) {
+      const btn = el("button", "palette-row", null);
+      btn.type = "button";
+      btn.append(el("span", "palette-row-title", label), el("span", "palette-shortcut", sc));
+      btn.addEventListener("click", fn);
+      body.appendChild(btn);
+    }
+    modal.appendChild(body);
+  }
+
+  function renderShare() {
+    modal.appendChild(headerRow("Share"));
+    const body = el("div", "panel-menu-list");
+    const items = [
+      ["Copy link", () => sendFn("share_action", { service: "copy_link" })],
+      ["Copy as Markdown link", () => sendFn("share_action", { service: "copy_markdown" })],
+      ["AirDrop / Finder", () => sendFn("share_action", { service: "airdrop" })],
+      ["Mail", () => sendFn("share_action", { service: "mail" })],
+      ["Messages", () => sendFn("share_action", { service: "messages" })],
+      ["Print...", () => { sendFn("page_print", {}); closeAllFn(); }],
+    ];
+    for (const [label, fn] of items) {
+      const b = el("button", "palette-row", null);
+      b.type = "button";
+      b.appendChild(el("span", "palette-row-title", label));
+      b.addEventListener("click", () => { fn(); closeAllFn(); });
+      body.appendChild(b);
+    }
+    if (activeQrData && activeQrData.path_d) {
+      const qrBox = el("div", "qr-box");
+      const ns = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(ns, "svg");
+      const sz = activeQrData.size || 21;
+      svg.setAttribute("viewBox", `-2 -2 ${sz + 4} ${sz + 4}`);
+      svg.setAttribute("class", "qr-svg");
+      svg.setAttribute("role", "img");
+      svg.setAttribute("aria-label", `QR code for ${activeQrData.url}`);
+      const p = document.createElementNS(ns, "path");
+      p.setAttribute("d", activeQrData.path_d);
+      svg.appendChild(p);
+      qrBox.appendChild(svg);
+      qrBox.appendChild(el("div", "panel-row-sub", activeQrData.url));
+      body.appendChild(qrBox);
+    }
+    modal.appendChild(body);
+  }
+
+  function renderPermissionPrompt() {
+    const req = state.permissionPrompt;
+    modal.appendChild(headerRow("Permission request"));
+    if (!req) return;
+    const body = el("div", "panel-form");
+    body.appendChild(el("div", "panel-row-title", `${req.origin} wants to use your ${req.permission}`));
+    const devSel = el("select", "panel-input");
+    for (const d of req.devices || ["Default device"]) {
+      const opt = el("option", null, d);
+      opt.value = d;
+      devSel.appendChild(opt);
+    }
+    const remWrap = el("label", "panel-check");
+    const remChk = document.createElement("input");
+    remChk.type = "checkbox";
+    remChk.checked = true;
+    remWrap.append(remChk, el("span", null, "Remember for this site"));
+    const actions = el("div", "panel-actions");
+    const dismiss = el("button", "panel-btn ghost", "Dismiss");
+    dismiss.type = "button";
+    dismiss.addEventListener("click", () => {
+      sendFn("permission_prompt_respond", { request_id: req.request_id, decision: "ask", remember: false });
+      closeAllFn();
+    });
+    const block = el("button", "panel-btn ghost", "Block");
+    block.type = "button";
+    block.addEventListener("click", () => {
+      sendFn("permission_prompt_respond", { request_id: req.request_id, decision: "block", remember: remChk.checked });
+      closeAllFn();
+    });
+    const allow = el("button", "panel-btn primary", "Allow");
+    allow.type = "button";
+    allow.addEventListener("click", () => {
+      sendFn("permission_prompt_respond", { request_id: req.request_id, decision: "allow", remember: remChk.checked });
+      closeAllFn();
+    });
+    actions.append(dismiss, block, allow);
+    body.append(devSel, remWrap, actions);
+    modal.appendChild(body);
+    setTimeout(() => block.focus(), 0);
+  }
+
+  function renderSettings() {
+    modal.appendChild(headerRow("Settings"));
+    const st = state.settingsState;
+    if (!st) {
+      modal.appendChild(el("div", "panel-empty", "Loading settings..."));
+      return;
+    }
+    const s = st.settings;
+    const split = el("div", "panel-split");
+    const nav = el("div", "panel-nav");
+    const sections = [
+      ["general", "General"],
+      ["appearance", "Appearance"],
+      ["privacy", "Privacy & Security"],
+      ["search", "Search"],
+      ["sidebar", "Sidebar & Tabs"],
+      ["shortcuts", "Shortcuts"],
+      ["downloads", "Downloads"],
+      ["profiles", "Profiles (Soon)"],
+      ["extensions", "Extensions (Soon)"],
+      ["about", "About"],
+    ];
+    for (const [id, label] of sections) {
+      const b = el("button", `panel-nav-item${settingsSection === id ? " active" : ""}`, label);
+      b.type = "button";
+      b.addEventListener("click", () => {
+        settingsSection = id;
+        renderCurrentPanel();
+      });
+      nav.appendChild(b);
+    }
+
+    const col = el("div", "panel-scroll panel-form");
+    const patch = (obj) => sendFn("settings_update", { patch: obj });
+    if (st.read_only_schema) {
+      col.appendChild(el("div", "panel-warn-box", `Read-only mode: file schema v${st.read_only_schema} is newer than app v1.`));
+    }
+    if (settingsSection === "general") {
+      col.appendChild(el("div", "field-label", "Startup behavior"));
+      const selStart = el("select", "panel-input");
+      for (const [v, lbl] of [["restore", "Restore previous session"], ["newtab", "Open New Tab"], ["home", "Open Home page"]]) {
+        const o = el("option", null, lbl);
+        o.value = v;
+        o.selected = s.general.startup === v;
+        selStart.appendChild(o);
+      }
+      selStart.addEventListener("change", () => patch({ general: { startup: selStart.value } }));
+      col.appendChild(selStart);
+
+      col.appendChild(el("div", "field-label", "Home page"));
+      const homeInp = el("input", "panel-input");
+      homeInp.value = s.general.home_page;
+      homeInp.addEventListener("change", () => patch({ general: { home_page: homeInp.value } }));
+      col.appendChild(homeInp);
+
+      const spWrap = el("label", "panel-check");
+      const sp = document.createElement("input");
+      sp.type = "checkbox";
+      sp.checked = Boolean(s.general.spellcheck);
+      sp.addEventListener("change", () => patch({ general: { spellcheck: sp.checked } }));
+      spWrap.append(sp, el("span", null, "Enable spellcheck"));
+      col.appendChild(spWrap);
+
+      const act = el("div", "panel-inline-group");
+      const defBtn = el("button", "panel-btn primary sm", st.is_default_browser ? "Default browser" : "Set as default browser");
+      defBtn.type = "button";
+      defBtn.addEventListener("click", () => sendFn("set_default_browser", {}));
+      const onbBtn = el("button", "panel-btn ghost sm", "Reopen Welcome tour");
+      onbBtn.type = "button";
+      onbBtn.addEventListener("click", () => openPanel("onboarding"));
+      act.append(defBtn, onbBtn);
+      col.appendChild(act);
+    } else if (settingsSection === "appearance") {
+      col.appendChild(el("div", "panel-row-sub", "Cora uses a fixed Dark mode palette (Cora tokens) without light or accent overrides."));
+      col.appendChild(el("div", "field-label", `Sidebar width (${s.appearance.sidebar_width} px)`));
+      const densSel = el("select", "panel-input");
+      for (const [v, l] of [["comfortable", "Comfortable"], ["compact", "Compact"]]) {
+        const o = el("option", null, l);
+        o.value = v;
+        o.selected = s.appearance.density === v;
+        densSel.appendChild(o);
+      }
+      densSel.addEventListener("change", () => patch({ appearance: { density: densSel.value } }));
+      col.appendChild(el("div", "field-label", "Density"), densSel);
+    } else if (settingsSection === "privacy") {
+      const blkChk = el("label", "panel-check");
+      const blkI = document.createElement("input");
+      blkI.type = "checkbox";
+      blkI.checked = Boolean(s.privacy.content_blocking);
+      blkI.addEventListener("change", () => patch({ privacy: { content_blocking: blkI.checked } }));
+      blkChk.append(blkI, el("span", null, "Block third-party trackers & ads"));
+      col.appendChild(blkChk);
+
+      const hChk = el("label", "panel-check");
+      const hI = document.createElement("input");
+      hI.type = "checkbox";
+      hI.checked = Boolean(s.privacy.https_first);
+      hI.addEventListener("change", () => patch({ privacy: { https_first: hI.checked } }));
+      hChk.append(hI, el("span", null, "HTTPS-First mode (upgrade HTTP automatically)"));
+      col.appendChild(hChk);
+
+      const dChk = el("label", "panel-check");
+      const dI = document.createElement("input");
+      dI.type = "checkbox";
+      dI.checked = Boolean(s.privacy.tab_discard_idle);
+      dI.addEventListener("change", () => patch({ privacy: { tab_discard_idle: dI.checked } }));
+      dChk.append(dI, el("span", null, "Discard inactive tabs to save memory (P2)"));
+      col.appendChild(dChk);
+
+      col.appendChild(el("div", "panel-row-sub", "Saved passwords: macOS Keychain (Soon)"));
+      const clrB = el("button", "panel-btn danger sm", "Clear browsing data...");
+      clrB.type = "button";
+      clrB.addEventListener("click", () => openPanel("clear_data"));
+      col.appendChild(clrB);
+    } else if (settingsSection === "search") {
+      for (const eng of st.search_engines) {
+        const lbl = el("label", "panel-check");
+        const r = document.createElement("input");
+        r.type = "radio";
+        r.name = "cora-engine";
+        r.checked = eng.is_default;
+        r.addEventListener("change", () => sendFn("search_engine_set_default", { keyword: eng.keyword }));
+        lbl.append(r, el("span", null, `${eng.name} (${eng.url_template})`));
+        col.appendChild(lbl);
+      }
+      col.appendChild(el("div", "panel-group-label", "Add custom engine"));
+      const nIn = el("input", "panel-input");
+      nIn.placeholder = "Engine name";
+      const uIn = el("input", "panel-input");
+      uIn.placeholder = "https://example.com/search?q={searchTerms}";
+      const addB = el("button", "panel-btn primary sm", "Add engine");
+      addB.type = "button";
+      addB.addEventListener("click", () => {
+        sendFn("search_engine_add", { name: nIn.value, url_template: uIn.value });
+        nIn.value = "";
+        uIn.value = "";
+      });
+      col.append(nIn, uIn, addB);
+    } else if (settingsSection === "sidebar") {
+      const selHide = el("select", "panel-input");
+      for (const [v, l] of [["never", "Never auto-hide"], ["on_hover", "Collapse & peek on hover"], ["always", "Always collapsed"]]) {
+        const o = el("option", null, l);
+        o.value = v;
+        o.selected = s.sidebar.auto_hide === v;
+        selHide.appendChild(o);
+      }
+      selHide.addEventListener("change", () => patch({ sidebar: { auto_hide: selHide.value } }));
+      col.appendChild(el("div", "field-label", "Sidebar auto-hide"), selHide);
+    } else if (settingsSection === "shortcuts") {
+      const list = [
+        ["New Tab", "⌘T"],
+        ["New Private Window", "⌘⇧N"],
+        ["Command Palette", "⌘K"],
+        ["Toggle Sidebar", "⌘⇧S"],
+        ["Tab Overview", "⌘⇧A"],
+        ["Toggle Split View", "⌥⌘S"],
+        ["Picture-in-Picture", "⌥⌘P"],
+        ["History", "⌘Y"],
+        ["Bookmarks", "⌥⌘B"],
+        ["Add Bookmark", "⌘D"],
+        ["Downloads", "⌘⇧J"],
+        ["Switch Tab 1..9", "⌘1..9"],
+        ["Previous / Next Tab", "⌘⇧[ / ⌘⇧]"],
+        ["Settings", "⌘,"],
+      ];
+      for (const [act, key] of list) {
+        const r = el("div", "panel-list-row");
+        r.append(el("span", "panel-row-title", act), el("span", "palette-shortcut", key));
+        col.appendChild(r);
+      }
+    } else if (settingsSection === "downloads") {
+      col.appendChild(el("div", "field-label", "Download folder"), el("div", "panel-row-sub", s.downloads.directory));
+      const wChk = el("label", "panel-check");
+      const wI = document.createElement("input");
+      wI.type = "checkbox";
+      wI.checked = Boolean(s.downloads.warn_executables);
+      wI.addEventListener("change", () => patch({ downloads: { warn_executables: wI.checked } }));
+      wChk.append(wI, el("span", null, "Warn before opening executable files"));
+      col.appendChild(wChk);
+    } else if (settingsSection === "about") {
+      col.appendChild(el("div", "panel-row-title", `Cora Browser v${st.app_version}`));
+      col.appendChild(el("div", "panel-row-sub", "Quiet macOS browser built on WKWebView. Zero telemetry."));
+      const upChk = el("label", "panel-check");
+      const upI = document.createElement("input");
+      upI.type = "checkbox";
+      upI.checked = Boolean(s.updates.check_enabled);
+      upI.addEventListener("change", () => patch({ updates: { check_enabled: upI.checked } }));
+      upChk.append(upI, el("span", null, "Opt-in manual update checks"));
+      const chkBtn = el("button", "panel-btn primary sm", "Check for update");
+      chkBtn.type = "button";
+      chkBtn.addEventListener("click", () => sendFn("check_for_updates", {}));
+      col.append(upChk, chkBtn);
+    } else {
+      col.appendChild(el("div", "panel-empty", "Coming in a future milestone."));
+    }
+
+    split.append(nav, col);
+    modal.appendChild(split);
+  }
+
+  function renderOnboarding() {
+    modal.appendChild(headerRow(`Welcome to Cora (${state.onboardingStep} of 3)`));
+    const body = el("div", "panel-form");
+    if (state.onboardingStep === 1) {
+      body.append(
+        el("div", "panel-row-title", "Browser, quietly."),
+        el("div", "panel-row-sub", "Fast, private macOS browsing with calm focus and native WebKit speed."),
+      );
+    } else if (state.onboardingStep === 2) {
+      body.appendChild(el("div", "panel-row-title", "Import bookmarks (optional)"));
+      const g = el("div", "panel-inline-group");
+      for (const src of ["chrome", "arc", "safari"]) {
+        const b = el("button", "panel-btn ghost sm", `Import ${src[0].toUpperCase()}${src.slice(1)}`);
+        b.type = "button";
+        b.addEventListener("click", () => sendFn("bookmarks_import", { source: src }));
+        g.appendChild(b);
+      }
+      body.appendChild(g);
+    } else {
+      body.appendChild(el("div", "panel-row-title", "Search engine & Default browser"));
+      const def = el("button", "panel-btn primary sm", "Set Cora as default browser");
+      def.type = "button";
+      def.addEventListener("click", () => sendFn("set_default_browser", {}));
+      body.appendChild(def);
+    }
+    const actions = el("div", "panel-actions");
+    const skip = el("button", "panel-btn ghost", "Skip");
+    skip.type = "button";
+    skip.addEventListener("click", () => {
+      sendFn("onboarding_finish", {});
+      closeAllFn();
+    });
+    const next = el("button", "panel-btn primary", state.onboardingStep < 3 ? "Continue" : "Finish");
+    next.type = "button";
+    next.addEventListener("click", () => {
+      if (state.onboardingStep < 3) {
+        state.onboardingStep += 1;
+        renderCurrentPanel();
+      } else {
+        sendFn("onboarding_finish", {});
+        closeAllFn();
+      }
+    });
+    actions.append(skip, next);
+    body.appendChild(actions);
+    modal.appendChild(body);
+  }
+
+  function renderViewSource() {
+    const sv = state.sourceViewer || { url: "", source: "" };
+    modal.appendChild(headerRow(`Source: ${sv.url}`));
+    const pre = el("pre", "source-pre", sv.source);
+    modal.appendChild(pre);
+  }
+
+  function renderCurrentPanel() {
+    if (!currentPanel) return;
+    modal.replaceChildren();
+    if (currentPanel === "add_bookmark") renderAddBookmark();
+    else if (currentPanel === "history") renderHistory();
+    else if (currentPanel === "bookmarks") renderBookmarks();
+    else if (currentPanel === "clear_data") renderClearData();
+    else if (currentPanel === "downloads") renderDownloads();
+    else if (currentPanel === "site_info") renderSiteInfo();
+    else if (currentPanel === "page_actions") renderPageActions();
+    else if (currentPanel === "share") renderShare();
+    else if (currentPanel === "permission_prompt") renderPermissionPrompt();
+    else if (currentPanel === "settings") renderSettings();
+    else if (currentPanel === "onboarding") renderOnboarding();
+    else if (currentPanel === "view_source") renderViewSource();
+  }
+
+  overlay.addEventListener("click", (ev) => {
+    if (ev.target === overlay) closeAllFn();
+  });
+
+  if (splitBar) {
+    splitBar.addEventListener("click", (ev) => {
+      const btn = ev.target.closest("button[data-pane]");
+      if (btn) {
+        sendFn("split_focus_pane", { pane: Number(btn.dataset.pane) });
+      }
+    });
+  }
+
+  window.CoraPanels = {
+    init(cfg) {
+      sendFn = cfg.send;
+      getActiveUrl = cfg.getActiveUrl;
+      getActiveTitle = cfg.getActiveTitle;
+      closeAllFn = cfg.closeAll;
+    },
+    openPanel,
+    closePanel,
+    isOpen: () => !overlay.hidden,
+    handleEvent(ev) {
+      if (ev.type === "history_list") {
+        state.history = ev.entries || [];
+        if (currentPanel === "history") renderCurrentPanel();
+        return true;
+      }
+      if (ev.type === "bookmark_status") {
+        state.bookmarkStatus = ev;
+        if (btnBookmark) btnBookmark.classList.toggle("active", Boolean(ev.bookmarked));
+        if (currentPanel === "add_bookmark") renderCurrentPanel();
+        return true;
+      }
+      if (ev.type === "bookmarks_data") {
+        state.bookmarksData = ev;
+        if (currentPanel === "bookmarks") renderCurrentPanel();
+        return true;
+      }
+      if (ev.type === "downloads_list") {
+        state.downloads = ev.items || [];
+        if (currentPanel === "downloads") renderCurrentPanel();
+        return true;
+      }
+      if (ev.type === "executable_download_prompt") {
+        state.execPrompt = ev;
+        if (currentPanel === "downloads") renderCurrentPanel();
+        else openPanel("downloads");
+        return true;
+      }
+      if (ev.type === "site_info") {
+        state.siteInfo = ev;
+        if (currentPanel === "site_info" || currentPanel === "page_actions") renderCurrentPanel();
+        return true;
+      }
+      if (ev.type === "settings_state") {
+        state.settingsState = ev;
+        if (currentPanel === "settings") renderCurrentPanel();
+        return true;
+      }
+      if (ev.type === "permission_prompt") {
+        state.permissionPrompt = ev;
+        openPanel("permission_prompt");
+        return true;
+      }
+      if (ev.type === "open_panel") {
+        openPanel(ev.panel, ev.section || undefined);
+        return true;
+      }
+      if (ev.type === "toast") {
+        showToast(ev.level, ev.message, ev.detail);
+        return true;
+      }
+      if (ev.type === "share_qr_code") {
+        activeQrData = ev;
+        if (currentPanel === "share") renderCurrentPanel();
+        return true;
+      }
+      if (ev.type === "private_mode") {
+        document.body.dataset.private = ev.private ? "true" : "false";
+        if (privateBanner) privateBanner.hidden = !ev.private;
+        return true;
+      }
+      if (ev.type === "split_state") {
+        state.splitState = ev;
+        if (splitBar) {
+          splitBar.hidden = !ev.active;
+          const p1 = splitBar.querySelector('[data-pane="1"]');
+          const p2 = splitBar.querySelector('[data-pane="2"]');
+          if (p1) p1.classList.toggle("active", ev.focused_pane === 1);
+          if (p2) {
+            p2.classList.toggle("active", ev.focused_pane === 2);
+            p2.textContent = ev.secondary_title ? `Pane 2: ${ev.secondary_title}` : "Pane 2";
+          }
+        }
+        return true;
+      }
+      if (ev.type === "hover_url") {
+        if (hoverPill) {
+          if (ev.url) {
+            hoverPill.textContent = ev.url;
+            hoverPill.hidden = false;
+          } else {
+            hoverPill.hidden = true;
+          }
+        }
+        return true;
+      }
+      if (ev.type === "page_source") {
+        window.CoraPanels.showSource(ev.url || "", ev.source || "");
+        return true;
+      }
+      return false;
+    },
+    showSource(url, source) {
+      state.sourceViewer = { url, source };
+      openPanel("view_source");
+    },
+  };
+})();

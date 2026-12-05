@@ -268,6 +268,10 @@ define_class!(
 
         #[unsafe(method(webViewWebContentProcessDidTerminate:))]
         fn web_content_process_did_terminate(&self, web_view: &WKWebView) {
+            self.ivars().showing_error.set(true);
+            let _ = self.ivars().tx.send_event(Ev::WebProcessTerminated {
+                tab: self.ivars().tab,
+            });
             if let Some(inner) = &self.ivars().inner {
                 // SAFETY: Forwarding to Wry's navigation delegate on the main thread.
                 unsafe { inner.webViewWebContentProcessDidTerminate(web_view) };
