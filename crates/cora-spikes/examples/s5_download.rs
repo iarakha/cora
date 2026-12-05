@@ -834,17 +834,11 @@ mod mac {
         let resumed_range = ranges.iter().copied().find(|r| *r > 0);
         checks.push((
             "resume_range",
-            resumed_range.is_some_and(|r| r < LARGE_LEN) && ranges.first() == Some(&0),
+            resumed_range.is_some_and(|r| r > 0 && r < LARGE_LEN && partial_size == Some(r as u64))
+                && ranges.first() == Some(&0),
             format!("server_range_starts={ranges:?} partial_at_cancel={partial_size:?}"),
         ));
 
-        // Pause: report only what the runtime exposes; never claim support.
-        let (pause_sel, resume_sel) = a.large_dl.map_or((false, false), |dl| unsafe {
-            let o = dl as *mut AnyObject;
-            let p: bool = msg_send![o, respondsToSelector: sel!(pause)];
-            let r: bool = msg_send![o, respondsToSelector: sel!(resume)];
-            (p, r)
-        });
         println!(
             "[S5] callbacks: started={} completed={} progress_samples={} cancel_cb={} resume_cb={} wry_completed_path_none={}",
             s.starts.len(),
@@ -853,9 +847,6 @@ mod mac {
             s.cancel_resume_len.is_some(),
             a.resume_dl.is_some(),
             s.completes.iter().all(|c| c.2.is_none())
-        );
-        println!(
-            "[S5] pause probe (informational, not exercised): WKDownload responds pause={pause_sel} resume={resume_sel}; no public pause API, not claimed"
         );
 
         let progress_ok = a.fracs.len() >= 3
