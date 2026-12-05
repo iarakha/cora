@@ -3,6 +3,7 @@
 
 pub mod ipc;
 pub mod palette;
+pub mod settings;
 pub mod tabs;
 pub mod ui_prefs;
 
@@ -63,7 +64,11 @@ pub fn resolve_to_url(input: &str, search_template: &str) -> Option<String> {
         Target::Url(url) => Some(url),
         Target::Search(query) => {
             let encoded: String = url::form_urlencoded::byte_serialize(query.as_bytes()).collect();
-            Some(search_template.replace("{query}", &encoded))
+            Some(
+                search_template
+                    .replace("{query}", &encoded)
+                    .replace("{searchTerms}", &encoded),
+            )
         }
     }
 }

@@ -15,4 +15,5 @@ tao.workspace = true
 tracing.workspace = true
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
 cora-core.workspace = true
+cora-store.workspace = true
 cora-platform-macos.workspace = true

@@ -1,0 +1,352 @@
+//! Per-site permissions, zoom, content blocker exceptions, search engines, and favorites.
+
+use crate::{Error, history::now_epoch_ms};
+use rusqlite::{Connection, params};
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PermissionKind {
+    Camera,
+    Microphone,
+    Location,
+    Notifications,
+}
+
+impl PermissionKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Camera => "camera",
+            Self::Microphone => "microphone",
+            Self::Location => "location",
+            Self::Notifications => "notifications",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "camera" => Some(Self::Camera),
+            "microphone" => Some(Self::Microphone),
+            "location" => Some(Self::Location),
+            "notifications" => Some(Self::Notifications),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PermissionDecision {
+    Ask,
+    Allow,
+    Block,
+}
+
+impl PermissionDecision {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Ask => "ask",
+            Self::Allow => "allow",
+            Self::Block => "block",
+        }
+    }
+
+    pub fn parse(s: &str) -> Self {
+        match s {
+            "allow" => Self::Allow,
+            "block" => Self::Block,
+            _ => Self::Ask,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SitePermissionRow {
+    pub permission: PermissionKind,
+    pub decision: PermissionDecision,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SearchEngine {
+    pub id: i64,
+    pub name: String,
+    pub keyword: String,
+    pub url_template: String,
+    pub is_default: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FavoriteTile {
+    pub id: i64,
+    pub title: String,
+    pub url: String,
+    pub position: i64,
+}
+
+pub fn set_permission(
+    conn: &Connection,
+    origin: &str,
+    permission: PermissionKind,
+    decision: PermissionDecision,
+) -> Result<(), Error> {
+    if origin.trim().is_empty() {
+        return Err(Error::InvalidInput("empty origin".into()));
+    }
+    if decision == PermissionDecision::Ask {
+        conn.execute(
+            "DELETE FROM site_permissions WHERE origin = ?1 AND permission = ?2",
+            params![origin.trim(), permission.as_str()],
+        )?;
+        return Ok(());
+    }
+    conn.execute(
+        "INSERT INTO site_permissions (origin, permission, decision, updated_at)
+         VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT(origin, permission) DO UPDATE SET decision = excluded.decision, updated_at = excluded.updated_at",
+        params![origin.trim(), permission.as_str(), decision.as_str(), now_epoch_ms()],
+    )?;
+    Ok(())
+}
+
+pub fn list_permissions(conn: &Connection, origin: &str) -> Result<Vec<SitePermissionRow>, Error> {
+    let mut out = vec![
+        SitePermissionRow {
+            permission: PermissionKind::Camera,
+            decision: PermissionDecision::Ask,
+        },
+        SitePermissionRow {
+            permission: PermissionKind::Microphone,
+            decision: PermissionDecision::Ask,
+        },
+        SitePermissionRow {
+            permission: PermissionKind::Location,
+            decision: PermissionDecision::Ask,
+        },
+        SitePermissionRow {
+            permission: PermissionKind::Notifications,
+            decision: PermissionDecision::Ask,
+        },
+    ];
+    let mut st =
+        conn.prepare("SELECT permission, decision FROM site_permissions WHERE origin = ?1")?;
+    let iter = st.query_map(params![origin.trim()], |r| {
+        let p: String = r.get(0)?;
+        let d: String = r.get(1)?;
+        Ok((p, d))
+    })?;
+    for row in iter {
+        let (p, d) = row?;
+        if let Some(kind) = PermissionKind::parse(&p)
+            && let Some(slot) = out.iter_mut().find(|item| item.permission == kind)
+        {
+            slot.decision = PermissionDecision::parse(&d);
+        }
+    }
+    Ok(out)
+}
+
+pub fn get_site_zoom(conn: &Connection, origin: &str) -> Result<f64, Error> {
+    let z: Option<f64> = conn
+        .query_row(
+            "SELECT zoom FROM site_zoom WHERE origin = ?1",
+            params![origin.trim()],
+            |r| r.get(0),
+        )
+        .ok();
+    Ok(z.unwrap_or(1.0).clamp(0.25, 5.0))
+}
+
+pub fn set_site_zoom(conn: &Connection, origin: &str, zoom: f64) -> Result<f64, Error> {
+    let clean = zoom.clamp(0.25, 5.0);
+    if (clean - 1.0).abs() < 0.001 {
+        conn.execute(
+            "DELETE FROM site_zoom WHERE origin = ?1",
+            params![origin.trim()],
+        )?;
+        return Ok(1.0);
+    }
+    conn.execute(
+        "INSERT INTO site_zoom (origin, zoom) VALUES (?1, ?2)
+         ON CONFLICT(origin) DO UPDATE SET zoom = excluded.zoom",
+        params![origin.trim(), clean],
+    )?;
+    Ok(clean)
+}
+
+pub fn is_blocker_exempt(conn: &Connection, host: &str) -> Result<bool, Error> {
+    let exists: Option<String> = conn
+        .query_row(
+            "SELECT host FROM content_block_exceptions WHERE host = ?1",
+            params![host.trim().to_ascii_lowercase()],
+            |r| r.get(0),
+        )
+        .ok();
+    Ok(exists.is_some())
+}
+
+pub fn set_blocker_exempt(conn: &Connection, host: &str, exempt: bool) -> Result<(), Error> {
+    let clean = host.trim().to_ascii_lowercase();
+    if clean.is_empty() {
+        return Ok(());
+    }
+    if exempt {
+        conn.execute(
+            "INSERT OR IGNORE INTO content_block_exceptions (host) VALUES (?1)",
+            params![clean],
+        )?;
+    } else {
+        conn.execute(
+            "DELETE FROM content_block_exceptions WHERE host = ?1",
+            params![clean],
+        )?;
+    }
+    Ok(())
+}
+
+pub fn list_blocker_exceptions(conn: &Connection) -> Result<Vec<String>, Error> {
+    let mut st = conn.prepare("SELECT host FROM content_block_exceptions ORDER BY host ASC")?;
+    let iter = st.query_map([], |r| r.get::<_, String>(0))?;
+    Ok(iter.collect::<Result<Vec<_>, _>>()?)
+}
+
+pub fn ensure_default_search_engines(conn: &Connection) -> Result<(), Error> {
+    let count: i64 = conn.query_row("SELECT COUNT(*) FROM search_engines", [], |r| r.get(0))?;
+    if count > 0 {
+        return Ok(());
+    }
+    let seeds = [
+        (
+            "DuckDuckGo",
+            "duckduckgo",
+            "https://duckduckgo.com/?q={searchTerms}",
+            1,
+        ),
+        (
+            "Google",
+            "google",
+            "https://www.google.com/search?q={searchTerms}",
+            0,
+        ),
+        ("Kagi", "kagi", "https://kagi.com/search?q={searchTerms}", 0),
+        (
+            "Startpage",
+            "startpage",
+            "https://www.startpage.com/sp/search?query={searchTerms}",
+            0,
+        ),
+    ];
+    for (name, keyword, tpl, def) in seeds {
+        conn.execute(
+            "INSERT INTO search_engines (name, keyword, url_template, is_default) VALUES (?1, ?2, ?3, ?4)",
+            params![name, keyword, tpl, def],
+        )?;
+    }
+    Ok(())
+}
+
+pub fn list_search_engines(conn: &Connection) -> Result<Vec<SearchEngine>, Error> {
+    ensure_default_search_engines(conn)?;
+    let mut st = conn.prepare(
+        "SELECT id, name, COALESCE(keyword, ''), url_template, is_default
+         FROM search_engines ORDER BY id ASC",
+    )?;
+    let iter = st.query_map([], |r| {
+        Ok(SearchEngine {
+            id: r.get(0)?,
+            name: r.get(1)?,
+            keyword: r.get(2)?,
+            url_template: r.get(3)?,
+            is_default: r.get(4)?,
+        })
+    })?;
+    Ok(iter.collect::<Result<Vec<_>, _>>()?)
+}
+
+pub fn add_custom_search_engine(
+    conn: &Connection,
+    name: &str,
+    url_template: &str,
+) -> Result<SearchEngine, Error> {
+    let clean_name = name.trim();
+    let clean_tpl = url_template.trim();
+    if clean_name.is_empty()
+        || !clean_tpl.starts_with("https://")
+        || !clean_tpl.contains("{searchTerms}")
+    {
+        return Err(Error::InvalidInput(
+            "Search engine needs name, https:// URL, and {searchTerms}".into(),
+        ));
+    }
+    let keyword: String = clean_name
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect::<String>()
+        .to_ascii_lowercase();
+    let kw = if keyword.is_empty() {
+        format!("custom-{}", now_epoch_ms())
+    } else {
+        keyword
+    };
+    conn.execute(
+        "INSERT INTO search_engines (name, keyword, url_template, is_default) VALUES (?1, ?2, ?3, 0)",
+        params![clean_name, kw, clean_tpl],
+    )?;
+    let id = conn.last_insert_rowid();
+    Ok(SearchEngine {
+        id,
+        name: clean_name.to_owned(),
+        keyword: kw,
+        url_template: clean_tpl.to_owned(),
+        is_default: false,
+    })
+}
+
+pub fn set_default_search_engine(conn: &Connection, keyword: &str) -> Result<(), Error> {
+    ensure_default_search_engines(conn)?;
+    conn.execute("UPDATE search_engines SET is_default = 0", [])?;
+    let updated = conn.execute(
+        "UPDATE search_engines SET is_default = 1 WHERE keyword = ?1",
+        params![keyword.trim()],
+    )?;
+    if updated == 0 {
+        conn.execute(
+            "UPDATE search_engines SET is_default = 1 WHERE keyword = 'duckduckgo'",
+            [],
+        )?;
+    }
+    Ok(())
+}
+
+pub fn default_search_template(conn: &Connection) -> String {
+    let _ = ensure_default_search_engines(conn);
+    conn.query_row(
+        "SELECT url_template FROM search_engines WHERE is_default = 1 LIMIT 1",
+        [],
+        |r| r.get(0),
+    )
+    .unwrap_or_else(|_| "https://duckduckgo.com/?q={searchTerms}".into())
+}
+
+pub fn list_favorites(conn: &Connection) -> Result<Vec<FavoriteTile>, Error> {
+    let mut st = conn
+        .prepare("SELECT id, title, url, position FROM favorites ORDER BY position ASC LIMIT 6")?;
+    let iter = st.query_map([], |r| {
+        Ok(FavoriteTile {
+            id: r.get(0)?,
+            title: r.get(1)?,
+            url: r.get(2)?,
+            position: r.get(3)?,
+        })
+    })?;
+    Ok(iter.collect::<Result<Vec<_>, _>>()?)
+}
+
+pub fn save_favorites(conn: &Connection, tiles: &[FavoriteTile]) -> Result<(), Error> {
+    conn.execute("DELETE FROM favorites", [])?;
+    let mut st =
+        conn.prepare("INSERT INTO favorites (title, url, position) VALUES (?1, ?2, ?3)")?;
+    for (idx, tile) in tiles.iter().take(6).enumerate() {
+        st.execute(params![tile.title.trim(), tile.url.trim(), idx as i64])?;
+    }
+    Ok(())
+}
