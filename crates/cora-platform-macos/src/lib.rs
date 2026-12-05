@@ -78,18 +78,25 @@ fn builder(
 ) -> WebViewBuilder<'static> {
     let ipc_tx = tx.clone();
     WebViewBuilder::new()
-        .with_custom_protocol("cora".into(), |_id, req| {
+        .with_custom_protocol("cora".into(), move |_id, req| {
             tracing::info!(uri = %req.uri(), "cora protocol request");
+            if pane == Pane::Sidebar {
+                bench_mark(t0, "sidebar_protocol_entry");
+            }
             let (status, body): (u16, Cow<'static, [u8]>) = if req.uri().path() == "/index.html" {
                 (200, Cow::Borrowed(CHROME_HTML.as_bytes()))
             } else {
                 (404, Cow::Borrowed(b"not found"))
             };
-            Response::builder()
+            let resp = Response::builder()
                 .status(status)
                 .header(CONTENT_TYPE, "text/html; charset=utf-8")
                 .body(body)
-                .unwrap_or_default()
+                .unwrap_or_default();
+            if pane == Pane::Sidebar {
+                bench_mark(t0, "sidebar_protocol_response_built");
+            }
+            resp
         })
         .with_ipc_handler(move |req| {
             tracing::info!(pane = name, ms = t0.elapsed().as_millis() as u64, msg = %req.body(), "ipc");
@@ -108,7 +115,12 @@ fn builder(
         .with_on_page_load_handler(move |ev, url| {
             let ms = t0.elapsed().as_millis() as u64;
             match ev {
-                PageLoadEvent::Started => tracing::info!(pane = name, ms, %url, "page load Started"),
+                PageLoadEvent::Started => {
+                    if pane == Pane::Sidebar {
+                        bench_mark(t0, "sidebar_load_start");
+                    }
+                    tracing::info!(pane = name, ms, %url, "page load Started")
+                }
                 PageLoadEvent::Finished => {
                     tracing::info!(pane = name, ms, %url, "page load Finished");
                     let _ = tx.send_event(Ev::Finished(pane));
