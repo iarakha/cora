@@ -71,6 +71,16 @@ fn main() -> anyhow::Result<()> {
             Event::UserEvent(Ev::ChromePaint(fcp)) => {
                 mark(&format!("chrome_fcp_ipc fcp_ms={fcp:.1}"))
             }
+            Event::UserEvent(Ev::Download(event)) => {
+                use cora_platform_macos::DownloadEvent::*;
+                match event {
+                    Started { path, .. } => tracing::info!(?path, "download started"),
+                    Rejected { reason, .. } => tracing::warn!(%reason, "download rejected"),
+                    Completed { path, success, .. } => {
+                        tracing::info!(?path, success, "download completed")
+                    }
+                }
+            }
             Event::UserEvent(Ev::Finished(p)) => {
                 mark(&format!("page_finished pane={p:?}"));
                 if !bench && let Err(e) = views.probe(p) {
