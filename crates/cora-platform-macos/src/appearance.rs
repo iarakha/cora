@@ -1,0 +1,71 @@
+//! macOS window appearance & WKWebView content-card layer styling (DS-06, DS-10).
+
+use crate::{CARD_RADIUS, Error};
+use objc2::{
+    MainThreadMarker, msg_send,
+    rc::Retained,
+    runtime::{AnyClass, AnyObject},
+};
+use std::ffi::c_void;
+use tao::{platform::macos::WindowExtMacOS, window::Window};
+use wry::{WebView, WebViewExtMacOS};
+
+/// `bg/sidebar` (`#141416`) normalized sRGB channels for window backdrop framing the 8 px inset card.
+const WINDOW_BG_RGBA: (f64, f64, f64, f64) = (20.0 / 255.0, 20.0 / 255.0, 22.0 / 255.0, 1.0);
+/// `border/subtle` (`#242428`) normalized sRGB channels for the 1 px content-card outline.
+const CARD_BORDER_RGBA: (f64, f64, f64, f64) = (36.0 / 255.0, 36.0 / 255.0, 40.0 / 255.0, 1.0);
+
+fn ns_color_srgb(rgba: (f64, f64, f64, f64)) -> Option<Retained<AnyObject>> {
+    let cls = AnyClass::get(c"NSColor")?;
+    // SAFETY: Calling standard `+colorWithSRGBRed:green:blue:alpha:` class constructor on `NSColor`.
+    unsafe {
+        msg_send![
+            cls,
+            colorWithSRGBRed: rgba.0,
+            green: rgba.1,
+            blue: rgba.2,
+            alpha: rgba.3
+        ]
+    }
+}
+
+/// Apply `#141416` background color to `NSWindow` so the 8 px card inset matches the sidebar.
+pub(crate) fn apply_window_appearance(window: &Window) -> Result<(), Error> {
+    MainThreadMarker::new().ok_or(Error::NotMainThread)?;
+    let ns_win = window.ns_window();
+    if ns_win.is_null() {
+        return Ok(());
+    }
+    if let Some(bg) = ns_color_srgb(WINDOW_BG_RGBA) {
+        // SAFETY: `ns_win` is a non-null `NSWindow *` obtained on the main thread from `tao`.
+        unsafe {
+            let win_obj = &*(ns_win as *const AnyObject);
+            let _: () = msg_send![win_obj, setBackgroundColor: &*bg];
+        }
+    }
+    Ok(())
+}
+
+/// Apply rounded `CALayer` (12 px radius, masksToBounds, 1 px `#242428` subtle border) to content `WKWebView`.
+pub(crate) fn apply_content_card_style(wv: &WebView) -> Result<(), Error> {
+    MainThreadMarker::new().ok_or(Error::NotMainThread)?;
+    let wk = wv.webview();
+    // SAFETY: `WKWebView` inherits from `NSView` on the main thread; enabling layer backing and
+    // configuring its `CALayer` properties uses standard AppKit/QuartzCore selectors.
+    unsafe {
+        let _: () = msg_send![&*wk, setWantsLayer: true];
+        let layer: Option<Retained<AnyObject>> = msg_send![&*wk, layer];
+        if let Some(layer) = layer {
+            let _: () = msg_send![&*layer, setCornerRadius: CARD_RADIUS];
+            let _: () = msg_send![&*layer, setMasksToBounds: true];
+            let _: () = msg_send![&*layer, setBorderWidth: 1.0_f64];
+            if let Some(border) = ns_color_srgb(CARD_BORDER_RGBA) {
+                let cg_color: *const c_void = msg_send![&*border, CGColor];
+                if !cg_color.is_null() {
+                    let _: () = msg_send![&*layer, setBorderColor: cg_color];
+                }
+            }
+        }
+    }
+    Ok(())
+}

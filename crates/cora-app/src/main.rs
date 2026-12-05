@@ -9,10 +9,11 @@ use std::{
     time::{Duration, Instant},
 };
 use tao::{
-    dpi::LogicalSize,
+    dpi::{LogicalPosition, LogicalSize},
     event::{Event as TaoEvent, StartCause, WindowEvent},
     event_loop::{ControlFlow, EventLoopBuilder},
-    window::{Window, WindowBuilder},
+    platform::macos::WindowBuilderExtMacOS,
+    window::{Theme, Window, WindowBuilder},
 };
 
 const DEFAULT_HOME_URL: &str = "https://example.com/";
@@ -440,6 +441,11 @@ fn main() -> anyhow::Result<()> {
     mark("event_loop_created");
     let window = WindowBuilder::new()
         .with_title("Cora")
+        .with_theme(Some(Theme::Dark))
+        .with_titlebar_transparent(true)
+        .with_title_hidden(true)
+        .with_fullsize_content_view(true)
+        .with_traffic_light_inset(LogicalPosition::new(16.0, 12.0))
         .with_inner_size(LogicalSize::new(1200.0, 800.0))
         .with_min_inner_size(LogicalSize::new(900.0, 600.0))
         .build(&event_loop)?;

@@ -175,26 +175,39 @@ pub fn render_error_html(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
 <style>
-  :root {{ color-scheme: dark; }}
+  :root {{
+    color-scheme: dark;
+    --bg-base: #0E0E10;
+    --bg-sidebar: #141416;
+    --bg-elevated: #222226;
+    --border-subtle: #242428;
+    --border-default: #34343A;
+    --text-primary: #F4F4F5;
+    --text-secondary: #A1A1AA;
+    --text-on-accent: #0E0E10;
+    --accent-default: #F4F4F5;
+    --state-danger: #FF6B6B;
+    --state-warning: #F2B84B;
+  }}
   * {{ box-sizing: border-box; }}
-  html, body {{ margin: 0; height: 100%; background: #09090b; color: #fafafa; font: 14px/1.5 ui-rounded, -apple-system, system-ui, sans-serif; }}
+  html, body {{ margin: 0; height: 100%; background: var(--bg-base); color: var(--text-primary); font: 13px/18px ui-rounded, -apple-system, BlinkMacSystemFont, "SF Pro Rounded", system-ui, sans-serif; }}
   body {{ display: flex; align-items: center; justify-content: center; padding: 24px; }}
-  .card {{ width: 100%; max-width: 480px; padding: 28px; border: 1px solid #27272a; border-radius: 12px; background: #141416; }}
-  .badge {{ display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; margin-bottom: 12px; }}
-  .badge.neutral {{ background: #27272a; color: #a1a1aa; }}
-  .badge.warning {{ background: rgba(245, 158, 11, 0.16); color: #f59e0b; }}
-  h1 {{ margin: 0 0 8px; font-size: 18px; font-weight: 600; color: #fafafa; }}
-  .host {{ margin: 0 0 12px; font-size: 13px; color: #a1a1aa; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }}
-  p {{ margin: 0 0 20px; color: #a1a1aa; }}
-  .actions {{ display: flex; flex-wrap: wrap; gap: 10px; }}
-  .btn {{ display: inline-flex; align-items: center; justify-content: center; height: 34px; padding: 0 14px; border-radius: 8px; font-size: 13px; font-weight: 500; text-decoration: none; cursor: pointer; }}
-  .btn.primary {{ background: #f4f4f5; color: #09090b; }}
-  .btn.ghost {{ border: 1px solid #3f3f46; color: #e4e4e7; background: transparent; }}
+  .card {{ width: 100%; max-width: 480px; padding: 24px; border: 1px solid var(--border-subtle); border-radius: 12px; background: var(--bg-sidebar); }}
+  .badge {{ display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; line-height: 14px; font-weight: 500; letter-spacing: 0.03em; text-transform: uppercase; margin-bottom: 12px; }}
+  .badge.neutral {{ background: var(--bg-elevated); color: var(--text-secondary); }}
+  .badge.warning {{ background: color-mix(in srgb, var(--state-warning) 16%, transparent); color: var(--state-warning); }}
+  h1 {{ margin: 0 0 8px; font-size: 20px; line-height: 28px; font-weight: 600; color: var(--text-primary); }}
+  .host {{ margin: 0 0 12px; font-size: 13px; line-height: 18px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }}
+  p {{ margin: 0 0 16px; color: var(--text-secondary); }}
+  .actions {{ display: flex; flex-wrap: wrap; gap: 8px; }}
+  .btn {{ display: inline-flex; align-items: center; justify-content: center; height: 34px; padding: 0 16px; border-radius: 8px; font-size: 13px; line-height: 18px; font-weight: 500; text-decoration: none; cursor: pointer; }}
+  .btn.primary {{ background: var(--accent-default); color: var(--text-on-accent); }}
+  .btn.ghost {{ border: 1px solid var(--border-default); color: var(--text-primary); background: transparent; }}
   .btn.ghost.disabled {{ opacity: 0.4; pointer-events: none; }}
-  .btn.danger {{ border: 1px solid #ef4444; color: #fecaca; background: rgba(239, 68, 68, 0.14); }}
-  .advanced-box {{ margin-top: 16px; padding: 14px; border-radius: 8px; border: 1px solid #3f3f46; background: #09090b; }}
-  .advanced-box p {{ margin-bottom: 12px; font-size: 12.5px; }}
-  .host-inline {{ word-break: break-all; color: #fafafa; }}
+  .btn.danger {{ border: 1px solid var(--state-danger); color: var(--state-danger); background: color-mix(in srgb, var(--state-danger) 14%, transparent); }}
+  .advanced-box {{ margin-top: 16px; padding: 12px; border-radius: 8px; border: 1px solid var(--border-default); background: var(--bg-base); }}
+  .advanced-box p {{ margin-bottom: 12px; font-size: 13px; line-height: 18px; }}
+  .host-inline {{ word-break: break-all; color: var(--text-primary); }}
 </style>
 <main class="card">
   <span class="badge {badge_class}">{badge_label}</span>

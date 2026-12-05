@@ -3,13 +3,29 @@
 <head>
   <meta charset="utf-8">
   <title>Cora</title>
+  <link rel="stylesheet" href="cora://chrome/tokens.css">
   <link rel="stylesheet" href="cora://chrome/style.css">
   <script defer src="cora://chrome/app.js"></script>
 </head>
 <body>
   <aside id="sidebar" aria-label="Browser sidebar">
     <header class="brand-row">
-      <span class="brand-name">Cora</span>
+      <div class="brand-left">
+        <svg class="brand-logo" viewBox="0 0 160 160" aria-hidden="true">
+          <defs>
+            <mask id="cora-crescent-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="160" height="160">
+              <rect width="160" height="160" fill="white"/>
+              <g fill="black">
+                <path d="M53 33C40 45 32 62 30 79C28 97 35 114 50 126C32 118 22 100 25 79C27 60 37 44 53 33Z"/>
+                <path d="M28 65C32 67 38 67 41 63C40 69 34 72 27 70Z"/>
+                <path d="M25 89C30 92 36 94 42 91C40 96 32 97 26 94Z"/>
+              </g>
+            </mask>
+          </defs>
+          <path fill="currentColor" mask="url(#cora-crescent-mask)" d="M103 15C76 9 46 20 27 41C10 59 7 84 14 106C23 133 51 147 79 143C104 140 126 126 139 106C141 103 139 100 136 101C129 107 120 112 110 114C117 108 123 100 126 92C127 89 124 86 121 89C116 95 110 99 104 102C108 95 109 89 108 83C107 80 104 79 102 83C99 90 95 95 90 98C86 96 85 92 84 89C83 86 79 86 78 90C77 95 79 98 81 101C62 100 49 87 46 70C41 47 67 22 103 15Z"/>
+        </svg>
+        <span class="brand-name">Cora</span>
+      </div>
       <button id="btn-new-tab" class="icon-btn" type="button" title="New tab (Cmd+T)" aria-label="New tab">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
       </button>

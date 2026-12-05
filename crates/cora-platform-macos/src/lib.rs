@@ -20,6 +20,7 @@ use wry::{
     http::{Response, Uri, header::CONTENT_TYPE},
 };
 
+mod appearance;
 pub mod cert_error;
 mod download;
 mod find;
@@ -30,8 +31,11 @@ pub use download::DownloadEvent;
 pub use menu::{MenuAction, MenuHandle, install_menu};
 
 pub const SIDEBAR_W: f64 = 260.0;
+pub const CARD_INSET: f64 = 8.0;
+pub const CARD_RADIUS: f64 = 12.0;
 
 const CHROME_HTML: &str = include_str!("../../../chrome/index.html");
+const CHROME_TOKENS_CSS: &str = include_str!("../../../chrome/tokens.css");
 const CHROME_CSS: &str = include_str!("../../../chrome/style.css");
 const CHROME_JS: &str = include_str!("../../../chrome/app.js");
 const CHROME_CSP: &str = "default-src 'none'; script-src cora://chrome; style-src cora://chrome; img-src cora://chrome https: http: data:";
@@ -113,16 +117,20 @@ fn bench_mark(t0: Instant, ev: &str) {
     }
 }
 
-fn rect(x: f64, w: f64, h: f64) -> Rect {
+fn rect(x: f64, y: f64, w: f64, h: f64) -> Rect {
     Rect {
-        position: LogicalPosition::new(x, 0.0).into(),
+        position: LogicalPosition::new(x, y).into(),
         size: LogicalSize::new(w, h).into(),
     }
 }
 
 fn content_rect(window: &Window) -> Rect {
     let s = window.inner_size().to_logical::<f64>(window.scale_factor());
-    rect(SIDEBAR_W, (s.width - SIDEBAR_W).max(0.0), s.height)
+    let x = SIDEBAR_W + CARD_INSET;
+    let y = CARD_INSET;
+    let w = (s.width - SIDEBAR_W - CARD_INSET * 2.0).max(0.0);
+    let h = (s.height - CARD_INSET * 2.0).max(0.0);
+    rect(x, y, w, h)
 }
 
 fn is_chrome_origin(uri: &Uri) -> bool {
@@ -148,6 +156,7 @@ fn sanitize_favicon_url(raw: &str) -> Option<String> {
 fn chrome_asset(path: &str) -> (u16, &'static str, &'static [u8]) {
     match path {
         "/index.html" => (200, "text/html; charset=utf-8", CHROME_HTML.as_bytes()),
+        "/tokens.css" => (200, "text/css; charset=utf-8", CHROME_TOKENS_CSS.as_bytes()),
         "/style.css" => (200, "text/css; charset=utf-8", CHROME_CSS.as_bytes()),
         "/app.js" => (200, "text/javascript; charset=utf-8", CHROME_JS.as_bytes()),
         _ => (404, "text/plain; charset=utf-8", b"not found"),
@@ -158,7 +167,7 @@ fn sidebar_builder(t0: Instant, tx: EventLoopProxy<Ev>) -> WebViewBuilder<'stati
     let ipc_tx = tx.clone();
     let load_tx = tx;
     WebViewBuilder::new()
-        .with_background_color((9, 9, 11, 255))
+        .with_background_color((20, 20, 22, 255))
         .with_custom_protocol("cora".into(), move |_id, req| {
             tracing::info!(uri = %req.uri(), "cora protocol request");
             bench_mark(t0, "sidebar_protocol_entry");
@@ -207,7 +216,7 @@ fn content_builder(tab: TabId, t0: Instant, tx: EventLoopProxy<Ev>) -> WebViewBu
     let dl_tx = tx.clone();
     download::with_downloads(
         WebViewBuilder::new()
-            .with_background_color((9, 9, 11, 255))
+            .with_background_color((14, 14, 16, 255))
             .with_back_forward_navigation_gestures(true)
             .with_navigation_handler(|url| is_allowed_content_url(&url))
             .with_document_title_changed_handler(move |title| {
@@ -227,9 +236,10 @@ fn content_builder(tab: TabId, t0: Instant, tx: EventLoopProxy<Ev>) -> WebViewBu
 
 impl Views {
     pub fn new(window: &Window, t0: Instant, tx: EventLoopProxy<Ev>) -> Result<Self, Error> {
+        appearance::apply_window_appearance(window)?;
         let s = window.inner_size().to_logical::<f64>(window.scale_factor());
         let sidebar = sidebar_builder(t0, tx.clone())
-            .with_bounds(rect(0.0, SIDEBAR_W, s.height))
+            .with_bounds(rect(0.0, 0.0, SIDEBAR_W, s.height))
             .with_url("cora://chrome/index.html")
             .build_as_child(window)?;
         bench_mark(t0, "sidebar_webview_built");
@@ -252,6 +262,7 @@ impl Views {
             .with_bounds(content_rect(window))
             .with_url(url)
             .build_as_child(window)?;
+        appearance::apply_content_card_style(&view)?;
         let delegate = navigation::attach_delegate(
             &view,
             tab,
@@ -485,16 +496,17 @@ impl Views {
 
     pub fn resize(&self, window: &Window) -> Result<(), Error> {
         let s = window.inner_size().to_logical::<f64>(window.scale_factor());
-        let w = (s.width - SIDEBAR_W).max(0.0);
+        let card = content_rect(window);
         tracing::info!(
             win_w = s.width,
             win_h = s.height,
-            content_w = w,
+            content_w = (s.width - SIDEBAR_W - CARD_INSET * 2.0).max(0.0),
             "resize: new bounds"
         );
-        self.sidebar.set_bounds(rect(0.0, SIDEBAR_W, s.height))?;
+        self.sidebar
+            .set_bounds(rect(0.0, 0.0, SIDEBAR_W, s.height))?;
         if let Some(view) = self.active.and_then(|id| self.tabs.get(&id)) {
-            view.set_bounds(rect(SIDEBAR_W, w, s.height))?;
+            view.set_bounds(card)?;
         }
         Ok(())
     }
@@ -537,8 +549,54 @@ mod tests {
         assert!(mime.contains("text/html"));
         assert!(!body.is_empty());
 
+        let (code, mime, body) = chrome_asset("/tokens.css");
+        assert_eq!(code, 200);
+        assert!(mime.contains("text/css"));
+        assert!(!body.is_empty());
+
         let (code, _, _) = chrome_asset("/missing.txt");
         assert_eq!(code, 404);
+    }
+
+    fn contains_hex_color(src: &str) -> bool {
+        let bytes = src.as_bytes();
+        for (i, &b) in bytes.iter().enumerate() {
+            if b == b'#' {
+                let mut len = 0usize;
+                while i + 1 + len < bytes.len() && bytes[i + 1 + len].is_ascii_hexdigit() {
+                    len += 1;
+                }
+                let boundary =
+                    i + 1 + len >= bytes.len() || !bytes[i + 1 + len].is_ascii_alphanumeric();
+                if boundary && matches!(len, 3 | 4 | 6 | 8) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    #[test]
+    fn ds_tokens_and_css_conform() {
+        assert_eq!(SIDEBAR_W, 260.0);
+        assert_eq!(CARD_INSET, 8.0);
+        assert_eq!(CARD_RADIUS, 12.0);
+        for hex in [
+            "#0E0E10", "#141416", "#1A1A1D", "#222226", "#242428", "#34343A", "#6C6C70", "#F4F4F5",
+            "#A1A1AA", "#96969F", "#FF6B6B", "#5BD98A", "#F2B84B",
+        ] {
+            assert!(
+                CHROME_TOKENS_CSS.contains(hex),
+                "tokens.css missing Figma token hex {hex}"
+            );
+        }
+        assert!(!contains_hex_color(CHROME_CSS), "hex color in style.css");
+        assert!(!CHROME_CSS.contains("rgb("), "rgb() literal in style.css");
+        assert!(!CHROME_CSS.contains("rgba("), "rgba() literal in style.css");
+        assert!(!CHROME_CSS.contains("hsl("), "hsl() literal in style.css");
+        assert!(!contains_hex_color(CHROME_HTML), "hex color in index.html");
+        assert!(CHROME_HTML.contains("cora://chrome/tokens.css"));
+        assert!(CHROME_HTML.contains("cora-crescent-mask"));
     }
 
     #[test]

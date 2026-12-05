@@ -1,0 +1,75 @@
+/* Cora Design System Tokens — synced from Figma collection "Cora" + W-15 */
+:root {
+  /* Colors: Background */
+  --color-bg-base: #0E0E10;
+  --color-bg-sidebar: #141416;
+  --color-bg-surface: #1A1A1D;
+  --color-bg-elevated: #222226;
+  --color-bg-hover: #1E1E21;
+  --color-bg-active: #2A2A2F;
+
+  /* Colors: Border */
+  --color-border-subtle: #242428;
+  --color-border-default: #34343A;
+  --color-border-control: #6C6C70;
+
+  /* Colors: Text */
+  --color-text-primary: #F4F4F5;
+  --color-text-secondary: #A1A1AA;
+  --color-text-tertiary: #96969F;
+  --color-text-disabled: #46464D;
+  --color-text-on-accent: #0E0E10;
+
+  /* Colors: Accent & Focus */
+  --color-accent-default: #F4F4F5;
+  --color-accent-hover: #D4D4D8;
+  --color-focus-ring: #F4F4F566;
+
+  /* Colors: State */
+  --color-state-danger: #FF6B6B;
+  --color-state-success: #5BD98A;
+  --color-state-warning: #F2B84B;
+
+  /* Colors: Semantic Tints & Elevation */
+  --color-scrim: color-mix(in srgb, #0E0E10 60%, transparent);
+  --color-danger-tint: color-mix(in srgb, #FF6B6B 14%, transparent);
+  --color-warning-tint: color-mix(in srgb, #F2B84B 16%, transparent);
+
+  /* Spacing */
+  --space-2xs: 2px;
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 24px;
+  --space-2xl: 32px;
+
+  /* Radius */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 999px;
+
+  /* Typography (DS-08, DS-09: SF Pro Rounded via ui-rounded) */
+  --font-sans: ui-rounded, -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "SF Pro Text", system-ui, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --text-title-size: 20px;
+  --text-title-line: 28px;
+  --text-title-weight: 600;
+
+  --text-heading-size: 15px;
+  --text-heading-line: 20px;
+  --text-heading-weight: 600;
+
+  --text-body-size: 13px;
+  --text-body-line: 18px;
+  --text-body-weight: 400;
+  --text-body-medium-weight: 500;
+
+  --text-caption-size: 11px;
+  --text-caption-line: 14px;
+  --text-caption-weight: 500;
+}
