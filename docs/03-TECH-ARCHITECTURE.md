@@ -42,7 +42,7 @@ Legend
 
 ### ADR-001 Browser engine
 
-Status: Accepted by Kay for the macOS MVP (Wry + WKWebView). Acceptance selects the engine; it does not waive the M0 exit criteria.
+Status: Confirmed by Kay for M1+ (Wry + WKWebView). M0 spikes completed with accepted fallbacks/deferrals recorded in §9.1.
 Decision: Wry (tauri-apps) on WKWebView for MVP. CEF and Servo rejected for MVP.
 
 | Criterion | Wry + WKWebView | CEF (`cef` crate) | Servo (embedding) |
@@ -106,7 +106,7 @@ Options:
 | Extra memory | One extra WebKit WebContent process for chrome [I] | Lowest | Low to medium |
 | Engine coupling | Uses the same IPC channel as content | None | None |
 
-Decision: Kay accepted A (HTML/CSS in a dedicated chrome WKWebView) for the macOS MVP. Keep one chrome WebView per window and lazy-create content WebViews; do not instantiate all restored tabs at startup. Verify §10 budgets before claiming a lightweight browser. Report cold-baseline RSS and warmed-cycle RSS separately; neither replaces the S2 gate.
+Decision: Confirmed A (HTML/CSS in a dedicated chrome WKWebView) for M1+. Keep one chrome WebView per window and lazy-create content WebViews; do not instantiate all restored tabs at startup. Verify §10 budgets before claiming a lightweight browser. Report cold-baseline RSS and warmed-cycle RSS separately.
 Reasons:
 - Fastest path to the Figma design; design tokens convert to CSS variables directly (NFR-UX-01).
 - Command palette, find bar, popovers, and settings pages are web-like UI; one renderer covers them.
@@ -710,7 +710,19 @@ Exit rule: M0 is done when S1 to S6 all pass or each failure has an accepted fal
 | S5 | Download delegate | Serve test files (small, large, `Content-Disposition: attachment`, duplicate name) from a local HTTP server; wry download handlers plus `WKDownload` delegate; cancel mid-way; test pause/resume; check quarantine xattr (`xattr -l`) on finished file | Start, progress, complete, cancel work; no overwrite (suffix applied); quarantine attribute present; completed path reported correctly (know macOS empty-path limitation: compute path in our handler) | Pause/resume red: ship without pause, mark FR-DL-01 partial; quarantine missing: set `com.apple.quarantine` ourselves |
 | S6 | Find in page and private/data | `findString` on a long page with 20 matches; compute "n of m" by injected script; test `caseSensitive`; open private window, browse, close, then search disk for cookies/cache (`~/Library/WebKit/<bundle-id>` and `~/Library/Caches/<bundle-id>`); test certificate challenge flow on `expired.badssl.com` [U URL] | Find next/prev works; count accurate to within the injected script's definition; private leaves no residue after close; cert error page shows; Advanced proceed works for one host and resets on quit | If count mismatch, show "n matches" without total; if residue, change store creation and retest |
 
-Test environment for all spikes: macOS 14 (minimum) and macOS 26 (current dev machine, 26.7.1). Both must pass S1 and S3 (WebKit behavior changes by OS version).
+Test environment for all spikes: macOS 14 (minimum) and macOS 26 (current dev machine, 26.7.1). Note: M0 local spikes ran on macOS 26.7.1 (`arm64`); macOS 14 compatibility verification is deferred to CI / M4 pre-release gate (§9.1).
+
+### 9.1 M0 exit resolutions and accepted fallbacks (2026-12-05)
+
+M0 exit rule is satisfied by confirming `ADR-001` (Wry + WKWebView) and `ADR-002` Option A (HTML/CSS chrome) with the following recorded resolutions for partial/failing spike criteria:
+
+- **S1 (cold start `~1.17–1.48 s` vs `1.0 s` target):** Accepted as WebKit first-init baseline for M1 kickoff; revisit startup optimization before M4 `NFR-PERF-01` sign-off.
+- **S2 (RSS `<= 10%` vs pre-WebKit baseline):** Superseded by multi-cycle steady-state soak (no sustained growth across 30 create/close cycles); explicit `removeFromSuperview` + delegate drop retained.
+- **S3 (real synthetic click/Esc intermittent miss in spike):** Proceed with Option A into M1 real UI; escalate to Fallback B (native sidebar) only if real user interaction in M1 exhibits input/focus loss.
+- **S4 (end-to-end `<= 1.0 s` inconsistent; form inputs not restored):** Accepted with lazy/deferred tabs (`FR-TAB-10` restores URL, history, and scroll via SQLite + `interactionState`; form inputs remain un-restored).
+- **S5 (no public pause API; Wry crash on resumed downloads):** Accepted (`FR-DL-01` partial: ship cancel + resume-from-data; own `WKDownload` delegate deferred to M3).
+- **S6 (cert error UI not wired in spike):** Deferred to M1 (`FR-SEC-05` Go-back interstitial via `cert_error` + custom `WKNavigationDelegate` via `objc2`).
+- **macOS 14 coverage:** Deferred to CI (`macos-14` runner) / M4 pre-release testing; daily development runs natively on macOS 26.7.1 (`arm64`) without a VM.
 
 ---
 

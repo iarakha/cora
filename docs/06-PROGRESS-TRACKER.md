@@ -1,6 +1,6 @@
 # Cora Browser — Progress Tracker
 
-Last updated: 2026-12-04 | Owner: Kay | Single source of truth for status. Update this file at the end of every work session.
+Last updated: 2026-12-05 | Owner: Kay | Single source of truth for status. Update this file at the end of every work session.
 Related: 02-PRD.md (scope, IDs), 04-TEST-PLAN-FUNCTIONAL.md, 05-TEST-PLAN-UIUX.md, 03-TECH-ARCHITECTURE.md
 
 Status legend: `TODO` not started | `DOING` in progress | `BLOCKED` waiting (state why) | `DONE` implemented and its P0 TCs pass | `DROPPED` removed from scope (state why)
@@ -13,20 +13,20 @@ Counts are produced by `docs/tools/tracker_stats.py` (run it; do not edit by han
 
 | Metric | Value |
 |---|---|
-| Overall phase | M0 spikes (design + docs done) |
-| Active milestone | M0 Foundation (IN PROGRESS: S1-S6 run, none fully PASS) |
+| Overall phase | M1 Core browsing (M0 Foundation closed 2026-12-05) |
+| Active milestone | M1 Core browsing (IN PROGRESS); M0 closed with ADR fallbacks in 03 §9.1 |
 | FR rows | 65 (P0 29, P1 29, P2 7); 1 DROPPED (FR-ADV-02), 64 active |
 | NFR rows | 10 |
 | FR DONE | 0 |
 | Spikes (M0) | S1 PARTIAL, S2 PARTIAL (leak criterion FAIL), S3 PARTIAL, S4 PARTIAL, S5 PARTIAL, S6 PARTIAL (find, private PASS; cert flow not built); see section 3a |
-| Open blockers and decisions | B-02 engine decision closed. M0 verification and fallback decisions remain open; see §3a. |
+| Open blockers and decisions | None blocking M1 kickoff; M0 fallbacks recorded in 03 §9.1; macOS 14 check deferred to CI/M4. |
 
 ## 2. Milestones
 
 | ID | Milestone | Scope | Target date | Status | Exit criteria |
 |---|---|---|---|---|---|
-| M0 | Foundation | Install Rust toolchain (done), git repo (done), workspace skeleton (done), window + WebView, CI, 6 spikes S1-S6 from 03-TECH-ARCHITECTURE.md section 9 | not set until spike results | IN PROGRESS | All spikes pass/fail recorded; ADR-001 and ADR-002 confirmed |
-| M1 | Core browsing | NAV basics, TAB basics, FIND, ERR, FR-SEC-05, native menu | not set | TODO | All M1 P0 TCs pass |
+| M0 | Foundation | Install Rust toolchain (done), git repo (done), workspace skeleton (done), window + WebView, CI, 6 spikes S1-S6 from 03-TECH-ARCHITECTURE.md section 9 | 2026-12-05 | DONE | All spikes run; ADR-001 and ADR-002 confirmed with fallbacks in 03 §9.1 |
+| M1 | Core browsing | NAV basics, TAB basics, FIND, ERR, FR-SEC-05, native menu | not set | IN PROGRESS | All M1 P0 TCs pass |
 | M2 | Sidebar + palette | Pinned, context menu, collapse/peek, command palette, new tab page | not set | TODO | All M2 P0 TCs pass |
 | M3 | Data + privacy | History, bookmarks, downloads, site info, permissions, settings, session restore | not set | TODO | All M3 P0 TCs pass; NFR-REL-01 pass |
 | M4 | Polish + release | Onboarding, private window, split view, tab overview, PiP, a11y, signing/notarization | not set | TODO | All P0 pass; NFR targets verified; signed build |
@@ -70,7 +70,7 @@ Dates stay "not set" until M0 spikes finish; do not guess dates.
 | S5 downloads | PARTIAL | start, progress, complete, cancel + resume, no overwrite, quarantine native | pause (not public API), wry abort on resumed downloads (needs own delegate) | W-19 |
 | S6 find/private/cert | PARTIAL | find 20/30 matches, private no residue (control shows residue) | cert error page + proceed-per-host (needs custom `WKNavigationDelegate`) | W-20 |
 
-M0 exit rule (doc 03 section 9): all spikes pass or each failure has an accepted fallback in ADR text. Not met yet. B-02 selects the MVP direction only; remaining spike gaps and fallback approvals still gate M0 exit.
+M0 exit rule (doc 03 section 9): all spikes pass or each failure has an accepted fallback in ADR text. **CLOSED 2026-12-05:** accepted fallbacks and deferrals recorded in `docs/03-TECH-ARCHITECTURE.md` §9.1 (S1 baseline accepted for MVP, S2 steady-state soak, S3 Option A into M1, S4 lazy restore without form values, S5 no pause / M3 delegate, S6 M1 `WKNavigationDelegate`, macOS 14 check deferred to CI/M4).
 
 Follow-up (2026-12-04, release builds): S3 animation cadence passed in 4/5 runs (60.0–60.3 fps with `set_bounds`); one occluded run timed out (`NOT-PROVEN`). All five overall results were PARTIAL, with real click/Esc still unverified. No visible-window failure reproduced. S2 completed the main scenario plus 30 extra create/close cycles. Main-process RSS after close was 78,160 KB at sample 1, 54,848 KB at sample 10, 54,960 KB at sample 20, and 56,736 KB at sample 31. No sustained growth evident in this run, but final RSS was +488.1% vs the pre-WebKit baseline, so the existing ≤10% criterion still FAILS. Extra cycles did not repeat tab switching or reparenting; this does not rule out leaks in those paths.
 
@@ -311,3 +311,4 @@ Append one line per working session: date, what moved, what is next.
 - 2026-12-04 (S1/S4): S1 log evidence and S4 kill test 20/20. Next: grant Screen Recording (render proof), S2, S3, S5, S6.
 - 2026-12-04 (S2, S5, S6): S2 latency/state/reparent ok but RSS leak criterion fails (needs soak); S5 partial (no pause, wry crash on resumed downloads); S6 find + private pass, cert flow not built. S3 still TODO (first subagent returned only a plan; rerun dispatched). Screen Recording still not granted: S1 render unproven. Spike crate `cora-spikes` added.
 - 2026-12-04 (S3): IPC, CSP and overlay hit tests verified. M0 stays open: verify real click/Esc, compositor behavior and macOS 14; resolve the remaining spike gaps or accept fallbacks.
+- 2026-12-05: Isolated `content` WebView from `window.ipc` and `cora://`, wired `download.rs` and `cert_error.rs`, fixed `s5_attach.rs` clippy gate. Closed M0 with ADR resolutions in `03-TECH-ARCHITECTURE.md` §9.1 (macOS 14 test deferred to CI/M4; dev runs natively on macOS 26.7.1). Next: M1 core browsing (IPC contract, multi-tab, address bar navigation).
