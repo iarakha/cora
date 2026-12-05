@@ -22,7 +22,7 @@ use tao::{
     window::{Theme, Window, WindowBuilder, WindowId},
 };
 
-const DEFAULT_HOME_URL: &str = "https://example.com/";
+const DEFAULT_HOME_URL: &str = "cora://newtab/index.html";
 const AUDIO_POLL_INTERVAL: Duration = Duration::from_millis(1200);
 
 struct WindowState {
@@ -174,6 +174,17 @@ impl WindowState {
         self.push_event(&Event::OpenPalette {
             mode: mode.to_owned(),
         });
+        Ok(())
+    }
+
+    fn open_overview_overlay(&mut self) -> Result<(), ErrorInfo> {
+        self.modal_overlay = true;
+        self.sidebar_peeking = false;
+        self.apply_sidebar_layout(None)?;
+        self.views
+            .focus_sidebar()
+            .map_err(|e| err_info("focus_sidebar_failed", e))?;
+        self.push_event(&Event::OpenOverview);
         Ok(())
     }
 
@@ -452,7 +463,9 @@ impl App {
             MenuAction::CommandPalette => win
                 .open_palette_overlay("default")
                 .map_err(|e| anyhow::anyhow!(e.message)),
-            MenuAction::TabOverview => Ok(()),
+            MenuAction::TabOverview => win
+                .open_overview_overlay()
+                .map_err(|e| anyhow::anyhow!(e.message)),
         };
         if let Err(e) = res {
             tracing::error!(?action, %e, "menu action failed");
@@ -778,7 +791,11 @@ impl App {
                 )
                 .err();
             }
-            Command::OverviewOpen => {}
+            Command::OverviewOpen => {
+                if let Err(err) = win.open_overview_overlay() {
+                    error = Some(err);
+                }
+            }
             Command::OverlayClose => {
                 if let Err(err) = win.close_modal_overlay() {
                     error = Some(err);
@@ -852,6 +869,7 @@ impl App {
                     win.push_event(&Event::OpenFindBar);
                     Ok(())
                 }
+                "tab_overview" => win.open_overview_overlay(),
                 "nav_back" => win
                     .tabs
                     .active_id()

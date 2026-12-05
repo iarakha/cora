@@ -29,6 +29,10 @@
   const paletteOverlay = document.getElementById("palette-overlay");
   const paletteInput = document.getElementById("palette-input");
   const paletteResults = document.getElementById("palette-results");
+  const overviewOverlay = document.getElementById("overview-overlay");
+  const overviewSearch = document.getElementById("overview-search");
+  const overviewGrid = document.getElementById("overview-grid");
+  const btnOverviewClose = document.getElementById("btn-overview-close");
 
   let latestTabs = [];
   let dragState = null;
@@ -504,8 +508,80 @@
     btnSidebarToggle.setAttribute("aria-expanded", String(!sidebarCollapsed || sidebarPeeking));
   }
 
+  function renderOverviewGrid() {
+    const q = overviewSearch.value.trim().toLowerCase();
+    overviewGrid.replaceChildren();
+    const matches = latestTabs.filter((tab) => {
+      if (!q) {
+        return true;
+      }
+      return (
+        (tab.title || "").toLowerCase().includes(q) ||
+        (tab.url || "").toLowerCase().includes(q)
+      );
+    });
+    if (matches.length === 0) {
+      const empty = document.createElement("li");
+      empty.className = "palette-empty";
+      empty.textContent = "No matching tabs";
+      overviewGrid.appendChild(empty);
+      return;
+    }
+    for (const tab of matches) {
+      const card = document.createElement("li");
+      card.className = "overview-card";
+      if (tab.id === activeTabId) {
+        card.classList.add("active");
+      }
+      card.addEventListener("click", () => {
+        closeOverlays();
+        send("tab_activate", { tab: tab.id });
+      });
+
+      const top = document.createElement("div");
+      top.className = "overview-card-top";
+      top.appendChild(makeTabIcon(tab));
+
+      const title = document.createElement("span");
+      title.className = "overview-card-title";
+      title.textContent = tab.title || tab.url || "New Tab";
+      title.title = tab.title || tab.url;
+      top.appendChild(title);
+
+      const close = document.createElement("button");
+      close.type = "button";
+      close.className = "overview-card-close";
+      close.setAttribute("aria-label", "Close tab");
+      close.textContent = "×";
+      close.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        send("tab_close", { tab: tab.id });
+      });
+      top.appendChild(close);
+      card.appendChild(top);
+
+      const url = document.createElement("div");
+      url.className = "overview-card-url";
+      url.textContent = tab.url;
+      url.title = tab.url;
+      card.appendChild(url);
+
+      overviewGrid.appendChild(card);
+    }
+  }
+
+  function openOverview() {
+    closeContextMenu();
+    paletteOverlay.hidden = true;
+    overviewOverlay.hidden = false;
+    overviewSearch.value = "";
+    renderOverviewGrid();
+    overviewSearch.focus();
+  }
+
   function openPalette(mode) {
     closeContextMenu();
+    overviewOverlay.hidden = true;
     paletteOverlay.hidden = false;
     paletteInput.value = "";
     paletteInput.placeholder =
@@ -524,6 +600,11 @@
       paletteOverlay.hidden = true;
       paletteResults.replaceChildren();
       paletteItems = [];
+      closed = true;
+    }
+    if (!overviewOverlay.hidden) {
+      overviewOverlay.hidden = true;
+      overviewGrid.replaceChildren();
       closed = true;
     }
     if (closed) {
@@ -651,6 +732,9 @@
       }
       if (ev.type === "tabs_changed") {
         renderTabs(ev.tabs || [], ev.active ?? null);
+        if (!overviewOverlay.hidden) {
+          renderOverviewGrid();
+        }
       } else if (ev.type === "sidebar_state") {
         applySidebarState(ev.collapsed, ev.peeking);
       } else if (ev.type === "nav_state") {
@@ -662,6 +746,8 @@
         openFindBar();
       } else if (ev.type === "open_palette") {
         openPalette(ev.mode || "default");
+      } else if (ev.type === "open_overview") {
+        openOverview();
       } else if (ev.type === "palette_results") {
         renderPaletteGroups(ev.groups || []);
       } else if (ev.type === "close_overlays") {
@@ -750,6 +836,24 @@
 
   paletteOverlay.addEventListener("click", (ev) => {
     if (ev.target === paletteOverlay) {
+      closeOverlays();
+    }
+  });
+
+  overviewSearch.addEventListener("input", renderOverviewGrid);
+  overviewSearch.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      closeOverlays();
+      send("focus_content");
+    }
+  });
+  btnOverviewClose.addEventListener("click", () => {
+    closeOverlays();
+    send("focus_content");
+  });
+  overviewOverlay.addEventListener("click", (ev) => {
+    if (ev.target === overviewOverlay) {
       closeOverlays();
     }
   });

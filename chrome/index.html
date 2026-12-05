@@ -121,5 +121,25 @@
       </div>
     </div>
   </div>
+
+  <div id="overview-overlay" class="overlay-scrim" hidden>
+    <div id="overview-modal" class="overview-modal" role="dialog" aria-modal="true" aria-label="Tab overview">
+      <div class="overview-header">
+        <span class="overview-title">All tabs</span>
+        <input
+          id="overview-search"
+          type="text"
+          spellcheck="false"
+          autocomplete="off"
+          placeholder="Search tabs..."
+          aria-label="Filter open tabs"
+        >
+        <button id="btn-overview-close" class="icon-btn" type="button" title="Close (Esc)" aria-label="Close overview">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <ul id="overview-grid" class="overview-grid" aria-label="Open tabs grid"></ul>
+    </div>
+  </div>
 </body>
 </html>

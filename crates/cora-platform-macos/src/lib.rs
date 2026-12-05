@@ -39,7 +39,11 @@ const CHROME_HTML: &str = include_str!("../../../chrome/index.html");
 const CHROME_TOKENS_CSS: &str = include_str!("../../../chrome/tokens.css");
 const CHROME_CSS: &str = include_str!("../../../chrome/style.css");
 const CHROME_JS: &str = include_str!("../../../chrome/app.js");
+const NEWTAB_HTML: &str = include_str!("../../../chrome/newtab.html");
+const NEWTAB_CSS: &str = include_str!("../../../chrome/newtab.css");
+const NEWTAB_JS: &str = include_str!("../../../chrome/newtab.js");
 const CHROME_CSP: &str = "default-src 'none'; script-src cora://chrome; style-src cora://chrome; img-src cora://chrome https: http: data:";
+const NEWTAB_CSP: &str = "default-src 'none'; script-src cora://newtab; style-src cora://newtab; img-src cora://newtab https: http: data:";
 
 /// Events sent from platform WebViews to the app event loop.
 #[derive(Debug, Clone)]
@@ -171,8 +175,15 @@ fn is_chrome_origin(uri: &Uri) -> bool {
     uri.scheme_str() == Some("cora") && uri.host() == Some("chrome")
 }
 
+fn is_newtab_origin(uri: &Uri) -> bool {
+    uri.scheme_str() == Some("cora") && uri.host() == Some("newtab")
+}
+
 fn is_allowed_content_url(url: &str) -> bool {
-    url == "about:blank" || url.starts_with("https://") || url.starts_with("http://")
+    url == "about:blank"
+        || url.starts_with("cora://newtab/")
+        || url.starts_with("https://")
+        || url.starts_with("http://")
 }
 
 fn sanitize_favicon_url(raw: &str) -> Option<String> {
@@ -184,6 +195,16 @@ fn sanitize_favicon_url(raw: &str) -> Option<String> {
         Some(s.to_owned())
     } else {
         None
+    }
+}
+
+fn newtab_asset(path: &str) -> (u16, &'static str, &'static [u8]) {
+    match path {
+        "/index.html" | "/" => (200, "text/html; charset=utf-8", NEWTAB_HTML.as_bytes()),
+        "/tokens.css" => (200, "text/css; charset=utf-8", CHROME_TOKENS_CSS.as_bytes()),
+        "/newtab.css" => (200, "text/css; charset=utf-8", NEWTAB_CSS.as_bytes()),
+        "/newtab.js" => (200, "text/javascript; charset=utf-8", NEWTAB_JS.as_bytes()),
+        _ => (404, "text/plain; charset=utf-8", b"not found"),
     }
 }
 
@@ -260,6 +281,19 @@ fn content_builder(tab: TabId, t0: Instant, tx: EventLoopProxy<Ev>) -> WebViewBu
         WebViewBuilder::new()
             .with_background_color((14, 14, 16, 255))
             .with_back_forward_navigation_gestures(true)
+            .with_custom_protocol("cora".into(), move |_id, req| {
+                let (status, mime, body) = if is_newtab_origin(req.uri()) {
+                    newtab_asset(req.uri().path())
+                } else {
+                    (404, "text/plain; charset=utf-8", b"not found".as_slice())
+                };
+                Response::builder()
+                    .status(status)
+                    .header(CONTENT_TYPE, mime)
+                    .header("Content-Security-Policy", NEWTAB_CSP)
+                    .body(Cow::Borrowed(body))
+                    .unwrap_or_default()
+            })
             .with_navigation_handler(|url| is_allowed_content_url(&url))
             .with_document_title_changed_handler(move |title| {
                 let _ = title_tx.send_event(Ev::TitleChanged { tab, title });
@@ -652,9 +686,10 @@ mod tests {
     }
 
     #[test]
-    fn content_navigation_allows_web_and_blank_only() {
+    fn content_navigation_allows_web_newtab_and_blank_only() {
         assert!(is_allowed_content_url("https://example.com/"));
         assert!(is_allowed_content_url("http://127.0.0.1:8080/"));
+        assert!(is_allowed_content_url("cora://newtab/index.html"));
         assert!(is_allowed_content_url("about:blank"));
         assert!(!is_allowed_content_url("cora://chrome/index.html"));
         assert!(!is_allowed_content_url("cora://cert-error/back"));
@@ -673,6 +708,11 @@ mod tests {
         let (code, mime, body) = chrome_asset("/tokens.css");
         assert_eq!(code, 200);
         assert!(mime.contains("text/css"));
+        assert!(!body.is_empty());
+
+        let (code, mime, body) = newtab_asset("/index.html");
+        assert_eq!(code, 200);
+        assert!(mime.contains("text/html"));
         assert!(!body.is_empty());
 
         let (code, _, _) = chrome_asset("/missing.txt");
@@ -716,6 +756,13 @@ mod tests {
         assert!(!CHROME_CSS.contains("rgba("), "rgba() literal in style.css");
         assert!(!CHROME_CSS.contains("hsl("), "hsl() literal in style.css");
         assert!(!contains_hex_color(CHROME_HTML), "hex color in index.html");
+        assert!(!contains_hex_color(NEWTAB_CSS), "hex color in newtab.css");
+        assert!(!NEWTAB_CSS.contains("rgb("), "rgb() literal in newtab.css");
+        assert!(
+            !NEWTAB_CSS.contains("rgba("),
+            "rgba() literal in newtab.css"
+        );
+        assert!(!contains_hex_color(NEWTAB_HTML), "hex color in newtab.html");
         assert!(CHROME_HTML.contains("cora://chrome/tokens.css"));
         assert!(CHROME_HTML.contains("cora-crescent-mask"));
     }

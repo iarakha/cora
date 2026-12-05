@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>New Tab</title>
+  <link rel="stylesheet" href="cora://newtab/tokens.css">
+  <link rel="stylesheet" href="cora://newtab/newtab.css">
+  <script defer src="cora://newtab/newtab.js"></script>
+</head>
+<body>
+  <main class="newtab-shell">
+    <section class="hero">
+      <div id="nt-clock" class="clock" aria-live="off">00:00</div>
+      <h1 id="nt-greeting" class="greeting">Welcome back</h1>
+    </section>
+
+    <form id="nt-search-form" class="search-form">
+      <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input
+        id="nt-search-input"
+        type="text"
+        spellcheck="false"
+        autocomplete="off"
+        placeholder="Search or enter website URL"
+        aria-label="Search or enter website URL"
+      >
+    </form>
+
+    <section aria-label="Favorites">
+      <ul id="nt-favorites" class="favorites-grid"></ul>
+    </section>
+  </main>
+
+  <div id="nt-edit-scrim" class="edit-scrim" hidden>
+    <form id="nt-edit-form" class="edit-modal" aria-label="Edit favorite">
+      <h2 class="edit-title">Edit shortcut</h2>
+      <label class="field-label" for="nt-edit-title">Name</label>
+      <input id="nt-edit-title" class="field-input" type="text" maxlength="40" required>
+      <label class="field-label" for="nt-edit-url">URL</label>
+      <input id="nt-edit-url" class="field-input" type="text" spellcheck="false" autocomplete="off" required>
+      <div id="nt-edit-error" class="field-error" hidden></div>
+      <div class="edit-actions">
+        <button id="nt-edit-cancel" class="btn ghost" type="button">Cancel</button>
+        <button class="btn primary" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+</body>
+</html>
