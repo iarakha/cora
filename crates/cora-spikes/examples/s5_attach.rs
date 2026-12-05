@@ -33,6 +33,8 @@ mod mac {
     const NAME: &str = "attach-probe.txt";
     const LEN: usize = 100_000;
     const DEADLINE: Duration = Duration::from_secs(30);
+    // Observation window after first completion to catch duplicate callbacks/requests/files.
+    const GRACE: Duration = Duration::from_secs(2);
 
     fn body() -> Vec<u8> {
         (0..LEN).map(|i| b'a' + (i % 26) as u8).collect()
@@ -61,6 +63,13 @@ mod mac {
         completed: Vec<(String, Option<PathBuf>, bool)>,
     }
 
+    struct Cleanup(PathBuf);
+    impl Drop for Cleanup {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
     pub fn run() -> i32 {
         match run_inner() {
             Ok(c) => c,
@@ -72,9 +81,15 @@ mod mac {
     }
 
     fn run_inner() -> anyhow::Result<i32> {
-        // Isolated destination: unique per run, removed on exit.
-        let dir = std::env::temp_dir().join(format!("s5-attach-{}", std::process::id()));
-        fs::create_dir(&dir)?;
+        // Private (0700) unique dir; create_dir fails on any pre-existing path, so we only
+        // ever delete a directory this run created.
+        use std::os::unix::fs::DirBuilderExt;
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("s5-attach-{}-{nanos}", std::process::id()));
+        fs::DirBuilder::new().mode(0o700).create(&dir)?;
+        let guard = Cleanup(dir.clone());
         let dest = dir.join(NAME);
 
         let l = TcpListener::bind("127.0.0.1:0")?;
@@ -107,8 +122,9 @@ mod mac {
             .build(&window)?;
 
         let t0 = Instant::now();
+        let mut done_at: Option<Instant> = None;
         event_loop.run(move |event, _, flow| {
-            let _keep = (&window, &wv);
+            let _keep = (&window, &wv, &guard);
             *flow = ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(100));
             if !matches!(
                 event,
@@ -117,8 +133,11 @@ mod mac {
                 return;
             }
             let s = st.borrow();
-            let done = !s.completed.is_empty();
-            if !done && t0.elapsed() < DEADLINE {
+            if !s.completed.is_empty() {
+                done_at.get_or_insert_with(Instant::now);
+            }
+            let settled = done_at.is_some_and(|t| t.elapsed() >= GRACE);
+            if !settled && t0.elapsed() < DEADLINE {
                 return;
             }
             let mut errs: Vec<String> = Vec::new();
@@ -132,6 +151,16 @@ mod mac {
             } else {
                 if s.completed[0].0 != url {
                     errs.push(format!("completed url={} want {url}", s.completed[0].0));
+                }
+                // None is documented macOS behavior; Some must be our destination.
+                if let Some(p) = &s.completed[0].1 {
+                    if fs::canonicalize(p).ok() != fs::canonicalize(&dest).ok() {
+                        errs.push(format!(
+                            "completed path={} want {}",
+                            p.display(),
+                            dest.display()
+                        ));
+                    }
                 }
                 if !s.completed[0].2 {
                     errs.push("completed ok=false".into());
