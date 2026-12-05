@@ -53,6 +53,16 @@ pub struct Views {
     tx: EventLoopProxy<Ev>,
 }
 
+/// Bench-only stderr marker; same format as app `mark`.
+fn bench_mark(t0: Instant, ev: &str) {
+    if std::env::var_os("CORA_BENCH").is_some_and(|v| v == "1") {
+        eprintln!(
+            "CORA_BENCH event={ev} ms={:.1}",
+            t0.elapsed().as_secs_f64() * 1e3
+        );
+    }
+}
+
 fn rect(x: f64, w: f64, h: f64) -> Rect {
     Rect {
         position: LogicalPosition::new(x, 0.0).into(),
@@ -83,6 +93,9 @@ fn builder(
         })
         .with_ipc_handler(move |req| {
             tracing::info!(pane = name, ms = t0.elapsed().as_millis() as u64, msg = %req.body(), "ipc");
+            if pane == Pane::Sidebar {
+                bench_mark(t0, "sidebar_ipc_received");
+            }
             if pane == Pane::Sidebar && req.body().starts_with("chrome ") {
                 let _ = ipc_tx.send_event(Ev::ChromeReady);
             }
@@ -118,6 +131,7 @@ impl Views {
             .with_bounds(rect(0.0, SIDEBAR_W, s.height))
             .with_url("cora://chrome/index.html")
             .build_as_child(window)?;
+        bench_mark(t0, "sidebar_webview_built");
         let mut v = Self {
             sidebar,
             content: None,
@@ -137,12 +151,12 @@ impl Views {
             return Ok(());
         }
         let s = window.inner_size().to_logical::<f64>(window.scale_factor());
-        self.content = Some(
-            builder("content", self.t0, self.tx.clone(), Pane::Content)
-                .with_bounds(rect(SIDEBAR_W, (s.width - SIDEBAR_W).max(0.0), s.height))
-                .with_url(&self.url)
-                .build_as_child(window)?,
-        );
+        let built = builder("content", self.t0, self.tx.clone(), Pane::Content)
+            .with_bounds(rect(SIDEBAR_W, (s.width - SIDEBAR_W).max(0.0), s.height))
+            .with_url(&self.url)
+            .build_as_child(window)?;
+        self.content = Some(built);
+        bench_mark(self.t0, "content_webview_built");
         Ok(())
     }
 

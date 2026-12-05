@@ -31,11 +31,13 @@ fn main() -> anyhow::Result<()> {
     let defer = bench && std::env::var_os("CORA_BENCH_DEFER_CONTENT").is_some_and(|v| v == "1");
     mark(&format!("main_entry pid={}", std::process::id()));
     let event_loop = EventLoopBuilder::<Ev>::with_user_event().build();
+    mark("event_loop_created");
     let window = WindowBuilder::new()
         .with_title("Cora")
         .with_inner_size(LogicalSize::new(1200.0, 800.0))
         .with_min_inner_size(LogicalSize::new(900.0, 600.0))
         .build(&event_loop)?;
+    mark("window_built");
     let mut views = cora_platform_macos::Views::new(
         &window,
         if bench {
@@ -47,7 +49,7 @@ fn main() -> anyhow::Result<()> {
         event_loop.create_proxy(),
         defer,
     )?;
-    mark("window_created");
+    mark("window_created"); // after all webviews built
     tracing::info!(
         ms = t0.elapsed().as_millis() as u64,
         "window+webviews created"
