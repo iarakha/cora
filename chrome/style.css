@@ -1018,14 +1018,16 @@ body[data-sidebar="collapsed"][data-peek="true"] #sidebar {
 }
 
 .split-bar {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-xs);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
 }
 
 .split-pane-btn {
+  flex: 1;
+  min-width: 0;
   height: 24px;
-  padding: 0 var(--space-sm);
+  padding: 0 var(--space-xs);
   border: 1px solid var(--color-border-control);
   border-radius: var(--radius-sm);
   background: var(--color-bg-surface);
@@ -1036,6 +1038,20 @@ body[data-sidebar="collapsed"][data-peek="true"] #sidebar {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+#btn-split-even {
+  width: auto;
+  padding: 0 var(--space-xs);
+  font-size: var(--text-caption-size);
+}
+
+body[data-density="compact"] .tab-item {
+  height: 28px;
+}
+
+body[data-density="compact"] .panel-list-row {
+  padding: var(--space-2xs) var(--space-sm);
 }
 
 .split-pane-btn.active {

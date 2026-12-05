@@ -154,8 +154,8 @@
   }
 
   function copyTabUrl(url) {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(url).catch(() => {});
+    if (url) {
+      send("copy_text", { text: url });
     }
   }
 
@@ -876,6 +876,12 @@
       ev.preventDefault();
       closeOverlays();
       send("focus_content");
+    } else if (ev.key === "Enter") {
+      const firstCard = overviewGrid.querySelector(".overview-card");
+      if (firstCard) {
+        ev.preventDefault();
+        firstCard.click();
+      }
     }
   });
   btnOverviewClose.addEventListener("click", () => {
