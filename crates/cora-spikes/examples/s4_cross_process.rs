@@ -60,10 +60,10 @@ fn serve(port: u16) -> u16 {
 fn build(win: &tao::window::Window, url: Option<&str>, log: &Log) -> WebView {
     let l = log.clone();
     let mut b = WebViewBuilder::new().with_on_page_load_handler(move |ev, u| {
-        if matches!(ev, PageLoadEvent::Finished) {
-            if let Ok(mut g) = l.lock() {
-                g.push(u);
-            }
+        if matches!(ev, PageLoadEvent::Finished)
+            && let Ok(mut g) = l.lock()
+        {
+            g.push(u);
         }
     });
     if let Some(u) = url {
@@ -111,6 +111,7 @@ fn parent() {
     });
     if rx.recv_timeout(Duration::from_secs(30)).is_err() {
         let _ = c.kill();
+        let _ = c.wait();
         fail("save child never reported SAVED")
     }
     use std::os::unix::process::ExitStatusExt;
@@ -288,11 +289,8 @@ fn child(save: bool, dbp: &str) {
     let lazy = !save && (lazy_mode() || defer);
     let mut live: Vec<usize> = if lazy { vec![ACTIVE] } else { (0..N).collect() };
     let db = std::path::PathBuf::from(dbp);
-    let port;
-    let loaded;
-    if save {
-        port = serve(0);
-        loaded = None
+    let (port, loaded) = if save {
+        (serve(0), None)
     } else {
         let s = Store::open(&db).unwrap_or_else(|e| fail(&format!("open {e}")));
         if let Err(e) = s.integrity_check() {
@@ -302,15 +300,15 @@ fn child(save: bool, dbp: &str) {
             .load_session()
             .unwrap_or_else(|e| fail(&format!("load {e}")));
         let u = l.first().map(|t| t.url.clone()).unwrap_or_default();
-        port = u
+        let port = u
             .split(':')
             .nth(2)
             .and_then(|p| p.split('/').next())
             .and_then(|p| p.parse().ok())
             .unwrap_or_else(|| fail("no port in stored url"));
         serve(port);
-        loaded = Some(l);
-    }
+        (port, Some(l))
+    };
     println!(
         "{} pid={} port={port}",
         if save { "SAVECHILD" } else { "RESTORECHILD" },

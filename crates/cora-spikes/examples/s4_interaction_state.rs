@@ -47,10 +47,10 @@ fn serve() -> u16 {
 fn build(win: &tao::window::Window, url: Option<&str>, log: &Log) -> WebView {
     let l = log.clone();
     let mut b = WebViewBuilder::new().with_on_page_load_handler(move |ev, u| {
-        if matches!(ev, PageLoadEvent::Finished) {
-            if let Ok(mut g) = l.lock() {
-                g.push(u);
-            }
+        if matches!(ev, PageLoadEvent::Finished)
+            && let Ok(mut g) = l.lock()
+        {
+            g.push(u);
         }
     });
     if let Some(u) = url {
