@@ -47,7 +47,10 @@ pub enum Error {
 
 pub struct Views {
     sidebar: WebView,
-    content: WebView,
+    content: Option<WebView>,
+    url: String,
+    t0: Instant,
+    tx: EventLoopProxy<Ev>,
 }
 
 fn rect(x: f64, w: f64, h: f64) -> Rect {
@@ -102,22 +105,45 @@ fn builder(
 }
 
 impl Views {
+    /// `defer_content`: benchmark-only; content webview built later via `start_content`.
     pub fn new(
         window: &Window,
         url: &str,
         t0: Instant,
         tx: EventLoopProxy<Ev>,
+        defer_content: bool,
     ) -> Result<Self, Error> {
         let s = window.inner_size().to_logical::<f64>(window.scale_factor());
         let sidebar = builder("sidebar", t0, tx.clone(), Pane::Sidebar)
             .with_bounds(rect(0.0, SIDEBAR_W, s.height))
             .with_url("cora://chrome/index.html")
             .build_as_child(window)?;
-        let content = builder("content", t0, tx, Pane::Content)
-            .with_bounds(rect(SIDEBAR_W, (s.width - SIDEBAR_W).max(0.0), s.height))
-            .with_url(url)
-            .build_as_child(window)?;
-        Ok(Self { sidebar, content })
+        let mut v = Self {
+            sidebar,
+            content: None,
+            url: url.into(),
+            t0,
+            tx,
+        };
+        if !defer_content {
+            v.start_content(window)?;
+        }
+        Ok(v)
+    }
+
+    /// Create content webview if absent (idempotent).
+    pub fn start_content(&mut self, window: &Window) -> Result<(), Error> {
+        if self.content.is_some() {
+            return Ok(());
+        }
+        let s = window.inner_size().to_logical::<f64>(window.scale_factor());
+        self.content = Some(
+            builder("content", self.t0, self.tx.clone(), Pane::Content)
+                .with_bounds(rect(SIDEBAR_W, (s.width - SIDEBAR_W).max(0.0), s.height))
+                .with_url(&self.url)
+                .build_as_child(window)?,
+        );
+        Ok(())
     }
 
     /// Result comes back through the pane's IPC handler.
@@ -126,7 +152,11 @@ impl Views {
             r#"window.ipc.postMessage("probe title=" + document.title + " href=" + location.href)"#;
         match pane {
             Pane::Sidebar => self.sidebar.evaluate_script(js)?,
-            Pane::Content => self.content.evaluate_script(js)?,
+            Pane::Content => {
+                if let Some(c) = &self.content {
+                    c.evaluate_script(js)?
+                }
+            }
         }
         Ok(())
     }
@@ -141,7 +171,9 @@ impl Views {
             "resize: new bounds"
         );
         self.sidebar.set_bounds(rect(0.0, SIDEBAR_W, s.height))?;
-        self.content.set_bounds(rect(SIDEBAR_W, w, s.height))?;
+        if let Some(c) = &self.content {
+            c.set_bounds(rect(SIDEBAR_W, w, s.height))?;
+        }
         Ok(())
     }
 }

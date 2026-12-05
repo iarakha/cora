@@ -112,6 +112,8 @@ S5 release follow-up: direct top-level `Content-Disposition: attachment` navigat
 
 S5 attachment rerun passed with a private destination and a two-second observation window after completion. S6 reproducible fixture: the Python positive control read the marker, and WebKit sent certificate-unknown alerts. WebKit did not deliver the body callback; the probe returned PARTIAL (exit 2). No OS trust changes, certificate error UI, or proceed-once.
 
+S1 chrome-first experiment (`CORA_BENCH_DEFER_CONTENT=1` with `CORA_BENCH=1`): eight interleaved release runs without cache purge. Median chrome-ready IPC was 536.55 ms control and 470.25 ms deferred; median content page-finished was 466.55 ms control and 537.8 ms deferred. Both clocks start in main. Deferred content trades earlier chrome readiness for later content completion in this sample; default startup and acceptance gates are unchanged. This is not cold-start or compositor evidence.
+
 ### 3b. Commits by task
 
 | Task | Commit |

@@ -27,6 +27,8 @@ fn main() -> anyhow::Result<()> {
             );
         }
     };
+    // Opt-in S1 experiment (bench only): build content webview after chrome_ready_ipc.
+    let defer = bench && std::env::var_os("CORA_BENCH_DEFER_CONTENT").is_some_and(|v| v == "1");
     mark(&format!("main_entry pid={}", std::process::id()));
     let event_loop = EventLoopBuilder::<Ev>::with_user_event().build();
     let window = WindowBuilder::new()
@@ -34,7 +36,7 @@ fn main() -> anyhow::Result<()> {
         .with_inner_size(LogicalSize::new(1200.0, 800.0))
         .with_min_inner_size(LogicalSize::new(900.0, 600.0))
         .build(&event_loop)?;
-    let views = cora_platform_macos::Views::new(
+    let mut views = cora_platform_macos::Views::new(
         &window,
         if bench {
             "about:blank"
@@ -43,6 +45,7 @@ fn main() -> anyhow::Result<()> {
         },
         t0,
         event_loop.create_proxy(),
+        defer,
     )?;
     mark("window_created");
     tracing::info!(
@@ -56,7 +59,12 @@ fn main() -> anyhow::Result<()> {
         let next = steps.first().map(|s| s.0).into_iter().chain(exit_at).min();
         *flow = next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil);
         match event {
-            Event::UserEvent(Ev::ChromeReady) => mark("chrome_ready_ipc"),
+            Event::UserEvent(Ev::ChromeReady) => {
+                mark("chrome_ready_ipc");
+                if defer && let Err(e) = views.start_content(&window) {
+                    tracing::error!(%e, "deferred content failed");
+                }
+            }
             // FCP value is page-reported (since chrome nav start); ms= is IPC receipt, not paint time.
             Event::UserEvent(Ev::ChromePaint(fcp)) => {
                 mark(&format!("chrome_fcp_ipc fcp_ms={fcp:.1}"))
