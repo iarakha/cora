@@ -20,7 +20,8 @@ input{box-sizing:border-box;width:calc(100% - 16px);margin:8px;padding:6px 8px;b
 .t{padding:8px 12px;margin:2px 8px;border-radius:6px}.a{background:#dde}</style>
 <input value="https://example.com"><div class="t a">Example Domain</div>
 <div class="t">Tab two</div><div class="t">Tab three</div>
-<script>window.ipc.postMessage("chrome readyState=" + document.readyState + " href=" + location.href)</script>"#;
+<script>window.ipc.postMessage("chrome readyState=" + document.readyState + " href=" + location.href);
+new PerformanceObserver(l=>{for(const e of l.getEntries())if(e.name==="first-contentful-paint")window.ipc.postMessage("chrome_paint fcp="+e.startTime)}).observe({type:"paint",buffered:true})</script>"#;
 
 /// Sent to the app loop when a pane finished loading.
 #[derive(Debug, Clone, Copy)]
@@ -28,6 +29,8 @@ pub enum Ev {
     Finished(Pane),
     /// Chrome page script ran and posted its ready IPC (not first paint).
     ChromeReady,
+    /// WebKit first-contentful-paint of chrome page, ms since its navigation start (page-reported).
+    ChromePaint(f64),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,6 +82,11 @@ fn builder(
             tracing::info!(pane = name, ms = t0.elapsed().as_millis() as u64, msg = %req.body(), "ipc");
             if pane == Pane::Sidebar && req.body().starts_with("chrome ") {
                 let _ = ipc_tx.send_event(Ev::ChromeReady);
+            }
+            if pane == Pane::Sidebar
+                && let Some(v) = req.body().strip_prefix("chrome_paint fcp=").and_then(|v| v.parse().ok())
+            {
+                let _ = ipc_tx.send_event(Ev::ChromePaint(v));
             }
         })
         .with_on_page_load_handler(move |ev, url| {

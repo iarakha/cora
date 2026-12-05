@@ -57,6 +57,10 @@ fn main() -> anyhow::Result<()> {
         *flow = next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil);
         match event {
             Event::UserEvent(Ev::ChromeReady) => mark("chrome_ready_ipc"),
+            // FCP value is page-reported (since chrome nav start); ms= is IPC receipt, not paint time.
+            Event::UserEvent(Ev::ChromePaint(fcp)) => {
+                mark(&format!("chrome_fcp_ipc fcp_ms={fcp:.1}"))
+            }
             Event::UserEvent(Ev::Finished(p)) => {
                 mark(&format!("page_finished pane={p:?}"));
                 if !bench && let Err(e) = views.probe(p) {
