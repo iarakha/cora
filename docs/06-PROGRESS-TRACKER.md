@@ -110,6 +110,8 @@ S4 release active-tab end-to-end comparison (eager/lazy/lazy/eager/eager/lazy): 
 
 S5 release follow-up: direct top-level `Content-Disposition: attachment` navigation passed on Wry 0.58.2 using only public API. The isolated probe verified one GET, one start, one successful completion and exact file bytes. The existing resume probe passed the exact offset check (26738688 bytes), and all four targets had native quarantine without fixture markers. Overall S5 remains PARTIAL: public pause is unsupported and the resume probe is not production wiring.
 
+S5 attachment rerun passed with a private destination and a two-second observation window after completion. S6 reproducible fixture: the Python positive control read the marker, and WebKit sent certificate-unknown alerts. WebKit did not deliver the body callback; the probe returned PARTIAL (exit 2). No OS trust changes, certificate error UI, or proceed-once.
+
 ### 3b. Commits by task
 
 | Task | Commit |
