@@ -99,6 +99,22 @@ pub fn escape_html(raw: &str) -> String {
     out
 }
 
+const TOKENS_CSS: &str = include_str!("../../../chrome/tokens.css");
+
+fn error_icon_svg(kind: ErrorKind) -> &'static str {
+    match kind {
+        ErrorKind::NoInternet => {
+            r#"<svg class="err-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M10.71 5.05A16 16 0 0 1 22.58 9"/><path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="m2 2 20 20"/></svg>"#
+        }
+        ErrorKind::PageNotFound | ErrorKind::UnreachableHost => {
+            r#"<svg class="err-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20Z"/></svg>"#
+        }
+        ErrorKind::Certificate => {
+            r#"<svg class="err-icon warning" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>"#
+        }
+    }
+}
+
 /// Render a local dark-theme error page with strict CSP (`default-src 'none'`, no scripts).
 pub fn render_error_html(
     kind: ErrorKind,
@@ -107,6 +123,7 @@ pub fn render_error_html(
     advanced: bool,
 ) -> String {
     let host = escape_html(&extract_host(failed_url));
+    let icon_svg = error_icon_svg(kind);
     let (badge_class, badge_label, title, body, actions, adv_block) = match kind {
         ErrorKind::NoInternet => (
             "neutral",
@@ -175,42 +192,105 @@ pub fn render_error_html(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
 <style>
-  :root {{
-    color-scheme: dark;
-    --bg-base: #0E0E10;
-    --bg-sidebar: #141416;
-    --bg-elevated: #222226;
-    --border-subtle: #242428;
-    --border-default: #34343A;
-    --text-primary: #F4F4F5;
-    --text-secondary: #A1A1AA;
-    --text-on-accent: #0E0E10;
-    --accent-default: #F4F4F5;
-    --state-danger: #FF6B6B;
-    --state-warning: #F2B84B;
-  }}
+{TOKENS_CSS}
   * {{ box-sizing: border-box; }}
-  html, body {{ margin: 0; height: 100%; background: var(--bg-base); color: var(--text-primary); font: 13px/18px ui-rounded, -apple-system, BlinkMacSystemFont, "SF Pro Rounded", system-ui, sans-serif; }}
-  body {{ display: flex; align-items: center; justify-content: center; padding: 24px; }}
-  .card {{ width: 100%; max-width: 480px; padding: 24px; border: 1px solid var(--border-subtle); border-radius: 12px; background: var(--bg-sidebar); }}
-  .badge {{ display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; line-height: 14px; font-weight: 500; letter-spacing: 0.03em; text-transform: uppercase; margin-bottom: 12px; }}
-  .badge.neutral {{ background: var(--bg-elevated); color: var(--text-secondary); }}
-  .badge.warning {{ background: color-mix(in srgb, var(--state-warning) 16%, transparent); color: var(--state-warning); }}
-  h1 {{ margin: 0 0 8px; font-size: 20px; line-height: 28px; font-weight: 600; color: var(--text-primary); }}
-  .host {{ margin: 0 0 12px; font-size: 13px; line-height: 18px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }}
-  p {{ margin: 0 0 16px; color: var(--text-secondary); }}
-  .actions {{ display: flex; flex-wrap: wrap; gap: 8px; }}
-  .btn {{ display: inline-flex; align-items: center; justify-content: center; height: 34px; padding: 0 16px; border-radius: 8px; font-size: 13px; line-height: 18px; font-weight: 500; text-decoration: none; cursor: pointer; }}
-  .btn.primary {{ background: var(--accent-default); color: var(--text-on-accent); }}
-  .btn.ghost {{ border: 1px solid var(--border-default); color: var(--text-primary); background: transparent; }}
+  html, body {{
+    margin: 0;
+    height: 100%;
+    color-scheme: dark;
+    background: var(--color-bg-base);
+    color: var(--color-text-primary);
+    font-family: var(--font-sans);
+    font-size: var(--text-body-size);
+    line-height: var(--text-body-line);
+    font-weight: var(--text-body-weight);
+    -webkit-font-smoothing: antialiased;
+  }}
+  body {{ display: flex; align-items: center; justify-content: center; padding: var(--space-xl); }}
+  .card {{
+    width: 100%;
+    max-width: 480px;
+    padding: var(--space-xl);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-lg);
+    background: var(--color-bg-sidebar);
+  }}
+  .err-head {{ display: flex; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-md); }}
+  .err-icon {{
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: var(--color-text-secondary);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }}
+  .err-icon.warning {{ stroke: var(--color-state-warning); }}
+  .badge {{
+    display: inline-block;
+    padding: var(--space-2xs) var(--space-sm);
+    border-radius: var(--radius-full);
+    font-size: var(--text-caption-size);
+    line-height: var(--text-caption-line);
+    font-weight: var(--text-caption-weight);
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }}
+  .badge.neutral {{ background: var(--color-bg-elevated); color: var(--color-text-secondary); }}
+  .badge.warning {{ background: var(--color-warning-tint); color: var(--color-state-warning); }}
+  h1 {{
+    margin: 0 0 var(--space-sm);
+    font-size: var(--text-heading-size);
+    line-height: var(--text-heading-line);
+    font-weight: var(--text-heading-weight);
+    color: var(--color-text-primary);
+  }}
+  .host {{
+    margin: 0 0 var(--space-md);
+    font-size: var(--text-body-size);
+    line-height: var(--text-body-line);
+    color: var(--color-text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }}
+  p {{ margin: 0 0 var(--space-lg); color: var(--color-text-secondary); }}
+  .actions {{ display: flex; flex-wrap: wrap; gap: var(--space-sm); }}
+  .btn {{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 32px;
+    padding: 0 var(--space-lg);
+    border-radius: var(--radius-md);
+    font-size: var(--text-body-size);
+    line-height: var(--text-body-line);
+    font-weight: var(--text-body-medium-weight);
+    text-decoration: none;
+    cursor: pointer;
+  }}
+  .btn:focus-visible {{
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }}
+  .btn.primary {{ background: var(--color-accent-default); color: var(--color-text-on-accent); }}
+  .btn.ghost {{ border: 1px solid var(--color-border-control); color: var(--color-text-primary); background: transparent; }}
   .btn.ghost.disabled {{ opacity: 0.4; pointer-events: none; }}
-  .btn.danger {{ border: 1px solid var(--state-danger); color: var(--state-danger); background: color-mix(in srgb, var(--state-danger) 14%, transparent); }}
-  .advanced-box {{ margin-top: 16px; padding: 12px; border-radius: 8px; border: 1px solid var(--border-default); background: var(--bg-base); }}
-  .advanced-box p {{ margin-bottom: 12px; font-size: 13px; line-height: 18px; }}
-  .host-inline {{ word-break: break-all; color: var(--text-primary); }}
+  .btn.danger {{ border: 1px solid var(--color-state-danger); color: var(--color-state-danger); background: var(--color-danger-tint); }}
+  .advanced-box {{
+    margin-top: var(--space-lg);
+    padding: var(--space-md);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-border-control);
+    background: var(--color-bg-base);
+  }}
+  .advanced-box p {{ margin-bottom: var(--space-md); font-size: var(--text-body-size); line-height: var(--text-body-line); }}
+  .host-inline {{ word-break: break-all; color: var(--color-text-primary); }}
 </style>
 <main class="card">
-  <span class="badge {badge_class}">{badge_label}</span>
+  <div class="err-head">{icon_svg}<span class="badge {badge_class}">{badge_label}</span></div>
   <h1>{title}</h1>
   <div class="host" title="{host}">{host}</div>
   <p>{body}</p>
@@ -291,5 +371,8 @@ mod tests {
         );
         assert!(not_found.contains(ERR_RETRY_URL));
         assert!(not_found.contains(ERR_BACK_URL));
+        assert!(not_found.contains("--color-border-control"));
+        assert!(not_found.contains("--color-focus-ring"));
+        assert!(not_found.contains(r#"class="err-icon""#));
     }
 }

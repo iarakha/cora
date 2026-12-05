@@ -252,6 +252,7 @@
         li.classList.add("active");
         activeTabUrl = tab.url;
         setReloadMode(Boolean(tab.loading));
+        addressInput.title = tab.url;
         if (document.activeElement !== addressInput) {
           addressInput.value = tab.url;
         }
@@ -267,7 +268,9 @@
       li.dataset.pinIndex = String(pinIndex);
       li.setAttribute("role", "tab");
       li.setAttribute("aria-selected", String(tab.id === active));
-      li.setAttribute("aria-label", tab.title || tab.url || "Pinned tab");
+      const pinBase = tab.title || tab.url || "Tab";
+      const pinAudio = tab.muted ? ", Muted" : tab.audio_playing ? ", Playing audio" : "";
+      li.setAttribute("aria-label", `${pinBase}, pinned tab${pinAudio}`);
       li.title = tab.title || tab.url;
       li.appendChild(makeTabIcon(tab));
       if (tab.muted || tab.audio_playing) {
@@ -325,6 +328,7 @@
         li.classList.add("active");
         activeTabUrl = tab.url;
         setReloadMode(Boolean(tab.loading));
+        addressInput.title = tab.url;
         if (document.activeElement !== addressInput) {
           addressInput.value = tab.url;
         }
@@ -372,10 +376,12 @@
 
       li.appendChild(makeTabIcon(tab));
 
+      const titleText = tab.title || tab.url || "New Tab";
       const title = document.createElement("span");
       title.className = "tab-title";
-      title.textContent = tab.title || tab.url || "New Tab";
-      title.title = tab.url;
+      title.textContent = titleText;
+      title.title = titleText;
+      li.title = tab.url;
       li.appendChild(title);
 
       if (tab.muted || tab.audio_playing) {
@@ -385,7 +391,7 @@
       const close = document.createElement("button");
       close.className = "tab-close";
       close.type = "button";
-      close.setAttribute("aria-label", "Close tab");
+      close.setAttribute("aria-label", `Close tab ${tab.title || tab.url || ""}`.trim());
       close.textContent = "×";
       close.addEventListener("click", (ev) => {
         ev.stopPropagation();
@@ -400,7 +406,7 @@
   function setReloadMode(loading) {
     activeLoading = loading;
     btnReload.title = loading ? "Stop loading" : "Reload (Cmd+R)";
-    btnReload.setAttribute("aria-label", loading ? "Stop" : "Reload");
+    btnReload.setAttribute("aria-label", loading ? "Stop loading" : "Reload");
     const ns = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(ns, "svg");
     svg.setAttribute("viewBox", "0 0 24 24");
@@ -462,6 +468,7 @@
       return;
     }
     activeTabUrl = ev.url;
+    addressInput.title = ev.url;
     setReloadMode(Boolean(ev.loading));
     setSecurityIcon(ev.security || "neutral");
     if (document.activeElement !== addressInput) {
@@ -504,7 +511,9 @@
     document.body.dataset.peek = sidebarPeeking ? "true" : "false";
     peekTopStrip.hidden = !sidebarPeeking;
     peekBackdrop.hidden = !sidebarPeeking;
-    btnSidebarToggle.setAttribute("aria-expanded", String(!sidebarCollapsed || sidebarPeeking));
+    const isExpanded = !sidebarCollapsed || sidebarPeeking;
+    btnSidebarToggle.setAttribute("aria-expanded", String(isExpanded));
+    btnSidebarToggle.setAttribute("aria-label", isExpanded ? "Hide sidebar" : "Show sidebar");
   }
 
   function renderOverviewGrid() {
@@ -550,7 +559,7 @@
       const close = document.createElement("button");
       close.type = "button";
       close.className = "overview-card-close";
-      close.setAttribute("aria-label", "Close tab");
+      close.setAttribute("aria-label", `Close ${tab.title || tab.url || "tab"}`);
       close.textContent = "×";
       close.addEventListener("click", (ev) => {
         ev.stopPropagation();

@@ -763,6 +763,18 @@ mod tests {
             "rgba() literal in newtab.css"
         );
         assert!(!contains_hex_color(NEWTAB_HTML), "hex color in newtab.html");
+        assert!(
+            CHROME_TOKENS_CSS.contains("--shadow-popover"),
+            "tokens.css missing --shadow-popover"
+        );
+        assert!(
+            CHROME_TOKENS_CSS.contains("prefers-contrast: more"),
+            "tokens.css missing prefers-contrast: more"
+        );
+        assert!(
+            CHROME_CSS.contains("prefers-reduced-motion: reduce"),
+            "style.css missing prefers-reduced-motion"
+        );
         assert!(CHROME_HTML.contains("cora://chrome/tokens.css"));
         assert!(CHROME_HTML.contains("cora-crescent-mask"));
     }

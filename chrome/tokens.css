@@ -34,6 +34,7 @@
   --color-scrim: color-mix(in srgb, #0E0E10 60%, transparent);
   --color-danger-tint: color-mix(in srgb, #FF6B6B 14%, transparent);
   --color-warning-tint: color-mix(in srgb, #F2B84B 16%, transparent);
+  --shadow-popover: 0 12px 32px color-mix(in srgb, #0E0E10 64%, transparent);
 
   /* Spacing */
   --space-2xs: 2px;
@@ -72,4 +73,13 @@
   --text-caption-size: 11px;
   --text-caption-line: 14px;
   --text-caption-weight: 500;
+}
+
+/* Increased Contrast promotion per Cora color/hc tokens (TC-A11Y-CONTRAST-01) */
+@media (prefers-contrast: more) {
+  :root {
+    --color-border-subtle: #34343A;
+    --color-border-default: #6C6C70;
+    --color-text-tertiary: #A1A1AA;
+  }
 }

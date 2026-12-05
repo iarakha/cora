@@ -507,9 +507,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                     Stage::CheckCollapseAndPeek => {
                         if let Some(dom) = dom_slot.lock().unwrap().take() {
-                            let ok = dom.contains(r#"collapsedState\":\"collapsed"#)
-                                && dom.contains(r#"peekState\":\"true"#)
-                                && dom.contains(r#"expandedState\":\"open"#);
+                            let v = parse_dom_json(&dom);
+                            let ok = v["collapsedState"] == "collapsed"
+                                && v["peekState"] == "true"
+                                && v["peekShadow"]
+                                    .as_str()
+                                    .is_some_and(|s| !s.is_empty() && s != "none")
+                                && v["expandedState"] == "open";
                             results.push(("FR-TAB-08-COLLAPSE-PEEK", ok, dom));
                             stage = Stage::CheckPaletteAndAutocomplete;
                             step_started = Instant::now();
@@ -530,6 +534,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     const poll = () => {
                                         if (document.body.dataset.peek === 'true') {
                                             window.__m2Peek = 'true';
+                                            window.__m2PeekShadow = getComputedStyle(document.getElementById('sidebar')).boxShadow;
                                             document.getElementById('btn-sidebar-toggle').click();
                                         } else {
                                             setTimeout(poll, 20);
@@ -551,6 +556,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 r#"JSON.stringify({
                                     collapsedState: window.__m2Collapsed,
                                     peekState: window.__m2Peek,
+                                    peekShadow: window.__m2PeekShadow,
                                     expandedState: document.body.dataset.sidebar
                                 })"#,
                                 move |res| {
