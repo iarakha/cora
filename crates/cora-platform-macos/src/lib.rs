@@ -1,14 +1,16 @@
 //! wry/WKWebView host. The only crate allowed to use unsafe (docs/03 7.1), with SAFETY notes.
-// ponytail: S1 needs no unsafe; add #![allow(unsafe_code)] here once objc2 is needed.
-use std::{borrow::Cow, time::Instant};
+// ponytail: M1 slice needs no unsafe; add #![allow(unsafe_code)] here once objc2 is needed.
+
+use cora_core::ipc::{self, Event, IpcError, Request, TabId};
+use std::{borrow::Cow, collections::HashMap, time::Instant};
 use tao::{
     dpi::{LogicalPosition, LogicalSize},
     event_loop::EventLoopProxy,
     window::Window,
 };
 use wry::{
-    PageLoadEvent, Rect, WebView, WebViewBuilder,
-    http::{Response, header::CONTENT_TYPE},
+    NewWindowResponse, PageLoadEvent, Rect, WebView, WebViewBuilder,
+    http::{Response, Uri, header::CONTENT_TYPE},
 };
 
 pub mod cert_error;
@@ -17,43 +19,40 @@ pub use download::DownloadEvent;
 
 pub const SIDEBAR_W: f64 = 260.0;
 
-// ponytail: embedded string; swap for rust-embed/include_dir when chrome has real assets.
-const CHROME_HTML: &str = r#"<!doctype html><meta charset=utf-8><style>
-body{margin:0;font:13px -apple-system,sans-serif;background:#f3f3f5;color:#222}
-input{box-sizing:border-box;width:calc(100% - 16px);margin:8px;padding:6px 8px;border:1px solid #ccc;border-radius:6px}
-.t{padding:8px 12px;margin:2px 8px;border-radius:6px}.a{background:#dde}</style>
-<input value="https://example.com"><div class="t a">Example Domain</div>
-<div class="t">Tab two</div><div class="t">Tab three</div>
-<script>window.ipc.postMessage("chrome readyState=" + document.readyState + " href=" + location.href);
-new PerformanceObserver(l=>{for(const e of l.getEntries())if(e.name==="first-contentful-paint")window.ipc.postMessage("chrome_paint fcp="+e.startTime)}).observe({type:"paint",buffered:true})</script>"#;
+const CHROME_HTML: &str = include_str!("../../../chrome/index.html");
+const CHROME_CSS: &str = include_str!("../../../chrome/style.css");
+const CHROME_JS: &str = include_str!("../../../chrome/app.js");
+const CHROME_CSP: &str = "default-src 'none'; script-src cora://chrome; style-src cora://chrome";
 
-/// Sent to the app loop when a pane finished loading.
+/// Events sent from platform WebViews to the app event loop.
 #[derive(Debug, Clone)]
 pub enum Ev {
+    ChromeRequest(Result<Request, IpcError>),
+    SidebarFinished,
+    PageLoad {
+        tab: TabId,
+        started: bool,
+        url: String,
+    },
+    TitleChanged {
+        tab: TabId,
+        title: String,
+    },
     Download(DownloadEvent),
-    Finished(Pane),
-    /// Chrome page script ran and posted its ready IPC (not first paint).
-    ChromeReady,
-    /// WebKit first-contentful-paint of chrome page, ms since its navigation start (page-reported).
-    ChromePaint(f64),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Pane {
-    Sidebar,
-    Content,
 }
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("webview: {0}")]
     Wry(#[from] wry::Error),
+    #[error("ipc encode: {0}")]
+    IpcEncode(#[from] IpcError),
 }
 
 pub struct Views {
     sidebar: WebView,
-    content: Option<WebView>,
-    url: String,
+    tabs: HashMap<TabId, WebView>,
+    active: Option<TabId>,
     t0: Instant,
     tx: EventLoopProxy<Ev>,
 }
@@ -75,9 +74,12 @@ fn rect(x: f64, w: f64, h: f64) -> Rect {
     }
 }
 
-const MAX_CHROME_IPC_BYTES: usize = 64 * 1024;
+fn content_rect(window: &Window) -> Rect {
+    let s = window.inner_size().to_logical::<f64>(window.scale_factor());
+    rect(SIDEBAR_W, (s.width - SIDEBAR_W).max(0.0), s.height)
+}
 
-fn is_chrome_origin(uri: &wry::http::Uri) -> bool {
+fn is_chrome_origin(uri: &Uri) -> bool {
     uri.scheme_str() == Some("cora") && uri.host() == Some("chrome")
 }
 
@@ -85,143 +87,191 @@ fn is_allowed_content_url(url: &str) -> bool {
     url == "about:blank" || url.starts_with("https://") || url.starts_with("http://")
 }
 
-fn on_page_load_builder(
-    builder: WebViewBuilder<'static>,
-    name: &'static str,
-    t0: Instant,
-    tx: EventLoopProxy<Ev>,
-    pane: Pane,
-) -> WebViewBuilder<'static> {
-    builder.with_on_page_load_handler(move |ev, url| {
-        let ms = t0.elapsed().as_millis() as u64;
-        match ev {
-            PageLoadEvent::Started => {
-                if pane == Pane::Sidebar {
-                    bench_mark(t0, "sidebar_load_start");
-                }
-                tracing::info!(pane = name, ms, %url, "page load Started")
-            }
-            PageLoadEvent::Finished => {
-                tracing::info!(pane = name, ms, %url, "page load Finished");
-                let _ = tx.send_event(Ev::Finished(pane));
-            }
-        }
-    })
+fn chrome_asset(path: &str) -> (u16, &'static str, &'static [u8]) {
+    match path {
+        "/index.html" => (200, "text/html; charset=utf-8", CHROME_HTML.as_bytes()),
+        "/style.css" => (200, "text/css; charset=utf-8", CHROME_CSS.as_bytes()),
+        "/app.js" => (200, "text/javascript; charset=utf-8", CHROME_JS.as_bytes()),
+        _ => (404, "text/plain; charset=utf-8", b"not found"),
+    }
 }
 
 fn sidebar_builder(t0: Instant, tx: EventLoopProxy<Ev>) -> WebViewBuilder<'static> {
     let ipc_tx = tx.clone();
-    on_page_load_builder(WebViewBuilder::new(), "sidebar", t0, tx, Pane::Sidebar)
+    let load_tx = tx;
+    WebViewBuilder::new()
+        .with_background_color((9, 9, 11, 255))
         .with_custom_protocol("cora".into(), move |_id, req| {
             tracing::info!(uri = %req.uri(), "cora protocol request");
             bench_mark(t0, "sidebar_protocol_entry");
-            let (status, body): (u16, Cow<'static, [u8]>) =
-                if is_chrome_origin(req.uri()) && req.uri().path() == "/index.html" {
-                    (200, Cow::Borrowed(CHROME_HTML.as_bytes()))
-                } else {
-                    (404, Cow::Borrowed(b"not found"))
-                };
+            let (status, mime, body) = if is_chrome_origin(req.uri()) {
+                chrome_asset(req.uri().path())
+            } else {
+                (404, "text/plain; charset=utf-8", b"not found".as_slice())
+            };
             let resp = Response::builder()
                 .status(status)
-                .header(CONTENT_TYPE, "text/html; charset=utf-8")
-                .body(body)
+                .header(CONTENT_TYPE, mime)
+                .header("Content-Security-Policy", CHROME_CSP)
+                .body(Cow::Borrowed(body))
                 .unwrap_or_default();
             bench_mark(t0, "sidebar_protocol_response_built");
             resp
         })
         .with_navigation_handler(|url| url.starts_with("cora://chrome/"))
-        .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
+        .with_new_window_req_handler(|_, _| NewWindowResponse::Deny)
         .with_ipc_handler(move |req| {
-            if !is_chrome_origin(req.uri()) || req.body().len() > MAX_CHROME_IPC_BYTES {
-                tracing::warn!(uri = %req.uri(), bytes = req.body().len(), "rejected chrome ipc");
+            if !is_chrome_origin(req.uri()) {
+                tracing::warn!(uri = %req.uri(), "rejected ipc from non-chrome origin");
                 return;
             }
-            tracing::info!(
-                pane = "sidebar",
-                ms = t0.elapsed().as_millis() as u64,
-                msg = %req.body(),
-                "ipc"
-            );
             bench_mark(t0, "sidebar_ipc_received");
-            if req.body().starts_with("chrome ") {
-                let _ = ipc_tx.send_event(Ev::ChromeReady);
-            }
-            if let Some(v) = req
-                .body()
-                .strip_prefix("chrome_paint fcp=")
-                .and_then(|v| v.parse().ok())
-            {
-                let _ = ipc_tx.send_event(Ev::ChromePaint(v));
+            let parsed = ipc::parse_request(req.body());
+            let _ = ipc_tx.send_event(Ev::ChromeRequest(parsed));
+        })
+        .with_on_page_load_handler(move |ev, url| {
+            let ms = t0.elapsed().as_millis() as u64;
+            match ev {
+                PageLoadEvent::Started => {
+                    bench_mark(t0, "sidebar_load_start");
+                    tracing::info!(pane = "sidebar", ms, %url, "page load Started");
+                }
+                PageLoadEvent::Finished => {
+                    tracing::info!(pane = "sidebar", ms, %url, "page load Finished");
+                    let _ = load_tx.send_event(Ev::SidebarFinished);
+                }
             }
         })
 }
 
-fn content_builder(t0: Instant, tx: EventLoopProxy<Ev>) -> WebViewBuilder<'static> {
-    on_page_load_builder(WebViewBuilder::new(), "content", t0, tx, Pane::Content)
-        .with_navigation_handler(|url| is_allowed_content_url(&url))
+fn content_builder(tab: TabId, t0: Instant, tx: EventLoopProxy<Ev>) -> WebViewBuilder<'static> {
+    let title_tx = tx.clone();
+    let dl_tx = tx.clone();
+    download::with_downloads(
+        WebViewBuilder::new()
+            .with_background_color((9, 9, 11, 255))
+            .with_back_forward_navigation_gestures(true)
+            .with_navigation_handler(|url| is_allowed_content_url(&url))
+            .with_document_title_changed_handler(move |title| {
+                let _ = title_tx.send_event(Ev::TitleChanged { tab, title });
+            })
+            .with_on_page_load_handler(move |ev, url| {
+                let ms = t0.elapsed().as_millis() as u64;
+                let started = matches!(ev, PageLoadEvent::Started);
+                tracing::info!(tab = tab.0, ms, started, %url, "content page load");
+                let _ = tx.send_event(Ev::PageLoad { tab, started, url });
+            }),
+        move |event| {
+            let _ = dl_tx.send_event(Ev::Download(event));
+        },
+    )
 }
 
 impl Views {
-    /// `defer_content`: benchmark-only; content webview built later via `start_content`.
-    pub fn new(
-        window: &Window,
-        url: &str,
-        t0: Instant,
-        tx: EventLoopProxy<Ev>,
-        defer_content: bool,
-    ) -> Result<Self, Error> {
+    pub fn new(window: &Window, t0: Instant, tx: EventLoopProxy<Ev>) -> Result<Self, Error> {
         let s = window.inner_size().to_logical::<f64>(window.scale_factor());
         let sidebar = sidebar_builder(t0, tx.clone())
             .with_bounds(rect(0.0, SIDEBAR_W, s.height))
             .with_url("cora://chrome/index.html")
             .build_as_child(window)?;
         bench_mark(t0, "sidebar_webview_built");
-        let mut v = Self {
+        Ok(Self {
             sidebar,
-            content: None,
-            url: url.into(),
+            tabs: HashMap::new(),
+            active: None,
             t0,
             tx,
-        };
-        if !defer_content {
-            v.start_content(window)?;
-        }
-        Ok(v)
+        })
     }
 
-    /// Create content webview if absent (idempotent).
-    pub fn start_content(&mut self, window: &Window) -> Result<(), Error> {
-        if self.content.is_some() {
-            return Ok(());
+    pub fn open_tab(&mut self, window: &Window, tab: TabId, url: &str) -> Result<(), Error> {
+        if let Some(prev) = self.active.and_then(|id| self.tabs.get(&id)) {
+            prev.set_visible(false)?;
         }
-        let s = window.inner_size().to_logical::<f64>(window.scale_factor());
-        let tx = self.tx.clone();
-        let built =
-            download::with_downloads(content_builder(self.t0, self.tx.clone()), move |event| {
-                let _ = tx.send_event(Ev::Download(event));
-            })
-            .with_bounds(rect(SIDEBAR_W, (s.width - SIDEBAR_W).max(0.0), s.height))
-            .with_url(&self.url)
+        let view = content_builder(tab, self.t0, self.tx.clone())
+            .with_bounds(content_rect(window))
+            .with_url(url)
             .build_as_child(window)?;
-        self.content = Some(built);
+        self.tabs.insert(tab, view);
+        self.active = Some(tab);
         bench_mark(self.t0, "content_webview_built");
         Ok(())
     }
 
-    /// Logs page state (sidebar via IPC; content via callback without exposing `window.ipc`).
-    pub fn probe(&self, pane: Pane) -> Result<(), Error> {
-        match pane {
-            Pane::Sidebar => self.sidebar.evaluate_script(
-                r#"window.ipc.postMessage("probe title=" + document.title + " href=" + location.href)"#,
-            )?,
-            Pane::Content => {
-                if let Some(c) = &self.content {
-                    c.evaluate_script_with_callback(
-                        r#"JSON.stringify({title:document.title,href:location.href,ipc:typeof window.ipc})"#,
-                        |res| tracing::info!(pane = "content", result = %res, "content probe"),
-                    )?;
-                }
-            }
+    pub fn activate_tab(&mut self, window: &Window, tab: TabId) -> Result<(), Error> {
+        if self.active == Some(tab) {
+            return Ok(());
+        }
+        if let Some(prev) = self.active.and_then(|id| self.tabs.get(&id)) {
+            prev.set_visible(false)?;
+        }
+        if let Some(next) = self.tabs.get(&tab) {
+            next.set_bounds(content_rect(window))?;
+            next.set_visible(true)?;
+            self.active = Some(tab);
+        }
+        Ok(())
+    }
+
+    pub fn close_tab(&mut self, tab: TabId) -> Result<(), Error> {
+        if let Some(view) = self.tabs.remove(&tab) {
+            let _ = view.set_visible(false);
+        }
+        if self.active == Some(tab) {
+            self.active = None;
+        }
+        Ok(())
+    }
+
+    pub fn navigate_tab(&self, tab: TabId, url: &str) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            view.load_url(url)?;
+        }
+        Ok(())
+    }
+
+    pub fn go_back(&self, tab: TabId) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            view.go_back()?;
+        }
+        Ok(())
+    }
+
+    pub fn go_forward(&self, tab: TabId) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            view.go_forward()?;
+        }
+        Ok(())
+    }
+
+    pub fn reload_tab(&self, tab: TabId) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            view.reload()?;
+        }
+        Ok(())
+    }
+
+    pub fn nav_capabilities(&self, tab: TabId) -> (bool, bool) {
+        self.tabs.get(&tab).map_or((false, false), |view| {
+            (
+                view.can_go_back().unwrap_or(false),
+                view.can_go_forward().unwrap_or(false),
+            )
+        })
+    }
+
+    pub fn push_chrome_event(&self, event: &Event) -> Result<(), Error> {
+        let js = ipc::encode_event_js(event)?;
+        self.sidebar.evaluate_script(&js)?;
+        Ok(())
+    }
+
+    pub fn probe_tab(&self, tab: TabId) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            view.evaluate_script_with_callback(
+                r#"JSON.stringify({title:document.title,href:location.href,ipc:typeof window.ipc})"#,
+                move |res| tracing::info!(tab = tab.0, result = %res, "content probe"),
+            )?;
         }
         Ok(())
     }
@@ -236,8 +286,8 @@ impl Views {
             "resize: new bounds"
         );
         self.sidebar.set_bounds(rect(0.0, SIDEBAR_W, s.height))?;
-        if let Some(c) = &self.content {
-            c.set_bounds(rect(SIDEBAR_W, w, s.height))?;
+        if let Some(view) = self.active.and_then(|id| self.tabs.get(&id)) {
+            view.set_bounds(rect(SIDEBAR_W, w, s.height))?;
         }
         Ok(())
     }
@@ -247,7 +297,6 @@ impl Views {
 mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
-    use wry::http::Uri;
 
     #[test]
     fn chrome_origin_matches_only_cora_chrome() {
@@ -272,5 +321,16 @@ mod tests {
         assert!(!is_allowed_content_url("file:///etc/passwd"));
         assert!(!is_allowed_content_url("javascript:alert(1)"));
         assert!(!is_allowed_content_url("data:text/html,hi"));
+    }
+
+    #[test]
+    fn chrome_assets_serve_expected_mime_and_404() {
+        let (code, mime, body) = chrome_asset("/index.html");
+        assert_eq!(code, 200);
+        assert!(mime.contains("text/html"));
+        assert!(!body.is_empty());
+
+        let (code, _, _) = chrome_asset("/missing.txt");
+        assert_eq!(code, 404);
     }
 }

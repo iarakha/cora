@@ -168,18 +168,24 @@ mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
     use std::os::unix::fs::{DirBuilderExt, symlink};
+    use std::sync::atomic::{AtomicU64, Ordering};
     use std::time::{SystemTime, UNIX_EPOCH};
+
+    static TEST_DIR_SEQ: AtomicU64 = AtomicU64::new(0);
 
     struct TestDir(PathBuf);
 
     impl TestDir {
         fn new() -> Self {
+            let seq = TEST_DIR_SEQ.fetch_add(1, Ordering::Relaxed);
             let nonce = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .unwrap()
                 .as_nanos();
-            let path =
-                std::env::temp_dir().join(format!("cora-download-{}-{nonce}", std::process::id()));
+            let path = std::env::temp_dir().join(format!(
+                "cora-download-{}-{nonce}-{seq}",
+                std::process::id()
+            ));
             fs::DirBuilder::new().mode(0o700).create(&path).unwrap();
             Self(path.canonicalize().unwrap())
         }

@@ -1,6 +1,14 @@
 //! Pure logic: no display, no WebView, no unsafe (docs/03 ADR, NFR-SEC-01).
 #![forbid(unsafe_code)]
 
+pub mod ipc;
+pub mod tabs;
+
+use url::Url;
+
+pub const MAX_INPUT_LEN: usize = 2048;
+pub const DEFAULT_SEARCH_TEMPLATE: &str = "https://duckduckgo.com/?q={query}";
+
 /// What the address bar should do with the typed text (FR-NAV-01).
 #[derive(Debug, PartialEq, Eq)]
 pub enum Target {
@@ -8,24 +16,54 @@ pub enum Target {
     Search(String),
 }
 
-/// Classify address-bar input. `None` for blank input.
-// ponytail: no IDN/IPv6/port/javascript:/file: policy yet (docs/04 TC-FR-NAV-01-*); add with M1.
+/// Classify address-bar input per docs/03 §5.3. Returns `None` if blank, too long, or blocked.
 pub fn resolve_input(input: &str) -> Option<Target> {
     let s = input.trim();
-    if s.is_empty() {
+    if s.is_empty() || s.len() > MAX_INPUT_LEN {
         return None;
     }
-    if s.starts_with("https://") || s.starts_with("http://") {
-        return Some(Target::Url(s.to_owned()));
+    if let Ok(parsed) = Url::parse(s) {
+        return match parsed.scheme() {
+            "http" | "https" => Some(Target::Url(parsed.into())),
+            // Host:port like "localhost:3000" parses as scheme "localhost" with digits after ':'.
+            _ if !s.contains("://")
+                && s.split_once(':').is_some_and(|(_, rest)| {
+                    rest.split('/')
+                        .next()
+                        .is_some_and(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+                }) =>
+            {
+                classify_host_or_search(s)
+            }
+            _ => None,
+        };
     }
+    classify_host_or_search(s)
+}
+
+fn classify_host_or_search(s: &str) -> Option<Target> {
     let host = s.split(['/', '?', '#']).next().unwrap_or(s);
-    let looks_like_host =
-        !s.contains(char::is_whitespace) && (host.contains('.') || host.starts_with("localhost"));
-    Some(if looks_like_host {
-        Target::Url(format!("https://{s}"))
-    } else {
-        Target::Search(s.to_owned())
-    })
+    let host_no_port = host.split(':').next().unwrap_or(host);
+    let looks_like_host = !s.contains(char::is_whitespace)
+        && (host_no_port.contains('.') || host_no_port.eq_ignore_ascii_case("localhost"));
+    if looks_like_host {
+        let candidate = format!("https://{s}");
+        if let Ok(parsed) = Url::parse(&candidate) {
+            return Some(Target::Url(parsed.into()));
+        }
+    }
+    Some(Target::Search(s.to_owned()))
+}
+
+/// Resolve user input directly into a navigable HTTP(S) URL using the given search template.
+pub fn resolve_to_url(input: &str, search_template: &str) -> Option<String> {
+    match resolve_input(input)? {
+        Target::Url(url) => Some(url),
+        Target::Search(query) => {
+            let encoded: String = url::form_urlencoded::byte_serialize(query.as_bytes()).collect();
+            Some(search_template.replace("{query}", &encoded))
+        }
+    }
 }
 
 #[cfg(test)]
@@ -45,12 +83,31 @@ mod tests {
         );
         assert_eq!(
             resolve_input("localhost:3000"),
-            Some(Target::Url("https://localhost:3000".into()))
+            Some(Target::Url("https://localhost:3000/".into()))
         );
         assert_eq!(
             resolve_input("rust lang.org"),
             Some(Target::Search("rust lang.org".into()))
         );
         assert_eq!(resolve_input("rust"), Some(Target::Search("rust".into())));
+    }
+
+    #[test]
+    fn blocks_unsafe_schemes_and_oversized_input() {
+        assert_eq!(resolve_input("javascript:alert(1)"), None);
+        assert_eq!(resolve_input("JavaScript:alert(1)"), None);
+        assert_eq!(resolve_input("data:text/html,hi"), None);
+        assert_eq!(resolve_input("DATA:text/html,hi"), None);
+        assert_eq!(resolve_input("file:///etc/passwd"), None);
+        assert_eq!(resolve_input("cora://chrome/index.html"), None);
+        assert_eq!(resolve_input(&"a".repeat(MAX_INPUT_LEN + 1)), None);
+    }
+
+    #[test]
+    fn encodes_search_query_into_url() {
+        assert_eq!(
+            resolve_to_url("rust & macos", DEFAULT_SEARCH_TEMPLATE).as_deref(),
+            Some("https://duckduckgo.com/?q=rust+%26+macos")
+        );
     }
 }
