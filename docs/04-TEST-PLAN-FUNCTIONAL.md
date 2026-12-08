@@ -1,11 +1,13 @@
-# Cora Browser — Functional Test Plan
+# Lethe Browser — Functional Test Plan
 
-Version: 0.1 (draft) | Date: 2026-12-03 | Owner: Kay | Status: Draft for approval
+> **Naming (2026-12-08):** the product is **Lethe** (formerly Cora). Code identifiers are not renamed yet: crates `cora-*`, `cora://`, `Cora.app`, `CORA_*`, data folder `Cora/`, Figma variable collection `Cora`.
+
+Version: 1.0.0 | Date: 2026-12-09 | Owner: Kay | Status: Draft for approval
 Source of truth: 02-PRD.md (FR/NFR IDs and priorities). Related: 05-TEST-PLAN-UIUX.md, 06-PROGRESS-TRACKER.md
 
 ## 1. Scope, strategy and test levels
 
-- In scope: all 65 functional requirements in PRD section 6 (P0 29, P1 29, P2 7; FR-ADV-02 dropped 2026-12-03, its 2 TCs kept as N/A) and all 10 NFRs in PRD section 7.
+- In scope: all 80 functional requirements in PRD section 6 (P0 32, P1 38, P2 10; FR-ADV-02 dropped 2026-12-03, its 2 TCs kept as N/A) and all 12 NFRs in PRD section 7.
 - Out of scope here: visual fidelity to Figma and UI styling (see 05-TEST-PLAN-UIUX.md).
 - Strategy: risk-based. P0 defects block release. All P0 cases run on every release candidate; P1 cases run per milestone; P2 cases run when their feature is enabled.
 - Design techniques: equivalence partitioning (URL forms, file types), boundary values (URL length, 500 tabs, zoom 25–300 %, sidebar 260 px), error guessing (crashes, network drop, disk full), state transition (tab lifecycle, sidebar collapsed/expanded/peek).
@@ -30,7 +32,7 @@ Automated coverage is limited to Rust-level logic. Anything that renders WebView
 | OS matrix | macOS 14.x, macOS 15.x (Sequoia), macOS 26.x (Tahoe) | Dev host runs macOS 26.7.1 |
 | Unsupported check | macOS 13 VM, if available | Expect clear refusal (NFR-PLAT-01 edge case) |
 | Display | 1512×982 frame (PRD section 8) plus one external 1920×1080 display | Sidebar width checks (FR-TAB-09) |
-| Accounts | Standard user + Keychain populated with test login only | FR-SEC-07 |
+| Accounts | Standard user + test login saved in the system secure storage only | FR-SEC-07 |
 
 ### 2.2 Local test fixture server
 
@@ -111,7 +113,7 @@ Auto cases name the Rust test target or script they require. Those targets are c
 
 | TC ID | FR/NFR ID | Title | Preconditions | Steps | Expected result | Type | Priority |
 |---|---|---|---|---|---|---|---|
-| TC-FR-NAV-01-01 | FR-NAV-01 | Navigate to typed HTTPS URL [SMOKE] | Cora running; one blank tab; fixture HTTPS server up on 127.0.0.1:8444 (trusted local CA) | 1) Click address bar<br>2) Type https://127.0.0.1:8444/ok<br>3) Press Enter | /ok page renders; address bar shows typed URL; tab title updates | Manual | P0 |
+| TC-FR-NAV-01-01 | FR-NAV-01 | Navigate to typed HTTPS URL [SMOKE] | Lethe running; one blank tab; fixture HTTPS server up on 127.0.0.1:8444 (trusted local CA) | 1) Click address bar<br>2) Type https://127.0.0.1:8444/ok<br>3) Press Enter | /ok page renders; address bar shows typed URL; tab title updates | Manual | P0 |
 | TC-FR-NAV-01-02 | FR-NAV-01 | Plain text falls back to default search engine | Default engine = test engine with query param q | 1) Focus address bar<br>2) Type 'cora browser test'<br>3) Press Enter | Navigates to engine URL with q=cora+browser+test; no error page | Manual | P0 |
 | TC-FR-NAV-01-03 | FR-NAV-01 | Empty input does not navigate | Blank tab open | 1) Focus address bar<br>2) Press Enter with empty field | No navigation; tab stays on current URL; no error dialog | Manual | P0 |
 | TC-FR-NAV-01-04 | FR-NAV-01 | URL input parsing (unit) | Rust unit test module url_input present | 1) Run cargo test url_input<br>2) Cases: 'example.com', 'cora browser', '', 'http://[::1', 'bücher.de', 'x'*4096 | example.com -> https://example.com/; 'cora browser' -> search query; '' -> no-op; 'http://[::1' -> search fallback; bücher.de -> xn--bcher-kva.de; no panic on 4096-char input | Auto | P0 |
@@ -124,7 +126,7 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-NAV-03-04 | FR-NAV-03 | Icon state updates after redirect HTTP to HTTPS | Fixture redirect http 8080 to https 8444 | 1) Navigate to http://127.0.0.1:8080/redirect-to-https<br>2) Observe icon after load | Final URL is https; lock icon shown, not warning | Manual | P0 |
 | TC-FR-NAV-04-01 | FR-NAV-04 | Cmd+L focuses and selects all address text [SMOKE] | Page loaded with URL shown | 1) Click page content<br>2) Press Cmd+L<br>3) Type 'abc' | Address bar focused; prior URL fully selected before typing; field now reads 'abc' | Manual | P0 |
 | TC-FR-NAV-04-02 | FR-NAV-04 | Esc restores URL after edit | Address bar focused with URL | 1) Type 'xyz' over URL<br>2) Press Esc | Field reverts to current page URL; focus leaves address bar | Manual | P0 |
-| TC-FR-NAV-04-03 | FR-NAV-04 | Cmd+L with sidebar collapsed reveals address bar | Sidebar collapsed (FR-TAB-08) | 1) Press Cmd+Shift+S to collapse<br>2) Press Cmd+L | Top toolbar address bar appears focused with URL selected | Manual | P0 |
+| TC-FR-NAV-04-03 | FR-NAV-04 | Cmd+L with sidebar collapsed reveals address bar | Sidebar collapsed (FR-TAB-08) | 1) Press Cmd+S to collapse<br>2) Press Cmd+L | Top toolbar address bar appears focused with URL selected | Manual | P0 |
 | TC-FR-NAV-05-01 | FR-NAV-05 | Inline autocomplete from history | History contains https://127.0.0.1:8444/ok | 1) Focus address bar<br>2) Type '127.0.0.1:8444/o' | Inline completion suggests /ok; Tab or Right Arrow accepts; Enter navigates | Manual | P1 |
 | TC-FR-NAV-05-02 | FR-NAV-05 | No suggestions from private window history | Private window; history entry created in normal window only | 1) Open private window<br>2) Type prefix of normal-window URL | No completion from normal-window history in private window (private history only) | Manual | P1 |
 | TC-FR-NAV-06-01 | FR-NAV-06 | Spinner shown while loading, removed on finish | Fixture /slow?delay=3 | 1) Navigate to /slow?delay=3<br>2) Observe tab row<br>3) Wait for load | Spinner visible during load; removed when load completes | Manual | P0 |
@@ -135,6 +137,9 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-NAV-07-03 | FR-NAV-07 | HTTPS scheme-less URL logic (unit) | Unit test module url_input | 1) Run cargo test https_first<br>2) Input 'localhost:8080' and 'example.com' | Candidate order is https then http for scheme-less input; explicit http:// kept as http | Auto | P1 |
 | TC-FR-NAV-08-01 | FR-NAV-08 | Hover over link shows destination in status pill | Fixture /links.html with link to /ok | 1) Move pointer over the link<br>2) Observe status pill | Pill shows http or https URL of target; hides after pointer leaves | Manual | P2 |
 | TC-FR-NAV-08-02 | FR-NAV-08 | No pill over non-link content | Fixture /links.html | 1) Hover plain text<br>2) Observe | No status pill shown | Manual | P2 |
+| TC-FR-NAV-09-01 | FR-NAV-09 | Top address bar mode | Position set to Top of page | 1) Open a page with query and fragment | Toolbar above content shows full URL and back, forward, reload, bookmark, downloads, share, page actions; sidebar has no address bar | Manual | P1 |
+| TC-FR-NAV-09-02 | FR-NAV-09 | Toolbar buttons work | Top mode; history of 2 pages | 1) Back<br>2) Forward<br>3) Reload<br>4) Downloads | Each action works with correct enabled state | Manual | P1 |
+| TC-FR-NAV-09-03 | FR-NAV-09 | Cmd+L in top mode | Top mode | 1) Press Cmd+L | Top address bar focused, URL selected | Manual | P1 |
 
 ### TAB
 
@@ -166,20 +171,34 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-TAB-07-01 | FR-TAB-07 | Cmd+3 selects third tab | Five tabs open | 1) Press Cmd+3 | Tab 3 active | Manual | P1 |
 | TC-FR-TAB-07-02 | FR-TAB-07 | Cmd+Shift+] and Cmd+Shift+[ move next and previous | Tabs 1 to 3; tab 1 active | 1) Press Cmd+Shift+]<br>2) Press Cmd+Shift+[<br>3) Press Cmd+Shift+[ at tab 1 | Tab 2 active, then tab 1, then wrap to tab 3 (wrap behavior: record actual result in execution log) | Manual | P1 |
 | TC-FR-TAB-07-03 | FR-TAB-07 | Cmd+7 with three tabs does nothing | Three tabs; tab 2 active | 1) Press Cmd+7 | Active tab unchanged; no error beep or dialog | Manual | P1 |
-| TC-FR-TAB-08-01 | FR-TAB-08 | Cmd+Shift+S collapses sidebar to top toolbar [SMOKE] | Sidebar open | 1) Press Cmd+Shift+S | Sidebar hidden; top toolbar visible with address bar; content fills width | Manual | P0 |
+| TC-FR-TAB-08-01 | FR-TAB-08 | Cmd+S collapses sidebar to top toolbar [SMOKE] | Sidebar open | 1) Press Cmd+S | Sidebar hidden; top toolbar visible with address bar; content fills width | Manual | P0 |
 | TC-FR-TAB-08-02 | FR-TAB-08 | Hover left edge peeks sidebar as overlay | Sidebar collapsed | 1) Move pointer to left edge<br>2) Hold<br>3) Move pointer off sidebar | Sidebar appears as overlay; content does not reflow; hides when pointer leaves | Manual | P0 |
-| TC-FR-TAB-08-03 | FR-TAB-08 | Rapid toggling does not flicker or stick | Sidebar open | 1) Press Cmd+Shift+S 10 times in 3 s | Final state matches parity of presses; no stuck overlay | Manual | P0 |
+| TC-FR-TAB-08-03 | FR-TAB-08 | Rapid toggling does not flicker or stick | Sidebar open | 1) Press Cmd+S 10 times in 3 s | Final state matches parity of presses; no stuck overlay | Manual | P0 |
 | TC-FR-TAB-09-01 | FR-TAB-09 | Sidebar is 260 px at 1512 px frame | Frame 1512x982 window | 1) Measure sidebar width with screenshot ruler or AX frame | Width 260 px +/- 1 px | Manual | P1 |
 | TC-FR-TAB-09-02 | FR-TAB-09 | Sidebar width persisted across restart | Sidebar 260 px | 1) Quit<br>2) Relaunch<br>3) Measure width | Width remains 260 px; no change from persisted value | Manual | P1 |
 | TC-FR-TAB-10-01 | FR-TAB-10 | Normal quit restores tabs, pins, order, active tab [SMOKE] | 5 tabs: 2 pinned; active tab 4 | 1) Quit with Cmd+Q<br>2) Relaunch | Same 5 tabs in same order; 2 pinned; tab 4 active | Manual | P0 |
 | TC-FR-TAB-10-02 | FR-TAB-10 | Force quit restores session | 5 tabs as above | 1) Force quit with kill -9 on process<br>2) Relaunch | Session restored as above; at most last 5 s of navigation lost | Manual | P0 |
-| TC-FR-TAB-10-03 | FR-TAB-10 | Corrupt session file starts clean | Session file truncated to 10 bytes | 1) Corrupt session file<br>2) Launch Cora | App launches with one blank tab; corrupt file backed up; no crash | Manual | P0 |
+| TC-FR-TAB-10-03 | FR-TAB-10 | Corrupt session file starts clean | Session file truncated to 10 bytes | 1) Corrupt session file<br>2) Launch Lethe | App launches with one blank tab; corrupt file backed up; no crash | Manual | P0 |
 | TC-FR-TAB-10-04 | FR-TAB-10 | Session serialization round-trip (unit) | Unit test module session | 1) Run cargo test session_roundtrip<br>2) Serialize 500-tab state with pins and active index, deserialize | Order, pinned flags, URLs, active index identical after round-trip | Auto | P0 |
 | TC-FR-TAB-11-01 | FR-TAB-11 | Cmd+Shift+A opens tab overview grid | 6 tabs open | 1) Press Cmd+Shift+A | Grid shows 6 tab cards with titles and previews | Manual | P1 |
 | TC-FR-TAB-11-02 | FR-TAB-11 | Search filters grid by title and URL | Tabs include 'Docs' and 'Mail' titles | 1) Open overview<br>2) Type 'doc' | Only matching tabs shown; clearing search restores all | Manual | P1 |
 | TC-FR-TAB-11-03 | FR-TAB-11 | Esc closes overview and restores focus | Overview open with focus in search | 1) Press Esc | Overview closes; previously active tab focused | Manual | P1 |
 | TC-FR-TAB-12-01 | FR-TAB-12 | Inactive tab discarded under memory pressure | Setting enabled; memory pressure simulated (memory_pressure -S -l warn) | 1) Open 3 tabs<br>2) Let tab 2 become inactive<br>3) Trigger pressure<br>4) Activate tab 2 | Tab 2 discarded; reloads on activation with state restored as far as possible | Manual | P2 |
 | TC-FR-TAB-12-02 | FR-TAB-12 | Setting disabled means no discard | Setting disabled; same pressure steps | 1) Repeat steps with setting off | No discard occurs; tabs stay loaded | Manual | P2 |
+| TC-FR-TAB-13-01 | FR-TAB-13 | Inactive tab sleeps after delay | Shortest test delay | 1) Open 2 tabs<br>2) Leave tab 1 inactive past delay<br>3) Activate tab 1 | Tab 1 was discarded; reloads with URL, history and scroll | Manual | P0 |
+| TC-FR-TAB-13-02 | FR-TAB-13 | Tab with edited form is not slept | Fixture form page | 1) Type in a field<br>2) Switch tab past delay<br>3) Return | Not discarded; typed value still present | Manual | P0 |
+| TC-FR-TAB-13-03 | FR-TAB-13 | Sleep disabled keeps tabs loaded | Sleep off | 1) Wait past delay | No tab discarded | Manual | P0 |
+| TC-FR-TAB-14-01 | FR-TAB-14 | localhost tab stays awake | Local server running | 1) Open localhost tab<br>2) Leave inactive past delay | Not discarded | Manual | P0 |
+| TC-FR-TAB-14-02 | FR-TAB-14 | Listed site stays awake | Host in never-sleep list | 1) Leave inactive past delay | Not discarded | Manual | P0 |
+| TC-FR-TAB-14-03 | FR-TAB-14 | Removed exception sleeps again | Host removed from list | 1) Leave inactive past delay | Discarded | Manual | P0 |
+| TC-FR-TAB-15-01 | FR-TAB-15 | Task manager lists tabs | 5 tabs open | 1) Press Shift+Esc | Each tab listed with memory and CPU, or a clear note if unavailable | Manual | P1 |
+| TC-FR-TAB-15-02 | FR-TAB-15 | Sleep and Wake all | Task manager open | 1) Sleep one tab<br>2) Wake all | State changes shown; no crash | Manual | P1 |
+| TC-FR-TAB-16-01 | FR-TAB-16 | Unused tab is archived | Clock past 7 days (test hook) | 1) Launch | Tab leaves sidebar and appears in Archived tabs; pinned tabs stay | Manual | P1 |
+| TC-FR-TAB-16-02 | FR-TAB-16 | Restore archived tab | One archived tab | 1) Click Restore | Tab returns to sidebar and loads | Manual | P1 |
+| TC-FR-TAB-16-03 | FR-TAB-16 | Search archive | Several archived tabs | 1) Type part of a title | Only matches shown; nothing deleted | Manual | P1 |
+| TC-FR-TAB-17-01 | FR-TAB-17 | Confirm closing many tabs | 5 tabs | 1) Close others<br>2) Cancel | Dialog shown; no tab closed | Manual | P2 |
+| TC-FR-TAB-17-02 | FR-TAB-17 | Do not ask again persists | Dialog shown | 1) Turn option on<br>2) Confirm<br>3) Repeat | No dialog the second time | Manual | P2 |
+| TC-FR-TAB-16-04 | FR-TAB-16 | Empty archive | No archived tabs | 1) Open Archived tabs | Empty state message shown | Manual | P1 |
 
 ### CMD
 
@@ -192,7 +211,7 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-CMD-02-02 | FR-CMD-02 | Up, Down, and Enter activate selection | Palette open with results | 1) Press Down twice<br>2) Press Enter | Third result selected and activated | Manual | P0 |
 | TC-FR-CMD-02-03 | FR-CMD-02 | Cmd+Enter opens result in new tab | Palette with history result | 1) Select history item<br>2) Press Cmd+Enter | Item opens in new tab; current tab unchanged | Manual | P0 |
 | TC-FR-CMD-02-04 | FR-CMD-02 | No matches shows only Search group | Palette open | 1) Type 'zzqqxx' | Only Search group with query action shown; no crash | Manual | P0 |
-| TC-FR-CMD-03-01 | FR-CMD-03 | Toggle sidebar command runs | Palette open; sidebar open | 1) Type 'toggle sidebar'<br>2) Press Enter | Sidebar collapses; same as Cmd+Shift+S | Manual | P1 |
+| TC-FR-CMD-03-01 | FR-CMD-03 | Toggle sidebar command runs | Palette open; sidebar open | 1) Type 'toggle sidebar'<br>2) Press Enter | Sidebar collapses; same as Cmd+S | Manual | P1 |
 | TC-FR-CMD-03-02 | FR-CMD-03 | Shortcut hints shown beside commands | Palette open | 1) Type 'settings' | Open Settings row shows its shortcut hint | Manual | P1 |
 | TC-FR-CMD-03-03 | FR-CMD-03 | Clear data command opens clear dialog | Palette open | 1) Type 'clear'<br>2) Press Enter | Clear browsing data dialog opens (FR-HIS-03) | Manual | P1 |
 | TC-FR-CMD-04-01 | FR-CMD-04 | Enter on open tab result switches tab | Tab on /ok open; palette open | 1) Type '/ok'<br>2) Select Open tabs result<br>3) Press Enter | Existing tab activated; tab count unchanged | Manual | P1 |
@@ -207,7 +226,7 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-FIND-01-03 | FR-FIND-01 | Esc closes bar and clears highlights | Find active with matches | 1) Press Esc | Bar closes; highlights removed; focus returns to page | Manual | P0 |
 | TC-FR-FIND-01-04 | FR-FIND-01 | No matches shows 0 of 0 | Find open on /find.html | 1) Type 'zzzz' | Count reads 0 of 0; no highlight; no error | Manual | P0 |
 | TC-FR-FIND-01-05 | FR-FIND-01 | Edge: page with 10,000 matches stays responsive | Fixture /find-big.html with 10000 'cora' | 1) Open find<br>2) Type 'cora'<br>3) Press Enter 20 times | Count shows 10000 total; each Enter under 100 ms; no UI freeze | Manual | P0 |
-| TC-FR-FIND-02-01 | FR-FIND-02 | Case-sensitive toggle changes count | Fixture /find.html with 'Cora' and 'cora' mixed | 1) Open find<br>2) Type 'cora'<br>3) Enable Case-sensitive<br>4) Read count | Count drops to only lowercase matches; toggle state persists during session | Manual | P2 |
+| TC-FR-FIND-02-01 | FR-FIND-02 | Case-sensitive toggle changes count | Fixture /find.html with 'Lethe' and 'cora' mixed | 1) Open find<br>2) Type 'cora'<br>3) Enable Case-sensitive<br>4) Read count | Count drops to only lowercase matches; toggle state persists during session | Manual | P2 |
 | TC-FR-FIND-02-02 | FR-FIND-02 | Toggle off restores case-insensitive count | Case-sensitive on | 1) Disable toggle<br>2) Read count | Count returns to combined total | Manual | P2 |
 
 ### DL
@@ -248,6 +267,7 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-HIS-03-05 | FR-HIS-03 | Clear with no types selected is blocked | Dialog open | 1) Uncheck all types<br>2) Observe Clear button | Clear disabled or shows validation; no deletion | Manual | P0 |
 | TC-FR-HIS-04-01 | FR-HIS-04 | Cmd+Y opens History | Any tab open | 1) Press Cmd+Y | History page opens in new tab or view | Manual | P2 |
 | TC-FR-HIS-04-02 | FR-HIS-04 | Cmd+Y twice does not open duplicate History | History open | 1) Press Cmd+Y again | Existing History tab focused; no second History tab | Manual | P2 |
+| TC-FR-HIS-03-06 | FR-HIS-03 | Dialog defaults | History present | 1) Open clear dialog | Range 7 days; history, cookies, cache on; saved passwords off | Manual | P0 |
 
 ### BKM
 
@@ -259,7 +279,7 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-BKM-01-04 | FR-BKM-01 | Empty name rejected | Popover open | 1) Clear name<br>2) Click Save | Save disabled or validation message; no bookmark stored | Manual | P0 |
 | TC-FR-BKM-01-05 | FR-BKM-01 | Bookmark file write atomic (integration) | Temp profile dir | 1) Run cargo test --test bookmarks_store atomic<br>2) Simulate failure during write | Previous bookmark file intact; no truncated file | Auto | P0 |
 | TC-FR-BKM-02-01 | FR-BKM-02 | Folder list shows counts | Folders Work (3), Read (1) | 1) Open Bookmarks | Folder list shows Work 3 and Read 1 | Manual | P1 |
-| TC-FR-BKM-02-02 | FR-BKM-02 | Search filters rows | Bookmarks include 'Cora docs' | 1) Type 'cora' in search | Only matching rows shown across folders | Manual | P1 |
+| TC-FR-BKM-02-02 | FR-BKM-02 | Search filters rows | Bookmarks include 'Lethe docs' | 1) Type 'cora' in search | Only matching rows shown across folders | Manual | P1 |
 | TC-FR-BKM-02-03 | FR-BKM-02 | Edit name and delete row | Bookmark row present | 1) Edit name to 'Renamed'<br>2) Delete a different row | Name updated; deleted row gone; counts update | Manual | P1 |
 | TC-FR-BKM-02-04 | FR-BKM-02 | Edge: folder with 2000 bookmarks scrolls and searches | Fixture import of 2000 bookmarks | 1) Open folder<br>2) Scroll to end<br>3) Search 'bm-1999' | Scroll smooth; search returns single row | Manual | P1 |
 | TC-FR-BKM-03-01 | FR-BKM-03 | Import from Chrome bookmark file | Chrome Bookmarks JSON fixture in profile location | 1) Settings > Import<br>2) Choose Chrome<br>3) Select fixture<br>4) Finish | Bookmarks imported with folders preserved; count matches fixture | Manual | P2 |
@@ -280,7 +300,7 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-SEC-03-01 | FR-SEC-03 | Prompt offers device selection and Allow | Fixture getUserMedia with camera; 2 cameras attached | 1) Request camera<br>2) Open device dropdown<br>3) Choose second camera<br>4) Click Allow | Prompt lists both devices; Allow grants access to chosen device | Manual | P1 |
 | TC-FR-SEC-03-02 | FR-SEC-03 | Block denies request | Prompt open | 1) Click Block | Page receives NotAllowedError; site set to Block | Manual | P1 |
 | TC-FR-SEC-03-03 | FR-SEC-03 | Dismiss leaves permission unset | Prompt open | 1) Press Esc or Dismiss | Request denied for this time only; next request prompts again | Manual | P1 |
-| TC-FR-SEC-03-04 | FR-SEC-03 | Permission denied at macOS level | System Settings camera permission for Cora off | 1) Request camera | Explanatory message with link to System Settings; no crash | Manual | P1 |
+| TC-FR-SEC-03-04 | FR-SEC-03 | Permission denied at macOS level | System Settings camera permission for Lethe off | 1) Request camera | Explanatory message with link to System Settings; no crash | Manual | P1 |
 | TC-FR-SEC-04-01 | FR-SEC-04 | Tracker blocking default on | Fresh profile; fixture page loading tracker host | 1) Load page<br>2) Check blocked-count indicator or console | Tracker request blocked; default setting shows On | Manual | P1 |
 | TC-FR-SEC-04-02 | FR-SEC-04 | Per-site toggle disables blocking for site | Blocking on; site fixture | 1) Open Site info<br>2) Turn blocking off for site<br>3) Reload | Tracker request allowed for that site only | Manual | P1 |
 | TC-FR-SEC-04-03 | FR-SEC-04 | Blocking rules match URLs (unit) | Unit test module content_blocking | 1) Run cargo test blocklist<br>2) Match tracker.example and ok.example, with subdomain and path variants | tracker.example and sub.tracker.example match; ok.example does not | Auto | P1 |
@@ -288,13 +308,18 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-SEC-05-02 | FR-SEC-05 | Go back returns to previous page | Prior page /ok then 8443 navigation | 1) Click Go back | Previous page /ok shown; 8443 not loaded | Manual | P0 |
 | TC-FR-SEC-05-03 | FR-SEC-05 | Advanced proceeds only after explicit confirm | Interstitial shown | 1) Click Advanced<br>2) Click Proceed | Page loads; address bar shows warning; not silently bypassed | Manual | P0 |
 | TC-FR-SEC-05-04 | FR-SEC-05 | Expired certificate on badssl | External: https://expired.badssl.com (external dependency) | 1) Navigate to https://expired.badssl.com/ | Interstitial shown; no page content | Manual | P0 |
+| TC-FR-SEC-05-05 | FR-SEC-05 | Certificate page shows the real code | Fixture https 8443 self-signed | 1) Open https://127.0.0.1:8443/ | Detail rows show only known certificate facts and the NSURLErrorDomain code received; no ERR_ names | Manual | P0 |
 | TC-FR-SEC-06-01 | FR-SEC-06 | Private window shows distinct banner [SMOKE] | No private window open | 1) Choose File > New Private Window<br>2) Inspect window | Distinct private banner visible | Manual | P1 |
 | TC-FR-SEC-06-02 | FR-SEC-06 | Cookies set in private window are not persisted | Private window; fixture /cookie sets cookie | 1) Load /cookie<br>2) Close private window<br>3) Open new private window<br>4) Load /cookie-check | Cookie absent in new private window and in normal window | Manual | P1 |
 | TC-FR-SEC-06-03 | FR-SEC-06 | Closing private window wipes history and downloads list | Private window with visit and download | 1) Visit /ok and download file<br>2) Close window<br>3) Check History and Downloads in normal window | No entries from private window; download file may exist on disk but not in history | Manual | P1 |
 | TC-FR-SEC-06-04 | FR-SEC-06 | Private storage leaves no trace on disk | Private window visit to /ok; scratch profile dir | 1) Visit /ok<br>2) Close window<br>3) Run grep -r 127.0.0.1:8444 on profile dir | No matches for the visited URL under the profile directory | Auto | P1 |
-| TC-FR-SEC-07-01 | FR-SEC-07 | Saved password autofills from Keychain | Keychain entry for 127.0.0.1:8444 login fixture | 1) Open /login<br>2) Focus username field | Autofill offered; password filled after user choice | Manual | P2 |
-| TC-FR-SEC-07-02 | FR-SEC-07 | Password not saved without consent | Login fixture; no Keychain entry | 1) Submit credentials<br>2) Decline save prompt | No Keychain entry created | Manual | P2 |
-| TC-FR-SEC-07-03 | FR-SEC-07 | Keychain locked denies autofill | Keychain locked | 1) Focus username field | Autofill not offered; no crash | Manual | P2 |
+| TC-FR-SEC-07-01 | FR-SEC-07 | Saved password autofills | Saved login for the 127.0.0.1:8444 fixture | 1) Open /login<br>2) Focus username field<br>3) Confirm identity | Autofill offered; filled only after confirmation | Manual | P2 |
+| TC-FR-SEC-07-02 | FR-SEC-07 | Password not saved without consent | Login fixture; no saved login | 1) Submit credentials<br>2) Choose Not now | Nothing saved | Manual | P2 |
+| TC-FR-SEC-07-03 | FR-SEC-07 | Locked secure storage denies autofill | Secure storage locked | 1) Focus username field | Autofill not offered; no crash | Manual | P2 |
+| TC-FR-SEC-07-04 | FR-SEC-07 | Manage saved logins | One saved login | 1) Open password manager<br>2) Search<br>3) Edit<br>4) Delete and confirm | Changes persist; deleted login gone | Manual | P2 |
+| TC-FR-SEC-07-05 | FR-SEC-07 | Reveal needs confirmation | One saved login | 1) Click Show<br>2) Cancel the identity prompt | Password stays hidden; nothing in logs | Manual | P2 |
+| TC-FR-SEC-08-01 | FR-SEC-08 | Off by default, nothing sent | Fresh profile; network monitor | 1) Trigger a test crash | No report leaves the machine | Manual | P1 |
+| TC-FR-SEC-08-02 | FR-SEC-08 | Report content after opt-in | Switch on; test destination | 1) Trigger a test crash | Report has no page address, form data or credentials | Manual | P1 |
 
 ### MENU
 
@@ -322,10 +347,10 @@ Auto cases name the Rust test target or script they require. Those targets are c
 
 | TC ID | FR/NFR ID | Title | Preconditions | Steps | Expected result | Type | Priority |
 |---|---|---|---|---|---|---|---|
-| TC-FR-SET-01-01 | FR-SET-01 | Settings window shows all nav sections [SMOKE] | App running | 1) Choose Cora > Settings<br>2) Read sidebar nav | Sections present in order: General, Appearance, Privacy & Security, Search, Sidebar & Tabs, Shortcuts, Profiles, Downloads, Extensions (Soon), About | Manual | P0 |
+| TC-FR-SET-01-01 | FR-SET-01 | Settings window shows all nav sections [SMOKE] | App running | 1) Choose Lethe > Settings<br>2) Read sidebar nav | Sections present in order: General, Appearance, Privacy & Security, Search, Sidebar & Tabs, Performance (after FR-SET-09), Shortcuts, Profiles, Downloads, Extensions (Soon), About | Manual | P0 |
 | TC-FR-SET-01-02 | FR-SET-01 | Each section opens without error | Settings open | 1) Click each nav item | Each view loads; no blank panel or error | Manual | P0 |
 | TC-FR-SET-01-03 | FR-SET-01 | Extensions section marked Soon and not actionable | Settings open | 1) Click Extensions | Label Soon; controls disabled | Manual | P0 |
-| TC-FR-SET-02-01 | FR-SET-02 | Default browser button sets Cora as default | Another default browser set | 1) Settings > General<br>2) Click Set as default | macOS confirmation prompt appears; accepted sets Cora default | Manual | P0 |
+| TC-FR-SET-02-01 | FR-SET-02 | Default browser button sets Lethe as default | Another default browser set | 1) Settings > General<br>2) Click Set as default | macOS confirmation prompt appears; accepted sets Lethe default | Manual | P0 |
 | TC-FR-SET-02-02 | FR-SET-02 | Startup behavior and home page persist | Settings General | 1) Set startup to Open home page<br>2) Set home to /ok<br>3) Quit<br>4) Relaunch | App opens /ok on launch | Manual | P0 |
 | TC-FR-SET-02-03 | FR-SET-02 | Invalid home page rejected | Settings General | 1) Enter 'ht!tp:/bad' as home | Validation message; previous value kept | Manual | P0 |
 | TC-FR-SET-02-04 | FR-SET-02 | Language and spellcheck toggles applied | Settings General | 1) Toggle spellcheck off<br>2) Type misspelled word in address field or text input | No spellcheck underline when off | Manual | P0 |
@@ -338,21 +363,40 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-SET-05-01 | FR-SET-05 | Tab close behavior setting applied | Setting: on close go to left neighbor | 1) Set behavior<br>2) Close middle tab | Left neighbor activated | Manual | P1 |
 | TC-FR-SET-05-02 | FR-SET-05 | Auto-hide sidebar setting applied on launch | Setting auto-hide on | 1) Enable auto-hide<br>2) Relaunch | Sidebar starts collapsed | Manual | P1 |
 | TC-FR-SET-05-03 | FR-SET-05 | Pinned behavior setting restores pin state | Setting pinned behavior: restore on launch | 1) Pin tab<br>2) Quit<br>3) Relaunch | Pinned tab restored as pinned | Manual | P1 |
-| TC-FR-SET-06-01 | FR-SET-06 | Shortcut list shows all bindings | Settings > Shortcuts | 1) Open Shortcuts | List includes Cmd+T, Cmd+W, Cmd+L, Cmd+K, Cmd+F, Cmd+Shift+S, Cmd+Y, Cmd+D with actions (Cmd+S = Save page) | Manual | P1 |
+| TC-FR-SET-06-01 | FR-SET-06 | Shortcut list shows all bindings | Settings > Shortcuts | 1) Open Shortcuts | List includes Cmd+T, Cmd+W, Cmd+L, Cmd+K, Cmd+F, Cmd+S (sidebar), Cmd+Y, Cmd+D with actions (Cmd+Shift+S = Save page) | Manual | P1 |
 | TC-FR-SET-06-02 | FR-SET-06 | Shortcut list matches menu bar | Menu bar and Shortcuts view open | 1) Compare each entry | No mismatched keys between list and menu | Manual | P1 |
 | TC-FR-SET-07-01 | FR-SET-07 | About shows logo, version, and update check | Settings > About | 1) Open About<br>2) Click Check for updates | Logo visible; version string shown; check runs only after click | Manual | P1 |
 | TC-FR-SET-07-02 | FR-SET-07 | Update check fails offline with error toast | Network disabled | 1) Click Check for updates | Error toast; app stable; no retry loop | Manual | P1 |
 | TC-FR-SET-08-01 | FR-SET-08 | Settings file written and reloaded | Fresh profile | 1) Change search engine<br>2) Quit<br>3) Inspect settings file<br>4) Relaunch | Settings file contains new value and schema version key; value survives restart | Manual | P0 |
 | TC-FR-SET-08-02 | FR-SET-08 | Schema version migration (unit) | Unit test module settings | 1) Run cargo test settings_migrate<br>2) Load v0 fixture | Migrated to current schema with defaults for new keys; unknown keys preserved | Auto | P0 |
-| TC-FR-SET-08-03 | FR-SET-08 | Corrupt settings file falls back to defaults | Settings file contains 'not json' | 1) Launch Cora | Defaults applied; corrupt file backed up; no crash | Manual | P0 |
+| TC-FR-SET-08-03 | FR-SET-08 | Corrupt settings file falls back to defaults | Settings file contains 'not json' | 1) Launch Lethe | Defaults applied; corrupt file backed up; no crash | Manual | P0 |
+| TC-FR-SET-09-01 | FR-SET-09 | Performance section visible | Settings open | 1) Open Performance | Defaults: sleep on, 30 min, localhost awake | Manual | P0 |
+| TC-FR-SET-09-02 | FR-SET-09 | Values persist | Settings open | 1) Change delay<br>2) Relaunch | Value kept | Manual | P0 |
+| TC-FR-SET-09-03 | FR-SET-09 | Open task manager | Performance section | 1) Click Open | Task manager appears | Manual | P0 |
+| TC-FR-SET-10-01 | FR-SET-10 | New profile starts empty | Signed in on a test site | 1) Create profile<br>2) Open same site | Not signed in; no shared history | Manual | P1 |
+| TC-FR-SET-10-02 | FR-SET-10 | Switch back keeps data | Two profiles | 1) Switch back | Original session intact | Manual | P1 |
+| TC-FR-SET-10-03 | FR-SET-10 | Delete needs confirmation | Two profiles | 1) Delete, cancel<br>2) Delete, confirm | Cancel keeps data; confirm removes only that profile | Manual | P1 |
+| TC-FR-SET-11-01 | FR-SET-11 | Change download folder | Settings Downloads | 1) Choose folder<br>2) Download file | File saved there | Manual | P1 |
+| TC-FR-SET-11-02 | FR-SET-11 | Ask each time | Option on | 1) Download file | Save dialog shown | Manual | P1 |
+| TC-FR-SET-12-01 | FR-SET-12 | Export data | Bookmarks exist | 1) Export | Bookmarks HTML and settings written; no passwords or cookies | Manual | P2 |
+| TC-FR-SET-12-02 | FR-SET-12 | Import backup | Exported files | 1) Import on fresh profile | Bookmarks and settings restored | Manual | P2 |
+| TC-FR-SET-13-01 | FR-SET-13 | Open-source entries shown | Settings About | 1) Open About | Source code, Report a bug, Contribute, platforms listed | Manual | P1 |
+| TC-FR-SET-13-02 | FR-SET-13 | No network before click | Network monitor on | 1) Open About | No request until a link is clicked | Manual | P1 |
+| TC-FR-SET-04-05 | FR-SET-04 | Google is the default engine | Fresh profile | 1) Type words in address bar<br>2) Press Enter | Search opens on Google | Manual | P0 |
+| TC-FR-SET-07-03 | FR-SET-07 | Architecture shown | Settings About | 1) Read info rows | Rust, Wry, WebKit (WKWebView) listed; no Chromium | Manual | P1 |
+| TC-FR-SET-14-01 | FR-SET-14 | Switch address bar position | Settings Appearance | 1) Choose Top of page<br>2) Relaunch | Top toolbar shown and kept | Manual | P1 |
+| TC-FR-SET-14-02 | FR-SET-14 | Show full URL off | Page with query | 1) Turn off Show full URL | Shortened address shown; full URL on focus | Manual | P1 |
 
 ### ONB
 
 | TC ID | FR/NFR ID | Title | Preconditions | Steps | Expected result | Type | Priority |
 |---|---|---|---|---|---|---|---|
-| TC-FR-ONB-01-01 | FR-ONB-01 | First-run flow shows Welcome, Import, Search, Default | Fresh profile | 1) Launch<br>2) Step through pages 1 to 3 | Three steps appear in order with Next and Back | Manual | P1 |
+| TC-FR-ONB-01-01 | FR-ONB-01 | First-run flow shows Welcome, Import, Search and Default, Privacy | Fresh profile | 1) Launch<br>2) Step through pages 1 to 4 | Four steps appear in order; Back works from steps 3 and 4; crash reports switch is off on step 4 | Manual | P1 |
 | TC-FR-ONB-01-02 | FR-ONB-01 | Onboarding is skippable | Fresh profile | 1) Click Skip on Welcome | Main window opens; onboarding not shown again | Manual | P1 |
 | TC-FR-ONB-01-03 | FR-ONB-01 | Onboarding does not reappear after completion | Onboarding completed | 1) Quit<br>2) Relaunch | Main window opens directly | Manual | P1 |
+| TC-FR-ONB-02-01 | FR-ONB-02 | Progress shown | Large import source | 1) Start import | Per-item progress shown | Manual | P1 |
+| TC-FR-ONB-02-02 | FR-ONB-02 | Success summary | Valid source | 1) Finish import | Counts per item shown | Manual | P1 |
+| TC-FR-ONB-02-03 | FR-ONB-02 | Failure offers retry or skip | One item access denied | 1) Import | Failed item named; Try again and Skip work; source unchanged | Manual | P1 |
 
 ### ADV
 
@@ -379,43 +423,52 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-ERR-01-01 | FR-ERR-01 | No internet page with Retry [SMOKE] | Network disabled | 1) Navigate to https://example.com/ | No internet page shown with Retry button | Manual | P0 |
 | TC-FR-ERR-01-02 | FR-ERR-01 | Retry succeeds after network restored | No internet page shown | 1) Enable network<br>2) Click Retry | Requested page loads | Manual | P0 |
 | TC-FR-ERR-01-03 | FR-ERR-01 | Retry while still offline keeps page | No internet page shown; network off | 1) Click Retry | Same page remains; no crash; no duplicate tabs | Manual | P0 |
-| TC-FR-ERR-02-01 | FR-ERR-02 | 404 page shows Retry and Go back [SMOKE] | Fixture /missing returns 404 | 1) Navigate to /missing | Page not found error page with Retry and Go back | Manual | P0 |
+| TC-FR-ERR-01-04 | FR-ERR-01 | Offline detail rows | Network disabled | 1) Navigate to https://example.com/ | Rows for Network, Wi-Fi, Proxy and Error; Error shows the NSURLErrorDomain code received | Manual | P0 |
+| TC-FR-ERR-02-01 | FR-ERR-02 | 404 page shows Retry and Go back [SMOKE] | Fixture /missing returns 404 | 1) Navigate to /missing | Page not found page with Retry and Go back; rows show the address and HTTP 404 | Manual | P0 |
 | TC-FR-ERR-02-02 | FR-ERR-02 | Unreachable host shows error page | Host nonexistent.invalid | 1) Navigate to https://nonexistent.invalid/ | Unreachable host error page shown with Retry and Go back | Manual | P0 |
 | TC-FR-ERR-02-03 | FR-ERR-02 | Go back returns to previous page | Prior page /ok then /missing | 1) Click Go back | /ok shown | Manual | P0 |
 | TC-FR-ERR-03-01 | FR-ERR-03 | Crashed tab shows crash page with Reload | Fixture /crash triggers WebView termination (debug build) | 1) Navigate to /crash<br>2) Observe tab | Crash page shown with Reload; other tabs unaffected | Manual | P1 |
 | TC-FR-ERR-03-02 | FR-ERR-03 | Reload recovers crashed tab | Crash page shown | 1) Click Reload | Tab reloads /crash or safe page; app stable | Manual | P1 |
 | TC-FR-ERR-03-03 | FR-ERR-03 | Crash does not take down browser | Three tabs, one crashes | 1) Trigger crash on tab 2<br>2) Check other tabs | Tabs 1 and 3 keep state; window remains | Manual | P1 |
+| TC-FR-ERR-03-04 | FR-ERR-03 | Crash page detail rows and Close tab | Crash page shown | 1) Read rows<br>2) Click Close tab | Address and Reason shown; tab closes; other tabs unaffected | Manual | P1 |
+| TC-FR-ERR-04-01 | FR-ERR-04 | Diagnose offline | Network off | 1) Click Diagnose | Checks listed with results | Manual | P2 |
+| TC-FR-ERR-04-02 | FR-ERR-04 | Run again after recovery | Network restored | 1) Click Run again | Checks pass | Manual | P2 |
+| TC-FR-ERR-02-04 | FR-ERR-02 | Search instead | Unreachable host page | 1) Click Search instead | Default engine searches the address | Manual | P0 |
+| TC-FR-ERR-02-05 | FR-ERR-02 | Unreachable detail rows and long address | Host nonexistent.invalid with a long path | 1) Navigate | Rows show the full address (wrapped) and the NSURLErrorDomain code; markup in the address is shown as text, not run | Manual | P0 |
 
 ### NFR
 
 | TC ID | FR/NFR ID | Title | Preconditions | Steps | Expected result | Type | Priority |
 |---|---|---|---|---|---|---|---|
-| TC-NFR-A11Y-01-01 | NFR-A11Y-01 | Full keyboard operation of core flows | Cora running | 1) Using keyboard only: open tab, navigate, find, bookmark, close tab | All flows completed without pointer | Manual | NFR |
+| TC-NFR-A11Y-01-01 | NFR-A11Y-01 | Full keyboard operation of core flows | Lethe running | 1) Using keyboard only: open tab, navigate, find, bookmark, close tab | All flows completed without pointer | Manual | NFR |
 | TC-NFR-A11Y-01-02 | NFR-A11Y-01 | VoiceOver labels on icon-only controls | VoiceOver on | 1) Navigate sidebar controls with VO<br>2) Listen | Every icon-only control has a non-empty label | Manual | NFR |
-| TC-NFR-A11Y-01-03 | NFR-A11Y-01 | Text contrast 4.5:1 and UI 3:1 | Design tokens | 1) Compute contrast of text/bg and UI element pairs with script over Cora token values | Text >= 4.5:1; UI components >= 3:1 | Auto | NFR |
-| TC-NFR-DIST-01-01 | NFR-DIST-01 | Release .app signed and notarized | Release build | 1) Run codesign --verify --deep --strict Cora.app<br>2) spctl -a -vvv Cora.app<br>3) Staple check xcrun stapler validate Cora.dmg | All checks pass | Auto | NFR |
+| TC-NFR-A11Y-01-03 | NFR-A11Y-01 | Text contrast 4.5:1 and UI 3:1 | Design tokens | 1) Compute contrast of text/bg and UI element pairs with script over Lethe token values | Text >= 4.5:1; UI components >= 3:1 | Auto | NFR |
+| TC-NFR-DIST-01-01 | NFR-DIST-01 | Release .app signed and notarized | Release build | 1) Run codesign --verify --deep --strict Cora.app<br>2) spctl -a -vvv Cora.app<br>3) Staple check xcrun stapler validate Lethe.dmg | All checks pass | Auto | NFR |
 | TC-NFR-DIST-01-02 | NFR-DIST-01 | DMG opens and installs | Release DMG downloaded to clean user | 1) Mount dmg<br>2) Drag to Applications<br>3) Launch from Applications | App launches without Gatekeeper block | Manual | NFR |
-| TC-NFR-PERF-01-01 | NFR-PERF-01 | Cold start to interactive window <= 1.0 s | Apple Silicon Mac, Cora not running, no session restore data, caches cleared (purge) | 1) Run measurement script (to be created in M1) (N=10, time from exec to first window interactive event via os_signpost)<br>2) Report p50 and max | p50 <= 1.0 s; pass threshold: all 10 runs <= 1.0 s (report p95) | Auto | NFR |
-| TC-NFR-PERF-01-02 | NFR-PERF-01 | Warm start to interactive window <= 0.5 s | Cora run once before; not force quit | 1) Run measurement script (to be created in M1) N=10 | p50 <= 0.5 s | Auto | NFR |
+| TC-NFR-PERF-01-01 | NFR-PERF-01 | Cold start to interactive window <= 1.0 s | Apple Silicon Mac, Lethe not running, no session restore data, caches cleared (purge) | 1) Run measurement script (to be created in M1) (N=10, time from exec to first window interactive event via os_signpost)<br>2) Report p50 and max | p50 <= 1.0 s; pass threshold: all 10 runs <= 1.0 s (report p95) | Auto | NFR |
+| TC-NFR-PERF-01-02 | NFR-PERF-01 | Warm start to interactive window <= 0.5 s | Lethe run once before; not force quit | 1) Run measurement script (to be created in M1) N=10 | p50 <= 0.5 s | Auto | NFR |
 | TC-NFR-PERF-01-03 | NFR-PERF-01 | Cold start with 500-tab session still within budget (edge) | Session file with 500 tabs present | 1) Run cold start with 500 tabs<br>2) Measure interactive time | Interactive within 1.0 s; tabs may lazy-load | Manual | NFR |
 | TC-NFR-PERF-02-01 | NFR-PERF-02 | Tab switch <= 100 ms | 10 tabs open with loaded fixture pages | 1) Run UI automation script that clicks each tab 50 times; record os_signpost durations | p95 <= 100 ms | Auto | NFR |
-| TC-NFR-PERF-02-02 | NFR-PERF-02 | Command palette opens <= 100 ms | Cora running | 1) Script Cmd+K 50 times; measure to first frame of palette | p95 <= 100 ms | Auto | NFR |
+| TC-NFR-PERF-02-02 | NFR-PERF-02 | Command palette opens <= 100 ms | Lethe running | 1) Script Cmd+K 50 times; measure to first frame of palette | p95 <= 100 ms | Auto | NFR |
 | TC-NFR-PERF-02-03 | NFR-PERF-02 | Sidebar animation holds 60 fps | Sidebar toggle animation | 1) Record with Instruments Animation Hitches or CoreAnimation FPS<br>2) Toggle sidebar 20 times | Average >= 58 fps and no frame over 33 ms | Manual | NFR |
-| TC-NFR-PERF-03-01 | NFR-PERF-03 | Idle shell RAM <= 250 MB with one tab | Cora running with one blank tab for 60 s, content process excluded | 1) Measure RSS of browser shell process via ps -o rss= -p PID<br>2) Average over 60 s sampling | Average RSS <= 250 MB (shell only, excluding WebContent processes) | Auto | NFR |
+| TC-NFR-PERF-03-01 | NFR-PERF-03 | Idle shell RAM <= 250 MB with one tab | Lethe running with one blank tab for 60 s, content process excluded | 1) Measure RSS of browser shell process via ps -o rss= -p PID<br>2) Average over 60 s sampling | Average RSS <= 250 MB (shell only, excluding WebContent processes) | Auto | NFR |
 | TC-NFR-PERF-03-02 | NFR-PERF-03 | Measurement baseline recorded after M1 | M1 build available | 1) Record baseline in 06-PROGRESS-TRACKER.md | Baseline value recorded; target finalized (PRD note) | Manual | NFR |
 | TC-NFR-PLAT-01-01 | NFR-PLAT-01 | Runs on Apple Silicon macOS minimum | Apple Silicon Mac, macOS 14+ (A3) | 1) Install build<br>2) Launch<br>3) Run smoke set | Launches and passes SMOKE set | Manual | NFR |
 | TC-NFR-PLAT-01-02 | NFR-PLAT-01 | Fails cleanly on unsupported OS (edge) | macOS 13 VM if available | 1) Launch build | Clear message or refusal; no undefined crash | Manual | NFR |
-| TC-NFR-REL-01-01 | NFR-REL-01 | Force quit preserves bookmarks and history | Bookmarks and history entries present | 1) Add bookmark, visit page<br>2) kill -9 Cora<br>3) Relaunch<br>4) Check | Bookmark and history entry present | Manual | NFR |
+| TC-NFR-REL-01-01 | NFR-REL-01 | Force quit preserves bookmarks and history | Bookmarks and history entries present | 1) Add bookmark, visit page<br>2) kill -9 Lethe<br>3) Relaunch<br>4) Check | Bookmark and history entry present | Manual | NFR |
 | TC-NFR-REL-01-02 | NFR-REL-01 | Atomic write under interruption (integration) | Temp profile dir | 1) Run cargo test --test store_atomic<br>2) Interrupt write mid-way | Old file intact; no truncated files | Auto | NFR |
 | TC-NFR-REL-01-03 | NFR-REL-01 | Session restore after force quit | 5 tabs open | 1) kill -9<br>2) Relaunch | Tabs and active tab restored (see FR-TAB-10) | Manual | NFR |
 | TC-NFR-SEC-01-01 | NFR-SEC-01 | No unsafe block without SAFETY comment | Source tree present | 1) Run grep -rn 'unsafe' src/<br>2) For each hit check preceding line for '// SAFETY:' | Zero unsafe blocks without SAFETY comment | Auto | NFR |
 | TC-NFR-SEC-01-02 | NFR-SEC-01 | cargo audit clean at release | Cargo.lock present; cargo-audit installed | 1) Run cargo audit | Zero vulnerabilities; any warning accepted in writing with ID | Auto | NFR |
-| TC-NFR-SEC-02-01 | NFR-SEC-02 | No telemetry traffic in MVP | Cora fresh profile; proxy or Little Snitch logging | 1) Start Cora<br>2) Browse fixture for 5 min with no update check<br>3) Inspect logs | No connections except to pages the user navigated to | Manual | NFR |
+| TC-NFR-SEC-02-01 | NFR-SEC-02 | No usage telemetry traffic; crash reports off | Lethe fresh profile; proxy or Little Snitch logging | 1) Start Lethe<br>2) Browse fixture for 5 min with no update check<br>3) Inspect logs | No connections except to pages the user navigated to | Manual | NFR |
 | TC-NFR-SEC-02-02 | NFR-SEC-02 | Update check is opt-in and documented | Fresh profile | 1) Check settings default<br>2) Read docs | Update check off by default; documented in privacy doc | Manual | NFR |
-| TC-NFR-SEC-02-03 | NFR-SEC-02 | Update check only after opt-in | Update check off | 1) Start Cora<br>2) Monitor network 5 min | No update request sent | Auto | NFR |
-| TC-NFR-UX-01-01 | NFR-UX-01 | Dark only; no light theme | Set system appearance to Light | 1) Switch macOS to light mode<br>2) Observe Cora | Cora stays dark | Manual | NFR |
-| TC-NFR-UX-01-02 | NFR-UX-01 | Colors come from Cora tokens only | Source tree | 1) grep for hex color literals outside token file | No hard-coded colors outside token file | Auto | NFR |
+| TC-NFR-SEC-02-03 | NFR-SEC-02 | Update check only after opt-in | Update check off | 1) Start Lethe<br>2) Monitor network 5 min | No update request sent | Auto | NFR |
+| TC-NFR-UX-01-01 | NFR-UX-01 | Dark only; no light theme | Set system appearance to Light | 1) Switch macOS to light mode<br>2) Observe Lethe | Lethe stays dark | Manual | NFR |
+| TC-NFR-UX-01-02 | NFR-UX-01 | Colors come from Lethe tokens only | Source tree | 1) grep for hex color literals outside token file | No hard-coded colors outside token file | Auto | NFR |
 | TC-NFR-UX-01-03 | NFR-UX-01 | SF Pro Rounded only and Lucide 1.5 stroke icons | App running | 1) Inspect fonts used<br>2) Inspect icon stroke width | Font SF Pro Rounded (not plain SF Pro); icon stroke 1.5 | Manual | NFR |
+| TC-NFR-PERF-04-01 | NFR-PERF-04 | Memory with 40 tabs | Release build; fixed local fixtures | 1) Open 40 tabs<br>2) Wait past sleep delay<br>3) Sum footprint of all processes | Value logged in 06; compared with target once set | Manual | NFR |
+| TC-NFR-OSS-01-01 | NFR-OSS-01 | Required files present | Release candidate | 1) Check repository | LICENSE, README, CONTRIBUTING present | Manual | NFR |
+| TC-NFR-OSS-01-02 | NFR-OSS-01 | No secrets or personal data | Full history | 1) Run secret scan<br>2) Search for personal emails and home paths | No findings | Manual | NFR |
 
 ## 5. Regression suite
 
@@ -430,7 +483,7 @@ Smoke set: 20 cases marked SMOKE in section 4. Run on every release candidate be
 | 5 | TC-FR-TAB-01-01 | FR-TAB-01 | Cmd+T opens new tab and focuses address bar |
 | 6 | TC-FR-TAB-02-01 | FR-TAB-02 | Click tab in sidebar switches content |
 | 7 | TC-FR-TAB-03-01 | FR-TAB-03 | Pin tab via context menu moves it to pinned grid |
-| 8 | TC-FR-TAB-08-01 | FR-TAB-08 | Cmd+Shift+S collapses sidebar to top toolbar |
+| 8 | TC-FR-TAB-08-01 | FR-TAB-08 | Cmd+S collapses sidebar to top toolbar |
 | 9 | TC-FR-TAB-10-01 | FR-TAB-10 | Normal quit restores tabs, pins, order, active tab |
 | 10 | TC-FR-CMD-01-01 | FR-CMD-01 | Cmd+K opens palette over scrim |
 | 11 | TC-FR-FIND-01-01 | FR-FIND-01 | Cmd+F opens find bar; highlights incrementally |
@@ -484,7 +537,7 @@ Generated by script from 02-PRD.md (FR/NFR IDs) and the test case table above. C
 | FR-DL-04 | P1 | 3 | TC-FR-DL-04-01, TC-FR-DL-04-02, TC-FR-DL-04-03 |
 | FR-HIS-01 | P0 | 4 | TC-FR-HIS-01-01, TC-FR-HIS-01-02, TC-FR-HIS-01-03, TC-FR-HIS-01-04 |
 | FR-HIS-02 | P0 | 4 | TC-FR-HIS-02-01, TC-FR-HIS-02-02, TC-FR-HIS-02-03, TC-FR-HIS-02-04 |
-| FR-HIS-03 | P0 | 5 | TC-FR-HIS-03-01, TC-FR-HIS-03-02, TC-FR-HIS-03-03, TC-FR-HIS-03-04, TC-FR-HIS-03-05 |
+| FR-HIS-03 | P0 | 6 | TC-FR-HIS-03-01, TC-FR-HIS-03-02, TC-FR-HIS-03-03, TC-FR-HIS-03-04, TC-FR-HIS-03-05, TC-FR-HIS-03-06 |
 | FR-HIS-04 | P2 | 2 | TC-FR-HIS-04-01, TC-FR-HIS-04-02 |
 | FR-BKM-01 | P0 | 5 | TC-FR-BKM-01-01, TC-FR-BKM-01-02, TC-FR-BKM-01-03, TC-FR-BKM-01-04, TC-FR-BKM-01-05 |
 | FR-BKM-02 | P1 | 4 | TC-FR-BKM-02-01, TC-FR-BKM-02-02, TC-FR-BKM-02-03, TC-FR-BKM-02-04 |
@@ -493,9 +546,9 @@ Generated by script from 02-PRD.md (FR/NFR IDs) and the test case table above. C
 | FR-SEC-02 | P1 | 3 | TC-FR-SEC-02-01, TC-FR-SEC-02-02, TC-FR-SEC-02-03 |
 | FR-SEC-03 | P1 | 4 | TC-FR-SEC-03-01, TC-FR-SEC-03-02, TC-FR-SEC-03-03, TC-FR-SEC-03-04 |
 | FR-SEC-04 | P1 | 3 | TC-FR-SEC-04-01, TC-FR-SEC-04-02, TC-FR-SEC-04-03 |
-| FR-SEC-05 | P0 | 4 | TC-FR-SEC-05-01, TC-FR-SEC-05-02, TC-FR-SEC-05-03, TC-FR-SEC-05-04 |
+| FR-SEC-05 | P0 | 5 | TC-FR-SEC-05-01, TC-FR-SEC-05-02, TC-FR-SEC-05-03, TC-FR-SEC-05-04, TC-FR-SEC-05-05 |
 | FR-SEC-06 | P1 | 4 | TC-FR-SEC-06-01, TC-FR-SEC-06-02, TC-FR-SEC-06-03, TC-FR-SEC-06-04 |
-| FR-SEC-07 | P2 | 3 | TC-FR-SEC-07-01, TC-FR-SEC-07-02, TC-FR-SEC-07-03 |
+| FR-SEC-07 | P2 | 5 | TC-FR-SEC-07-01, TC-FR-SEC-07-02, TC-FR-SEC-07-03, TC-FR-SEC-07-04, TC-FR-SEC-07-05 |
 | FR-MENU-01 | P1 | 3 | TC-FR-MENU-01-01, TC-FR-MENU-01-02, TC-FR-MENU-01-03 |
 | FR-MENU-02 | P1 | 4 | TC-FR-MENU-02-01, TC-FR-MENU-02-02, TC-FR-MENU-02-03, TC-FR-MENU-02-04 |
 | FR-MENU-03 | P1 | 3 | TC-FR-MENU-03-01, TC-FR-MENU-03-02, TC-FR-MENU-03-03 |
@@ -504,19 +557,19 @@ Generated by script from 02-PRD.md (FR/NFR IDs) and the test case table above. C
 | FR-SET-01 | P0 | 3 | TC-FR-SET-01-01, TC-FR-SET-01-02, TC-FR-SET-01-03 |
 | FR-SET-02 | P0 | 4 | TC-FR-SET-02-01, TC-FR-SET-02-02, TC-FR-SET-02-03, TC-FR-SET-02-04 |
 | FR-SET-03 | P1 | 2 | TC-FR-SET-03-01, TC-FR-SET-03-02 |
-| FR-SET-04 | P0 | 4 | TC-FR-SET-04-01, TC-FR-SET-04-02, TC-FR-SET-04-03, TC-FR-SET-04-04 |
+| FR-SET-04 | P0 | 5 | TC-FR-SET-04-01, TC-FR-SET-04-02, TC-FR-SET-04-03, TC-FR-SET-04-04, TC-FR-SET-04-05 |
 | FR-SET-05 | P1 | 3 | TC-FR-SET-05-01, TC-FR-SET-05-02, TC-FR-SET-05-03 |
 | FR-SET-06 | P1 | 2 | TC-FR-SET-06-01, TC-FR-SET-06-02 |
-| FR-SET-07 | P1 | 2 | TC-FR-SET-07-01, TC-FR-SET-07-02 |
+| FR-SET-07 | P1 | 3 | TC-FR-SET-07-01, TC-FR-SET-07-02, TC-FR-SET-07-03 |
 | FR-SET-08 | P0 | 3 | TC-FR-SET-08-01, TC-FR-SET-08-02, TC-FR-SET-08-03 |
 | FR-ONB-01 | P1 | 3 | TC-FR-ONB-01-01, TC-FR-ONB-01-02, TC-FR-ONB-01-03 |
 | FR-ADV-01 | P1 | 4 | TC-FR-ADV-01-01, TC-FR-ADV-01-02, TC-FR-ADV-01-03, TC-FR-ADV-01-04 |
 | FR-ADV-02 | P2 (DROPPED) | 2 | TC-FR-ADV-02-01, TC-FR-ADV-02-02 |
 | FR-ADV-03 | P1 | 3 | TC-FR-ADV-03-01, TC-FR-ADV-03-02, TC-FR-ADV-03-03 |
 | FR-ADV-04 | P1 | 4 | TC-FR-ADV-04-01, TC-FR-ADV-04-02, TC-FR-ADV-04-03, TC-FR-ADV-04-04 |
-| FR-ERR-01 | P0 | 3 | TC-FR-ERR-01-01, TC-FR-ERR-01-02, TC-FR-ERR-01-03 |
-| FR-ERR-02 | P0 | 3 | TC-FR-ERR-02-01, TC-FR-ERR-02-02, TC-FR-ERR-02-03 |
-| FR-ERR-03 | P1 | 3 | TC-FR-ERR-03-01, TC-FR-ERR-03-02, TC-FR-ERR-03-03 |
+| FR-ERR-01 | P0 | 4 | TC-FR-ERR-01-01, TC-FR-ERR-01-02, TC-FR-ERR-01-03, TC-FR-ERR-01-04 |
+| FR-ERR-02 | P0 | 5 | TC-FR-ERR-02-01, TC-FR-ERR-02-02, TC-FR-ERR-02-03, TC-FR-ERR-02-04, TC-FR-ERR-02-05 |
+| FR-ERR-03 | P1 | 4 | TC-FR-ERR-03-01, TC-FR-ERR-03-02, TC-FR-ERR-03-03, TC-FR-ERR-03-04 |
 | NFR-PERF-01 | NFR | 3 | TC-NFR-PERF-01-01, TC-NFR-PERF-01-02, TC-NFR-PERF-01-03 |
 | NFR-PERF-02 | NFR | 3 | TC-NFR-PERF-02-01, TC-NFR-PERF-02-02, TC-NFR-PERF-02-03 |
 | NFR-PERF-03 | NFR | 2 | TC-NFR-PERF-03-01, TC-NFR-PERF-03-02 |
@@ -527,16 +580,33 @@ Generated by script from 02-PRD.md (FR/NFR IDs) and the test case table above. C
 | NFR-REL-01 | NFR | 3 | TC-NFR-REL-01-01, TC-NFR-REL-01-02, TC-NFR-REL-01-03 |
 | NFR-PLAT-01 | NFR | 2 | TC-NFR-PLAT-01-01, TC-NFR-PLAT-01-02 |
 | NFR-DIST-01 | NFR | 2 | TC-NFR-DIST-01-01, TC-NFR-DIST-01-02 |
+| FR-TAB-13 | P0 | 3 | TC-FR-TAB-13-01, TC-FR-TAB-13-02, TC-FR-TAB-13-03 |
+| FR-TAB-14 | P0 | 3 | TC-FR-TAB-14-01, TC-FR-TAB-14-02, TC-FR-TAB-14-03 |
+| FR-TAB-15 | P1 | 2 | TC-FR-TAB-15-01, TC-FR-TAB-15-02 |
+| FR-TAB-16 | P1 | 4 | TC-FR-TAB-16-01, TC-FR-TAB-16-02, TC-FR-TAB-16-03, TC-FR-TAB-16-04 |
+| FR-TAB-17 | P2 | 2 | TC-FR-TAB-17-01, TC-FR-TAB-17-02 |
+| FR-SET-09 | P0 | 3 | TC-FR-SET-09-01, TC-FR-SET-09-02, TC-FR-SET-09-03 |
+| FR-SET-10 | P1 | 3 | TC-FR-SET-10-01, TC-FR-SET-10-02, TC-FR-SET-10-03 |
+| FR-SET-11 | P1 | 2 | TC-FR-SET-11-01, TC-FR-SET-11-02 |
+| FR-SET-12 | P2 | 2 | TC-FR-SET-12-01, TC-FR-SET-12-02 |
+| FR-SET-13 | P1 | 2 | TC-FR-SET-13-01, TC-FR-SET-13-02 |
+| FR-ONB-02 | P1 | 3 | TC-FR-ONB-02-01, TC-FR-ONB-02-02, TC-FR-ONB-02-03 |
+| FR-ERR-04 | P2 | 2 | TC-FR-ERR-04-01, TC-FR-ERR-04-02 |
+| NFR-PERF-04 | NFR | 1 | TC-NFR-PERF-04-01 |
+| NFR-OSS-01 | NFR | 2 | TC-NFR-OSS-01-01, TC-NFR-OSS-01-02 |
+| FR-NAV-09 | P1 | 3 | TC-FR-NAV-09-01, TC-FR-NAV-09-02, TC-FR-NAV-09-03 |
+| FR-SEC-08 | P1 | 2 | TC-FR-SEC-08-01, TC-FR-SEC-08-02 |
+| FR-SET-14 | P1 | 2 | TC-FR-SET-14-01, TC-FR-SET-14-02 |
 
 Count summary:
 
 | Metric | Value |
 |---|---|
-| FRs in PRD | 65 |
-| P0 / P1 / P2 FRs | 29 / 29 / 7 |
-| NFRs in PRD | 10 |
-| Test cases total | 240 |
-| Auto / Manual | 25 / 215 |
+| FRs in PRD | 80 |
+| P0 / P1 / P2 FRs | 32 / 38 / 10 |
+| NFRs in PRD | 12 |
+| Test cases total | 291 |
+| Auto / Manual | 25 / 266 |
 | SMOKE cases | 20 |
 | FRs with zero TCs | 0 |
 | NFRs with zero TCs | 0 |

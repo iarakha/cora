@@ -1,32 +1,38 @@
-# Cora Browser — Product Requirements Document (PRD)
+# Lethe Browser — Product Requirements Document (PRD)
 
-Version: 0.1 (draft) | Date: 2026-12-03 | Owner: Kay | Status: Draft for approval
+> **Naming (2026-12-08):** the product is **Lethe** (formerly Cora). Code identifiers are not renamed yet: crates `cora-*`, `cora://`, `Cora.app`, `CORA_*`, data folder `Cora/`, Figma variable collection `Cora`.
+
+Version: 1.0.0 | Date: 2026-12-09 | Owner: Kay | Status: Draft for approval
 Related: 01-BRD.md, 03-TECH-ARCHITECTURE.md, 04-TEST-PLAN-FUNCTIONAL.md, 05-TEST-PLAN-UIUX.md, 06-PROGRESS-TRACKER.md
-Design source of truth: Figma file `o58WEkUowypEyP3zud1UU5`, page `Design System` (sections `UI · Core`, `UI · Panels`, `UI · Advanced`, `UI · Settings`; variable collection `Cora`).
+Design source of truth: Figma file `o58WEkUowypEyP3zud1UU5`, page `lethe` (sections `UI · Core`, `UI · Panels`, `UI · Advanced`, `UI · Settings`, `UI · v1.0.0 Tambahan`; variable collection `Cora`).
 
 ## 1. Product summary
-Cora is a minimal, dark-only desktop web browser for macOS, built in Rust, with a vertical sidebar (Dia/Arc style) holding address bar, pinned tabs and tab list. Tagline: "Browser, quietly."
+Lethe is an open-source, minimal, dark-only web browser for developers who keep many tabs open and want the browser to stay light. Version 1.0.0 targets macOS (Rust, Wry on WKWebView); Windows and Linux are planned later. The vertical sidebar (Dia/Arc style) holds the address bar, pinned tabs and tab list. Main brand message: not decided (01-BRD.md OD-13).
 
 ## 2. Goals / non-goals
 Goals
 - G1 Daily-driver browsing on macOS with fast, quiet UI.
 - G2 Vertical sidebar as the single navigation surface (address bar, pinned tabs, tabs).
 - G3 Consistent design system: dark only, neutral grey, near-white accent `#F4F4F5`, SF Pro Rounded only (matches the logo wordmark), Lucide icons.
-- G4 Privacy by default (tracker blocking, HTTPS-first, no telemetry in MVP).
+- G4 Privacy by default (tracker blocking, HTTPS-first, no usage telemetry; crash reports only if the user turns them on).
+- G5 Stays light with many tabs open (tab sleep, archive, task manager).
+- G6 Open source, free for everyone to use and contribute to.
 Non-goals (MVP)
-- Windows/Linux builds, mobile, extensions ecosystem, sync accounts, Spaces/folders in sidebar, light theme, custom accent colors, AI assistant/features.
+- Windows/Linux builds (planned after 1.0.0), mobile, extensions ecosystem, sync accounts, Spaces/folders in sidebar, light theme, custom accent colors, AI assistant/features.
 
 ## 3. Target users
-- U1 Focused knowledge worker / designer / developer on Mac who wants fewer UI distractions.
-- U2 Arc/Dia-curious user who wants vertical tabs without AI-first lock-in.
+- U1 PRIMARY (Kay, 2026-12-08): developer on Mac who keeps many tabs open, runs local dev servers, and wants the browser to stay light.
+- U2 Anyone who wants a quiet, open-source, vertical-tab browser.
 
 ## 4. Assumptions and open decisions
-- A1 Engine: Rust + Wry (WKWebView) for MVP (recommended, not yet confirmed). Alternatives: CEF, Servo. Decision record in 03-TECH-ARCHITECTURE.md.
-- A2 Chrome UI (sidebar, overlays) rendered as HTML/CSS in a WebView layer vs native: undecided, see TRD.
+- A1 Engine: Rust + Wry (WKWebView) for the MVP. CONFIRMED (ADR-001, tracker B-02). CEF and Servo were considered.
+- A2 Chrome UI (sidebar, overlays): HTML/CSS in a WebView layer. CONFIRMED (ADR-002, tracker B-02).
 - A3 macOS 14+ on Apple Silicon is the minimum target. CONFIRMED by Kay 2026-12-03 (recommendation accepted).
-- A4 Rust toolchain not yet installed on dev machine (blocker for M0).
+- A4 CLOSED (2026-12-04): Rust toolchain installed (tracker B-01).
 - A5 CLOSED (Kay, 2026-12-03): AI assistant panel dropped. No AI features in product. FR-ADV-02 kept as DROPPED for ID traceability.
-- A6 Logo final: user-supplied `cora-crescent` set (crescent symbol, wordmark, app icon, favicon). Figma components `Brand/Symbol`, `Brand/Wordmark`, `Brand/Logo`, `Brand/AppIcon`. Wordmark is outlined vector, not a font.
+- A6 SUPERSEDED (2026-12-08): brand is Lethe with the ripple logo (Figma `Brand/Symbol`, `Brand/Logo`, `Brand/AppIcon`). App code still ships the `cora-crescent` assets until the rename work (tracker B-10).
+- A7 Open source (Kay, 2026-12-08). License not chosen yet.
+- A8 macOS first; Windows and Linux later (Kay, 2026-12-08).
 
 ## 5. Priorities and milestones
 P0 = MVP must-have, P1 = MVP should-have, P2 = post-MVP.
@@ -35,6 +41,9 @@ P0 = MVP must-have, P1 = MVP should-have, P2 = post-MVP.
 - M2 Sidebar complete: pinned, context menu, collapsed/peek, FR-CMD, new tab page.
 - M3 Data + privacy: FR-HIS, FR-BKM, FR-DL, FR-SEC, session restore, FR-SET.
 - M4 Polish + release: FR-ONB, private window, split view, tab overview, PiP, a11y, packaging/signing.
+- M5 Version 1.0.0 scope update: tab lifecycle, performance settings, new states and screens, rename to Lethe, open-source readiness.
+
+Priorities of the requirements added on 2026-12-08 are proposals until Kay confirms them.
 
 ## 6. Functional requirements
 Format: ID | Requirement | Priority | Figma frame.
@@ -48,6 +57,7 @@ Format: ID | Requirement | Priority | Figma frame.
 - FR-NAV-06 | Loading indicator for the active tab; title and favicon update after load | P0 | Sidebar / Tab States
 - FR-NAV-07 | HTTPS-first: try https before http when scheme omitted; interstitial before http-only load | P1 | Error · Insecure connection
 - FR-NAV-08 | Link hover shows destination URL in status pill | P2 | Main / Sidebar Open
+- FR-NAV-09 | Address bar on top of the page (optional): back, forward, reload/stop, security icon, full URL, bookmark, downloads, share and page actions above the content; sidebar then hides its address bar and navigation row | P1 | Main / Address Bar on Top
 
 ### 6.2 Tabs and sidebar (FR-TAB)
 - FR-TAB-01 | Open new tab (Cmd+T), close tab (Cmd+W), reopen closed tab (Cmd+Shift+T) | P0 | Main / Sidebar Open
@@ -57,11 +67,16 @@ Format: ID | Requirement | Priority | Figma frame.
 - FR-TAB-05 | Tab context menu: Pin/Unpin, Duplicate, Mute/Unmute, Copy link, Move to new window, Close, Close others, Close below | P1 | Sidebar / Tab States
 - FR-TAB-06 | Drag to reorder tabs; drag between pinned and normal area | P1 | Main / Sidebar Open
 - FR-TAB-07 | Cmd+1..9 jump to tab; Cmd+Shift+[ / ] prev/next | P1 | Settings / Shortcuts
-- FR-TAB-08 | Sidebar collapse/expand (Cmd+Shift+S or toggle button; Cmd+S stays reserved for Save page); collapsed shows top toolbar; hover left edge peeks sidebar as overlay | P0 | Main / Sidebar Collapsed + Peek
+- FR-TAB-08 | Sidebar collapse/expand (Cmd+S or toggle button; Save page is Cmd+Shift+S); collapsed shows top toolbar; hover left edge peeks sidebar as overlay | P0 | Main / Sidebar Collapsed + Peek
 - FR-TAB-09 | Sidebar width fixed 260px (resizable 220-360 in P2); persisted | P1 | Settings / Appearance
 - FR-TAB-10 | Session restore: reopen last tabs, pinned tabs, order, active tab after quit/crash | P0 | Settings / General
 - FR-TAB-11 | Tab overview grid with search (Cmd+Shift+A) | P1 | Tab overview
 - FR-TAB-12 | Tab discard of inactive tabs under memory pressure (setting) | P2 | n/a
+- FR-TAB-13 | Time-based tab sleep: discard inactive tabs after a set time (default 30 min, can be turned off); reload on activation. Never sleep the active tab, tabs playing audio or in a call, or tabs with edited form fields | P0 | Settings / Performance
+- FR-TAB-14 | Sleep exceptions: localhost tabs stay awake by default; user-managed "Never sleep these sites" list | P0 | Settings / Performance
+- FR-TAB-15 | Task manager (Shift+Esc, proposed): memory and CPU per tab, Sleep per tab, Wake all. Feasibility on WKWebView unverified (03 ADR-005) | P1 | Task manager
+- FR-TAB-16 | Archived tabs: tabs unused for 7 days leave the sidebar and are listed with search, Restore and an empty state (Shift+Cmd+E, proposed); never deleted automatically | P1 | Archived tabs
+- FR-TAB-17 | Confirm before closing multiple tabs, with "Don't ask again" | P2 | Dialog / Close multiple tabs
 
 ### 6.3 Command palette (FR-CMD)
 - FR-CMD-01 | Cmd+K opens palette over scrim (Cmd+T opens a new tab, then focuses the palette in new-tab mode); Esc closes | P0 | Overlay / Command Palette
@@ -82,7 +97,7 @@ Format: ID | Requirement | Priority | Figma frame.
 ### 6.6 History (FR-HIS)
 - FR-HIS-01 | Record visited pages (title, URL, time) except private window | P0 | History
 - FR-HIS-02 | History page: search, group by Today/Yesterday/date, remove single entry | P0 | History
-- FR-HIS-03 | Clear browsing data: range (hour/day/week/all) and types (history, cache, cookies) | P0 | Settings / Privacy & Security
+- FR-HIS-03 | Clear browsing data: range (last hour, 24 hours, 7 days, all time) and types (history, cookies and site data, cache, saved passwords); see section 13 | P0 | Dialog / Clear browsing data
 - FR-HIS-04 | Cmd+Y opens history | P2 | History
 
 ### 6.7 Bookmarks (FR-BKM)
@@ -95,9 +110,10 @@ Format: ID | Requirement | Priority | Figma frame.
 - FR-SEC-02 | Per-site permissions (camera, microphone, location, notifications): ask/allow/block, persisted, revocable | P1 | Site info
 - FR-SEC-03 | Permission request prompt with device selection and Allow/Block/Dismiss | P1 | Permission prompt
 - FR-SEC-04 | Tracker/ad-content blocking default on, per-site toggle | P1 | Settings / Privacy & Security
-- FR-SEC-05 | Certificate error interstitial: Go back (primary), Advanced (ghost) | P0 | Error · Insecure connection
+- FR-SEC-05 | Certificate error interstitial: Go back (primary), Advanced (ghost); layout in section 13.3 | P0 | Error · Insecure connection
 - FR-SEC-06 | Private window: no history/cookie persistence, distinct banner, closes wipes data | P1 | Private window
-- FR-SEC-07 | Saved passwords via macOS Keychain (autofill) | P2 | Settings / Privacy & Security
+- FR-SEC-07 | Password manager with a platform-neutral interface: offer to save, autofill after confirming identity, Passwords page with search, add, edit, delete, copy and reveal. Secrets live in the operating system's secure storage, never in Lethe files or logs | P2 | Passwords; Dialog / Save, Autofill, Edit password
+- FR-SEC-08 | Optional crash reports: off by default, switch in onboarding and Privacy & Security; no page addresses, form data or credentials; destination not decided | P1 | Onboarding / 4 Privacy
 
 ### 6.9 Menus, sharing, notifications (FR-MENU)
 - FR-MENU-01 | Page actions (...) menu with items and shortcuts (zoom, print, save, view source, etc.) | P1 | Page actions
@@ -107,17 +123,24 @@ Format: ID | Requirement | Priority | Figma frame.
 - FR-MENU-05 | Native macOS menu bar with all shortcuts | P0 | n/a
 
 ### 6.10 Settings (FR-SET)
-- FR-SET-01 | Settings window with nav: General, Appearance, Privacy & Security, Search, Sidebar & Tabs, Shortcuts, Profiles, Downloads, Extensions (Soon), About | P0 | Settings / *
+- FR-SET-01 | Settings window with nav: General, Appearance, Privacy & Security, Search, Sidebar & Tabs, Performance (FR-SET-09), Shortcuts, Profiles, Downloads, Extensions (Soon), About | P0 | Settings / *
 - FR-SET-02 | General: default browser, startup behavior, home page, open links in, language, spellcheck, translate | P0 | Settings / General
 - FR-SET-03 | Appearance: dark-only note, sidebar width/position, density; accent not selectable | P1 | Settings / Appearance
-- FR-SET-04 | Search: default engine list (add custom), suggestions toggle | P0 | Settings / Search
+- FR-SET-04 | Search: default engine list (add custom), suggestions toggle; default engine is Google | P0 | Settings / Search
 - FR-SET-05 | Sidebar and Tabs: auto-hide, pinned behavior, tab close behavior | P1 | Settings / Sidebar & Tabs
 - FR-SET-06 | Shortcuts: view list of shortcuts (P1); remap (P2) | P1 | Settings / Shortcuts
-- FR-SET-07 | About: logo, version, check for update | P1 | Settings / About
+- FR-SET-07 | About: logo, version, architecture (Rust, Wry, WebKit WKWebView, HTML/CSS interface), check for update | P1 | Settings / About
 - FR-SET-08 | Settings persisted in a local file; schema versioned | P0 | n/a
+- FR-SET-09 | Performance section: sleep on/off, delay, exceptions, localhost, memory on tab hover, open task manager | P0 | Settings / Performance
+- FR-SET-10 | Profiles: separate cookies, history, passwords and tabs; create, switch, delete with confirmation | P1 | Settings / Profiles
+- FR-SET-11 | Downloads settings: folder, ask each time, notification, list cleanup (30 days), warn on risky files | P1 | Settings / Downloads
+- FR-SET-12 | Export bookmarks (HTML) and settings; import from a backup file | P2 | Settings / Profiles
+- FR-SET-13 | About shows Source code, Report a bug, Contribute and supported platforms; links open only on click | P1 | Settings / About
+- FR-SET-14 | Appearance: address bar position (Sidebar, default; or Top of page) and Show full URL (default on) | P1 | Settings / Appearance
 
 ### 6.11 Onboarding (FR-ONB)
-- FR-ONB-01 | First-run flow: Welcome, Import, Choose search engine + set default browser; skippable | P1 | Onboarding / 1-3
+- FR-ONB-01 | First-run flow: Welcome, Import, Choose search engine + set default browser, Privacy (crash reports, off by default); skippable | P1 | Onboarding / 1-4
+- FR-ONB-02 | Import shows progress, success and failure states; failure offers Try again or Skip; the source browser is never modified | P1 | Onboarding / Import progress, done, failed
 
 ### 6.12 Advanced (FR-ADV)
 - FR-ADV-01 | Split view: two pages side by side, draggable divider, focus ring on active pane | P1 | Split view
@@ -126,38 +149,81 @@ Format: ID | Requirement | Priority | Figma frame.
 - FR-ADV-04 | New tab page: clock, greeting, search field, 6 favorite tiles (editable) | P1 | New Tab page
 
 ### 6.13 Error pages (FR-ERR)
-- FR-ERR-01 | No internet page with Retry | P0 | Error · No internet
-- FR-ERR-02 | 404 / unreachable host page with Retry and Go back | P0 | Error · Page not found
-- FR-ERR-03 | Crashed-tab page with Reload | P1 | Figma `Error · Tab crashed`
+- FR-ERR-01 | No internet page with Retry; layout in section 13.3 | P0 | Error · No internet
+- FR-ERR-02 | 404 / unreachable host page with Retry and Go back; the unreachable page also offers Search instead; see section 13 | P0 | Error · Site can’t be reached
+- FR-ERR-03 | Crashed-tab page with Reload; layout in section 13.3 | P1 | Figma `Error · Tab crashed`
+- FR-ERR-04 | Network diagnosis from the No internet page: shows checks and "Run again"; layout in section 13.3 | P2 | Error · No internet · Diagnose
 
 ## 7. Non-functional requirements
 - NFR-PERF-01 Cold start to interactive window <= 1.0 s on Apple Silicon (M-series), warm <= 0.5 s.
 - NFR-PERF-02 UI interaction (tab switch, palette open) <= 100 ms; 60 fps sidebar animation.
 - NFR-PERF-03 Browser shell idle RAM <= 250 MB with 1 tab (measured, excluding page content); target set after M1 baseline.
 - NFR-SEC-01 No unsafe Rust in app code without `// SAFETY:` justification; cargo audit clean at release.
-- NFR-SEC-02 No telemetry in MVP; any network call besides user navigation (update check) is opt-in and documented.
+- NFR-SEC-02 No usage analytics or telemetry. Crash reports are opt-in (FR-SEC-08). Any other network call besides user navigation (update check) is opt-in and documented.
 - NFR-A11Y-01 Full keyboard operation; VoiceOver labels on all icon-only controls; contrast WCAG 2.2 AA (text 4.5:1, UI 3:1).
 - NFR-UX-01 Dark only; all colors from `Cora` variables; SF Pro Rounded only (CSS `ui-rounded` / system rounded UI font); Lucide icons 1.5 stroke.
 - NFR-REL-01 Session restore after force-quit; no data loss of bookmarks/history on crash (atomic writes).
 - NFR-PLAT-01 macOS (Apple Silicon); universal binary P2.
 - NFR-DIST-01 Signed and notarized .app/.dmg for release.
+- NFR-PERF-04 Memory with many tabs: footprint with 40 tabs (sleep on) measured on a fixed fixture set; target set after baseline.
+- NFR-OSS-01 Public repository has a license, README, contributing guide, and no secrets or personal data.
 
 ## 8. Design system reference (summary)
 - bg/base #0E0E10, bg/sidebar #141416, bg/surface #1A1A1D, bg/elevated #222226; text primary #F4F4F5; accent #F4F4F5; semantic danger/success/warning.
-- Spacing 2/4/8/12/16/24/32; radius 4/6/8/12/16/full; text styles Title, Heading, Body, Body Medium, Caption, URL.
+- Spacing 2/4/8/12/16/24/32; radius 4/6/8/12/16/full; text styles Display (28/34, error page titles), Title, Heading, Body, Body Medium, Caption, URL.
 - Sidebar 260px; content card radius 12 (`radius/lg`) inset 8px; frame 1512x982.
 
 ## 9. Out of scope (MVP) and deferred
-AI assistant/features (FR-ADV-02 dropped), Spaces/folders, extensions, sync, light theme, accent colors, Windows/Linux, DevTools UI beyond engine inspector, reading mode, translation engine, ad-blocking filter list management UI.
+AI assistant/features (FR-ADV-02 dropped), Spaces/folders, extensions, sync, light theme, accent colors, Windows/Linux (after 1.0.0), usage telemetry and analytics (NFR-SEC-02), DevTools UI beyond engine inspector, reading mode, translation engine, ad-blocking filter list management UI.
 
 ## 10. Risks (summary; full list in 01-BRD.md and 03-TECH-ARCHITECTURE.md)
 - R1 WKWebView limits (extensions, download API, content blocking) vs Chromium engines.
 - R2 Rust GUI/WebView integration complexity for custom sidebar chrome.
 - R3 Scope creep: Figma designs cover post-MVP features (split view, PiP; AI panel dropped, A5).
 - R4 Solo capacity: milestone dates not set until M0 spike done.
+- R5 WKWebView may not expose per-tab memory/CPU (FR-TAB-15, NFR-PERF-04).
+- R6 Sleeping a tab loses unsaved form input (FR-TAB-13).
 
 ## 11. Acceptance
-MVP accepted when all P0 FRs pass in 04-TEST-PLAN-FUNCTIONAL.md and 05-TEST-PLAN-UIUX.md, NFR-PERF/SEC/A11Y targets verified, and release build is signed and notarized.
+MVP accepted when all P0 FRs pass in 04-TEST-PLAN-FUNCTIONAL.md and 05-TEST-PLAN-UIUX.md, NFR-PERF/SEC/A11Y/OSS targets verified, and release build is signed and notarized.
 
 ## 12. Traceability
 Every FR has: Figma frame (above), test cases (TC-<FR-ID>-nn) in docs 04/05, and a tracker row in 06-PROGRESS-TRACKER.md.
+
+## 13. Screen specifications
+
+### 13.1 Unreachable site (FR-ERR-02), frame `Error · Site can’t be reached`
+- Title: "This site can’t be reached".
+- Message: "The server address couldn’t be found. Check the address for typos, or check your DNS and connection."
+- Buttons in order: Retry (primary), Go back, Search instead.
+- Retry loads the same address again. Go back returns to the previous page. Search instead sends the typed address to the default search engine.
+- Details rows: Address, and Error with the WebKit code, for example `NSURLErrorDomain −1003`. Layout: section 13.3.
+- Whether a server's own 404 page is replaced is still open (01-BRD.md OD-15).
+
+### 13.2 Clear browsing data dialog (FR-HIS-03), frame `Dialog / Clear browsing data`
+- Text: "Time range. This cannot be undone."
+- Range: Last hour, 24 hours, 7 days (default), All time.
+- Switches and defaults: Browsing history (on), Cookies and site data (on), Cached images and files (on), Saved passwords (off).
+- Buttons: Cancel (nothing is deleted), Clear data (primary; disabled when every switch is off).
+- Saved passwords applies once FR-SEC-07 is built.
+
+### 13.3 Error pages: shared layout (FR-ERR-01..04, FR-SEC-05)
+Decided 2026-12-09. Every error page uses one layout:
+- No icon, illustration, icon circle, filled card or bordered list.
+- One left-aligned column, 480 px wide, centred horizontally and set slightly above the vertical centre.
+- Order: title (`Lethe/Display`), one or two sentences of explanation, actions (one primary first), a 1 px divider, then detail rows.
+- A detail row is a label (`text/tertiary`) and a value (`text/secondary`). `state/danger` is used only for a value that reports a failure, and the words must say so without the color.
+- Error codes are the codes WebKit reports (`NSURLErrorDomain`, or `HTTP 404`), never Chromium `ERR_*` names. Show the code actually received.
+- A long address wraps inside its value column; it is never clipped without a way to read it.
+
+| Page | Title | Actions | Detail rows |
+|---|---|---|---|
+| No internet | No internet connection | Try again, Diagnose | Network, Wi-Fi, Proxy (what to check), Error |
+| Unreachable site | This site can’t be reached | Retry, Go back, Search instead | Address, Error |
+| Page not found (HTTP 404) | Page not found | Retry, Go back | Address, Error (`HTTP 404`) |
+| Certificate | Your connection isn’t private | Go back, Advanced; after Advanced: Go back, Proceed anyway (unsafe) | Certificate issuer, Certificate name, Error |
+| Crashed tab | This tab crashed | Reload, Close tab | Address, Reason |
+| Network diagnosis | Diagnosis complete | Try again, Run again | Network adapter, Wi-Fi signal, DNS lookup, Next step |
+
+- Certificate and diagnosis rows show only what the app can actually determine. If WebKit does not say why a certificate failed, show one row, "Certificate: Could not be verified" (feasibility not verified; tracker B-15).
+- Figma has no frame for Page not found; it follows this layout.

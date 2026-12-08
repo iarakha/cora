@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render docs/*.md to docs/html/*.html (dark Cora theme) with a sidebar index. Needs markdown-it-py."""
+"""Render docs/*.md to docs/html/*.html (dark Lethe theme) with a sidebar index. Needs markdown-it-py."""
 import pathlib,re,html
 from markdown_it import MarkdownIt
 d=pathlib.Path(__file__).resolve().parent.parent; out=d/'html'; out.mkdir(exist_ok=True)
@@ -37,6 +37,6 @@ for p in files:
     body=re.sub(r'<table>',r'<div class="tw"><table>',body); body=body.replace('</table>','</table></div>')
     body=re.sub(r'href="(\d\d-[^"#]+)\.md',r'href="\1.html',body)
     nav=''.join(f'<a class="{"on" if q==p else ""}" href="{q.stem}.html">{html.escape(titles[q.name].split(" — ")[-1] if " — " in titles[q.name] else titles[q.name])}<br><span style="color:var(--t3);font-size:11px">{q.name}</span></a>'+(('<div class="toc">'+''.join(f'<a href="#{i}">{html.escape(t)}</a>' for i,t in heads)+'</div>') if q==p else '') for q in files)
-    (out/f'{p.stem}.html').write_text(f'<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>{html.escape(titles[p.name])}</title><style>{CSS}</style><nav><div class=brand>CORA DOCS</div>{nav}</nav><main>{body}</main>')
+    (out/f'{p.stem}.html').write_text(f'<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>{html.escape(titles[p.name])}</title><style>{CSS}</style><nav><div class=brand>LETHE DOCS</div>{nav}</nav><main>{body}</main>')
 (out/'index.html').write_text(f'<meta http-equiv=refresh content="0;url={files[0].stem}.html">')
 print('built',len(files),'pages ->',out)

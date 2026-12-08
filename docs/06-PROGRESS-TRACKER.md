@@ -1,7 +1,9 @@
-# Cora Browser — Progress Tracker
+# Lethe Browser — Progress Tracker
 
-Last updated: 2026-12-06 | Owner: Kay | Single source of truth for status. Update this file at the end of every work session.
-Related: 02-PRD.md (scope, IDs), 04-TEST-PLAN-FUNCTIONAL.md, 05-TEST-PLAN-UIUX.md, 03-TECH-ARCHITECTURE.md
+> **Naming (2026-12-08):** the product is **Lethe** (formerly Cora). Code identifiers are not renamed yet: crates `cora-*`, `cora://`, `Cora.app`, `CORA_*`, data folder `Cora/`, Figma variable collection `Cora`.
+
+Last updated: 2026-12-09 (decisions and design update; code not changed or re-verified)
+Related: 02-PRD.md (scope, IDs), 04-TEST-PLAN-FUNCTIONAL.md, 05-TEST-PLAN-UIUX.md, 03-TECH-ARCHITECTURE.md, 07-TASK-PLAN.md
 
 Status legend: `TODO` not started | `DOING` in progress | `BLOCKED` waiting (state why) | `DONE` implemented and its P0 TCs pass | `DROPPED` removed from scope (state why)
 Design status legend: `NONE` no Figma | `DRAFT` Figma exists, audit defects open | `READY` design signed off
@@ -13,11 +15,11 @@ Counts are produced by `docs/tools/tracker_stats.py` (run it; do not edit by han
 
 | Metric | Value |
 |---|---|
-| Overall phase | M3 Data + privacy & M4 Polish + release — DONE (auto/E2E); P2 `FR-SEC-07` Keychain autofill & Apple Developer signing/manual QA pending |
-| Active milestone | M4 Polish + release complete (auto/E2E: 63/64 active FRs implemented; `FR-SEC-07` P2 deferred; `FR-ADV-02` DROPPED) |
-| FR rows | 65 (P0 29, P1 29, P2 7); 1 DROPPED (FR-ADV-02), 64 active |
-| NFR rows | 10 |
-| FR DONE | 63 (12 M1 + 14 M2 + 28 M3 + 9 M4; 1 P2 `FR-SEC-07` TODO; automated/E2E PASS, `Test=PART` awaiting manual QA/hardware checks) |
+| Overall phase | M5 version 1.0.0 scope update: TODO. M0–M4 DONE (auto/E2E) as recorded 2026-12-06; manual QA and signing pending |
+| Active milestone | M5 (new requirements, rename to Lethe, open-source readiness) |
+| FR rows | 80 (P0 32, P1 38, P2 10); 1 DROPPED (FR-ADV-02), 79 active |
+| NFR rows | 12 |
+| FR DONE | 54; TODO 25 (`FR-SEC-07`, 15 added 2026-12-08/09, 9 reopened for rework: FR-TAB-08, FR-ERR-01, -02, -03, FR-SEC-05, FR-ONB-01, FR-HIS-03, FR-SET-04, FR-SET-07) |
 | Spikes (M0) | Closed 2026-12-05 with ADR fallbacks in 03 §9.1 |
 | Open blockers and decisions | Unsigned dry-run `.app` bundle ready (`scripts/package_release.sh`); Developer ID signing/notarization (`NFR-DIST-01`), Apple Silicon perf/RAM/macOS 14 hardware matrix, VoiceOver/manual UI QA, and P2 `FR-SEC-07` Keychain form autofill remain open. |
 
@@ -30,6 +32,7 @@ Counts are produced by `docs/tools/tracker_stats.py` (run it; do not edit by han
 | M2 | Sidebar + palette | Pinned, context menu, collapse/peek, command palette, new tab page | 2026-12-05 | DONE (auto/E2E) | All 14 M2 FRs + DS-01..16 implemented (`0a93ae1`..`1f23cc0`); 38/38 unit + 11/11 `m2_verify` E2E pass; manual UI walkthrough pending |
 | M3 | Data + privacy | History, bookmarks, downloads, site info, permissions, settings, session restore | 2026-12-06 | DONE (auto/E2E) | All 28 M3 FRs implemented (`2782f30`, `ca9b71a`); `cora-store`/settings/blocker/menu unit tests + `m3_m4_verify` E2E pass; manual QA pending |
 | M4 | Polish + release | Onboarding, private window, split view, tab overview, PiP, a11y, signing/notarization | 2026-12-06 | DONE (auto/E2E) | 9/10 active M4 FRs (`ca9b71a`, `b36a411`) + unsigned `Cora.app` release bundle pass; `FR-SEC-07` P2 autofill, Developer ID signing/notarization, and hardware/VoiceOver QA pending |
+| M5 | 1.0.0 scope update | FR-TAB-13..17, FR-SET-09..13, FR-ONB-02, FR-ERR-04, FR-NAV-09, FR-SET-14, FR-SEC-07, FR-SEC-08, rework of 9 FRs (order in 07-TASK-PLAN.md), NFR-PERF-04, NFR-OSS-01, rename | not set | TODO | New P0 FRs pass; memory baseline recorded; GAP-15..26 closed |
 
 Dates stay "not set" until M0 spikes finish; do not guess dates.
 
@@ -58,6 +61,8 @@ Dates stay "not set" until M0 spikes finish; do not guess dates.
 | W-19 | Spike S5 (downloads; `s5_download.rs`): started/complete/no-overwrite (`dup (1).txt`)/cancel at ~52% with resume data (7123 B)/progress via `WKDownload.progress` (23-40 samples, monotonic)/resume with Range header, 50 MB byte-exact/quarantine `com.apple.quarantine` set natively by WebKit on 4/4 files (set_by_us=0). Lead reran: PARTIAL, same checks pass. FINDINGS: pause is not public API (FR-DL-01 partial: ship cancel + resume-from-data); wry gives no completed path on macOS (compute in started handler); wry only starts a WKDownload for `<a download>` clicks, plain navigation to an attachment hangs; `download_did_finish` unwraps nil `originalRequest` for resumed downloads and aborts (spike swizzles it; real build must patch wry or own the WKDownload delegate); cancel emits no completed callback | PARTIAL | ADR needed: own download delegate in `cora-platform-macos` |
 | W-20 | Spike S6 (`s6_find_private.rs`): FIND PASS (lead 3 runs): wry has no find API; `WKWebView.findString:withConfiguration:` via objc2 works; case-insensitive 30 matches, case-sensitive 20; n-of-m from injected script matches WebKit distinct count; next/prev/wrap ok. PRIVATE PASS: `with_incognito(true)` = nonPersistent data store; after close 0 cookie/host:port hits in `~/Library/{WebKit,Caches,HTTPStorages,Cookies}`; control (normal webview) 2 cookie + 3 host:port hits, so the check is meaningful. CERT PARTIAL (not built): wry has no auth-challenge hook, load of `expired.badssl.com` gives no error page; needs custom `WKNavigationDelegate` (didReceiveAuthenticationChallenge, didFailProvisionalNavigation) in `cora-platform-macos`. NOT proven: cert page, proceed-once-per-host flow, macOS 14, residue outside Library | PARTIAL | find + private fit ADR; cert flow needs M1 delegate |
 | W-21 | Spike S3 (`crates/cora-spikes/examples/s3_ipc.rs`): on macOS 26.7.1, chrome IPC callback ran on the main thread; 3 batches of 200 round trips, p95 1 ms (target ≤5 ms). rAF ≈60 fps during resizing (not compositor FPS). DOM and AppKit hit tests select the expanded chrome overlay. Content fixture exposes neither IPC object; CSP blocked inline JS and eval; URI guard rejected the HTTP fixture | PARTIAL | Real click and Esc not tested (`AXIsProcessTrusted=false`); macOS 14 untested. ADR-002 remains open; no measured latency or hit-test failure requiring fallback B |
+| W-22 | Figma 1.0.0 revision: version text, new screens in `UI · v1.0.0 Tambahan`, text styles renamed `Lethe/*` | DONE (conflicts open, DD-10..16) | Figma page `lethe`; version-history point saved before the revision |
+| W-23 | Docs 01–06 updated for 1.0.0 | DONE (pending Kay review) | originals in `docs/_backup-2026-12-08/` |
 
 ### 3a. M0 spike status (docs/03 section 9)
 
@@ -172,8 +177,16 @@ Figma work (W-01..W-08, W-12, W-15) lives in the Figma file, not in git.
 | B-04 | Decision | AI assistant panel: DROPPED by Kay 2026-12-03 (no AI features; PRD A5, BRD OD-04) | Kay | - | CLOSED (dropped) |
 | B-05 | Constraint | Figma Starter plan: max 3 pages, UI frames are Sections on page Design System | Kay (upgrade or new file) | Cosmetic | ACCEPTED |
 | B-06 | Decision | Minimum macOS version (PRD A3): macOS 14+ on Apple Silicon, recommendation accepted | Kay | Build target | CLOSED 2026-12-03 |
-| B-07 | Decision | Shortcuts confirmed by Kay: palette Cmd+K, sidebar toggle Cmd+Shift+S, Cmd+T new tab, Cmd+S Save page | Kay | FR-TAB-08, FR-CMD-01, tests 04/05 | CLOSED 2026-12-03 (confirmed) |
+| B-07 | Decision | REVISED 2026-12-09: sidebar Cmd+S, Save page Cmd+Shift+S. Earlier decision: palette Cmd+K, sidebar toggle Cmd+Shift+S, Cmd+T new tab, Cmd+S Save page | Kay | FR-TAB-08, FR-CMD-01, tests 04/05 | CLOSED 2026-12-03 (confirmed) |
 | B-08 | Blocker | Cora Figma file must be open with Desktop Bridge plugin to continue Figma work. Blocks FR-ERR-03 frame, GAP-12 tokens, DD-09 | Kay (open Cora file, run bridge) | Design work | CLOSED 2026-12-04 (Cora file connected) |
+| B-09 | Decision | License and public repository (01 OD-11, OD-12) | Kay | Blocks open-source release and FR-SET-13 | OPEN |
+| B-10 | Task | Rename code and assets from Cora to Lethe (crates, `cora://`, bundle, data folder with migration, logo) | Kay | User data must survive the folder rename | OPEN |
+| B-11 | Spike | Per-tab memory/CPU on WKWebView (03 ADR-005) | Kay | Blocks FR-TAB-15 design | OPEN |
+| B-12 | Decision | Brand message and 404 behaviour (01 OD-13, OD-15); default search engine RESOLVED as Google | Kay | Copy and behaviour | OPEN |
+| B-13 | Decision | Crash report destination (01 OD-17) | Kay | Blocks FR-SEC-08 | OPEN |
+| B-14 | Spike | Password save and autofill inside WKWebView | Kay | Blocks FR-SEC-07 design | OPEN |
+| B-15 | Spike | What certificate failure detail and network checks the app can read (03 §5.5a) | Kay | Blocks the detail rows of FR-SEC-05 and FR-ERR-04 | OPEN |
+| B-16 | Decision | Privacy policy named in onboarding does not exist (01 OD-18); license also open (B-09) | Kay | Blocks release of FR-ONB-01 copy | OPEN |
 
 ## 5. Design audit defects (must close before design sign-off)
 
@@ -188,6 +201,19 @@ Figma work (W-01..W-08, W-12, W-15) lives in the Figma file, not in git.
 | DD-07 | New Tab favorite tiles have no icons | New Tab page | FIXED IN FIGMA & APP (`c28ff9b`, `4437281`): six distinct 20 px Lucide 1.5 px stroke glyphs + edit modal with `border/control` & focus rings |
 | DD-08 | App icon off-center and instances not scaling | Logo, Settings / About, Onboarding | FIXED IN FIGMA: all 8 app icon instances centered and proportional; source ICO at 16/32/48 px shown on Logo board |
 | DD-09 | Remove AI assistant panel (FR-ADV-02 dropped 2026-12-03): AI assistant panel frame, Summarize chip, sparkles icon | AI assistant panel frame; Summarize chip and sparkles icon wherever used | FIXED IN FIGMA 2026-12-04: AI frame, Summarize text and sparkles icon removed (update banner now uses refresh-cw)|
+| DD-10 | Shortcuts in Figma contradict B-07 (05 GAP-15) | Settings / Shortcuts, Page actions, Command Palette | FIXED IN FIGMA & DOCS 2026-12-09 |
+| DD-11 | Telemetry toggles contradict NFR-SEC-02 (05 GAP-16) | Onboarding / 4 Privacy, Privacy & Security | FIXED IN FIGMA & DOCS 2026-12-09 |
+| DD-12 | Engine label says Chromium (05 GAP-17) | Settings / About | FIXED IN FIGMA & DOCS 2026-12-09 |
+| DD-13 | Archive search missing (05 GAP-18) | Archived tabs | FIXED IN FIGMA & DOCS 2026-12-09 |
+| DD-14 | Unreachable page buttons differ from FR-ERR-02 (05 GAP-19) | Error · Site can’t be reached | FIXED IN FIGMA & DOCS 2026-12-09 |
+| DD-15 | Clear data dialog differs from FR-HIS-03 (05 GAP-20) | Dialog / Clear browsing data | FIXED IN FIGMA & DOCS 2026-12-09 |
+| DD-16 | Default search engine differs (05 GAP-21) | Settings / Search, Onboarding / 3 | FIXED IN FIGMA & DOCS 2026-12-09 |
+| DD-17 | Automatic update switch is on although the check must be opt-in (05 GAP-22) | Settings / About | OPEN |
+| DD-18 | Error pages looked generic: icon circle, boxed checklist with ticks on failures (05 GAP-23) | Six Error frames | FIXED IN FIGMA & DOCS 2026-12-09 |
+| DD-19 | Error codes used Chromium names (05 GAP-24) | Six Error frames | FIXED IN FIGMA & DOCS 2026-12-09 |
+| DD-20 | PRD and tests described 3 onboarding steps; Figma has 4 | Onboarding | FIXED IN DOCS 2026-12-09; app rework in FR-ONB-01 |
+| DD-21 | Welcome has no Skip control (05 GAP-25) | Onboarding / 1 Welcome | OPEN |
+| DD-22 | Onboarding asks to accept a license and privacy policy that do not exist (05 GAP-26) | Onboarding / 4 Privacy | OPEN |
 
 Design gap GAP-09 (content card radius): RESOLVED 2026-12-04, radius 12 (`radius/lg`) applied in Figma (recommended default; Kay may still override).
 
@@ -205,6 +231,7 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 | FR-NAV-06 | Loading indicator for the active tab; title and favicon update after load | P0 | M1 | DRAFT | DONE | PART | `bd05472`: 60fps CSS spinner, title update, favicon extraction + globe fallback (`m1_verify` PASS) |
 | FR-NAV-07 | HTTPS-first: try https before http when scheme omitted; interstitial before http-only load | P1 | M3 | DRAFT | DONE | PART | `ca9b71a`: HTTPS-first upgrade attempt with HTTP warning fallback in navigation/handlers |
 | FR-NAV-08 | Link hover shows destination URL in status pill | P2 | M4 | DRAFT | DONE | PART | `ca9b71a`, `b36a411`: `#hover-url-pill` via `poll_hover_url` (`m3_m4_verify` PASS) |
+| FR-NAV-09 | Address bar on top of the page (optional): back, forward, reload/stop, security icon, f... | P1 | M5 | DRAFT | TODO | - | Added 2026-12-09 |
 | FR-TAB-01 | Open new tab (Cmd+T), close tab (Cmd+W), reopen closed tab (Cmd+Shift+T) | P0 | M1 | DRAFT | DONE | PART | `e73ebb7`: 50-entry closed stack, index restore, `Cmd+T` focuses address bar + `m1_verify` PASS |
 | FR-TAB-02 | Vertical tab list in sidebar; click to switch; active tab visually distinct (contrast AA) | P0 | M1 | DRAFT | DONE | PART | `d2a9505`: sidebar tab list + 2px `#F4F4F5` indicator + `m1_verify` PASS |
 | FR-TAB-03 | Pinned tabs grid (one level) above tab list; pin/unpin from context menu or drag | P0 | M2 | DRAFT | DONE | PART | `fbff123`: 4-col pinned grid (`#pinned-grid`), Pin/Unpin context menu, single-level drag reorder + `m2_verify` PASS |
@@ -212,7 +239,7 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 | FR-TAB-05 | Tab context menu: Pin/Unpin, Duplicate, Mute/Unmute, Copy link, Move to new window, Clo... | P1 | M2 | DRAFT | DONE | PART | `fbff123`, `e389bf7`: full 8-item context menu incl. Mute/Unmute, Move to new window (`reparent_webview`), Close others, Close below (`m2_verify` PASS) |
 | FR-TAB-06 | Drag to reorder tabs; drag between pinned and normal area | P1 | M2 | DRAFT | DONE | PART | `fbff123`, `e389bf7`: `TabManager::move_tab` + HTML5 drag-and-drop reorder across pinned grid and normal tab list (`m2_verify` PASS) |
 | FR-TAB-07 | Cmd+1..9 jump to tab; Cmd+Shift+[ / ] prev/next | P1 | M2 | DRAFT | DONE | PART | `e389bf7`: `menu.rs` accelerators `Cmd+1..9` & `Cmd+Shift+[ / ]` + `tabs.rs` unit tests PASS |
-| FR-TAB-08 | Sidebar collapse/expand (Cmd+Shift+S or toggle button); collapsed shows top toolbar; hover left edge... | P0 | M2 | DRAFT | DONE | PART | `6686bdd`: `Cmd+Shift+S` + toggle btn, 48px topbar, left-edge `<=8px` hover peek overlay (`m2_verify` PASS) |
+| FR-TAB-08 | Sidebar collapse/expand (Cmd+S or toggle button; Save page is Cmd+Shift+S); collapsed s... | P0 | M2 | DRAFT | TODO | - | Rework 2026-12-09: shortcut is now Cmd+S; Save page moves to Cmd+Shift+S. Before: `6686bdd`: `Cmd+Shift+S` + toggle btn, 48px topbar, left-edge `<=8px` hover peek overlay (`m2_verify` PASS) |
 | FR-TAB-09 | Sidebar width fixed 260px (resizable 220-360 in P2); persisted | P1 | M2 | DRAFT | DONE | PART | `6686bdd`: 260px `--sidebar-width` (`DS-TOKENS-COMPUTED`), `cora-core::ui_prefs` persisted collapse state (`ui_prefs` unit tests PASS) |
 | FR-TAB-10 | Session restore: reopen last tabs, pinned tabs, order, active tab after quit/crash | P0 | M3 | DRAFT | DONE | PART | `2782f30`, `ca9b71a`, `b36a411`: SQLite session persistence (500 ms debounce + close flush) & lazy discarded restore (`cora-store` + `m3_m4_verify` PASS) |
 | FR-TAB-11 | Tab overview grid with search (Cmd+Shift+A) | P1 | M2 | DRAFT | DONE | PART | `c28ff9b`: `Cmd+Shift+A` + `#overview-overlay` searchable card grid, click switch & close (`m2_verify` PASS) |
@@ -229,7 +256,7 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 | FR-DL-04 | Warn before opening executables; quarantine attribute set | P1 | M3 | DRAFT | DONE | PART | `ca9b71a`, `b36a411`: `blocker::is_executable_filename` + confirmation warning modal (`blocker` unit + `m3_m4_verify` PASS) |
 | FR-HIS-01 | Record visited pages (title, URL, time) except private window | P0 | M3 | DRAFT | DONE | PART | `2782f30`, `ca9b71a`: SQLite `history` recording skipping `is_private` tabs (`cora-store` unit PASS) |
 | FR-HIS-02 | History page: search, group by Today/Yesterday/date, remove single entry | P0 | M3 | DRAFT | DONE | PART | `ca9b71a`, `b36a411`: History panel search, date groups (`Today`/`Yesterday`/date), single delete (`m3_m4_verify` PASS) |
-| FR-HIS-03 | Clear browsing data: range (hour/day/week/all) and types (history, cache, cookies) | P0 | M3 | DRAFT | DONE | PART | `ca9b71a`: Clear Browsing Data dialog clearing SQLite history + `WKWebsiteDataStore` cache/cookies |
+| FR-HIS-03 | Clear browsing data: range (last hour, 24 hours, 7 days, all time) and types (history,... | P0 | M3 | DRAFT | TODO | - | Rework 2026-12-09: 7 days default and saved passwords switch (PRD 13.2). Before: `ca9b71a`: Clear Browsing Data dialog clearing SQLite history + `WKWebsiteDataStore` cache/cookies |
 | FR-HIS-04 | Cmd+Y opens history | P2 | M4 | DRAFT | DONE | PART | `ca9b71a`: `Cmd+Y` native menu item + Chrome handler opens History panel |
 | FR-BKM-01 | Add bookmark (Cmd+D) popover with name and folder; Save/Cancel/Remove | P0 | M3 | DRAFT | DONE | PART | `ca9b71a`, `b36a411`: `Cmd+D` Add Bookmark popover w/ name, folder selector, Save/Cancel/Remove (`m3_m4_verify` PASS) |
 | FR-BKM-02 | Bookmarks page: folder list with counts, rows, search, edit/delete | P1 | M3 | DRAFT | DONE | PART | `ca9b71a`, `b36a411`: Bookmarks panel w/ folders + counts, search, edit/delete (`m3_m4_verify` PASS) |
@@ -238,9 +265,10 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 | FR-SEC-02 | Per-site permissions (camera, microphone, location, notifications): ask/allow/block, pe... | P1 | M3 | DRAFT | DONE | PART | `2782f30`, `ca9b71a`: SQLite `site_permissions` per-origin Ask/Allow/Block persistence (`cora-store` tests PASS) |
 | FR-SEC-03 | Permission request prompt with device selection and Allow/Block/Dismiss | P1 | M3 | DRAFT | DONE | PART | `ca9b71a`: `WKUIDelegate` media capture hook + `#perm-prompt` w/ device selector & Allow/Block/Dismiss |
 | FR-SEC-04 | Tracker/ad-content blocking default on, per-site toggle | P1 | M3 | DRAFT | DONE | PART | `ca9b71a`: `blocker.rs` `WKContentRuleListStore` default-on rules + SQLite `content_block_exceptions` |
-| FR-SEC-05 | Certificate error interstitial: Go back (primary), Advanced (ghost) | P0 | M1 | DRAFT | DONE | PART | `a50e839`: `CoraNavigationDelegate` + Go back/Advanced/Proceed + `m1_verify` self-signed TLS PASS |
+| FR-SEC-05 | Certificate error interstitial: Go back (primary), Advanced (ghost) | P0 | M1 | DRAFT | TODO | - | Rework 2026-12-09: new error layout and certificate rows (PRD 13.3); app not checked. Before: `a50e839`: `CoraNavigationDelegate` + Go back/Advanced/Proceed + `m1_verify` self-signed TLS PASS |
 | FR-SEC-06 | Private window: no history/cookie persistence, distinct banner, closes wipes data | P1 | M4 | DRAFT | DONE | PART | `ca9b71a`, `b36a411`: `with_incognito(true)` non-persistent store, `#private-banner`, history exclusion (`m3_m4_verify` PASS) |
-| FR-SEC-07 | Saved passwords via macOS Keychain (autofill) | P2 | M4 | DRAFT | TODO | - | Deferred P2: Settings Privacy displays `Saved passwords: macOS Keychain (Soon)` note; form autofill deferred |
+| FR-SEC-07 | Password manager with a platform-neutral interface: offer to save, autofill after confi... | P2 | M4 | DRAFT | TODO | - | Design updated 2026-12-09 (Passwords page, generic wording); not built |
+| FR-SEC-08 | Optional crash reports: off by default, switch in onboarding and Privacy & Security; no... | P1 | M5 | DRAFT | TODO | - | Added 2026-12-09 |
 | FR-MENU-01 | Page actions (...) menu with items and shortcuts (zoom, print, save, view source, etc.) | P1 | M3 | DRAFT | DONE | PART | `ca9b71a`: Page Actions (`...`) popover with zoom, Print, Save Page, View Source, Find, Split, PiP, Share |
 | FR-MENU-02 | Share menu: Copy link, Copy as Markdown link, AirDrop, Mail, Messages, Print, QR code | P1 | M3 | DRAFT | DONE | PART | `ca9b71a`, `b36a411`: Share popover w/ Copy link, Markdown link, OS targets, Print, pure-Rust SVG QR (`qr` unit + `m3_m4_verify` PASS) |
 | FR-MENU-03 | Toasts (success, info, warning, error) and update banner; auto-dismiss rules | P1 | M3 | DRAFT | DONE | PART | `ca9b71a`, `b36a411`: `#toast-stack` Info/Success/Warning/Error levels + 4s non-error auto-dismiss (`m3_m4_verify` PASS) |
@@ -249,19 +277,32 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 | FR-SET-01 | Settings window with nav: General, Appearance, Privacy & Security, Search, Sidebar & Ta... | P0 | M3 | DRAFT | DONE | PART | `ca9b71a`, `b36a411`: `#settings-modal` 10-section Settings view (`m3_m4_verify` `settingsNav: 10` PASS) |
 | FR-SET-02 | General: default browser, startup behavior, home page, open links in, language, spellch... | P0 | M3 | DRAFT | DONE | PART | `2782f30`, `ca9b71a`: General settings UI + TOML persistence (startup, homepage, links, language, spellcheck, default browser check) |
 | FR-SET-03 | Appearance: dark-only note, sidebar width/position, density; accent not selectable | P1 | M3 | DRAFT | DONE | PART | `ca9b71a`: Appearance section w/ dark-only note, sidebar width, density, fixed accent |
-| FR-SET-04 | Search: default engine list (add custom), suggestions toggle | P0 | M3 | DRAFT | DONE | PART | `2782f30`, `ca9b71a`: 4 seeded search engines + custom engine add + suggestions toggle |
+| FR-SET-04 | Search: default engine list (add custom), suggestions toggle; default engine is Google | P0 | M3 | DRAFT | TODO | - | Rework 2026-12-09: default engine Google (code default duckduckgo). Before: `2782f30`, `ca9b71a`: 4 seeded search engines + custom engine add + suggestions toggle |
 | FR-SET-05 | Sidebar and Tabs: auto-hide, pinned behavior, tab close behavior | P1 | M3 | DRAFT | DONE | PART | `ca9b71a`: Sidebar & Tabs section (auto-hide, pinned behavior, tab close/discard controls) |
 | FR-SET-06 | Shortcuts: view list of shortcuts (P1); remap (P2) | P1 | M3 | DRAFT | DONE | PART | `ca9b71a`: P1 DONE (macOS shortcuts list rendered in Settings); P2 interactive remap deferred |
-| FR-SET-07 | About: logo, version, check for update | P1 | M3 | DRAFT | DONE | PART | `ca9b71a`: About section w/ Cora logo, version, opt-in update toggle & local `CheckForUpdates` toast flow |
+| FR-SET-07 | About: logo, version, architecture (Rust, Wry, WebKit WKWebView, HTML/CSS interface), c... | P1 | M3 | DRAFT | TODO | - | Rework 2026-12-09: show architecture row. Before: `ca9b71a`: About section w/ Cora logo, version, opt-in update toggle & local `CheckForUpdates` toast flow |
 | FR-SET-08 | Settings persisted in a local file; schema versioned | P0 | M3 | NONE | DONE | PART | `2782f30`: `cora_core::settings` v1 TOML atomic save + future-schema read-only guard (`settings` unit tests PASS) |
-| FR-ONB-01 | First-run flow: Welcome, Import, Choose search engine + set default browser; skippable | P1 | M4 | DRAFT | DONE | PART | `ca9b71a`, `b36a411`: 3-step skippable `#onboarding-modal` (`m3_m4_verify` PASS) |
+| FR-ONB-01 | First-run flow: Welcome, Import, Search engine + default browser, Privacy; skippable | P1 | M4 | DRAFT | TODO | - | Rework 2026-12-09: add the Privacy step (4 steps). Before: `ca9b71a`, `b36a411`: 3-step skippable `#onboarding-modal` (`m3_m4_verify` PASS) |
 | FR-ADV-01 | Split view: two pages side by side, draggable divider, focus ring on active pane | P1 | M4 | DRAFT | DONE | PART | `ca9b71a`, `b36a411`: `SplitLayout` side-by-side WKWebViews + draggable `#split-divider` + focus ring (`m3_m4_verify` PASS) |
 | FR-ADV-02 | DROPPED (Kay, 2026-12-03): no AI features. Former: AI assistant side panel (summary chip, chat, attach) | P2 | M4 | DROPPED | DROPPED | DROPPED (N/A) | B-04 closed; Figma removal DD-09 (BLOCKED B-08) |
 | FR-ADV-03 | Picture-in-picture for video | P1 | M4 | DRAFT | DONE | PART | `ca9b71a`: `Views::request_pip` HTML5 video PiP request/exit wired to Page Actions & palette |
 | FR-ADV-04 | New tab page: clock, greeting, search field, 6 favorite tiles (editable) | P1 | M2 | DRAFT | DONE | PART | `c28ff9b`: isolated `cora://newtab/` (`NEWTAB_CSP`, no `window.ipc`), live clock, greeting, search submit, 6 editable favorite tiles (`m2_verify` PASS) |
-| FR-ERR-01 | No internet page with Retry | P0 | M1 | DRAFT | DONE | PART | `a50e839`: `-1009`/`-1005` `CoraNavigationDelegate` + Retry page (`cert_error` unit tests PASS; live Wi-Fi-off manual test pending) |
-| FR-ERR-02 | 404 / unreachable host page with Retry and Go back | P0 | M1 | DRAFT | DONE | PART | `a50e839`: HTTP 404 + `-1003`/`-1001`/`-1004` + Retry/Go back (`m1_verify` 404 & `nonexistent.invalid` PASS) |
-| FR-ERR-03 | Crashed-tab page with Reload | P1 | M3 | DONE (Figma `Error · Tab crashed`) | DONE | PART | `ca9b71a`, `b36a411`: `webViewWebContentProcessDidTerminate:` -> `ErrorKind::Crashed` w/ Reload (`m3_m4_verify` PASS) |
+| FR-ERR-01 | No internet page with Retry | P0 | M1 | DRAFT | TODO | - | Rework 2026-12-09: new error layout and detail rows (PRD 13.3); app not checked. Before: `a50e839`: `-1009`/`-1005` `CoraNavigationDelegate` + Retry page (`cert_error` unit tests PASS; live Wi-Fi-off manual test pending) |
+| FR-ERR-02 | 404 / unreachable host page with Retry and Go back; the unreachable page also offers Se... | P0 | M1 | DRAFT | TODO | - | Rework 2026-12-09: add Search instead (PRD 13.1). Before: `a50e839`: HTTP 404 + `-1003`/`-1001`/`-1004` + Retry/Go back (`m1_verify` 404 & `nonexistent.invalid` PASS) Also 2026-12-09: new error layout (PRD 13.3). |
+| FR-ERR-03 | Crashed-tab page with Reload | P1 | M3 | DONE (Figma `Error · Tab crashed`) | TODO | - | Rework 2026-12-09: new error layout and detail rows (PRD 13.3); app not checked. Before: `ca9b71a`, `b36a411`: `webViewWebContentProcessDidTerminate:` -> `ErrorKind::Crashed` w/ Reload (`m3_m4_verify` PASS) |
+| FR-TAB-13 | Time-based tab sleep: discard inactive tabs after a set time (default 30 min, can be tu... | P0 | M5 | DRAFT | TODO | - | Added 2026-12-08 |
+| FR-TAB-14 | Sleep exceptions: localhost tabs stay awake by default; user-managed "Never sleep these... | P0 | M5 | DRAFT | TODO | - | Added 2026-12-08 |
+| FR-TAB-15 | Task manager (Shift+Esc, proposed): memory and CPU per tab, Sleep per tab, Wake all. Fe... | P1 | M5 | DRAFT | TODO | - | Added 2026-12-08; spike B-11 |
+| FR-TAB-16 | Archived tabs: tabs unused for 7 days leave the sidebar and are listed with search and... | P1 | M5 | DRAFT | TODO | - | Added 2026-12-08 |
+| FR-TAB-17 | Confirm before closing multiple tabs, with "Don't ask again" | P2 | M5 | DRAFT | TODO | - | Added 2026-12-08 |
+| FR-SET-09 | Performance section: sleep on/off, delay, exceptions, localhost, memory on tab hover, o... | P0 | M5 | DRAFT | TODO | - | Added 2026-12-08 |
+| FR-SET-10 | Profiles: separate cookies, history, passwords and tabs; create, switch, delete with co... | P1 | M5 | DRAFT | TODO | - | Added 2026-12-08 |
+| FR-SET-11 | Downloads settings: folder, ask each time, notification, list cleanup (30 days), warn o... | P1 | M5 | DRAFT | TODO | - | Added 2026-12-08 |
+| FR-SET-12 | Export bookmarks (HTML) and settings; import from a backup file | P2 | M5 | DRAFT | TODO | - | Added 2026-12-08 |
+| FR-SET-13 | About shows Source code, Report a bug, Contribute and supported platforms; links open o... | P1 | M5 | DRAFT | TODO | - | Added 2026-12-08 |
+| FR-SET-14 | Appearance: address bar position (Sidebar, default; or Top of page) and Show full URL (... | P1 | M5 | DRAFT | TODO | - | Added 2026-12-09 |
+| FR-ONB-02 | Import shows progress, success and failure states; failure offers Try again or Skip; th... | P1 | M5 | DRAFT | TODO | - | Added 2026-12-08 |
+| FR-ERR-04 | Network diagnosis from the No internet page: shows checks and "Run again" | P2 | M5 | DRAFT | TODO | - | Added 2026-12-08 |
 
 ## 7. NFR tracker
 
@@ -271,12 +312,14 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 | NFR-PERF-02 | UI interaction (tab switch, palette open) <= 100 ms; 60 fps sidebar animation. | see 04/05 test plans | TODO | - | |
 | NFR-PERF-03 | Browser shell idle RAM <= 250 MB with 1 tab (measured, excluding page content); target set after... | see 04/05 test plans | TODO | - | |
 | NFR-SEC-01 | No unsafe Rust in app code without `// SAFETY:` justification; cargo audit clean at release. | see 04/05 test plans | PART | PART | `#![forbid(unsafe_code)]` outside `cora-platform-macos`; `clippy -D warnings` clean (`cargo audit` pending) |
-| NFR-SEC-02 | No telemetry in MVP; any network call besides user navigation (update check) is opt-in and docume... | see 04/05 test plans | PART | PART | Zero telemetry; opt-in `updates.check_enabled` defaults false |
+| NFR-SEC-02 | No usage telemetry; crash reports and update check opt-in. | see 04/05 test plans | PART | PART | Zero telemetry; opt-in `updates.check_enabled` defaults false |
 | NFR-A11Y-01 | Full keyboard operation; VoiceOver labels on all icon-only controls; contrast WCAG 2.2 AA (text 4... | see 04/05 test plans | PART | PART | Tokens, `prefers-contrast: more`, `prefers-reduced-motion`, ARIA labels in code (`4437281`, `ca9b71a`); manual VoiceOver walkthrough pending |
 | NFR-UX-01 | Dark only; all colors from `Cora` variables; SF Pro Rounded only; Lucide icons 1.5 stroke. | see 04/05 test plans | DONE | PART | `ds_tokens_and_css_conform` + `m2_verify` `DS-TOKENS-COMPUTED` PASS |
 | NFR-REL-01 | Session restore after force-quit; no data loss of bookmarks/history on crash (atomic writes). | see 04/05 test plans | DONE | PART | SQLite WAL + atomic TOML (`settings`) + `cora-store` tests + `s4_kill` 20/20 + `m3_m4_verify` PASS |
 | NFR-PLAT-01 | macOS (Apple Silicon); universal binary P2. | see 04/05 test plans | PART | PART | Verified on macOS dev host (`26.7.1`); macOS 14+ hardware matrix pending |
 | NFR-DIST-01 | Signed and notarized .app/.dmg for release. | see 04/05 test plans | PART | PART | `scripts/package_release.sh` builds ad-hoc signed `Cora.app` + `Cora.icns` + `http/https` schemes (`CORA_BUILD_DMG=1` for ad-hoc DMG); Developer ID `codesign` + `notarytool` require Apple credentials |
+| NFR-PERF-04 | Memory with 40 tabs measured; target set after baseline. | see 04 test plan | TODO | - | |
+| NFR-OSS-01 | License, README, contributing guide; no secrets or personal data. | see 04 test plan | TODO | - | Review commit email and local paths in docs |
 
 ## 8. Test execution summary
 
@@ -304,6 +347,9 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 |---|---|
 | 2026-12-03 | Tracker created from PRD v0.1; pre-build workstreams W-01..W-11 recorded |
 | 2026-12-03 | Kay decisions applied: B-06/OD-03 macOS 14+ confirmed; B-07 shortcuts confirmed; B-04/OD-04/A5 FR-ADV-02 DROPPED (no AI); M0 spikes fixed to 6 (S1-S6); W-13 git init; B-08 Figma bridge blocker; DD-09 added |
+| 2026-12-08 | Kay decisions: version 1.0.0; first users are developers (many tabs, light); macOS first, Windows/Linux later; open source. Product name Lethe. 12 FRs and 2 NFRs added (M5) |
+| 2026-12-09 | Kay decisions: sidebar Cmd+S; usage data removed, crash reports stay opt-in; About shows Rust architecture; default search Google; optional top address bar; platform-neutral password manager. Added FR-NAV-09, FR-SET-14, FR-SEC-08 |
+| 2026-12-09 | Kay asked for error pages without the icon and fill/border style. New shared layout (PRD 13.3); FR-ERR-01, -03, FR-SEC-05, FR-ONB-01 reopened; 4 test cases added; 07-TASK-PLAN.md created |
 
 ## 11. Session log
 
@@ -328,3 +374,6 @@ Append one line per working session: date, what moved, what is next.
 - 2026-12-05 (Design audit fixes `4437281`): Closed M1/M2 app-side design audit defects — added `--shadow-popover` (`DS-15`) across floating overlays & peek sidebar (`DD-06`, `top: 56px`), `--color-border-control` (`#6C6C70`) & focus rings on `newtab.css`/`cert_error.rs`, replaced hardcoded hex palette in `cert_error.rs` with embedded `tokens.css` + Lucide `1.5px` error icons, added `@media (prefers-contrast: more)` (`GAP-12`, `TC-A11Y-CONTRAST-01`) and `@media (prefers-reduced-motion: reduce)` (`TC-A11Y-MOTION-01`), matched `newtab` clock to Title 20/28 & icons to 16/20 px (`DS-08`, `DS-11`), added `#address-input` ellipsis + tooltip (`DD-02`), danger count tint on find 0-of-0, and VoiceOver labels (`§5.1`). Re-verified 75/75 checks PASS (`38` unit + `11` `m2_verify` + `8` `m1_ui_verify` + `17` `m1_verify` + `cora-app` smoke). Next: Kay visual sign-off on M1+M2, then M3 Data + privacy.
 - 2026-12-06 (M3 + M4 implementation & verification `2782f30`, `ca9b71a`, `b36a411`): Implemented all 28 M3 FRs and 9/10 active M4 FRs — persistent SQLite v2 store (history, bookmarks/folders, downloads, site permissions/zoom, search engines, content-blocker exceptions), atomic v1 TOML settings (`cora_core::settings`), HTTPS-first upgrade, session restore w/ lazy discarded tabs, executable download warning + quarantine, History/Bookmarks/Add-Bookmark/Downloads/Clear-Data/Site-Info/Page-Actions/Share (+ pure-Rust SVG QR)/Permission-Prompt/View-Source/Toasts/Settings (10 sections)/Onboarding panels (`chrome/panels.js`), tracker blocking (`WKContentRuleListStore`), private windows (`with_incognito`), side-by-side split view, HTML5 video PiP, link hover URL pill, case-sensitive find, and tab-crash recovery (`ErrorKind::Crashed`). Added `m3_m4_verify` E2E suite & `scripts/package_release.sh`. Verified clean HEAD `b36a411`: 89/89 checks PASS (`45` unit + `6` `m3_m4_verify` + `11` `m2_verify` + `8` `m1_ui_verify` + `17` `m1_verify` + `cora-app` smoke + unsigned `Cora.app` bundle + 0 XSS sinks). Remaining: P2 `FR-SEC-07` Keychain form autofill, Developer ID signing/notarization (`NFR-DIST-01`), and Kay manual/VoiceOver/hardware QA.
 - 2026-12-06 (Live `Cora.app` audit & UX fixes): Audited full function, UI, and UX flows against `Cora.app`. Fixed `target=_blank` / `window.open` handling (`with_new_window_req_handler` + `open_links_in`), History/Bookmarks search losing input/focus on keystroke, Bookmark Manager row Edit action, native `NSPasteboard` clipboard & `NSSharingService` AirDrop share + percent-encoded Mail/Messages URIs, Split View Pane 2 targeting + exit cleanup on tab close + ratio/close buttons in `#split-bar`, Private Window leak on `TabDuplicate`, Settings `auto_hide`/`density`/real `NSWorkspace` default-browser detection, `StartupBehavior::Home` URL resolution, and `Cora.icns` + `http`/`https` `CFBundleURLTypes` + ad-hoc `codesign` in `scripts/package_release.sh`. Re-verified 89/89 PASS and launched `Cora.app`.
+- 2026-12-08: docs 01–06 updated for Lethe 1.0.0; no code was read or run. Next: confirm new priorities, close DD-10..16 in Figma, spike B-11, choose license (B-09).
+- 2026-12-09: Figma updated (DD-10..16 fixed) and docs updated; no code changed. Next: rework 5 FRs, build M5, decide OD-13, OD-15, OD-17, resolve DD-17.
+- 2026-12-09 (later): error pages redrawn in Figma; all docs updated; task plan added; no code read or changed. Next: follow 07-TASK-PLAN.md stage 0.

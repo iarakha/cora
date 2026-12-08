@@ -1,8 +1,10 @@
-# Cora Browser — UI/UX Test Plan
+# Lethe Browser — UI/UX Test Plan
 
-Version: 0.1 (draft) | Date: 2026-12-03 | Owner: Kay | Status: Draft for review
+> **Naming (2026-12-08):** the product is **Lethe** (formerly Cora). Code identifiers are not renamed yet: crates `cora-*`, `cora://`, `Cora.app`, `CORA_*`, data folder `Cora/`, Figma variable collection `Cora`.
+
+Version: 1.0.0 | Date: 2026-12-09 | Owner: Kay | Status: Draft for review
 Related: 02-PRD.md (source of truth), 04-TEST-PLAN-FUNCTIONAL.md, 06-PROGRESS-TRACKER.md
-Design source of truth: Figma file `o58WEkUowypEyP3zud1UU5`, page `Design System`, sections `UI · Core`, `UI · Panels`, `UI · Advanced`, `UI · Settings`, variable collection `Cora` (32 variables).
+Design source of truth: Figma file `o58WEkUowypEyP3zud1UU5`, page `lethe`, sections `UI · Core`, `UI · Panels`, `UI · Advanced`, `UI · Settings`, `UI · v1.0.0 Tambahan`, variable collection `Cora` (32 variables).
 
 Scope of this document: visual fidelity against Figma, design-system conformance, interaction and UX behavior, accessibility (NFR-A11Y-01), and a usability test script. Functional behavior (what a feature does) is covered in 04-TEST-PLAN-FUNCTIONAL.md; this plan only references FR IDs for traceability.
 
@@ -64,15 +66,15 @@ Each DS item is checked once per build candidate (M2 onward) by an automated tok
 | DS-05 | Radius scale | Only 4, 6, 8, 12, 16, full (999 px) | Token audit + computed-style sweep | P0 |
 | DS-06 | Content card | Content card uses radius 12 (`radius/lg`), resolved in GAP-09 (Figma updated 2026-12-04). Card inset 8 px from window edges and sidebar | Measure card bounds against Figma at 1x | P0 |
 | DS-07 | Sidebar width | 260 px at default; 260 px ± 0 at 900x600 through 2560x1440 | `DOM.getBoundingClientRect` / AX frame | P0 |
-| DS-08 | Type styles | Only the 6 text styles: Cora/Title 20/28 Semibold, Heading 15/20 Semibold, Body 13/18 Regular, Body Medium 13/18 Medium, Caption 11/14 Medium, URL 13/18 Regular | Computed-style sweep: font-size, weight, line-height tuples must match one of the six | P0 |
+| DS-08 | Type styles | Only the 7 text styles: Lethe/Display 28/34 Semibold (error page titles), Title 20/28 Semibold, Heading 15/20 Semibold, Body 13/18 Regular, Body Medium 13/18 Medium, Caption 11/14 Medium, URL 13/18 Regular | Computed-style sweep: font-size, weight, line-height tuples must match one of the seven | P0 |
 | DS-09 | SF Pro Rounded only | `font-family` resolves to SF Pro Rounded (`ui-rounded` generic, fallback `system-ui`). No web fonts bundled for UI. Monospace only in code blocks in Settings/About if any | Computed-style sweep; font-file manifest check in build | P0 |
 | DS-10 | Dark only | No `prefers-color-scheme: light` branch; the app ignores system light mode for chrome. Window appearance forced `NSAppearance.darkAqua` | Set macOS to Light, launch, screenshot Main and Settings: must match dark reference | P0 |
 | DS-11 | Icon set and stroke | Lucide icons only; stroke width 1.5 px at 16 px and 20 px sizes; no filled variants except active state explicitly designed | SVG audit: `stroke-width="1.5"`; no icons from other sets in bundle | P0 |
-| DS-12 | Sidebar and card geometry | Sidebar 260 px; content card radius 14 px per PRD §8 (see DS-06), inset 8 px | Pixel measurement against Figma 1x | P0 |
+| DS-12 | Sidebar and card geometry | Sidebar 260 px; content card radius 12 px per PRD §8 (see DS-06), inset 8 px | Pixel measurement against Figma 1x | P0 |
 | DS-13 | Accent use | Accent `#F4F4F5` is used only for primary button fill, focus ring, active indicator; no other accent colors | Token usage report | P1 |
 | DS-14 | Semantic colors | danger/success/warning used only for their semantic meaning (errors, success toasts, warnings) | Code review checklist; visual check on Toasts and Downloads | P1 |
 | DS-15 | Shadows and elevation | Elevation expressed by bg/elevated and border/subtle; no drop shadows beyond the single popover shadow defined in Figma (if any); token must exist | Token audit | P1 |
-| DS-16 | Logo asset | App uses only the user-supplied `cora-crescent` assets (symbol, wordmark, app icon, favicon); no other logo variant anywhere | Asset checksum vs files in `cora-crescent/` | P2 (blocked, GAP-08) |
+| DS-16 | Logo asset | App uses only the Lethe ripple logo assets from Figma (symbol, wordmark, app icon, favicon); no `cora-crescent` left | Asset check against exported Lethe files | P2 (blocked until assets are exported, tracker B-10) |
 
 ---
 
@@ -112,7 +114,7 @@ Conventions:
 | TC-UI-MAIN-SIDEBAR-COLLAPSED-PEEK-01 | FR-TAB-08 | Main / Sidebar Collapsed + Peek | Collapsed state (D) | Top toolbar only (Back, Forward, Reload, address bar, sidebar toggle); content fills window; no sidebar column | TOL-POS ±1 px |
 | TC-UI-MAIN-SIDEBAR-COLLAPSED-PEEK-02 | FR-TAB-08 | Main / Sidebar Collapsed + Peek | Peek state (hover left edge) | Sidebar appears as an overlay with shadow/elevation distinct from docked state; content does not reflow; peek layer ≥ 1 px outline in border/default | TOL-COLOR, visual |
 | TC-UI-MAIN-SIDEBAR-COLLAPSED-PEEK-03 | FR-TAB-08 | Main / Sidebar Collapsed + Peek | Peek vs expanded distinction (GAP-06) | Peek must differ from expanded sidebar: narrower affordances, no docked background seam, dismiss on mouse leave. Floating panel verified in Figma; verify pointer-leave behavior in running app | Visual, manual review |
-| TC-UI-MAIN-SIDEBAR-COLLAPSED-PEEK-04 | FR-TAB-08 | Main / Sidebar Collapsed + Peek | Sidebar toggle focus (F) | Toggle shows focus ring; Cmd+Shift+S (GAP-10 closed 2026-12-03) | TOL-POS ±1 px |
+| TC-UI-MAIN-SIDEBAR-COLLAPSED-PEEK-04 | FR-TAB-08 | Main / Sidebar Collapsed + Peek | Sidebar toggle focus (F) | Toggle shows focus ring; Cmd+S (revised by Kay 2026-12-09) | TOL-POS ±1 px |
 
 ### 3.2 Overlays
 
@@ -265,7 +267,7 @@ Common checks for all Settings frames (applied to every case below):
 |---|---|---|---|---|---|
 | TC-UI-SETTINGS-PRIVACY-SECURITY-01 | FR-SEC-04 | Settings / Privacy & Security | Tracker blocking toggle (on, off) | Toggle on: accent track; off: border/default track; knob contrast ≥ 3:1 against track | TOL-COLOR, TOL-POS |
 | TC-UI-SETTINGS-PRIVACY-SECURITY-02 | FR-HIS-03 | Settings / Privacy & Security | Clear browsing data: range segmented (hour/day/week/all) and types | Segments and checkboxes per Figma; destructive Clear button in danger with confirmation | TOL-COLOR |
-| TC-UI-SETTINGS-PRIVACY-SECURITY-03 | FR-SEC-07 | Settings / Privacy & Security | Saved passwords row (P2) | Row labelled Keychain; disabled or "Soon" state marked | Visual |
+| TC-UI-SETTINGS-PRIVACY-SECURITY-03 | FR-SEC-07 | Settings / Privacy & Security | Passwords rows | "Stored securely on this device" and "Open password manager"; no product-specific store named | Visual |
 | TC-UI-SETTINGS-PRIVACY-SECURITY-04 | FR-SEC-04 | Settings / Privacy & Security | Empty per-site exceptions list (Em) | Empty message, no empty table | Visual |
 
 #### SETTINGS-SEARCH (Figma frame: `Settings / Search`)
@@ -305,9 +307,9 @@ Common checks for all Settings frames (applied to every case below):
 
 | TC ID | PRD FR ID | Figma frame | Check | Expected | Tolerance |
 |---|---|---|---|---|---|
-| TC-UI-ONBOARDING-1-WELCOME-01 | FR-ONB-01 | Onboarding / 1 Welcome | Tagline and primary action (D) | Tagline "Browser, quietly."; primary Continue; Skip as ghost button | TOL-TYPE, TOL-COLOR |
+| TC-UI-ONBOARDING-1-WELCOME-01 | FR-ONB-01 | Onboarding / 1 Welcome | Title, subtitle and primary action (D) | "Welcome to Lethe"; "An open-source browser that stays light, even with many tabs."; primary Get started; a Skip control (missing in Figma, GAP-25) | TOL-TYPE, TOL-COLOR |
 | TC-UI-ONBOARDING-1-WELCOME-02 | FR-ONB-01 | Onboarding / 1 Welcome | Hero image region | Hero is real artwork, not placeholder (GAP-03) | Visual, manual |
-| TC-UI-ONBOARDING-1-WELCOME-03 | FR-ONB-01 | Onboarding / 1 Welcome | Skip is reachable by keyboard (F) | Focus order: Skip, Continue; focus ring visible | TOL-COLOR |
+| TC-UI-ONBOARDING-1-WELCOME-03 | FR-ONB-01 | Onboarding / 1 Welcome | Skip is reachable by keyboard (F) | Focus order: Skip, Get started; focus ring visible | TOL-COLOR |
 
 #### ONBOARDING-2-IMPORT (Figma frame: `Onboarding / 2 Import`)
 
@@ -323,7 +325,7 @@ Common checks for all Settings frames (applied to every case below):
 |---|---|---|---|---|---|
 | TC-UI-ONBOARDING-3-SEARCH-DEFAULT-01 | FR-ONB-01 | Onboarding / 3 Search & Default | Search engine selection (D, A) | Radio list; default first option selected | TOL-COLOR |
 | TC-UI-ONBOARDING-3-SEARCH-DEFAULT-02 | FR-ONB-01 | Onboarding / 3 Search & Default | Set as default browser (D, F, E) | Primary button; if macOS call fails, error in danger and flow continues | TOL-COLOR |
-| TC-UI-ONBOARDING-3-SEARCH-DEFAULT-03 | FR-ONB-01 | Onboarding / 3 Search & Default | Finish button and step dots | Step indicator 3 of 3; Finish primary | TOL-POS |
+| TC-UI-ONBOARDING-3-SEARCH-DEFAULT-03 | FR-ONB-01 | Onboarding / 3 Search & Default | Continue, Back and step dots | Step indicator 3 of 4; Continue primary, Back ghost | TOL-POS |
 
 ### 3.7 Advanced
 
@@ -379,26 +381,35 @@ Common checks for all Settings frames (applied to every case below):
 | TC-UI-PRIVATE-WINDOW-02 | FR-SEC-06 | Private window | Sidebar and address bar match normal window except banner | Only the banner and private indicator differ | TOL-PIXEL |
 | TC-UI-PRIVATE-WINDOW-03 | FR-SEC-06 | Private window | Close-window confirmation or data-wipe message (F) | Copy states data is wiped on close | Visual |
 
+#### ERROR-LAYOUT (shared, PRD 13.3)
+
+| TC ID | PRD FR ID | Figma frame | Check | Expected | Tolerance |
+|---|---|---|---|---|---|
+| TC-UI-ERROR-LAYOUT-01 | FR-ERR-01 | All six `Error · …` frames | No decoration | No icon, icon circle, filled card or bordered list; one 1 px divider above the detail rows | Visual |
+| TC-UI-ERROR-LAYOUT-02 | FR-ERR-02 | All six `Error · …` frames | Column and type | 480 px left-aligned column, slightly above centre; title Lethe/Display; rows with label text/tertiary and value text/secondary | TOL-POS, TOL-TYPE, TOL-COLOR |
+| TC-UI-ERROR-LAYOUT-03 | FR-SEC-05 | Certificate and Diagnose frames | Failure values | state/danger only on failed values; the words state the failure without color | TOL-COLOR |
+| TC-UI-ERROR-TAB-CRASHED-01 | FR-ERR-03 | Error · Tab crashed | Content | Reload primary, Close tab ghost; rows Address and Reason | TOL-POS, TOL-COLOR |
+
 #### ERROR-NO-INTERNET (Figma frame: `Error · No internet`)
 
 | TC ID | PRD FR ID | Figma frame | Check | Expected | Tolerance |
 |---|---|---|---|---|---|
-| TC-UI-ERROR-NO-INTERNET-01 | FR-ERR-01 | Error · No internet | Illustration/icon and title (D) | Icon in text/secondary stroke 1.5; title Heading 15/20 Semibold | TOL-TYPE, TOL-COLOR |
+| TC-UI-ERROR-NO-INTERNET-01 | FR-ERR-01 | Error · No internet | Title and detail rows (D) | Title "No internet connection" in Lethe/Display; rows Network, Wi-Fi, Proxy, Error; no icon | TOL-TYPE, TOL-COLOR |
 | TC-UI-ERROR-NO-INTERNET-02 | FR-ERR-01 | Error · No internet | Retry button (D, H, F, L) | Primary; loading shows spinner and disabled label | TOL-COLOR |
 
-#### ERROR-PAGE-NOT-FOUND (Figma frame: `Error · Page not found`)
+#### ERROR-PAGE-NOT-FOUND (Figma frame: `Error · Site can’t be reached`)
 
 | TC ID | PRD FR ID | Figma frame | Check | Expected | Tolerance |
 |---|---|---|---|---|---|
-| TC-UI-ERROR-PAGE-NOT-FOUND-01 | FR-ERR-02 | Error · Page not found | Retry and Go back buttons (D, F) | Retry primary, Go back ghost; order per Figma; focus visible | TOL-COLOR |
-| TC-UI-ERROR-PAGE-NOT-FOUND-02 | FR-ERR-02 | Error · Page not found | Unreachable host message with long host name | Host truncates with ellipsis; no overflow | TOL-POS |
+| TC-UI-ERROR-PAGE-NOT-FOUND-01 | FR-ERR-02 | Error · Site can’t be reached | Buttons and rows (D, F) | Retry primary, Go back and Search instead ghost; rows Address and Error; focus visible | TOL-COLOR |
+| TC-UI-ERROR-PAGE-NOT-FOUND-02 | FR-ERR-02 | Error · Site can’t be reached | Long address | Address wraps inside the value column; no overflow past the card | TOL-POS |
 
 #### ERROR-INSECURE-CONNECTION (Figma frame: `Error · Insecure connection`)
 
 | TC ID | PRD FR ID | Figma frame | Check | Expected | Tolerance |
 |---|---|---|---|---|---|
 | TC-UI-ERROR-INSECURE-CONNECTION-01 | FR-SEC-05 | Error · Insecure connection | Go back (primary) and Advanced (ghost) | Go back is primary accent; Advanced ghost; order and focus match Figma | TOL-COLOR |
-| TC-UI-ERROR-INSECURE-CONNECTION-02 | FR-SEC-05 | Error · Insecure connection | Warning icon and title | Icon in warning or danger per Figma; text/primary title | TOL-COLOR |
+| TC-UI-ERROR-INSECURE-CONNECTION-02 | FR-SEC-05 | Error · Insecure connection | Title and certificate rows | No warning icon; title in text/primary; failed certificate values in state/danger | TOL-COLOR |
 | TC-UI-ERROR-INSECURE-CONNECTION-03 | FR-NAV-07 | Error · Insecure connection | HTTP-only interstitial text | Copy names the host and states HTTP is unencrypted; no URL color cues only | Visual |
 
 ### 3.9 Coverage check
@@ -436,12 +447,41 @@ Common checks for all Settings frames (applied to every case below):
 | New Tab page | 4 | D, H, F, Em |
 | Private window | 3 | D, F |
 | Error · No internet | 2 | D, H, F, L |
-| Error · Page not found | 2 | D, F |
+| Error · Site can’t be reached | 2 | D, F |
 | Error · Insecure connection | 3 | D, F |
 
-Total: 33 frames, 129 visual cases (verified by count of TC-UI rows). Frames with a state missing from Figma (e.g. error on Add bookmark) are marked GAP and not counted as passed.
+Total: 33 frames, 129 visual cases (before 1.0.0). Added in §3.10: 21 frames, 22 visual cases. Added 2026-12-09 in §3.8: 4 shared error page cases. Frames with a state missing from Figma (e.g. error on Add bookmark) are marked GAP and not counted as passed.
 
 ---
+
+### 3.10 Screens added for 1.0.0 (section `UI · v1.0.0 Tambahan`)
+
+| TC ID | PRD FR ID | Figma frame | Check | Expected | Tolerance |
+|---|---|---|---|---|---|
+| TC-UI-PERFORMANCE-01 | FR-SET-09 | Settings / Performance | Default state | Two groups, default toggles, 30 minute select | TOL-POS, TOL-COLOR, TOL-TYPE |
+| TC-UI-PROFILES-01 | FR-SET-10 | Settings / Profiles | Default state | Profile rows and backup rows | TOL-POS, TOL-COLOR, TOL-TYPE |
+| TC-UI-DOWNLOADS-SETTINGS-01 | FR-SET-11 | Settings / Downloads | Default state | Location and after-download groups | TOL-POS, TOL-COLOR, TOL-TYPE |
+| TC-UI-ARCHIVED-TABS-01 | FR-TAB-16 | Archived tabs | Default state | Grouped rows with Restore; search field above the groups | TOL-POS, TOL-COLOR, TOL-TYPE |
+| TC-UI-TASK-MANAGER-01 | FR-TAB-15 | Task manager | Default state | Rows with memory, CPU, Sleep; Wake all | TOL-POS, TOL-COLOR, TOL-TYPE |
+| TC-UI-CLEAR-DATA-01 | FR-HIS-03 | Dialog / Clear browsing data | Default state | Scrim; range selector and four switches per PRD 13.2 | TOL-POS, TOL-COLOR, TOL-TYPE |
+| TC-UI-CLOSE-TABS-01 | FR-TAB-17 | Dialog / Close multiple tabs | Default state | Scrim, Cancel and Close tabs | TOL-POS, TOL-COLOR, TOL-TYPE |
+| TC-UI-NEW-PROFILE-01 | FR-SET-10 | Dialog / New profile | Default state | Name and copy-bookmarks option | TOL-POS, TOL-COLOR, TOL-TYPE |
+| TC-UI-DELETE-PROFILE-01 | FR-SET-10 | Dialog / Delete profile | Default state | Warning text, Cancel and Delete | TOL-POS, TOL-COLOR, TOL-TYPE |
+| TC-UI-SAVE-PASSWORD-01 | FR-SEC-07 | Dialog / Save password | Default state | Never, Not now, Save; generic storage wording (blocked: FR-SEC-07 TODO) | TOL-POS, TOL-COLOR, TOL-TYPE |
+| TC-UI-AUTOFILL-01 | FR-SEC-07 | Dialog / Autofill password | Default state | Account list and Fill (blocked: FR-SEC-07 TODO) | TOL-POS, TOL-COLOR, TOL-TYPE |
+| TC-UI-IMPORT-PROGRESS-01 | FR-ONB-02 | Onboarding / Import progress | Default state | Per-item status | TOL-POS, TOL-COLOR, TOL-TYPE |
+| TC-UI-IMPORT-DONE-01 | FR-ONB-02 | Onboarding / Import done | Default state | Counts and Continue | TOL-POS, TOL-COLOR, TOL-TYPE |
+| TC-UI-IMPORT-FAILED-01 | FR-ONB-02 | Onboarding / Import failed | Default state | Failed item, Skip, Try again | TOL-POS, TOL-COLOR, TOL-TYPE |
+| TC-UI-CERT-ADVANCED-01 | FR-SEC-05 | Error · Insecure connection · Advanced | Default state | Go back stays primary | TOL-POS, TOL-COLOR, TOL-TYPE |
+| TC-UI-DIAGNOSE-01 | FR-ERR-04 | Error · No internet · Diagnose | Default state | Rows with results, DNS lookup marked Failed in words and color; Run again | TOL-POS, TOL-COLOR, TOL-TYPE |
+| TC-UI-ARCHIVED-EMPTY-01 | FR-TAB-16 | Archived tabs · Empty | Default state | Title and empty message | TOL-POS, TOL-COLOR, TOL-TYPE |
+| TC-UI-PASSWORDS-01 | FR-SEC-07 | Passwords | Default state | Search, saved logins with masked password, Copy, Edit, Add password | TOL-POS, TOL-COLOR, TOL-TYPE |
+| TC-UI-EDIT-PASSWORD-01 | FR-SEC-07 | Dialog / Edit password | Default state | Site, username, masked password with Show; Delete, Cancel, Save | TOL-POS, TOL-COLOR, TOL-TYPE |
+| TC-UI-TOP-ADDRESS-BAR-01 | FR-NAV-09 | Main / Address Bar on Top | Default state | Toolbar above content with full URL and navigation, bookmark, downloads, share, more | TOL-POS, TOL-COLOR, TOL-TYPE |
+| TC-UI-APPEARANCE-ADDRESS-01 | FR-SET-14 | Settings / Appearance | Default state | Address bar group: position control and Show full URL switch | TOL-POS, TOL-COLOR, TOL-TYPE |
+| TC-UI-CRASH-REPORTS-01 | FR-SEC-08 | Onboarding / 4 Privacy | Default state | One switch for crash reports, off | TOL-POS, TOL-COLOR, TOL-TYPE |
+
+Added 2026-12-09: the last six rows above.
 
 ## 4. Interaction and UX tests
 
@@ -452,7 +492,7 @@ Every surface must be fully operable without a mouse. Test with Full Keyboard Ac
 | Surface | Entry key | Required keyboard path | Exit | Test ID |
 |---|---|---|---|---|
 | Main window | Cmd+L | Address bar → Back → Forward → Reload → tab list → pinned tiles → new tab → content | Esc returns focus to content | TC-UX-KB-MAIN-01 |
-| Sidebar (expanded) | Cmd+Shift+S (GAP-10 closed 2026-12-03) | Toggle → address bar → pinned → tab list (Up/Down) | Esc returns to content | TC-UX-KB-SIDEBAR-01 |
+| Sidebar (expanded) | Cmd+S (revised by Kay 2026-12-09) | Toggle → address bar → pinned → tab list (Up/Down) | Esc returns to content | TC-UX-KB-SIDEBAR-01 |
 | Sidebar (peek) | Keyboard reveal shortcut (to define) | Peek reachable without pointer; Tab enters sidebar | Esc or leaving focus collapses peek | TC-UX-KB-PEEK-01 |
 | Command palette | Cmd+K | Input → results (Up/Down) → Enter / Cmd+Enter → Esc | Esc closes; focus returns to prior element | TC-UX-KB-PALETTE-01 |
 | Tab context menu | Keyboard menu key or Shift+F10 on tab row | Up/Down, Enter, Esc | Focus returns to tab row | TC-UX-KB-CTX-01 |
@@ -467,7 +507,7 @@ Every surface must be fully operable without a mouse. Test with Full Keyboard Ac
 | Permission prompt | Auto-focus on open | Device → Block (default) → Allow → Dismiss | Dismiss | TC-UX-KB-PERM-01 |
 | Toasts | Not focusable by default | Action button of update banner reachable via Tab after toast announced | Dismiss icon | TC-UX-KB-TOAST-01 |
 | Settings window | Cmd+, | Nav list (Up/Down) → content controls → Tab | Cmd+W | TC-UX-KB-SET-01 |
-| Onboarding | Launch | Welcome → Import → Search & Default; Skip available at each step | Finish | TC-UX-KB-ONB-01 |
+| Onboarding | Launch | Welcome → Import → Search & Default → Privacy; Skip available at each step | Finish | TC-UX-KB-ONB-01 |
 | Split view | Shortcut (to define) | Focus pane A → pane B → divider (Left/Right arrows move divider) | Exit split | TC-UX-KB-SPLIT-01 |
 | AI assistant panel (DROPPED, N/A) | N/A | N/A | N/A | TC-UX-KB-AI-01 (N/A) |
 | PiP | Button | Play/pause → close → return | Esc (to define) | TC-UX-KB-PIP-01 |
@@ -496,7 +536,7 @@ Pass criteria: every row reaches and operates every control with keyboard alone;
 | TC-UX-SC-02 | Command palette shows hints for commands with shortcuts (FR-CMD-03) | Right-aligned hint text |
 | TC-UX-SC-03 | Settings › Shortcuts lists all shortcuts | Match count with menu (diff script) |
 | TC-UX-SC-04 | Tooltips on icon-only controls show shortcut when one exists | e.g. New tab shows "New tab ⌘T" |
-| TC-UX-SC-05 | Conflicts | No two actions share a shortcut; GAP-10 closed 2026-12-03 (palette = Cmd+K, sidebar = Cmd+Shift+S) |
+| TC-UX-SC-05 | Conflicts | No two actions share a shortcut; GAP-10 closed 2026-12-03 (palette = Cmd+K, sidebar = Cmd+S since 2026-12-09) |
 
 ### 4.4 Animation
 
@@ -545,7 +585,7 @@ Minimum window 900x600 is a proposal; confirm with Kay (not in PRD). Track as op
 | TC-UX-TRUNC-03 | Pinned tile title | Long title | Tile shows favicon only; title in tooltip; no overflow |
 | TC-UX-TRUNC-04 | Download filename | 180-char name | Middle truncation keeps extension (`very-long…name.pdf`) |
 | TC-UX-TRUNC-05 | Bookmark name | 120 chars | Single line, ellipsis |
-| TC-UX-TRUNC-06 | Host in error page | 63-char label | Ellipsis; no overflow past card |
+| TC-UX-TRUNC-06 | Address in error page detail row | 63-char label | Wraps inside the value column; no overflow past card |
 | TC-UX-TRUNC-07 | Palette result | Long URL + title | Title one line; URL truncated end |
 
 ### 4.8 RTL and long Unicode titles
@@ -626,13 +666,13 @@ Test: each control has accessible name, role and (if stateful) value. Verify wit
 | 37 | Zoom out / in / reset | Page actions | "Zoom out" / "Zoom in" / "Reset zoom" | button | zoom percent as value |
 | 38 | Sidebar peek handle | Peek | "Sidebar" | region | expanded/collapsed |
 | 39 | Clear data (Settings) | Settings | Visible text label | button | — |
-| 40 | Logo | About | "Cora" (decorative: hidden) | image | — |
+| 40 | Logo | About | "Lethe" (decorative: hidden) | image | — |
 
 Pass: each row has a non-empty AXLabel matching the table within wording tolerance, role matches, and VoiceOver announces the state.
 
 ### 5.2 Contrast checks
 
-Method: WCAG 2.x relative luminance, `L = 0.2126 R + 0.7152 G + 0.0722 B` on linearized sRGB; ratio = (L1 + 0.05) / (L2 + 0.05). Computed with a Python script on the Cora tokens (values below are real outputs, rounded to 2 dp). AA: normal text 4.5:1; UI component boundaries and focus indicators 3:1 (WCAG 1.4.11). Decorative borders are exempt.
+Method: WCAG 2.x relative luminance, `L = 0.2126 R + 0.7152 G + 0.0722 B` on linearized sRGB; ratio = (L1 + 0.05) / (L2 + 0.05). Computed with a Python script on the Lethe tokens (values below are real outputs, rounded to 2 dp). AA: normal text 4.5:1; UI component boundaries and focus indicators 3:1 (WCAG 1.4.11). Decorative borders are exempt.
 
 **Text pairs**
 
@@ -683,7 +723,7 @@ Method: WCAG 2.x relative luminance, `L = 0.2126 R + 0.7152 G + 0.0722 B` on lin
 
 | Foreground | Background | Ratio | Requirement | Result |
 |---|---|---|---|---|
-| text/disabled #46464D (not a Cora variable; referenced in brief) | bg/base #0E0E10 | 2.06:1 | exempt under WCAG 1.4.3 (inactive UI) | Exempt, but verify text is not the only way to read the state |
+| text/disabled #46464D (not a Lethe variable; referenced in brief) | bg/base #0E0E10 | 2.06:1 | exempt under WCAG 1.4.3 (inactive UI) | Exempt, but verify text is not the only way to read the state |
 | text/disabled #46464D | bg/sidebar #141416 | 1.97:1 | exempt | Exempt |
 | text/disabled #46464D | bg/surface #1A1A1D | 1.86:1 | exempt | Exempt |
 | text/disabled #46464D | bg/elevated #222226 | 1.69:1 | exempt | Exempt |
@@ -725,7 +765,7 @@ Rule: no build sign-off while any text/tertiary usage remains for essential cont
 
 ### 5.6 Zoom and Dynamic Type
 
-- Dynamic Type: not applicable. macOS apps do not use Dynamic Type; text sizes are fixed by the 6 Cora text styles (DS-08). Note recorded in the log.
+- Dynamic Type: not applicable. macOS apps do not use Dynamic Type; text sizes are fixed by the 6 Lethe text styles (DS-08). Note recorded in the log.
 - Page zoom (FR-MENU-04) applies to page content only; chrome zoom is out of MVP scope. Verify chrome does not scale with page zoom: TC-A11Y-ZOOM-01.
 - macOS display scaling ("Larger text" not applicable): verify chrome at Default and "More space" scaling for 1512x982 with no clipped controls: TC-A11Y-ZOOM-02.
 
@@ -745,7 +785,7 @@ Rule: no build sign-off while any text/tertiary usage remains for essential cont
 
 Target: 5 participants total (Kay + 4). Kay's session is a pilot; results are reported separately. No results are recorded in this document; §8 log is empty.
 
-Setup: build candidate at M2+ on a Mac (Apple Silicon, macOS 14+), default profile, Cora with no imported data, screen recording with consent, think-aloud protocol. Facilitator reads the task text verbatim and does not help unless the participant is stuck for 60 s.
+Setup: build candidate at M2+ on a Mac (Apple Silicon, macOS 14+), default profile, Lethe with no imported data, screen recording with consent, think-aloud protocol. Facilitator reads the task text verbatim and does not help unless the participant is stuck for 60 s.
 
 ### 6.2 Tasks
 
@@ -799,11 +839,23 @@ Found in design audit. Each is a blocker for the related test cases. Status: ope
 | GAP-07 | CLOSED in Figma & M2 chrome (`c28ff9b`, `4437281`): New Tab tiles show 6 distinct Lucide icons & VoiceOver labels | New Tab page | FR-ADV-04 | Add favicon or fallback glyph per tile; VoiceOver labels per §5.1 #34 | TC-UI-NEW-TAB-PAGE-02 | S2 (closed) |
 | GAP-08 | CLOSED 2026-12-03: final logo `cora-crescent` applied in Figma (was: logo not final, A6) | Settings / About; app icon; Onboarding | FR-SET-07 | Final logo = cora-crescent set; checksum vs files in cora-crescent/ | TC-UI-SETTINGS-ABOUT-01, DS-16 | S3 (closed) |
 | GAP-09 | Content card radius 14 in PRD §8 is not a token (radius scale 4/6/8/12/16/full) | All Main frames | FR-NAV, DS-06, DS-12 | RESOLVED 2026-12-04: radius 12 (`radius/lg`) applied in Figma (recommended default); PRD §8 to be updated | DS-06, DS-12 | S2 |
-| GAP-10 | CLOSED 2026-12-03 (Kay confirmed B-07): palette Cmd+K, sidebar Cmd+Shift+S, Cmd+T new tab, Cmd+S Save page. Original conflict: Cmd+T opens new tab (FR-TAB-01) and also opens command palette (FR-CMD-01); Cmd+S toggled sidebar (FR-TAB-08) and Save page exists in page actions (FR-MENU-01) | Settings / Shortcuts; Overlay / Command Palette; Main | FR-CMD-01, FR-TAB-01, FR-TAB-08, FR-MENU-01 | Decide one binding per action; palette on Cmd+K only; sidebar toggle on another key (e.g. Cmd+Shift+S, or Cmd+\ ); keep Cmd+S for Save | TC-UI-OVERLAY-COMMAND-PALETTE-01, TC-UI-SETTINGS-SHORTCUTS-02, TC-UX-SC-05 | S1 |
+| GAP-10 | REVISED 2026-12-09 (sidebar Cmd+S, Save page Cmd+Shift+S). Earlier: CLOSED 2026-12-03 (Kay confirmed B-07): palette Cmd+K, sidebar Cmd+Shift+S, Cmd+T new tab, Cmd+S Save page. Original conflict: Cmd+T opens new tab (FR-TAB-01) and also opens command palette (FR-CMD-01); Cmd+S toggled sidebar (FR-TAB-08) and Save page exists in page actions (FR-MENU-01) | Settings / Shortcuts; Overlay / Command Palette; Main | FR-CMD-01, FR-TAB-01, FR-TAB-08, FR-MENU-01 | Decide one binding per action; palette on Cmd+K only; sidebar toggle on another key (e.g. Cmd+Shift+S, or Cmd+\ ); keep Cmd+S for Save | TC-UI-OVERLAY-COMMAND-PALETTE-01, TC-UI-SETTINGS-SHORTCUTS-02, TC-UX-SC-05 | S1 |
 | GAP-11 | Missing error and loading states in several frames (Add bookmark, Site info loading, Downloads popover offline) | Add bookmark; Site info | FR-BKM-01, FR-SEC-01 | Design states or mark n/a in Figma | TC-UI-ADD-BOOKMARK-03 | S3 |
 | GAP-12 | CLOSED in Figma & app (`4437281`): `color/border/control` (`#6C6C70`) applied across controls/buttons/error pages + `prefers-contrast: more` & `prefers-reduced-motion: reduce` | Design System variables | NFR-A11Y-01 | APPLIED in Figma & chrome: `--color-border-control`, `--color-focus-ring`, `@media (prefers-contrast: more)` | §5.2, TC-A11Y-CONTRAST-01 | S1 (closed) |
-| GAP-13 | No Figma frames for FR-ERR-03 (crashed tab) and FR-TAB-12 (tab discard) and FR-MENU-05 (native menu) | — | FR-ERR-03, FR-TAB-12, FR-MENU-05 | Design crashed-tab page (FR-ERR-03 P1) before M1 exit; FR-TAB-12 and FR-MENU-05 need no frame but need reference | TC-UI for FR-ERR-03 (to add) | S2 |
+| GAP-13 | No Figma frames for FR-ERR-03 (crashed tab) and FR-TAB-12 (tab discard) and FR-MENU-05 (native menu) | — | FR-ERR-03, FR-TAB-12, FR-MENU-05 | Design crashed-tab page (FR-ERR-03 P1) before M1 exit; FR-TAB-12 and FR-MENU-05 need no frame but need reference | TC-UI for FR-ERR-03 (TC-UI-ERROR-TAB-CRASHED-01 added 2026-12-09) | S2 |
 | GAP-14 | Frame list in PRD sets FR-NAV-07 frame to "Error · Insecure connection", but HTTPS-first try is not a screen | FR-NAV-07 | — | Keep frame reference; add a note that FR-NAV-07 is behavioral | TC-UI-ERROR-INSECURE-CONNECTION-03 | S3 |
+| GAP-15 | CLOSED 2026-12-09: Kay chose Cmd+S for the sidebar; Figma already matches, documents updated | Settings / Shortcuts; Page actions; Command Palette | FR-TAB-08, FR-MENU-01 | Revert Figma to B-07 | TC-UI-SETTINGS-SHORTCUTS-02 | S1 |
+| GAP-16 | CLOSED 2026-12-09: usage-data switch removed; crash reports kept, off by default (FR-SEC-08) | Onboarding / 4 Privacy; Settings / Privacy & Security (Diagnostics) | NFR-SEC-02 | Remove frame and group; restore 3-step dots and Finish button | Onboarding cases | S1 |
+| GAP-17 | CLOSED 2026-12-09: About shows Architecture: Rust, Wry, WebKit (WKWebView) | Settings / About | FR-SET-07 | Show WebKit / macOS version | TC-UI-SETTINGS-ABOUT-01 | S2 |
+| GAP-18 | CLOSED 2026-12-09: search field and empty-state frame added | Archived tabs | FR-TAB-16 | Add search field | TC-UI-ARCHIVED-TABS-01 | S2 |
+| GAP-19 | CLOSED 2026-12-09: Retry, Go back, Search instead; PRD section 13.1 | Error · Site can’t be reached | FR-ERR-02 | Align buttons, or decide 01 OD-15 | TC-UI-ERROR-PAGE-NOT-FOUND-01 | S2 |
+| GAP-20 | CLOSED 2026-12-09: range selector added; saved passwords kept, off by default; PRD section 13.2 | Dialog / Clear browsing data | FR-HIS-03 | Add range selector, remove passwords | TC-UI-CLEAR-DATA-01 | S2 |
+| GAP-21 | CLOSED 2026-12-09: default engine is Google | Settings / Search; Onboarding / 3 | FR-SET-04 | Decide 01 OD-14 | TC-UI-SETTINGS-SEARCH-01 | S3 |
+| GAP-22 | OPEN: About shows automatic updates switched on; NFR-SEC-02 says the update check is opt-in | Settings / About | NFR-SEC-02 | Default the switch to off, or change the requirement | TC-UI-SETTINGS-ABOUT-02 | S2 |
+| GAP-23 | CLOSED 2026-12-09: error pages redrawn without icon circles and boxed lists (PRD 13.3) | All six Error frames | FR-ERR-01..04, FR-SEC-05 | Shared text layout | TC-UI-ERROR-LAYOUT-01..03 | S2 |
+| GAP-24 | CLOSED 2026-12-09: Chromium `ERR_*` names replaced by WebKit `NSURLErrorDomain` codes | Error frames | FR-ERR-01, -02; FR-SEC-05 | Show the code WebKit reports | TC-FR-SEC-05-05 | S2 |
+| GAP-25 | OPEN: Welcome has no Skip control although onboarding must be skippable | Onboarding / 1 Welcome | FR-ONB-01 | Add a ghost Skip button | TC-UI-ONBOARDING-1-WELCOME-01 | S2 |
+| GAP-26 | OPEN: step 4 asks users to accept a license and privacy policy that do not exist | Onboarding / 4 Privacy | FR-ONB-01, NFR-OSS-01 | Write both, or remove the sentence (01 OD-11, OD-18) | TC-UI-CRASH-REPORTS-01 | S2 |
 
 Severity scale used in this table: S1 blocks sign-off (accessibility or shortcut conflict), S2 must fix before release candidate, S3 fix before final polish.
 
@@ -872,7 +924,7 @@ Usability session log (fill per participant, after sessions):
 | FR-SEC-01..02 | §3.4 SITE-INFO 01..04 |
 | FR-SEC-03 | §3.4 PERMISSION-PROMPT 01..03 |
 | FR-SEC-04 | TC-UI-SETTINGS-PRIVACY-SECURITY-01, -04 |
-| FR-SEC-05 | TC-UI-ERROR-INSECURE-CONNECTION-01..02 |
+| FR-SEC-05 | TC-UI-ERROR-INSECURE-CONNECTION-01..02, TC-UI-ERROR-LAYOUT-03 |
 | FR-SEC-06 | §3.8 PRIVATE-WINDOW 01..03 |
 | FR-SEC-07 | TC-UI-SETTINGS-PRIVACY-SECURITY-03 |
 | FR-MENU-01 | TC-UI-PAGE-ACTIONS-01, -03 |
@@ -893,9 +945,12 @@ Usability session log (fill per participant, after sessions):
 | FR-ADV-02 | §3.7 AI-ASSISTANT-PANEL 01..03 (N/A, DROPPED 2026-12-03) |
 | FR-ADV-03 | §3.7 PICTURE-IN-PICTURE 01..03 |
 | FR-ADV-04 | §3.7 NEW-TAB-PAGE 01..04; TC-UX-EMPTY-07 |
-| FR-ERR-01 | TC-UI-ERROR-NO-INTERNET-01..02 |
-| FR-ERR-02 | TC-UI-ERROR-PAGE-NOT-FOUND-01..02 |
-| FR-ERR-03 | Frame `Error · Tab crashed` (Design System, UI · Advanced) |
+| FR-ERR-01 | TC-UI-ERROR-NO-INTERNET-01..02, TC-UI-ERROR-LAYOUT-01 |
+| FR-ERR-02 | TC-UI-ERROR-PAGE-NOT-FOUND-01..02, TC-UI-ERROR-LAYOUT-02 |
+| FR-ERR-03 | TC-UI-ERROR-TAB-CRASHED-01 |
+| FR-TAB-13..17, FR-SET-09..12, FR-ONB-02, FR-ERR-04 | §3.10 (FR-TAB-13, -14 are covered by TC-UI-PERFORMANCE-01) |
+| FR-SET-13 | TC-UI-SETTINGS-ABOUT-01 |
+| FR-NAV-09, FR-SET-14, FR-SEC-08 | §3.10 |
 | NFR-A11Y-01 | §5 |
 | NFR-UX-01 | §2 (DS-01..DS-11) |
 | NFR-PERF-02 | TC-UX-ANIM-04, -05 |
@@ -904,5 +959,5 @@ Usability session log (fill per participant, after sessions):
 Open questions for Kay (not decided in PRD):
 1. Minimum window size (900x600 used here as proposal).
 2. Content card radius: RESOLVED 12 (GAP-09).
-3. Sidebar toggle shortcut: CLOSED (Cmd+Shift+S, Kay 2026-12-03; GAP-10).
+3. Sidebar toggle shortcut: CLOSED (Cmd+S, revised by Kay 2026-12-09; Save page = Cmd+Shift+S).
 4. GAP-12 applied in Figma: `border/control` `#6C6C70` on form controls, `color/hc/*` variables for increased contrast (Starter plan allows one mode). Tertiary text `#96969F`.

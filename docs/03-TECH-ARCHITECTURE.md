@@ -1,7 +1,9 @@
-# Cora Browser: Technical Requirements and Architecture Decisions (TRD)
+# Lethe Browser: Technical Requirements and Architecture Decisions (TRD)
 
-Version: 0.1 (draft) | Date: 2026-12-03 | Owner: Kay | Status: Draft for approval
-Source of truth for requirements: `02-PRD.md` (v0.1). Every FR/NFR ID cited here exists in that file.
+> **Naming (2026-12-08):** the product is **Lethe** (formerly Cora). Code identifiers are not renamed yet: crates `cora-*`, `cora://`, `Cora.app`, `CORA_*`, data folder `Cora/`, Figma variable collection `Cora`.
+
+Version: 1.0.0 | Date: 2026-12-09 | Owner: Kay | Status: Draft for approval
+Source of truth for requirements: `02-PRD.md` (v1.0.0). Every FR/NFR ID cited here exists in that file. Research below is dated 2026-12-03 and was not repeated for this update.
 Research date: 2026-12-03. Versions quoted from crates.io, docs.rs, lib.rs, Apple docs and project changelogs found via web search/extract on this date.
 
 Legend
@@ -27,14 +29,14 @@ Legend
 | Tab switch / palette open <= 100 ms; 60 fps sidebar | NFR-PERF-02 | Sidebar animations are CSS transform only; IPC round-trip budget 5 ms |
 | Shell idle RAM <= 250 MB with 1 tab (excl. page content) | NFR-PERF-03 | Measure chrome WebView + WebKit helper share; see §10 |
 | No unsafe without SAFETY note; cargo audit clean | NFR-SEC-01 | `unsafe` confined to one platform crate (§7.2) |
-| No telemetry; update check opt-in | NFR-SEC-02 | No analytics crate; Updater off by default |
+| No usage telemetry; update check and crash reports opt-in | NFR-SEC-02 | No analytics crate; updater and crash reporting off by default |
 | Full keyboard, VoiceOver labels, WCAG 2.2 AA | NFR-A11Y-01 | Chrome in HTML: ARIA roles, focus order, system colors checked by contrast tooling |
 | Dark only, Cora variables, SF Pro Rounded, Lucide | NFR-UX-01 | Design tokens exported to one CSS file; no light-mode code path |
 | Session restore after force-quit; atomic writes | NFR-REL-01, FR-TAB-10, FR-SET-08 | SQLite WAL for data; temp-file + rename for settings (ADR-003) |
 | Signed + notarized .app/.dmg | NFR-DIST-01 | Hardened runtime; Developer ID; no Mac App Store (§7.4) |
 
 ### 1.3 Non-goals (architecture)
-- No extension host, no sync server, no accounts, no Windows/Linux abstraction layer (PRD §9). Platform code is macOS-only; no `cfg` shims for other OSes.
+- No extension host, no sync server, no accounts. Windows/Linux are planned after 1.0.0: no abstraction layer or `cfg` shims yet; keep platform code in `cora-platform-macos`.
 
 ---
 
@@ -50,15 +52,15 @@ Decision: Wry (tauri-apps) on WKWebView for MVP. CEF and Servo rejected for MVP.
 | Latest version | wry 0.57.3 [V]. Minor releases in 2026: 0.55.0 (Mar 23), 0.56.0 (Jul 30), 0.57.1 (Oct 23), 0.57.3 (Nov) [V lib.rs]. Pre-1.0: expect breaking minors [I] | `cef` 156.7.0+156.0.31, Nov 19 2026 [V lib.rs] | servo 0.1.0 on crates.io, Apr 13 2026 [V servo.org] |
 | Effort to MVP | Low. Native window + WebView in a few hundred lines [I] | High. C++ wrapper build, helper app bundling, 5 helper apps, custom process model [V Tauri CEF docs] | High. Embedding API exists [V docs.rs/Servo]; daily-driver feature set (downloads, PiP, print, find) unverified [U] |
 | Feature coverage vs PRD | Gaps listed in 2.1.1; most P0 items reachable via public API or objc2 | Full Chromium: most features available; some need CEF API work | Unverified [U]; not assessed deeper because of maturity |
-| Security updates | Shipped with macOS (WebKit patched by OS updates) [I] | Cora must ship Chromium updates itself; cadence burden [I] | Pre-1.0; no security process evidence reviewed [U] |
+| Security updates | Shipped with macOS (WebKit patched by OS updates) [I] | Lethe must ship Chromium updates itself; cadence burden [I] | Pre-1.0; no security process evidence reviewed [U] |
 | Binary / install size | Small app binary; uses OS WebKit [I] | ~1 GB binary distribution download per platform at build time [V Tauri docs]; third-party wrymium reports a 257 MB bundle for a CEF app [V, third-party, not reproduced] | Unverified [U] |
 | Maintenance | Tauri org, active 2026 releases [V] | tauri-apps/cef-rs and CEF upstream, active [V] | Servo project, active [V] |
 | Extension support | None (WKWebView) [I] | Partial/limited depending on runtime [U] | None expected [I] |
 | Process/memory | WebKit WebContent + Networking processes; multiple views share processes [U] | Chromium multi-process; higher baseline [I] | Unverified [U] |
-| Known blockers | Missing public APIs (2.1.1) | Allocator shim aborts host on single allocation > ~2 GiB on macOS (CEF issue #4260, CEF 150, macOS 26.2) [V]; this affects any Rust `Vec` growth in the Cora process | Maturity |
+| Known blockers | Missing public APIs (2.1.1) | Allocator shim aborts host on single allocation > ~2 GiB on macOS (CEF issue #4260, CEF 150, macOS 26.2) [V]; this affects any Rust `Vec` growth in the Lethe process | Maturity |
 
 Consequences of choosing Wry + WKWebView:
-- Engine updates arrive with macOS; Cora does not carry a Chromium update treadmill [I].
+- Engine updates arrive with macOS; Lethe does not carry a Chromium update treadmill [I].
 - Parity gaps must be handled by workarounds or deferred (2.1.1).
 - Engine swap later is possible only behind a `WebViewHost` trait in `cora-core` if the boundary is kept thin. Do not build the trait now (YAGNI); keep wry calls inside `cora-platform-macos`.
 
@@ -117,7 +119,7 @@ Fallback: if S3 fails on latency or overlay hit-testing, build the sidebar nativ
 
 #### 2.2.1 Layout model
 - Window content view contains two child WKWebViews:
-  - Content WebView: right of sidebar (or full width when collapsed), inset 8 px, radius 14 (PRD §8). Only the active tab's view is attached; others are hidden or detached (S2).
+  - Content WebView: right of sidebar (or full width when collapsed), inset 8 px, radius 12 (PRD §8). Only the active tab's view is attached; others are hidden or detached (S2).
   - Chrome WebView: sidebar region (260 px) by default. When an overlay (FR-CMD-01, FR-FIND-01, popovers) is open, its bounds expand to cover the window, with the scrim drawn in HTML. Clicks on transparent parts of a WKWebView are not passed through, so bounds must be resized rather than relying on transparency. Validated in S3.
 - Chrome WebView sits above content WebView in z-order.
 
@@ -140,7 +142,7 @@ Rejected: Core Data (heavy, Apple-specific, weak Rust story), sled/redb (no SQL,
 ### ADR-004 Process and threading model
 
 Decision:
-- Single Cora process. WebKit spawns its own WebContent and Networking processes; Cora does not manage them directly.
+- Single Lethe process. WebKit spawns its own WebContent and Networking processes; Lethe does not manage them directly.
 - Main thread: tao event loop, all WKWebView/AppKit objects, all `MainThreadMarker` work, the entire tab manager and permissions manager state. No locks needed for UI state.
 - Store thread: one `std::thread` owns the rusqlite write connection; receives commands via `std::sync::mpsc`; posts results back via tao `EventLoopProxy::send_event` [V tao changelog mentions `EventLoopProxy::send_event`].
 - Async runtime: none for MVP. Use blocking std I/O on the store thread and a download worker only if needed. Add `tokio` only if the update check (FR-SET-07) or another dependency requires it [I]. Tokio is not added speculatively.
@@ -210,6 +212,28 @@ Validation:
 - URL inputs parsed with the `url` crate [U version] before use; see §5.3.
 
 ---
+
+### ADR-005 Tab lifecycle: sleep, archive, task manager
+
+Status: Proposed (2026-12-08). Not built, except discard under memory pressure (FR-TAB-12).
+
+States: active, then sleeping (WebView discarded), then archived (removed from sidebar, row kept).
+
+| Item | Approach | Open or unverified |
+|---|---|---|
+| Sleep (FR-TAB-13) | Reuse FR-TAB-12: `TabManager::set_discarded` with `capture_interaction_state` / `restore_interaction_state`; add last-active timestamp and timer | Form values are not restored (S4): detect edited fields by injected script and skip those tabs [U] |
+| Exceptions (FR-TAB-14) | Match host against `never_sleep`; treat `localhost`, `127.0.0.1`, `[::1]`, `*.localhost` as local | Audio and call detection relies on a JS media scan [U] |
+| Task manager (FR-TAB-15) | Sample footprint per WebContent process | No known public API maps a WKWebView to its process; per-tab figures may be unreachable [U]. Spike first |
+| Archive (FR-TAB-16) | Move tabs unused for 7 days to `archived_tabs`; pinned tabs excluded | Whether to keep interaction state |
+| Profiles (FR-SET-10) | One `WKWebsiteDataStore` and one SQLite file per profile | Identifier-based data store on macOS 14 and Keychain separation [U] |
+
+Tab sleep is the main lever for NFR-PERF-04; measure before claiming Lethe is light.
+
+### ADR-006 Open source and platforms
+
+Status: Direction decided by Kay (2026-12-08); license open (01 OD-11).
+- Before publishing: choose a license, add README and CONTRIBUTING, scan history for secrets and personal data, check licenses of bundled assets (fonts, Lucide).
+- macOS first. A Windows/Linux port needs another WebView backend and replacements for objc2 features (find, downloads, content rules, data store, Keychain, Finder).
 
 ## 3 Component diagram
 
@@ -376,8 +400,8 @@ CREATE TABLE schema_meta (                         -- optional; prefer PRAGMA us
 
 Notes:
 - Private window writes nothing to these tables (FR-SEC-06).
-- Keychain-stored passwords (FR-SEC-07, P2) are not in SQLite.
-- Cookies and cache belong to WebKit's `WKWebsiteDataStore`, not to Cora's DB. FR-HIS-03 clears them through the data store API, and deletes matching `history` rows in SQL.
+- Passwords (FR-SEC-07, P2) live in the operating system's secure storage (macOS Keychain in 1.0.0), not in SQLite.
+- Cookies and cache belong to WebKit's `WKWebsiteDataStore`, not to Lethe's DB. FR-HIS-03 clears them through the data store API, and deletes matching `history` rows in SQL.
 - Migration `user_version = 1` is this schema.
 
 ### 4.2 Settings schema (`settings.toml`, schema_version = 1)
@@ -393,7 +417,7 @@ spellcheck     = true
 language       = "system"          # BCP 47 tag or "system"
 
 [search]
-default_engine = "duckduckgo"      # keyword in search_engines table (FR-SET-04)
+default_engine = "google"      # keyword in search_engines table (FR-SET-04)
 suggestions    = true
 
 [appearance]
@@ -424,13 +448,46 @@ Validation on load:
 
 ---
 
+### 4.3 Proposed additions for 1.0.0 (not implemented)
+
+Check the current schema version in code before migrating (the tracker mentions a SQLite v2 store).
+
+```sql
+CREATE TABLE archived_tabs (
+  id          INTEGER PRIMARY KEY,
+  url         TEXT    NOT NULL,
+  title       TEXT    NOT NULL DEFAULT '',
+  archived_at INTEGER NOT NULL
+);
+```
+
+```toml
+[performance]
+sleep_enabled        = true
+sleep_after_minutes  = 30
+never_sleep          = []
+keep_localhost_awake = true
+memory_on_hover      = true
+
+[appearance]               # additions to the existing section
+address_bar_position = "sidebar"   # sidebar | top
+show_full_url        = true
+
+[privacy]                  # addition to the existing section
+crash_reports        = false
+
+[tabs]
+archive_after_days   = 7
+confirm_close_many   = true
+```
+
 ## 5 Security model
 
 ### 5.1 Process isolation and app hardening
 
 | Control | Design | Note |
 |---|---|---|
-| Web content isolation | WebKit multi-process sandbox (WebContent, Networking) provided by WebKit | Cora does not configure it [I] |
+| Web content isolation | WebKit multi-process sandbox (WebContent, Networking) provided by WebKit | Lethe does not configure it [I] |
 | App hardened runtime | `codesign --options runtime` for release | Required for notarization (§7.4) |
 | App entitlements | None required for WKWebView in Developer ID distribution [I]; add `com.apple.security.network.client` only if sandbox is adopted | Keep minimal |
 | App sandbox | Not in MVP (Developer ID). Re-evaluate for Mac App Store, which is not a goal | [I] |
@@ -480,9 +537,24 @@ Parsing uses the `url` crate [U version] rather than hand-written parsers.
 - Revoke from Site info popover (FR-SEC-01) deletes row.
 
 ### 5.5 Certificate errors (FR-SEC-05, FR-NAV-03)
-- Default WebKit behavior: invalid certificate fails the navigation. Cora shows the FR-ERR error page with "Go back" as primary and "Advanced" as ghost (FR-SEC-05).
+- Default WebKit behavior: invalid certificate fails the navigation. Lethe shows the certificate error page (layout in PRD 13.3) with "Go back" as primary and "Advanced" as ghost (FR-SEC-05).
 - "Advanced > proceed" is a per-host, in-memory allow entry, applied in the authentication challenge handler (objc2 delegate) [U exact flow], reset on quit, never persisted, never applied to HSTS-preloaded hosts [U, verify in S6]. If this is not feasible in M1, ship "Go back" only and flag FR-SEC-05 partial.
 - Address bar lock state derived from scheme and load-time trust result (FR-NAV-03).
+
+### 5.5a Error page content (FR-ERR-01..04, FR-SEC-05; PRD 13.3)
+One template renders every error page from: title, message, ordered actions, and a list of rows (label, value, failed flag). No icon assets are needed.
+
+| Case | Source | Code shown |
+|---|---|---|
+| Offline | `NSURLErrorDomain` −1009, −1005 | the code received |
+| Unreachable | `NSURLErrorDomain` −1003, −1001, −1004 | the code received |
+| Not found | HTTP status from `decidePolicyForNavigationResponse` | `HTTP 404` |
+| Certificate | `NSURLErrorDomain` −1200 range | the code received |
+| Crashed | `webViewWebContentProcessDidTerminate` | none; reason text |
+
+- The code list for offline and unreachable matches what the tracker records as built (`a50e839`); the code was not read for this update.
+- Escape the address and any server-supplied text before putting it in the page.
+- [U] Whether the certificate failure reason (issuer, name mismatch) can be read from the trust object, and which network checks are possible without extra permissions: spike before building (tracker B-15).
 
 ### 5.6 Content blocking (FR-SEC-04)
 - Bundled JSON rule list in Safari content-blocker syntax, compiled at first launch and cached by `WKContentRuleListStore.default()` [V Apple]. Compiled rule lists are added to content WebView configurations via `WKUserContentController` [V Apple].
@@ -506,7 +578,7 @@ Parsing uses the `url` crate [U version] rather than hand-written parsers.
 - Later (P2): `cargo vet` to record reviews. Motivation: 2026 supply-chain incidents on crates.io were reported in search results [V thehackernews 2026-08, safeguard.sh 2026-11]; treat new crates as needing justification.
 
 ### 5.10 Telemetry and network (NFR-SEC-02)
-- No analytics or crash-reporting SDK. Crash diagnostics stay local (`~/Library/Logs/Cora/`).
+- No analytics SDK and no usage telemetry. Crash reports (FR-SEC-08) are opt-in and off by default; the destination is not decided (01 OD-17), so until then diagnostics stay local (`~/Library/Logs/Cora/`). Reports must not contain page addresses, form data or credentials.
 - Only network calls: user navigation, and the opt-in update check (`updates.check_enabled`). Documented in About page.
 
 ---
@@ -527,6 +599,7 @@ Feasibility: green = standard public API or Cora-owned logic; yellow = works wit
 | FR-NAV-06 | WebView host (title KVO, JS injection for favicon) | Title from `WKWebView.title` KVO; favicon via injected script | yellow | No public favicon API [I] |
 | FR-NAV-07 | WebView host navigation policy | Rewrite `http` to `https` on first try; interstitial on failure | green | Cancel-and-retry logic in delegate |
 | FR-NAV-08 | WebView host | Injected `mouseover` listener reports hover URL to core through a `WKScriptMessageHandler` in a non-page content world [U]; fallback: drop feature to P2 | yellow | Content WebViews must not expose `window.ipc`; a separate handler is required [U] |
+| FR-NAV-09 | Window/Layout, Chrome | Second chrome region above the content card (a top toolbar already exists for the collapsed sidebar) | yellow | Overlay and bounds rules from §2.2.1 |
 | FR-TAB-01 | Tab manager | Create/close; closed stack in memory and session | green | None |
 | FR-TAB-02 | Chrome UI, Tab manager | Vertical list rendered from `TabsChanged` | green | None |
 | FR-TAB-03 | Chrome UI, Tab manager | Pinned grid; `TabPin` command; persisted in session | green | None |
@@ -538,6 +611,11 @@ Feasibility: green = standard public API or Cora-owned logic; yellow = works wit
 | FR-TAB-09 | Settings store, Layout | `sidebar_width` read; fixed 260 px in MVP | green | None |
 | FR-TAB-10 | Tab manager, Store | `session_tabs` replaced on change (debounced 500 ms); restore on start | green | interaction_state API to confirm [U, S4] |
 | FR-TAB-11 | Chrome UI, WebView host | Grid of tab cards; thumbnails via `takeSnapshot` [U] | green | Snapshot API name to confirm |
+| FR-TAB-13 | Tab manager, WebView host | Timer and discard (ADR-005) | yellow | Form input lost unless the tab is skipped |
+| FR-TAB-14 | Tab manager, Settings | Host matching | green | Audio detection [U] |
+| FR-TAB-15 | WebView host, Chrome | Process sampling | yellow | Per-tab attribution [U]; may become red |
+| FR-TAB-16 | Tab manager, Store | `archived_tabs` | green | None |
+| FR-TAB-17 | Chrome UI | Confirm dialog | green | None |
 | FR-TAB-12 | Tab manager | Tear down WebView for inactive tabs under memory pressure; keep URL/state | yellow | No discard API; P2 |
 | FR-CMD-01 | Chrome overlay, Window layout | Chrome expands to full window with scrim; Esc closes | yellow | Overlay hit-testing validated in S3 |
 | FR-CMD-02 | Palette service, Chrome | Grouped ranked results; keyboard nav in HTML | green | None |
@@ -558,11 +636,12 @@ Feasibility: green = standard public API or Cora-owned logic; yellow = works wit
 | FR-BKM-03 | Import service (P2) | Chrome `Bookmarks` JSON read (Arc/Chrome family) [U]; Safari plist requires Full Disk Access [I] | yellow | Safari import permission prompt; P2 |
 | FR-SEC-01 | Chrome popover, WebView host | Scheme, cert result, cookie count via `WKHTTPCookieStore` [U exact call], site-settings link | yellow | Cert details partial [U] |
 | FR-SEC-02 | Permissions manager | Per-site table; revoke | yellow | Notifications unverified [U] |
-| FR-SEC-03 | Permissions manager, Chrome | Prompt on `WKUIDelegate` media-capture callback; device list via AVFoundation [U] | yellow | Device picker is Cora UI, not WebKit |
+| FR-SEC-03 | Permissions manager, Chrome | Prompt on `WKUIDelegate` media-capture callback; device list via AVFoundation [U] | yellow | Device picker is Lethe UI, not WebKit |
 | FR-SEC-04 | Content blocker | Bundled rule list; `unless-domain` per-site exceptions | green | Rule count limits [U] |
 | FR-SEC-05 | WebView host, error page | Error page on failed navigation; proceed via challenge handler (§5.5) | yellow | Advanced proceed flow [U, S6] |
 | FR-SEC-06 | WebView host, Store | `nonPersistent` store; no DB writes | green | Verify no disk residue in S6 |
-| FR-SEC-07 | Keychain (P2) | Security framework for app-managed credentials [U]; WebKit autofill not hookable publicly | red | WebKit password autofill not exposed [I]; P2 |
+| FR-SEC-07 | Password store behind a small trait; macOS Keychain backend | Own Passwords page and prompts; Security framework for storage [U]; form detection and fill by injected script [U]; confirm identity before reveal or fill [U] | red | WebKit password autofill not exposed [I]; needs a spike. Other OS backends later |
+| FR-SEC-08 | Settings, crash handler | Local report first; send only when enabled | yellow | Destination not decided |
 | FR-MENU-01 | Window menu, WebView host | Menu items: zoom, print (`printOperation(with:)`), save, view source [U] | green | Print supported macOS 11+ [V] |
 | FR-MENU-02 | Chrome popover, AppKit share | `NSSharingServicePicker` for AirDrop/Mail/Messages; QR via Core Image [U] | green | Needs objc2-app-kit call; `unsafe` in platform crate |
 | FR-MENU-03 | Chrome toast | Toast events; auto-dismiss in chrome | green | None |
@@ -576,7 +655,14 @@ Feasibility: green = standard public API or Cora-owned logic; yellow = works wit
 | FR-SET-06 | Chrome UI | Static shortcut list from table; remap in P2 | green | None |
 | FR-SET-07 | Chrome UI, Updater | About page; opt-in check (§5.10) | green | Update check needs HTTP client [U]; decide tokio/ureq in M4 |
 | FR-SET-08 | Settings store | TOML with `schema_version`; atomic write (§4.2) | green | None |
+| FR-SET-09 | Chrome UI, Settings store | New section | green | None |
+| FR-SET-10 | Store, WebView host | Per-profile data store | yellow | [U] on macOS 14 |
+| FR-SET-11 | Chrome UI, Settings store | `[downloads]` keys | green | None |
+| FR-SET-12 | Store | HTML and TOML export | green | None |
+| FR-SET-13 | Chrome UI | Static links, open on click | green | Repository URL not chosen |
+| FR-SET-14 | Chrome UI, Settings store | `address_bar_position`, `show_full_url` | green | None |
 | FR-ONB-01 | Chrome UI, Platform | Onboarding pages; default browser step | yellow | Default browser prompt is OS-driven [I] |
+| FR-ONB-02 | Importers, Chrome | Progress events | green | None |
 | FR-ADV-01 | Window layout, WebView host | Two content WebViews side by side; divider drag in chrome overlay | green | Two active WebViews: memory cost (§10) |
 | FR-ADV-02 | DROPPED 2026-12-03 (no AI features) | none | n/a | Not built (A5 closed) |
 | FR-ADV-03 | WebView host | Use page PiP API (`requestPictureInPicture`) with WebKit support check | yellow | WKWebView macOS PiP availability [U, S2/M4] |
@@ -584,6 +670,7 @@ Feasibility: green = standard public API or Cora-owned logic; yellow = works wit
 | FR-ERR-01 | WebView host, error page | Map `NSURLErrorNotConnectedToInternet` to `cora://error/offline` | green | None |
 | FR-ERR-02 | WebView host, error page | Map host-not-found and HTTP 404 (`decidePolicyForNavigationResponse`, objc2) to error page | green | HTTP status needs objc2 delegate; wry navigation handler lacks it [V wry API] |
 | FR-ERR-03 | WebView host | `webViewWebContentProcessDidTerminate` to crashed page with Reload | green | Delegate method name to confirm [U] |
+| FR-ERR-04 | Platform, Chrome | DNS and reachability checks on click | yellow | Must stay user-initiated (NFR-SEC-02) |
 
 ### 6.2 Non-functional requirements
 
@@ -593,12 +680,14 @@ Feasibility: green = standard public API or Cora-owned logic; yellow = works wit
 | NFR-PERF-02 | Chrome UI, IPC | CSS transforms; IPC budget; no layout thrash | yellow | Multi-process compositing latency; S3 |
 | NFR-PERF-03 | Process measurement | Footprint of chrome-related processes with 1 tab | yellow | Target set after M1 baseline (PRD) |
 | NFR-SEC-01 | All crates | `forbid`/`deny(unsafe_code)` split (§5.8) | yellow | objc2 calls are `unsafe fn`; keep small |
-| NFR-SEC-02 | Settings, Updater | No telemetry SDK; opt-in update check | green | None |
+| NFR-SEC-02 | Settings, Updater | No analytics SDK; opt-in update check and crash reports | green | None |
 | NFR-A11Y-01 | Chrome UI | ARIA roles, focus order, keyboard-first; VoiceOver test | yellow | WKWebView AX for HTML chrome is standard but needs manual VO test [I] |
-| NFR-UX-01 | Chrome UI | Tokens to CSS variables; `color-scheme: dark`; SF Pro Rounded via `ui-rounded, system-ui` font stack | green | Page content colors are not controlled by Cora |
+| NFR-UX-01 | Chrome UI | Tokens to CSS variables; `color-scheme: dark`; SF Pro Rounded via `ui-rounded, system-ui` font stack | green | Page content colors are not controlled by Lethe |
 | NFR-REL-01 | Store, Settings store | WAL, `synchronous=FULL`, atomic rename for TOML, debounced session | green | None |
 | NFR-PLAT-01 | Build | `aarch64-apple-darwin` target; universal P2 | green | None |
 | NFR-DIST-01 | Packaging | Developer ID signing, notarytool, stapled DMG (§7.4) | green | Requires Apple Developer account [U: owner/cost not checked] |
+| NFR-PERF-04 | Tab manager, measurement scripts | Sleep inactive tabs; measure footprint | yellow | Depends on ADR-005 |
+| NFR-OSS-01 | Repository | License, guides, secret scan | green | License not chosen |
 
 Coverage check: 65 FR rows and 10 NFR rows, one row per PRD ID.
 
@@ -731,7 +820,7 @@ M0 exit rule is satisfied by confirming `ADR-001` (Wry + WKWebView) and `ADR-002
 Principles: measure on a release build, on Apple Silicon, with the machine plugged in, Low Power Mode off, no other heavy apps, five runs, report median and p95.
 
 ### 10.1 NFR-PERF-01: cold and warm start
-- Cold: before each run, quit Cora and run `sudo purge` (clears file cache) [I]. Start `cora` with env `CORA_BENCH=1`; the app logs monotonic timestamps: process start (`main` entry), window created, chrome `ready` IPC received, first paint callback. Cold start = main entry to chrome ready. Pass: <= 1.0 s.
+- Cold: before each run, quit Lethe and run `sudo purge` (clears file cache) [I]. Start `cora` with env `CORA_BENCH=1`; the app logs monotonic timestamps: process start (`main` entry), window created, chrome `ready` IPC received, first paint callback. Cold start = main entry to chrome ready. Pass: <= 1.0 s.
 - Warm: second and third launch without purge. Pass: <= 0.5 s.
 - Cross-check with external timing: `hyperfine` [U] on `open -W Cora.app` is coarse; use it only as sanity check.
 - Frame-accurate check (optional): screen recording at 120 fps; count frames from launch click to window content visible.
@@ -743,21 +832,21 @@ Principles: measure on a release build, on Apple Silicon, with the machine plugg
 
 ### 10.3 NFR-PERF-03: shell idle RAM with one tab (excluding page content)
 Definition: sum of physical footprint of:
-- Cora main process,
+- Lethe main process,
 - the WebContent process hosting the chrome WebView (identify by `pid` from WebKit; or by comparing `footprint` before and after chrome creation [U]),
 - the WebKit Networking process if it is only used by chrome,
 excluding processes that host content tabs.
 
 Method:
-1. Launch Cora with one tab showing `about:blank` (no page content).
+1. Launch Lethe with one tab showing `about:blank` (no page content).
 2. Wait 10 s for idle.
 3. `footprint -p <pid>` for each process; record "phys_footprint". Repeat for 5 runs.
 4. Report median in MB. Pass threshold: <= 250 MB once the M1 baseline is recorded (PRD says target set after M1 baseline). Record baseline in the progress tracker.
 
-Notes: `ps -o rss` overcounts shared framework pages; prefer `footprint`. Compare against an empty WKWebView harness (S1 binary) to isolate Cora's own cost.
+Notes: `ps -o rss` overcounts shared framework pages; prefer `footprint`. Compare against an empty WKWebView harness (S1 binary) to isolate Lethe's own cost.
 
 ### 10.4 Memory under multi-tab load (informational for FR-TAB-12)
-- Open 10 content tabs of fixed test pages (local server, no network variance); record total footprint of all WebKit processes and Cora. Use results to decide whether FR-TAB-12 discard moves to P1.
+- Open 10 content tabs of fixed test pages (local server, no network variance); record total footprint of all WebKit processes and Lethe. Use results to decide whether FR-TAB-12 discard moves to P1.
 
 ### 10.5 Reporting
 - Each measurement appends a row to `06-PROGRESS-TRACKER.md` (date, build commit, macOS version, value, pass/fail). Raw outputs stored under `docs/perf/` (to be created in M1) [I].
@@ -783,6 +872,9 @@ Notes: `ps -o rss` overcounts shared framework pages; prefer `footprint`. Compar
 | T-R13 | Solo capacity; dates unknown until M0 (R4) | High | High | Milestone dates set after S1 to S6; cut P1 items first | PM |
 | T-R14 | Design scope creep (split view, PiP) (R3) | High | Medium | AI panel dropped (A5 closed); split view and PiP stay P1 with cut line in tracker | PM |
 | T-R15 | Chrome UI in HTML is less native for a11y | Medium | Medium | VoiceOver test in M2; ARIA review; keyboard test script | M2 |
+| T-R16 | Per-tab memory/CPU not reachable on WKWebView | Medium | High | Spike before FR-TAB-15 | M5 |
+| T-R17 | Tab sleep loses form input | High | High | Skip edited tabs; test | M5 |
+| T-R18 | Personal data or secrets published with the repository | Medium | High | Review before going public | M5 |
 
 ---
 
@@ -835,4 +927,5 @@ Notes: `ps -o rss` overcounts shared framework pages; prefer `footprint`. Compar
 - PRD file read: `/Users/khay/Works/AI/cora-browser/docs/02-PRD.md` (163 lines). Exists.
 - PRD ID count: 65 FR bullets and 10 NFR bullets. This document maps all 75 (§6).
 - Only PRD IDs are cited. Verified by grep (see report).
+- Update 2026-12-08: 12 FR and 2 NFR added (PRD now has 80 FR and 12 NFR); §6 and §6.2 rows added. Counts above describe the 2026-12-03 version.
 - No files other than this one were created or modified. No install, no cargo, no rustup executed.
