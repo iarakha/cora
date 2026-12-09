@@ -2712,3 +2712,77 @@ body[data-sidebar="collapsed"] #panel-overlay.is-page { left: 0; }
 .dl-action { width: 24px; height: 24px; }
 .dl-retry { gap: 4px; }
 .dl-retry svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Add bookmark is a 320 px popover under the bookmark button (Figma 17:8543). */
+#panel-overlay.is-popover-tl {
+  padding: 130px 0 0 20px;
+  align-items: flex-start;
+  justify-content: flex-start;
+  background: transparent;
+}
+
+#panel-overlay.is-popover-tl .panel-modal {
+  width: 320px;
+  max-width: calc(100vw - 40px);
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+}
+
+.field-label[hidden] { display: none; }
+
+/* In-page dialogs (Figma 84:5309, 84:5493) */
+.dlg-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.dlg-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  width: min(360px, calc(100vw - 32px));
+  padding: var(--space-xl);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-elevated);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+
+.dlg-title {
+  margin: 0;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.dlg-note {
+  font-size: var(--text-body-size);
+  line-height: 18px;
+  color: var(--color-text-secondary);
+}
+
+.dlg-body { display: flex; flex-direction: column; gap: var(--space-md); }
+
+.dlg-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.dlg-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+  margin-top: var(--space-xs);
+}
+
+.panel-btn.secondary { background: var(--color-bg-elevated); border: 1px solid var(--color-border-control); color: var(--color-text-primary); }
+.panel-btn.secondary:hover { background: var(--color-bg-active); }

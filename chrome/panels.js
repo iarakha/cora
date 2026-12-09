@@ -153,6 +153,7 @@
     if (name === "onboarding") return "is-onb";
     if (name === "history" || name === "bookmarks" || name === "archived_tabs") return "is-page";
     if (name === "downloads") return "is-popover-bl";
+    if (name === "add_bookmark") return "is-popover-tl";
     return "";
   }
 
@@ -193,7 +194,7 @@
     const bs = state.bookmarkStatus;
     const url = (bs.bookmark && bs.bookmark.url) || getActiveUrl();
     const curTitle = (bs.bookmark && bs.bookmark.title) || getActiveTitle() || url;
-    modal.appendChild(headerRow(bs.bookmarked ? "Edit bookmark" : "Bookmark this page"));
+    modal.appendChild(headerRow(bs.bookmarked ? "Edit bookmark" : "Add bookmark"));
 
     const form = el("form", "panel-form");
     const lTitle = el("label", "field-label", "Name");
@@ -211,10 +212,19 @@
     }
     lFolder.appendChild(sel);
 
-    const lNewFolder = el("label", "field-label", "Or create new folder");
+    const NEW_FOLDER = "__new__";
+    const newOpt = el("option", null, "New folder\u2026");
+    newOpt.value = NEW_FOLDER;
+    sel.appendChild(newOpt);
+    const lNewFolder = el("label", "field-label", "New folder name");
     const iNewFolder = el("input", "panel-input");
-    iNewFolder.placeholder = "Optional folder name";
+    iNewFolder.placeholder = "Folder name";
     lNewFolder.appendChild(iNewFolder);
+    lNewFolder.hidden = true;
+    sel.addEventListener("change", () => {
+      lNewFolder.hidden = sel.value !== NEW_FOLDER;
+      if (!lNewFolder.hidden) iNewFolder.focus();
+    });
 
     const actions = el("div", "panel-actions");
     if (bs.bookmarked) {
@@ -241,8 +251,9 @@
       ev.preventDefault();
       const title = iTitle.value.trim();
       if (!title) return;
-      const folderId = sel.value ? Number(sel.value) : null;
-      const newFolder = iNewFolder.value.trim() || null;
+      const creating = sel.value === NEW_FOLDER;
+      const folderId = sel.value && !creating ? Number(sel.value) : null;
+      const newFolder = creating ? iNewFolder.value.trim() || null : null;
       sendFn("bookmark_save", { title, url, folder_id: folderId, new_folder: newFolder });
       closeAllFn();
     });
@@ -651,6 +662,109 @@
     return b;
   }
 
+  // Confirm and form dialogs over a page (Figma "Dialog / New profile", "Dialog / Delete profile"): a centred 360 px
+  // card with title, note, optional body and right-aligned buttons. Escape or a click outside the card cancels.
+  function closeDialog() {
+    const open = overlay.querySelector(".dlg-scrim");
+    if (open) open.remove();
+  }
+
+  function showDialog({ title, note, body, actions, onCancel }) {
+    closeDialog();
+    const scrim = el("div", "dlg-scrim");
+    const card = el("div", "dlg-card");
+    card.setAttribute("role", "dialog");
+    card.setAttribute("aria-label", title);
+    card.append(el("h2", "dlg-title", title));
+    if (note) card.appendChild(el("div", "dlg-note", note));
+    if (body) card.appendChild(body);
+    const row = el("div", "dlg-actions");
+    row.append(...actions);
+    card.appendChild(row);
+    const cancel = () => {
+      closeDialog();
+      if (onCancel) onCancel();
+    };
+    scrim.addEventListener("mousedown", (ev) => {
+      if (ev.target === scrim) cancel();
+    });
+    scrim.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") {
+        ev.stopPropagation();
+        cancel();
+      }
+    });
+    scrim.appendChild(card);
+    overlay.appendChild(scrim);
+    return { cancel, card };
+  }
+
+  function showProfileDeleteDialog(p) {
+    if (overlay.querySelector(".dlg-scrim")) return;
+    const dlg = showDialog({
+      title: `Delete \u201c${p.name}\u201d profile?`,
+      note: "Its history, cookies, saved tabs and bookmarks are removed from this Mac. This cannot be undone.",
+      onCancel: () => {
+        state.profileDelete = null;
+      },
+      actions: [
+        mkButton("Cancel", "secondary", () => dlg.cancel()),
+        mkButton("Delete profile", "danger", () => {
+          state.profileDelete = null;
+          closeDialog();
+          sendFn("profile_delete", { id: p.id, confirmed: true });
+          renderCurrentPanel();
+        }),
+      ],
+    });
+    dlg.card.querySelector(".panel-btn").focus();
+  }
+
+  function showProfileDialog() {
+    if (overlay.querySelector(".dlg-scrim")) return;
+    const name = el("input", "panel-input");
+    name.placeholder = "Profile name";
+    name.maxLength = 40;
+    name.value = state.profileForm.name;
+    name.setAttribute("aria-label", "Profile name");
+    name.addEventListener("input", () => {
+      state.profileForm.name = name.value;
+      create.disabled = name.value.trim().length === 0;
+    });
+    const copyRow = el("div", "dlg-row");
+    copyRow.append(
+      el("span", "setting-row-title", "Import bookmarks from current profile"),
+      mkSwitch(state.profileForm.copy, (v) => {
+        state.profileForm.copy = v;
+      }, false, "Import bookmarks from current profile"),
+    );
+    const body = el("div", "dlg-body");
+    body.append(name, copyRow);
+    const submit = () => {
+      const value = state.profileForm.name.trim();
+      if (!value) return;
+      sendFn("profile_create", { name: value, copy_bookmarks: state.profileForm.copy });
+      state.profileForm = null;
+      closeDialog();
+      renderCurrentPanel();
+    };
+    const create = mkButton("Create", "primary", submit);
+    create.disabled = name.value.trim().length === 0;
+    name.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") submit();
+    });
+    const dlg = showDialog({
+      title: "New profile",
+      note: "Each profile keeps its own cookies, history, passwords and tabs.",
+      body,
+      onCancel: () => {
+        state.profileForm = null;
+      },
+      actions: [mkButton("Cancel", "secondary", () => dlg.cancel()), create],
+    });
+    setTimeout(() => name.focus(), 0);
+  }
+
   function renderProfilesSection(col) {
     const { list, supported } = state.profiles;
     if (!supported) {
@@ -670,71 +784,15 @@
         }
       }
       card.appendChild(mkRow(p.name, hint, actions));
-      if (state.profileDelete === p.id) {
-        const box = el("div", "setting-editor");
-        box.appendChild(el(
-          "div",
-          "setting-row-hint",
-          `Delete "${p.name}"? Its sign-ins, cookies, history, bookmarks and tabs are removed and cannot be recovered.`,
-        ));
-        const actionsRow = el("div", "panel-actions");
-        actionsRow.append(
-          mkButton("Cancel", "ghost sm", () => {
-            state.profileDelete = null;
-            renderCurrentPanel();
-          }),
-          mkButton("Delete profile", "danger sm", () => {
-            state.profileDelete = null;
-            sendFn("profile_delete", { id: p.id, confirmed: true });
-            renderCurrentPanel();
-          }),
-        );
-        box.appendChild(actionsRow);
-        card.appendChild(box);
-      }
+      if (state.profileDelete === p.id) showProfileDeleteDialog(p);
     }
     const addBtn = mkButton("New profile", "primary", () => {
       state.profileForm = { name: "", copy: false };
       renderCurrentPanel();
     });
-    addBtn.disabled = !supported || Boolean(state.profileForm);
+    addBtn.disabled = !supported;
     card.appendChild(mkRow("Add a profile", "Starts empty. Nothing is shared between profiles.", addBtn));
-    if (state.profileForm) {
-      const form = el("div", "setting-editor");
-      const name = el("input", "panel-input");
-      name.placeholder = "Profile name";
-      name.maxLength = 40;
-      name.value = state.profileForm.name;
-      name.setAttribute("aria-label", "Profile name");
-      name.addEventListener("input", () => {
-        state.profileForm.name = name.value;
-      });
-      const copyLbl = el("label", "panel-check");
-      const copy = document.createElement("input");
-      copy.type = "checkbox";
-      copy.checked = state.profileForm.copy;
-      copy.addEventListener("change", () => {
-        state.profileForm.copy = copy.checked;
-      });
-      copyLbl.append(copy, el("span", null, "Copy bookmarks from this profile"));
-      const actions = el("div", "panel-actions");
-      actions.append(
-        mkButton("Cancel", "ghost sm", () => {
-          state.profileForm = null;
-          renderCurrentPanel();
-        }),
-        mkButton("Create profile", "primary sm", () => {
-          const value = state.profileForm.name.trim();
-          if (!value) return;
-          sendFn("profile_create", { name: value, copy_bookmarks: state.profileForm.copy });
-          state.profileForm = null;
-          renderCurrentPanel();
-        }),
-      );
-      form.append(name, copyLbl, actions);
-      card.appendChild(form);
-      setTimeout(() => name.focus(), 0);
-    }
+    if (state.profileForm) showProfileDialog();
 
     // Backup (FR-SET-12): bookmarks as HTML and settings; never passwords or cookies.
     const backup = addSection(col, "Backup");
