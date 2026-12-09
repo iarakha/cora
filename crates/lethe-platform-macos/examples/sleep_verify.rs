@@ -148,6 +148,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let verdicts: Arc<Mutex<HashMap<TabId, SleepVerdict>>> = Arc::new(Mutex::new(HashMap::new()));
     let mut results: Vec<(&'static str, bool, String)> = Vec::new();
     let mut wake_started = Instant::now();
+    let mut prepare_started = Instant::now();
+    let mut got_scroll = false;
+    let mut got_type = false;
     let mut settle_until = Instant::now();
     let mut saved_state_len = 0usize;
     let deadline = Instant::now() + OVERALL_TIMEOUT;
@@ -210,13 +213,37 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         "document.getElementById('a').value='draft text'; \
                          document.getElementById('t').value='more'; 'ok'",
                     );
+                    prepare_started = Instant::now();
                     phase = Phase::Prepare;
                 }
             }
             Phase::Prepare => {
-                if take(&slot, "scroll_b").is_some() && take(&slot, "type_c").is_some() {
+                // Each answer can arrive on its own tick; remember it instead of consuming it twice.
+                if !got_scroll && take(&slot, "scroll_b").is_some() {
+                    got_scroll = true;
+                }
+                if !got_type && take(&slot, "type_c").is_some() {
+                    got_type = true;
+                }
+                if got_scroll && got_type {
                     settle_until = Instant::now() + Duration::from_millis(1200);
                     phase = Phase::Settle;
+                } else if prepare_started.elapsed() > Duration::from_secs(3) {
+                    // WebKit can hold script callbacks of a view that is not on screen; ask again.
+                    if !got_scroll {
+                        run_js(&views, b, &slot, "scroll_b", "window.scrollTo(0, 600); String(window.scrollY)");
+                    }
+                    if !got_type {
+                        run_js(
+                            &views,
+                            c,
+                            &slot,
+                            "type_c",
+                            "document.getElementById('a').value='draft text'; \
+                             document.getElementById('t').value='more'; 'ok'",
+                        );
+                    }
+                    prepare_started = Instant::now();
                 }
             }
             Phase::Settle => {

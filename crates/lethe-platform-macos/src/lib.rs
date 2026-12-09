@@ -1187,8 +1187,10 @@ mod tests {
             "style.css missing prefers-reduced-motion"
         );
         assert!(CHROME_HTML.contains("lethe://chrome/tokens.css"));
-        assert!(CHROME_HTML.contains("lethe://chrome/lethe-icon-transparent.svg"));
-        assert!(CHROME_HTML.contains("lethe://chrome/lethe-wordmark.svg"));
+        // The open sidebar follows Figma 17:12297 and no longer shows the logo or wordmark,
+        // but the assets stay served for other chrome surfaces.
+        assert_eq!(chrome_asset("/lethe-icon-transparent.svg").0, 200);
+        assert_eq!(chrome_asset("/lethe-wordmark.svg").0, 200);
         assert!(NEWTAB_HTML.contains("lethe://newtab/lethe-favicon.svg"));
         for path in ["/lethe-favicon-16.svg", "/lethe-favicon.svg"] {
             for (status, mime, body) in [chrome_asset(path), newtab_asset(path)] {

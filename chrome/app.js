@@ -22,7 +22,7 @@
   const btnPageActions = document.getElementById("btn-page-actions");
   const btnBookmark = document.getElementById("btn-bookmark");
   const btnHistory = document.getElementById("btn-history");
-  const btnBookmarks = document.getElementById("btn-bookmarks");
+  const btnShare = document.getElementById("btn-share");
   const btnSettings = document.getElementById("btn-settings");
   let activeTabTitle = "";
   let findCaseSensitive = false;
@@ -944,8 +944,8 @@
   if (btnHistory) {
     btnHistory.addEventListener("click", () => send("open_panel", { panel: "history" }));
   }
-  if (btnBookmarks) {
-    btnBookmarks.addEventListener("click", () => send("open_panel", { panel: "bookmarks" }));
+  if (btnShare) {
+    btnShare.addEventListener("click", () => send("open_panel", { panel: "share" }));
   }
   if (btnSettings) {
     btnSettings.addEventListener("click", () => send("open_panel", { panel: "settings" }));

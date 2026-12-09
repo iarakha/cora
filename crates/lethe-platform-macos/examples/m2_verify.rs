@@ -222,8 +222,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             let ok = dom.contains("260")
                                 && dom.contains("rgb(20, 20, 22)")
                                 && dom.contains("ui-rounded")
-                                && dom.contains(r#"hasLogo\":true"#)
-                                && dom.contains(r#"hasWordmark\":true"#)
+                                && dom.contains(r#"noBrandRow\":true"#)
                                 && dom.contains(r#"brandedChrome\":true"#);
                             results.push(("DS-TOKENS-COMPUTED", ok, dom));
                             stage = Stage::ContextPinTab2;
@@ -252,8 +251,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         w: Math.round(rect.width),
                                         bg: cs.backgroundColor,
                                         font: cs.fontFamily,
-                                        hasLogo: document.querySelector('.brand-logo')?.naturalWidth > 0,
-                                        hasWordmark: document.querySelector('.brand-name')?.naturalWidth > 0,
+                                        noBrandRow: !document.querySelector('.brand-row') && !!document.getElementById('btn-sidebar-toggle') && !!document.getElementById('btn-new-tab'),
                                         brandedChrome: document.title === 'Lethe' && location.href === 'lethe://chrome/index.html'
                                     });
                                 })()"#,
@@ -534,13 +532,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             let _ = views.inspect_sidebar(
                                 r#"(() => {
                                     window.__m2Collapsed = document.body.dataset.sidebar;
-                                    document.getElementById('sidebar').dispatchEvent(new MouseEvent('mousemove', { clientX: 4, clientY: 20, bubbles: true }));
+                                    const hover = () => document.getElementById('sidebar').dispatchEvent(new MouseEvent('mousemove', { clientX: 4, clientY: 20, bubbles: true }));
+                                    hover();
                                     const poll = () => {
                                         if (document.body.dataset.peek === 'true') {
                                             window.__m2Peek = 'true';
                                             window.__m2PeekShadow = getComputedStyle(document.getElementById('sidebar')).boxShadow;
                                             document.getElementById('btn-sidebar-toggle').click();
                                         } else {
+                                            // The collapse event can arrive after the first hover; repeat it until peek shows.
+                                            hover();
                                             setTimeout(poll, 20);
                                         }
                                     };
