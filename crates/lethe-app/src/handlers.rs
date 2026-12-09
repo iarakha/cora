@@ -28,6 +28,26 @@ use tao::{event_loop::EventLoopWindowTarget, window::WindowId};
 
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// Where crash report drafts are addressed. Not decided yet (01 OD-17): the draft opens with an
+/// empty "To" until it is set here.
+const CRASH_REPORT_EMAIL: Option<&str> = None;
+
+/// Mirrors `privacy.crash_reports` for the panic hook, which cannot reach the settings.
+pub(crate) static CRASH_REPORTS_ON: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+pub(crate) fn crash_report_path(settings_path: &std::path::Path) -> std::path::PathBuf {
+    settings_path.with_file_name(lethe_core::crash_report::FILE_NAME)
+}
+
+/// Keep the hook in step with the setting. Turning reports off also drops a waiting one.
+pub(crate) fn apply_crash_reporting(enabled: bool, settings_path: &std::path::Path) {
+    CRASH_REPORTS_ON.store(enabled, std::sync::atomic::Ordering::Relaxed);
+    if !enabled {
+        let _ = std::fs::remove_file(crash_report_path(settings_path));
+    }
+}
+
 pub fn data_dir() -> PathBuf {
     if let Some(dir) = ["LETHE_DATA_DIR", "LETHE_STATE_DIR"]
         .into_iter()
@@ -1494,6 +1514,9 @@ pub fn handle_m3_m4_command(
             if app.settings_read_only_version.is_none() {
                 apply_settings_patch(&mut app.settings, &patch);
                 let _ = app.settings.save_atomic(&app.settings_path);
+                if patch.get("privacy").is_some() {
+                    apply_crash_reporting(app.settings.privacy.crash_reports, &app.settings_path);
+                }
                 if patch.get("downloads").is_some() {
                     apply_download_config(&app.settings);
                     if cleanup_download_list(app.store.as_ref(), &app.settings) {
@@ -1679,6 +1702,31 @@ pub fn handle_m3_m4_command(
             if app.settings_read_only_version.is_none() {
                 let _ = app.settings.save_atomic(&app.settings_path);
             }
+            return Some(Ok(()));
+        }
+        Command::CrashReportSend => {
+            let report = crash_report_path(&app.settings_path);
+            let sent = report.with_file_name("crash-report-last-sent.txt");
+            // Mail reads the attachment later, so the file is moved aside, not deleted.
+            if std::fs::rename(&report, &sent).is_ok()
+                && let Err(e) = web_ops::compose_mail(
+                    CRASH_REPORT_EMAIL,
+                    &format!("Lethe {APP_VERSION} crash report"),
+                    "A crash report from Lethe is attached. Add what you were doing, if you like.",
+                    &sent,
+                )
+                && let Some(win) = app.windows.get(&wid)
+            {
+                win.push_event(&Event::Toast {
+                    level: ToastLevel::Warning,
+                    message: "Could not open a mail draft".into(),
+                    detail: Some(format!("{e}. The report is saved at {}", sent.display())),
+                });
+            }
+            return Some(Ok(()));
+        }
+        Command::CrashReportDiscard => {
+            let _ = std::fs::remove_file(crash_report_path(&app.settings_path));
             return Some(Ok(()));
         }
         Command::TaskStatsQuery => {

@@ -2003,6 +2003,33 @@
     modal.appendChild(pre);
   }
 
+  // FR-SEC-08: shown once after a crash when reports are on. Nothing is sent from here.
+  function renderCrashReport() {
+    dialogHeader("Lethe quit unexpectedly");
+    const body = el("div", "panel-form");
+    const send = el("button", "panel-btn primary", "Email report");
+    send.type = "button";
+    send.disabled = !state.crashReport;
+    send.addEventListener("click", () => {
+      sendFn("crash_report_send", {});
+      closeAllFn();
+    });
+    const discard = el("button", "panel-btn ghost", "Discard");
+    discard.type = "button";
+    discard.addEventListener("click", () => {
+      sendFn("crash_report_discard", {});
+      closeAllFn();
+    });
+    const actions = el("div", "panel-actions");
+    actions.append(discard, send);
+    body.append(
+      el("div", "panel-note", "This report is all that would be attached. A mail draft opens; you decide whether to send it."),
+      el("pre", "source-pre", state.crashReport || ""),
+      actions,
+    );
+    modal.appendChild(body);
+  }
+
   function renderCurrentPanel() {
     if (!currentPanel) return;
     modal.replaceChildren();
@@ -2010,6 +2037,7 @@
     else if (currentPanel === "history") renderHistory();
     else if (currentPanel === "archived_tabs") renderArchivedTabs();
     else if (currentPanel === "task_manager") renderTaskManager();
+    else if (currentPanel === "crash_report") renderCrashReport();
     else if (currentPanel === "bookmarks") renderBookmarks();
     else if (currentPanel === "clear_data") renderClearData();
     else if (currentPanel === "close_tabs") renderCloseTabs();
@@ -2075,6 +2103,11 @@
         state.profiles = { list: ev.profiles || [], supported: ev.supported !== false };
         renderProfileChip();
         if (currentPanel === "settings" && settingsSection === "profiles") renderCurrentPanel();
+        return true;
+      }
+      if (ev.type === "crash_report") {
+        state.crashReport = ev.text;
+        if (currentPanel === "crash_report") renderCurrentPanel();
         return true;
       }
       if (ev.type === "task_stats") {

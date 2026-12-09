@@ -266,6 +266,9 @@ pub enum Command {
     TabDiscard {
         tab: TabId,
     },
+    // FR-SEC-08 crash report left by the previous run
+    CrashReportSend,
+    CrashReportDiscard,
     // FR-TAB-15 task manager
     TaskStatsQuery,
     TaskSleep {
@@ -407,6 +410,10 @@ pub struct TaskRow {
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Event {
+    /// The previous run left a crash report; the user decides what happens to it (FR-SEC-08).
+    CrashReport {
+        text: String,
+    },
     /// Task manager rows for this window's awake tabs (FR-TAB-15).
     TaskStats {
         rows: Vec<TaskRow>,

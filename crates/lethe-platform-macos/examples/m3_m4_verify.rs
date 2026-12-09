@@ -680,6 +680,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 ("FR-SET-07-ABOUT-ARCH", &["aboutArch", "updateOff"][..]),
                                 ("FR-HIS-03-CLEAR-DIALOG", &["clearRange", "clearSwitches", "clearDisabled"][..]),
                                 ("FR-TAB-15-PANEL", &["taskPanel"][..]),
+                                ("FR-SEC-08-REPORT-DIALOG", &["crashDialog"][..]),
                                 ("FR-SET-13-ABOUT-LINKS", &["aboutLinks"][..]),
                                 ("FR-ONB-02-IMPORT-STATES", &["impRunning", "impFailed", "impDone"][..]),
                                 ("FR-ONB-01-SKIP-PRIVACY", &["onbSkip", "onbPrivacy", "onbPolicy", "settingsPrivacy"][..]),
@@ -728,6 +729,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     modal().querySelector('button[aria-label="Sleep Beta"]').click();
                                     button('Wake all').click();
 
+                                    window.lethe.onEvent({ type: 'open_panel', panel: 'crash_report' });
+                                    window.lethe.onEvent({ type: 'crash_report', text: 'Failed at: crates/a/src/b.rs:1:1' });
+                                    const crashDialog = modal().textContent.includes('Lethe quit unexpectedly')
+                                        && modal().querySelector('pre')?.textContent.includes('crates/a/src/b.rs')
+                                        && Boolean(button('Email report')) && Boolean(button('Discard'));
+                                    button('Discard').click();
+
                                     window.lethe.onEvent({ type: 'open_panel', panel: 'clear_data' });
                                     const clearRange = modal().querySelector('.panel-seg-btn.active')?.textContent === '7 days';
                                     const boxes = Array.from(modal().querySelectorAll('input[type=checkbox]'));
@@ -757,7 +765,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     button('Read privacy policy').click();
                                     const onbPolicy = modal().querySelector('.privacy-policy')?.textContent.includes('No telemetry') === true;
                                     modal().querySelector('input[aria-label="Send crash reports"]').click();
-                                    return JSON.stringify({ googleDefault, aboutArch, updateOff, settingsPrivacy, clearRange, clearSwitches, clearDisabled, aboutLinks, onbSkip, onbPrivacy, onbPolicy, impRunning, impFailed, impDone, taskPanel });
+                                    return JSON.stringify({ googleDefault, aboutArch, updateOff, settingsPrivacy, clearRange, clearSwitches, clearDisabled, aboutLinks, onbSkip, onbPrivacy, onbPolicy, impRunning, impFailed, impDone, taskPanel, crashDialog });
                                 })()"#,
                                 move |res| {
                                     *slot.lock().unwrap() = Some(res);

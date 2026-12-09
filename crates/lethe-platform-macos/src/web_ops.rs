@@ -387,6 +387,49 @@ pub fn share_via_macos(service_name: &str, raw_url: &str) -> Result<(), String> 
     Ok(())
 }
 
+/// The macOS version as the system names it, for crash reports.
+pub fn os_version() -> String {
+    objc2_foundation::NSProcessInfo::processInfo()
+        .operatingSystemVersionString()
+        .to_string()
+}
+
+/// Open a Mail draft with `attachment`; the user decides whether to send it (01 OD-17).
+pub fn compose_mail(
+    recipient: Option<&str>,
+    subject: &str,
+    body: &str,
+    attachment: &std::path::Path,
+) -> Result<(), String> {
+    MainThreadMarker::new().ok_or_else(|| "not on main thread".to_owned())?;
+    let cls =
+        AnyClass::get(c"NSSharingService").ok_or_else(|| "NSSharingService missing".to_owned())?;
+    let name = NSString::from_str("com.apple.share.Mail.compose");
+    let text = NSString::from_str(body);
+    let file = NSURL::fileURLWithPath(&NSString::from_str(&attachment.to_string_lossy()));
+    let items: Retained<NSArray<AnyObject>> =
+        NSArray::from_slice(&[(*text).as_ref(), (*file).as_ref()]);
+    let recipients: Vec<Retained<NSString>> =
+        recipient.into_iter().map(NSString::from_str).collect();
+    let recipients = NSArray::from_retained_slice(&recipients);
+    let subject = NSString::from_str(subject);
+    // SAFETY: Standard AppKit NSSharingService lookup, setters and invocation on the main thread.
+    unsafe {
+        let service: Option<Retained<AnyObject>> = msg_send![cls, sharingServiceNamed: &*name];
+        let Some(service) = service else {
+            return Err("No mail app is available on this Mac".into());
+        };
+        let _: () = msg_send![&*service, setRecipients: &*recipients];
+        let _: () = msg_send![&*service, setSubject: &*subject];
+        let can: bool = msg_send![&*service, canPerformWithItems: &*items];
+        if !can {
+            return Err("Mail is not set up on this Mac".into());
+        }
+        let _: () = msg_send![&*service, performWithItems: &*items];
+    }
+    Ok(())
+}
+
 /// Check macOS LaunchServices default handler for `https://` URLs (`FR-SET-02`).
 pub fn is_default_browser() -> bool {
     if MainThreadMarker::new().is_none() {

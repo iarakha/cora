@@ -1309,6 +1309,25 @@ impl App {
                             None,
                         );
                     }
+                    // A report waits only if the user had opted in when Lethe failed.
+                    if !win.private
+                        && !self.bench
+                        && onboarding_done
+                        && settings_snapshot.privacy.crash_reports
+                        && let Ok(text) = std::fs::read_to_string(handlers::crash_report_path(
+                            &self.settings_path,
+                        ))
+                    {
+                        let _ = handlers::open_panel(
+                            win,
+                            self.store.as_ref(),
+                            &settings_snapshot,
+                            ro_ver,
+                            "crash_report",
+                            None,
+                        );
+                        win.push_event(&Event::CrashReport { text });
+                    }
                 }
             }
             Command::TabNew { url } => {
@@ -1821,6 +1840,23 @@ fn close_window(app: &mut App, window_id: WindowId, flow: &mut ControlFlow) {
     }
 }
 
+/// After the usual panic output, leave a small report for the next launch if the user opted in.
+fn install_crash_hook(path: PathBuf) {
+    let os = web_ops::os_version();
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        previous(info);
+        let seconds = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        let location = info.location().map(|l| (l.file(), l.line(), l.column()));
+        let report =
+            lethe_core::crash_report::format_report(handlers::APP_VERSION, &os, seconds, location);
+        let enabled = handlers::CRASH_REPORTS_ON.load(std::sync::atomic::Ordering::Relaxed);
+        let _ = lethe_core::crash_report::write_if_enabled(enabled, &path, &report);
+    }));
+}
+
 fn main() -> anyhow::Result<()> {
     let t0 = Instant::now();
     tracing_subscriber::fmt()
@@ -1869,6 +1905,8 @@ fn main() -> anyhow::Result<()> {
         tracing::warn!(%w, "settings warning");
     }
     let settings = settings_load.settings;
+    handlers::apply_crash_reporting(settings.privacy.crash_reports, &settings_path);
+    install_crash_hook(handlers::crash_report_path(&settings_path));
     let profiles_path = data_dir.join("profiles.json");
     let mut profiles = lethe_core::profiles::ProfileList::load(&profiles_path);
     let profiles_supported = lethe_platform_macos::profiles_supported();
