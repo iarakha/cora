@@ -425,9 +425,34 @@ fn create_profile(app: &mut App, name: &str, copy_bookmarks: bool) -> Result<(),
     Ok(())
 }
 
-/// Start a fresh copy of this app and report whether it launched.
+/// The `.app` folder that contains `exe` (`X.app/Contents/MacOS/bin`), if it runs from a bundle.
+fn bundle_of(exe: &std::path::Path) -> Option<PathBuf> {
+    let app = exe.ancestors().nth(3)?;
+    (app.extension().is_some_and(|e| e == "app")).then(|| app.to_path_buf())
+}
+
+/// Start a fresh copy of this app and report whether it launched. From a bundle it goes through
+/// LaunchServices (`open -n`) so the new copy is independent of this process and comes to the
+/// front; a development run (no bundle) starts the binary directly.
 fn relaunch_self() -> std::io::Result<()> {
     let exe = std::env::current_exe()?;
+    if let Some(bundle) = bundle_of(&exe) {
+        let mut cmd = std::process::Command::new("/usr/bin/open");
+        cmd.arg("-n");
+        for key in ["LETHE_DATA_DIR", "LETHE_STATE_DIR"] {
+            if let Some(value) = std::env::var_os(key) {
+                let mut pair = std::ffi::OsString::from(format!("{key}="));
+                pair.push(value);
+                cmd.arg("--env").arg(pair);
+            }
+        }
+        let status = cmd.arg(bundle).status()?;
+        return if status.success() {
+            Ok(())
+        } else {
+            Err(std::io::Error::other("open -n failed"))
+        };
+    }
     std::process::Command::new(exe)
         .args(std::env::args_os().skip(1))
         .spawn()
@@ -1573,5 +1598,21 @@ fn apply_settings_patch(s: &mut Settings, patch: &serde_json::Value) {
         && let Some(b) = u.get("check_enabled").and_then(|x| x.as_bool())
     {
         s.updates.check_enabled = b;
+    }
+}
+
+#[cfg(test)]
+mod relaunch_tests {
+    use super::bundle_of;
+    use std::path::Path;
+
+    #[test]
+    fn finds_the_app_bundle_only_for_bundled_executables() {
+        assert_eq!(
+            bundle_of(Path::new("/Apps/Lethe.app/Contents/MacOS/lethe-app")),
+            Some(Path::new("/Apps/Lethe.app").to_path_buf())
+        );
+        assert_eq!(bundle_of(Path::new("/repo/target/debug/lethe-app")), None);
+        assert_eq!(bundle_of(Path::new("/lethe-app")), None);
     }
 }

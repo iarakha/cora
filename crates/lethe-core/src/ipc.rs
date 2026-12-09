@@ -501,12 +501,31 @@ pub fn parse_request(body: &str) -> Result<Request, IpcError> {
     if body.len() > MAX_IPC_BYTES {
         return Err(IpcError::TooLarge);
     }
-    let req: Request =
-        serde_json::from_str(body).map_err(|e| IpcError::InvalidJson(e.to_string()))?;
+    let req: Request = match serde_json::from_str(body) {
+        Ok(req) => req,
+        Err(first) => retry_without_empty_args(body)
+            .ok_or_else(|| IpcError::InvalidJson(first.to_string()))?,
+    };
     if req.v != PROTOCOL_VERSION {
         return Err(IpcError::UnsupportedVersion(req.v));
     }
     Ok(req)
+}
+
+/// Commands without parameters are unit variants, which refuse `"args":{}`. The chrome sends an
+/// empty object for them, so retry once with `args` removed. Any other failure stays an error.
+fn retry_without_empty_args(body: &str) -> Option<Request> {
+    let mut value: serde_json::Value = serde_json::from_str(body).ok()?;
+    let object = value.as_object_mut()?;
+    if !object
+        .get("args")
+        .and_then(serde_json::Value::as_object)
+        .is_some_and(serde_json::Map::is_empty)
+    {
+        return None;
+    }
+    object.remove("args");
+    serde_json::from_value(value).ok()
 }
 
 /// Encode an event as a safe JS call using `serde_json` literal serialization.
@@ -519,6 +538,17 @@ pub fn encode_event_js(event: &Event) -> Result<String, IpcError> {
 mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
+
+    #[test]
+    fn unit_commands_accept_an_empty_args_object() {
+        let req = parse_request(r#"{"v":1,"id":3,"cmd":"profiles_query","args":{}}"#).unwrap();
+        assert_eq!(req.cmd, Command::ProfilesQuery);
+        let req = parse_request(r#"{"v":1,"id":4,"cmd":"settings_query"}"#).unwrap();
+        assert_eq!(req.cmd, Command::SettingsQuery);
+        // A non-empty object for a unit command and a missing required field stay errors.
+        assert!(parse_request(r#"{"v":1,"id":5,"cmd":"profiles_query","args":{"x":1}}"#).is_err());
+        assert!(parse_request(r#"{"v":1,"id":6,"cmd":"profile_switch","args":{}}"#).is_err());
+    }
 
     #[test]
     fn parses_valid_requests_and_rejects_bad_ones() {
