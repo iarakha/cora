@@ -222,11 +222,11 @@ Decided 2026-12-09. Every error page uses one layout:
 |---|---|---|---|
 | No internet | No internet connection | Try again, Diagnose | Network, Wi-Fi, Proxy (what to check), Error |
 | Unreachable site | This site can’t be reached | Retry, Go back, Search instead | Address, Error |
-| Certificate | Your connection isn’t private | Go back, Advanced; after Advanced: Go back, Proceed anyway (unsafe) | Certificate issuer, Certificate name, Error |
+| Certificate | Your connection isn’t private | Go back, Advanced; after Advanced: Go back, Proceed anyway (unsafe) | Certificate issuer, Certificate name, Certificate date (only if expired or not valid yet), Error |
 | Crashed tab | This tab crashed | Reload, Close tab | Address, Reason |
 | Network diagnosis | Diagnosis complete | Try again, Run again | Network adapter, Wi-Fi signal, DNS lookup, Next step |
 
-- Certificate and diagnosis rows show only what the app can actually determine. If WebKit does not say why a certificate failed, show one row, "Certificate: Could not be verified" (feasibility not verified; tracker B-15).
+- Certificate and diagnosis rows show only what the app can actually determine. Certificate rows (built 2026-12-10, T-103): issuer is "Not trusted", or the issuing certificate's name when the server sends one; name is "Doesn’t match this site", or the name the certificate was issued to; date is "Expired" or "Not valid yet". Only failed values use `state/danger`. If no failure can be determined, a row "Certificate: Could not be verified" is shown as well.
 - There is no Page not found page: a server's own 404 page is shown as the server sent it (01 OD-15, built 2026-12-10 in T-104).
 - Until FR-ERR-04 ships, the No internet page shows only Try again; the Diagnose button is added with that requirement. The rows Network, Wi-Fi and Proxy are hints about what to check, not test results.
 
