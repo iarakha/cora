@@ -145,7 +145,7 @@ body:not([data-sidebar="collapsed"]) #btn-sidebar-toggle {
   height: 38px;
   flex-shrink: 0;
   padding: 0 var(--space-md);
-  border: 1px solid var(--color-border-control); /* GAP-28: Figma uses border/subtle, kept control for accessibility (GAP-12) */
+  border: 1px solid var(--color-border-subtle); /* Figma: AddressBar stroke is border/subtle (supersedes GAP-28) */
   border-radius: 10px;
   background: var(--color-bg-surface);
 }
@@ -676,6 +676,7 @@ body:not([data-sidebar="collapsed"]) #btn-sidebar-toggle {
 /* Collapsed topbar mode (FR-TAB-08). Wrapper rows dissolve so the controls line up like Figma 17:12429:
    toggle, back, forward, reload, address bar, then bookmark, share, more and downloads. */
 body[data-sidebar="collapsed"]:not([data-peek="true"]) #sidebar {
+  width: 100%;
   height: 48px;
   flex-direction: row;
   align-items: center;
@@ -1752,7 +1753,7 @@ body[data-region="toolbar"] #btn-page-actions {
   padding: 4px 8px 4px 4px;
   border: 1px solid var(--color-border-subtle);
   border-radius: 14px;
-  background: var(--color-bg-surface);
+  background: var(--color-bg-chip);
   color: var(--color-text-primary);
   font: inherit;
   font-size: 12px;
@@ -1803,7 +1804,7 @@ body[data-private="true"] .profile-chip {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  color: var(--color-text-on-accent);
+  color: var(--color-bg-base);
   font-size: 10px;
   font-weight: 500;
 }
@@ -2739,7 +2740,7 @@ body[data-sidebar="collapsed"] #panel-overlay.is-page { left: 0; }
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.5);
+  background: var(--color-scrim);
 }
 
 .dlg-card {
@@ -2751,7 +2752,7 @@ body[data-sidebar="collapsed"] #panel-overlay.is-page { left: 0; }
   border: 1px solid var(--color-border-default);
   border-radius: var(--radius-lg);
   background: var(--color-bg-elevated);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-popover);
 }
 
 .dlg-title {
@@ -2786,3 +2787,61 @@ body[data-sidebar="collapsed"] #panel-overlay.is-page { left: 0; }
 
 .panel-btn.secondary { background: var(--color-bg-elevated); border: 1px solid var(--color-border-control); color: var(--color-text-primary); }
 .panel-btn.secondary:hover { background: var(--color-bg-active); }
+
+/* Collapsed sidebar and peek: no name chip, only the avatar circle at the right end (Figma 17:12429, 17:12429 peek).
+   The open sidebar keeps the chip; the page-top toolbar has neither (the sidebar bottom row holds the chip). */
+.avatar-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+body[data-sidebar="collapsed"] .avatar-btn:not([hidden]) { display: inline-flex; }
+body[data-sidebar="collapsed"] .profile-chip { display: none; }
+body[data-region="toolbar"] .avatar-btn,
+body[data-region="toolbar"] .profile-chip,
+body[data-private="true"] .avatar-btn { display: none !important; }
+
+.avatar-btn .profile-avatar { width: 28px; height: 28px; font-size: 11px; }
+.avatar-btn:hover { box-shadow: 0 0 0 2px var(--color-border-default); }
+.avatar-btn:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+
+/* Collapsed toolbar order and widths follow Figma: left group, centred 520 px address bar, then share, bookmark,
+   (page actions), downloads and the avatar. */
+body[data-sidebar="collapsed"]:not([data-peek="true"]) .address-wrap {
+  flex: 0 1 520px;
+  margin: 0 auto;
+}
+
+body[data-sidebar="collapsed"]:not([data-peek="true"]) #btn-share { order: 4; }
+body[data-sidebar="collapsed"]:not([data-peek="true"]) #btn-bookmark { order: 5; }
+body[data-sidebar="collapsed"]:not([data-peek="true"]) #btn-page-actions { order: 6; }
+body[data-sidebar="collapsed"]:not([data-peek="true"]) #btn-downloads { order: 7; }
+body[data-sidebar="collapsed"]:not([data-peek="true"]) .avatar-btn { order: 8; margin-left: 4px; }
+
+/* Peek overlay: avatar sits at the right end of the bottom row */
+body[data-sidebar="collapsed"][data-peek="true"] .sidebar-footer { display: flex; align-items: center; }
+
+/* Profile switcher as a panel under the toolbar avatar (Figma 119:5365) */
+#panel-overlay.is-popover-tr {
+  padding: 48px 8px 0 0;
+  align-items: flex-start;
+  justify-content: flex-end;
+  background: transparent;
+}
+
+#panel-overlay.is-popover-tr .panel-modal.profile-popover {
+  position: static;
+  width: 244px;
+  max-width: calc(100vw - 16px);
+  max-height: none;
+  padding: 6px;
+}

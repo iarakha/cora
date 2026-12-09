@@ -133,6 +133,7 @@
     if (name === "archived_tabs") state.archivedQuery = "";
     if (name === "bookmarks") state.bookmarksQuery = "";
     modal.className = `panel-modal panel-size-${panelSizeClass(name)}`;
+    modal.setAttribute("role", "dialog");
     overlay.className = `overlay-scrim ${panelLayoutClass(name)}`.trim();
     overlay.hidden = false;
     renderCurrentPanel();
@@ -140,6 +141,7 @@
     if (name === "archived_tabs") sendFn("archived_tabs_query", { query: "" });
     if (name === "bookmarks") sendFn("bookmarks_query", { folder_id: selectedFolderId, query: "" });
     if (name === "downloads") sendFn("downloads_query", {});
+    if (name === "profile_menu") sendFn("profiles_query", {});
     if (name === "site_info") sendFn("site_info_query", {});
     if (name === "settings") sendFn("settings_query", {});
     if (name === "settings" && settingsSection === "profiles") sendFn("profiles_query", {});
@@ -154,6 +156,7 @@
     if (name === "history" || name === "bookmarks" || name === "archived_tabs") return "is-page";
     if (name === "downloads") return "is-popover-bl";
     if (name === "add_bookmark") return "is-popover-tl";
+    if (name === "profile_menu") return "is-popover-tr";
     return "";
   }
 
@@ -455,8 +458,10 @@
     const chip = document.getElementById("btn-profile");
     if (!chip) return;
     const active = state.profiles.list.find((p) => p.is_active);
+    const avatarBtn = document.getElementById("btn-avatar");
     if (!active) {
       chip.hidden = true;
+      if (avatarBtn) avatarBtn.hidden = true;
       return;
     }
     chip.hidden = false;
@@ -464,12 +469,26 @@
     chip.setAttribute("aria-label", `Profile ${active.name}, switch profile`);
     const chev = svgIcon(["M7 9l5-5 5 5", "M7 15l5 5 5-5"]);
     chip.replaceChildren(profileAvatar(active, false), el("span", "profile-chip-name", active.name), chev);
+    // Collapsed sidebar and peek show only the avatar circle (Figma 17:12429); it opens the switcher as a panel
+    // because the collapsed chrome strip is too short to hold a popover.
+    const avatar = document.getElementById("btn-avatar");
+    if (avatar) {
+      avatar.hidden = false;
+      avatar.title = `Profile: ${active.name}. Click to switch`;
+      avatar.setAttribute("aria-label", `Profile ${active.name}, switch profile`);
+      avatar.replaceChildren(profileAvatar(active, true));
+    }
     if (profilePopoverOpen()) renderProfilePopover();
   }
 
   function renderProfilePopover() {
     const pop = document.getElementById("profile-popover");
     if (!pop) return;
+    pop.replaceChildren(...buildProfileRows(() => closeProfilePopover(false)));
+  }
+
+  // Rows shared by the sidebar popover and the "profile_menu" panel (Figma "Overlay / Profile Switcher").
+  function buildProfileRows(done) {
     const { list, supported } = state.profiles;
     const rows = [el("div", "profile-popover-head", "Profiles")];
     for (const p of list) {
@@ -484,7 +503,7 @@
         row.title = "Separate profiles need macOS 14 or later";
       }
       row.addEventListener("click", () => {
-        closeProfilePopover(false);
+        done();
         if (!p.is_active) sendFn("profile_switch", { id: p.id });
       });
       rows.push(row);
@@ -501,14 +520,22 @@
       b.append(svgIcon(icon), el("span", "profile-item-name", label));
       b.disabled = !enabled;
       b.addEventListener("click", () => {
-        closeProfilePopover(false);
+        done();
         sendFn("open_panel", { panel: "settings", section });
       });
       rows.push(b);
     }
     rows.push(el("div", "profile-popover-sep"));
     rows.push(el("div", "profile-popover-note", "Switching restarts Lethe and reopens that profile\u2019s tabs."));
-    pop.replaceChildren(...rows);
+    return rows;
+  }
+
+  function renderProfileMenuPanel() {
+    modal.classList.add("profile-popover", "in-panel");
+    modal.setAttribute("role", "menu");
+    modal.append(...buildProfileRows(closeAllFn));
+    const first = modal.querySelector(".profile-item:not(:disabled)");
+    if (first) first.focus();
   }
 
   function toggleProfilePopover() {
@@ -534,6 +561,13 @@
       ev.stopPropagation();
       toggleProfilePopover();
     });
+    const avatarBtn = document.getElementById("btn-avatar");
+    if (avatarBtn) {
+      avatarBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        sendFn("open_panel", { panel: "profile_menu" });
+      });
+    }
     document.addEventListener("click", (ev) => {
       if (!profilePopoverOpen()) return;
       const pop = document.getElementById("profile-popover");
@@ -1833,6 +1867,7 @@
     else if (currentPanel === "permission_prompt") renderPermissionPrompt();
     else if (currentPanel === "settings") renderSettings();
     else if (currentPanel === "onboarding") renderOnboarding();
+    else if (currentPanel === "profile_menu") renderProfileMenuPanel();
     else if (currentPanel === "view_source") renderViewSource();
   }
 

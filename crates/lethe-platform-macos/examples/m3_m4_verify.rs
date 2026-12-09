@@ -446,6 +446,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 && v["profSwitch"] == true
                                 && v["profNoDeleteActive"] == true
                                 && v["profConfirm"] == true
+                                && v["avatarMenu"] == true
                                 && v["profUnsupported"] == true
                                 && v["dlChecks"] == 4
                                 && v["dlChoose"] == true
@@ -556,7 +557,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     const profSwitch = Boolean(document.querySelector('#panel-modal button[aria-label="Switch to Work"]'));
                                     const profNoDeleteActive = !document.querySelector('#panel-modal button[aria-label="Delete Default"]');
                                     document.querySelector('#panel-modal button[aria-label="Delete Work"]')?.click();
-                                    const profConfirm = document.getElementById('panel-modal').textContent.includes('cannot be recovered');
+                                    const dlg = document.querySelector('#panel-overlay .dlg-card');
+                                    const profConfirm = Boolean(dlg) && dlg.textContent.includes('cannot be undone') && dlg.textContent.includes('Delete profile');
+                                    if (dlg) dlg.querySelector('.panel-btn').click();
                                     window.lethe.onEvent({ type: 'profiles', supported: false, profiles: [] });
                                     const profUnsupported = document.getElementById('panel-modal').textContent.includes('macOS 14');
                                     const dlNav2 = Array.from(document.querySelectorAll('#panel-modal .panel-nav-item')).find((b) => b.textContent === 'Downloads');
@@ -586,7 +589,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         && ct.textContent.includes('ask again')
                                         && Array.from(ct.querySelectorAll('button')).some((b) => b.textContent === 'Close tabs')
                                         && Array.from(ct.querySelectorAll('button')).some((b) => b.textContent === 'Cancel');
-                                    return JSON.stringify({ backupBtns, chipShown, chipPopover, closeTabsDialog, profRows, profSwitch, profNoDeleteActive, profConfirm, profUnsupported, dlChecks, dlChoose, archEmpty, archRows, archRestore, archNoMatch, appearanceRows, appearanceSelects, appearancePos, topHidesNav, sidebarShowsNav, settingsNav, perfRows, perfDelay, aboutIconLoaded, privateBanner, splitBar, hoverPill, sourcePre, onbVisible });
+                                    window.lethe.onEvent({ type: 'profiles', supported: true, profiles: [
+                                        { id: 'default', name: 'Default', is_active: true, is_default: true },
+                                        { id: 'aa'.repeat(16), name: 'Work', is_active: false, is_default: false } ] });
+                                    window.lethe.onEvent({ type: 'open_panel', panel: 'profile_menu' });
+                                    const pm = document.getElementById('panel-modal');
+                                    const avatarBtn = document.getElementById('btn-avatar');
+                                    const avatarMenu = pm.querySelectorAll('.profile-row').length === 2
+                                        && document.getElementById('panel-overlay').classList.contains('is-popover-tr')
+                                        && Boolean(avatarBtn) && !avatarBtn.hidden && avatarBtn.textContent.length === 1;
+                                    return JSON.stringify({ avatarMenu, backupBtns, chipShown, chipPopover, closeTabsDialog, profRows, profSwitch, profNoDeleteActive, profConfirm, profUnsupported, dlChecks, dlChoose, archEmpty, archRows, archRestore, archNoMatch, appearanceRows, appearanceSelects, appearancePos, topHidesNav, sidebarShowsNav, settingsNav, perfRows, perfDelay, aboutIconLoaded, privateBanner, splitBar, hoverPill, sourcePre, onbVisible });
                                 })()"#,
                                 move |res| {
                                     *slot.lock().unwrap() = Some(res);
