@@ -699,9 +699,9 @@ body[data-sidebar="collapsed"] .row-spacer {
   display: none;
 }
 
+/* Hidden sidebar: the window buttons leave the toolbar (the peek card shows them), so no space is reserved. */
 body[data-sidebar="collapsed"] .traffic-spacer {
-  display: block;
-  order: 0;
+  display: none;
 }
 
 body[data-sidebar="collapsed"] #btn-sidebar-toggle {
@@ -723,11 +723,6 @@ body[data-sidebar="collapsed"] .nav-right > .icon-btn {
 
 body[data-sidebar="collapsed"]:not([data-peek="true"]) #btn-history,
 body[data-sidebar="collapsed"]:not([data-peek="true"]) #btn-settings {
-  display: none;
-}
-
-/* Native full screen hides the window buttons, so the reserved space goes away (FR-MENU-06) */
-body[data-fullscreen="true"][data-sidebar="collapsed"] .traffic-spacer {
   display: none;
 }
 

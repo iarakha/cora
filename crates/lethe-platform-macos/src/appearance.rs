@@ -46,6 +46,29 @@ pub(crate) fn apply_window_appearance(window: &Window) -> Result<(), Error> {
     Ok(())
 }
 
+/// Show or hide the native close, minimize and zoom buttons. With the sidebar hidden they leave the page-top toolbar
+/// (the peek card brings them back), the same as native full screen does.
+pub(crate) fn set_window_buttons_hidden(window: &Window, hidden: bool) -> Result<(), Error> {
+    MainThreadMarker::new().ok_or(Error::NotMainThread)?;
+    let ns_win = window.ns_window();
+    if ns_win.is_null() {
+        return Ok(());
+    }
+    // SAFETY: `ns_win` is a non-null `NSWindow *` obtained on the main thread from `tao`. `standardWindowButton:`
+    // takes an `NSWindowButton` (0 close, 1 miniaturize, 2 zoom) and returns a nullable `NSButton *`.
+    unsafe {
+        let win_obj = &*(ns_win as *const AnyObject);
+        for kind in 0_isize..3 {
+            let button: Option<Retained<AnyObject>> =
+                msg_send![win_obj, standardWindowButton: kind];
+            if let Some(button) = button {
+                let _: () = msg_send![&*button, setHidden: hidden];
+            }
+        }
+    }
+    Ok(())
+}
+
 /// `CACornerMask` values. A `WKWebView` is flipped, so "min Y" is the visual top edge.
 pub(crate) const TOP_CORNERS: u64 = 1 | 2;
 pub(crate) const BOTTOM_CORNERS: u64 = 4 | 8;

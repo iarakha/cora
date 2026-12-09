@@ -329,10 +329,20 @@ impl WindowState {
         }
     }
 
+    /// With the sidebar hidden the window buttons leave the toolbar (as in native full screen); the peek card shows
+    /// them again.
+    pub(crate) fn apply_window_buttons(&self) {
+        let hide = self.sidebar_collapsed && !self.sidebar_peeking;
+        if let Err(e) = lethe_platform_macos::set_window_buttons_hidden(&self.window, hide) {
+            tracing::warn!(%e, "window buttons visibility failed");
+        }
+    }
+
     /// Peek only changes how far the chrome view reaches. Skipping the traffic-light and title re-apply keeps the
     /// window buttons from flickering each time the pointer touches the left edge.
     pub(crate) fn apply_peek_layout(&mut self) -> Result<(), ErrorInfo> {
         let overlay = self.modal_overlay || (self.sidebar_collapsed && self.sidebar_peeking);
+        self.apply_window_buttons();
         self.views
             .set_chrome_layout(&self.window, self.sidebar_collapsed, overlay)
             .map_err(|e| err_info("sidebar_layout_failed", e))?;
@@ -355,6 +365,7 @@ impl WindowState {
         let title = self.window.title();
         self.window.set_title(&title);
         let overlay = self.modal_overlay || (self.sidebar_collapsed && self.sidebar_peeking);
+        self.apply_window_buttons();
         self.views
             .set_address_top(&self.window, self.address_top)
             .map_err(|e| err_info("address_layout_failed", e))?;
@@ -2295,6 +2306,8 @@ fn main() -> anyhow::Result<()> {
                     if let Err(e) = win.views.resize(&win.window) {
                         tracing::error!(%e, "resize failed");
                     }
+                    // Leaving full screen rebuilds the title bar, which shows the window buttons again.
+                    win.apply_window_buttons();
                     win.push_event(&Event::WindowFullscreen {
                         active: win.window.fullscreen().is_some(),
                     });

@@ -32,6 +32,12 @@ mod navigation;
 pub mod profile;
 pub mod web_ops;
 pub use cert_error::{ErrorAction, ErrorKind};
+
+/// Hide or show the native window buttons (see `appearance::set_window_buttons_hidden`).
+pub fn set_window_buttons_hidden(window: &tao::window::Window, hidden: bool) -> Result<(), Error> {
+    appearance::set_window_buttons_hidden(window, hidden)
+}
+
 pub use dialogs::{choose_backup_file, choose_export_folder};
 pub use download::{DownloadConfig, DownloadEvent, choose_folder, set_download_config};
 pub use menu::{MenuAction, MenuHandle, install_menu};

@@ -616,7 +616,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         && getComputedStyle(document.getElementById('btn-downloads-tb')).display !== 'none'
                                         && getComputedStyle(document.getElementById('btn-downloads')).display !== 'none'
                                         && !card.querySelector('#btn-downloads-tb')
-                                        && getComputedStyle(document.getElementById('win-lights')).display === 'none';
+                                        && getComputedStyle(document.getElementById('win-lights')).display === 'none'
+                                        && getComputedStyle(document.querySelector('.traffic-spacer')).display === 'none';
                                     document.body.dataset.fullscreen = 'true';
                                     const lights = document.getElementById('win-lights');
                                     const lightsCs = getComputedStyle(lights);
