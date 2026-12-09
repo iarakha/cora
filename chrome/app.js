@@ -816,7 +816,6 @@
         document.body.dataset.fullscreen = ev.active ? "true" : "false";
         const zoomBtn = document.getElementById("btn-win-zoom");
         const zoomLabel = ev.active ? "Exit full screen" : "Enter full screen";
-        zoomBtn.title = zoomLabel;
         zoomBtn.setAttribute("aria-label", zoomLabel);
       } else if (ev.type === "window_focus") {
         document.body.dataset.windowActive = ev.active ? "true" : "false";

@@ -839,12 +839,12 @@ body[data-sidebar="collapsed"][data-peek="true"][data-peek-leaving="true"] #btn-
   pointer-events: none;
 }
 
-/* Card padding rule: the window buttons (left, top) and the toggle icon (right) sit 11 px from the card's outer edge, the
-   same as the tab rows (1 px border + 10 px padding). Centre line 26 for both. The toggle's icon is inset 8 px inside
-   its 28 px box, so the box starts at 237. */
+/* Card padding rule: the window buttons start 11 px from the card's outer edge (1 px border + 10 px padding, the same as
+   the tab rows) and the toggle's 28 px box ends 11 px from the other edge, like every other button in the card. Centre
+   line 26 for both. */
 body[data-sidebar="collapsed"][data-peek="true"] #btn-sidebar-toggle {
   top: 12px;
-  left: 237px;
+  left: 229px;
 }
 
 /* Window buttons: the peek card draws them so they slide in with it, at the size and pitch of the native buttons of
@@ -904,7 +904,8 @@ body[data-sidebar="collapsed"][data-peek="true"][data-peek-leaving="true"] .win-
   height: 100%;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.3;
+  stroke-width: 1.7;
+  opacity: 0.7;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -914,7 +915,7 @@ body[data-sidebar="collapsed"][data-peek="true"][data-peek-leaving="true"] .win-
 .win-zoom { background: var(--color-window-zoom); color: var(--color-window-zoom-glyph); }
 
 /* The full-screen glyphs are filled triangles, like the system ones; close and minimize are strokes. */
-.win-zoom svg { fill: currentColor; stroke: none; }
+.win-zoom svg { fill: currentColor; stroke: none; opacity: 0.7; }
 
 /* Glyphs appear while the pointer is on the group, like the system buttons. */
 .win-lights:hover .win-close svg,
