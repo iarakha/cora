@@ -151,6 +151,8 @@ impl Default for SidebarSettings {
 pub struct PrivacySettings {
     pub content_blocking: bool,
     pub https_first: bool,
+    /// Opt-in crash reports (FR-SEC-08); never on unless the user turns it on.
+    pub crash_reports: bool,
 }
 
 impl Default for PrivacySettings {
@@ -158,6 +160,7 @@ impl Default for PrivacySettings {
         Self {
             content_blocking: true,
             https_first: true,
+            crash_reports: false,
         }
     }
 }
@@ -443,7 +446,11 @@ impl Settings {
             "content_blocking = {}\n",
             self.privacy.content_blocking
         ));
-        out.push_str(&format!("https_first = {}\n\n", self.privacy.https_first));
+        out.push_str(&format!("https_first = {}\n", self.privacy.https_first));
+        out.push_str(&format!(
+            "crash_reports = {}\n\n",
+            self.privacy.crash_reports
+        ));
 
         out.push_str("[performance]\n");
         out.push_str(&format!(
@@ -685,6 +692,11 @@ fn apply_kv(s: &mut Settings, section: &str, key: &str, val: &str, warnings: &mu
                 s.privacy.https_first = b;
             }
         }
+        ("privacy", "crash_reports") => {
+            if let Some(b) = parse_bool(val) {
+                s.privacy.crash_reports = b;
+            }
+        }
         ("performance", "sleep_enabled") => {
             if let Some(b) = parse_bool(val) {
                 s.performance.sleep_enabled = b;
@@ -763,6 +775,7 @@ mod tests {
         s.appearance.show_full_url = false;
         s.sidebar.auto_hide = SidebarAutoHide::OnHover;
         s.privacy.https_first = false;
+        s.privacy.crash_reports = true;
         s.shortcuts.insert("new_tab".into(), "Cmd+T".into());
 
         let path =
@@ -933,5 +946,19 @@ mod tests {
         );
         assert_eq!(res.settings.appearance.sidebar_width, DEFAULT_SIDEBAR_WIDTH);
         assert_eq!(res.warnings.len(), 2);
+    }
+
+    #[test]
+    fn crash_reports_are_off_by_default_and_the_policy_text_matches() {
+        assert!(!Settings::default().privacy.crash_reports);
+        let policy = include_str!("../../../PRIVACY.md");
+        let interface = include_str!("../../../chrome/panels.js");
+        for line in policy
+            .lines()
+            .filter(|l| !l.is_empty() && !l.starts_with("# "))
+        {
+            let text = line.trim_start_matches("## ").replace('"', "\\\"");
+            assert!(interface.contains(&text), "missing in panels.js: {line}");
+        }
     }
 }

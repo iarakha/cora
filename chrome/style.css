@@ -2772,6 +2772,19 @@ body[data-sidebar="collapsed"] #panel-overlay.is-page { left: 0; }
 }
 
 .onb-option.onb-static { cursor: default; justify-content: space-between; }
+.privacy-policy {
+  width: 100%;
+  max-width: 480px;
+  max-height: 180px;
+  overflow-y: auto;
+  text-align: left;
+  padding: var(--space-md);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+}
+.privacy-policy h3 { margin: 0 0 var(--space-xs); font-size: var(--text-body-size); color: var(--color-text-primary); }
+.privacy-policy p { margin: 0 0 var(--space-md); }
 .onb-option:hover:not(.onb-static) { border-color: var(--color-border-default); }
 .onb-option.active { border-color: var(--color-border-control); background: var(--color-bg-active); }
 .onb-option:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }

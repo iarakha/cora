@@ -1739,6 +1739,9 @@ fn apply_settings_patch(s: &mut Settings, patch: &serde_json::Value) {
         if let Some(b) = p.get("https_first").and_then(|x| x.as_bool()) {
             s.privacy.https_first = b;
         }
+        if let Some(b) = p.get("crash_reports").and_then(|x| x.as_bool()) {
+            s.privacy.crash_reports = b;
+        }
     }
     if let Some(p) = patch.get("performance") {
         if let Some(b) = p.get("sleep_enabled").and_then(|x| x.as_bool()) {

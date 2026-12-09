@@ -37,6 +37,7 @@
     execPrompt: null,
     splitState: { active: false, ratio_pct: 50, focused_pane: 1 },
     onboardingStep: 1,
+    showPolicy: false,
     onboardingSource: "chrome",
   };
 
@@ -1530,6 +1531,18 @@
       )));
       const pw = addSection(col, "Passwords");
       pw.appendChild(mkRow("Saved passwords", "Stored in the macOS Keychain. Not built yet (Soon)."));
+      const diag = addSection(col, "Diagnostics");
+      diag.appendChild(mkRow("Send crash reports", "Helps fix bugs in Lethe.", mkSwitch(
+        s.privacy.crash_reports,
+        (v) => patch({ privacy: { crash_reports: v } }),
+        false,
+        "Send crash reports",
+      )));
+      diag.appendChild(mkRow("Privacy policy", "What Lethe stores and sends.", mkButton(state.showPolicy ? "Hide" : "Read", "ghost", () => {
+        state.showPolicy = !state.showPolicy;
+        renderCurrentPanel();
+      }, "Privacy policy")));
+      if (state.showPolicy) diag.appendChild(privacyPolicyBlock());
       const data = addSection(col, "Browsing data");
       data.appendChild(mkRow("Clear browsing data", "History, cookies and cached files.", mkButton("Clear data…", "ghost", () => openPanel("clear_data"))));
     } else if (settingsSection === "search") {
@@ -1695,6 +1708,23 @@
     }
   }
 
+  // The same text as PRIVACY.md (a lethe-core test keeps the two equal).
+  const PRIVACY_POLICY = [
+    ["No telemetry", "Lethe collects no usage data and has no telemetry, accounts or advertising."],
+    ["Stored on this Mac", "Your history, bookmarks, open tabs, downloads list, settings and cookies stay on this Mac. Pages you visit in a private window are not added to history."],
+    ["Network", "Lethe connects to the sites you open, including their icons, and to your search engine when you search. It does not contact any Lethe server. Pages are shown by Apple's WebKit, whose own safety features, such as fraudulent website warnings, may contact Apple's services."],
+    ["Crash reports", "Crash reports are off unless you turn them on. A report holds the Lethe version, the macOS version, the time and where in the code it failed. It never holds page addresses, page content, form data or passwords. Nothing is sent automatically: Lethe prepares an email with the report attached and you decide whether to send it."],
+    ["Your control", "You can clear browsing data at any time in Settings."],
+  ];
+
+  function privacyPolicyBlock() {
+    const box = el("div", "privacy-policy");
+    box.setAttribute("tabindex", "0");
+    box.setAttribute("aria-label", "Privacy policy");
+    for (const [heading, body] of PRIVACY_POLICY) box.append(el("h3", null, heading), el("p", null, body));
+    return box;
+  }
+
   // Onboarding (Figma "Onboarding / 1..4"): a full-window page of the symbol, a Lethe Hand title, one choice
   // per step and step dots. No sidebar, no close button; Skip and Start browsing both finish it.
   const ONBOARDING_STEPS = 4;
@@ -1738,13 +1768,13 @@
     };
     const go = (delta) => {
       state.onboardingStep = Math.max(1, Math.min(ONBOARDING_STEPS, state.onboardingStep + delta));
-      if (state.onboardingStep === 3) sendFn("settings_query", {});
+      if (state.onboardingStep >= 3) sendFn("settings_query", {});
       renderCurrentPanel();
     };
 
     if (step === 1) {
       title("Welcome to Lethe", "An open-source browser that stays light, even with many tabs.");
-      actions.appendChild(next("Get started", () => go(1)));
+      actions.append(plain("Skip", finishOnboarding), next("Get started", () => go(1)));
       page.appendChild(actions);
       page.appendChild(el("div", "onb-note", "Takes about a minute. You can change everything later in Settings."));
     } else if (step === 2) {
@@ -1811,7 +1841,36 @@
       actions.append(plain("Back", () => go(-1)), next("Continue", () => go(1)));
       page.appendChild(actions);
     } else {
-      title("Your data stays yours", "Lethe is open source and sends no telemetry.");
+      title("Your data stays yours", "Lethe is open source. Crash reports are off unless you turn them on.");
+      const st = state.settingsState;
+      const list = el("div", "onb-list");
+      const row = el("div", "onb-option onb-static", null);
+      const text = el("span", "onb-option-text", null);
+      text.append(
+        el("span", "setting-row-title", "Send crash reports"),
+        el("span", "setting-row-hint", "Helps fix bugs. You can change this in Settings."),
+      );
+      row.append(
+        text,
+        mkSwitch(
+          Boolean(st && st.settings && st.settings.privacy.crash_reports),
+          (v) => sendFn("settings_update", { patch: { privacy: { crash_reports: v } } }),
+          !st,
+          "Send crash reports",
+        ),
+      );
+      list.appendChild(row);
+      page.appendChild(list);
+      const consent = el("div", "onb-note", "By continuing you accept the open-source license and privacy policy.");
+      const read = el("button", "panel-btn onb-plain", state.showPolicy ? "Hide privacy policy" : "Read privacy policy");
+      read.type = "button";
+      read.setAttribute("aria-expanded", state.showPolicy ? "true" : "false");
+      read.addEventListener("click", () => {
+        state.showPolicy = !state.showPolicy;
+        renderCurrentPanel();
+      });
+      page.append(consent, read);
+      if (state.showPolicy) page.appendChild(privacyPolicyBlock());
       actions.append(plain("Back", () => go(-1)), next("Start browsing", finishOnboarding));
       page.appendChild(actions);
     }
