@@ -40,6 +40,14 @@ pub enum Density {
     Compact,
 }
 
+/// Where the address bar lives (FR-SET-14, FR-NAV-09).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AddressBarPosition {
+    Sidebar,
+    Top,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SidebarAutoHide {
@@ -99,6 +107,8 @@ pub struct AppearanceSettings {
     pub sidebar_width: u16,
     pub sidebar_collapsed: bool,
     pub density: Density,
+    pub address_bar_position: AddressBarPosition,
+    pub show_full_url: bool,
 }
 
 impl Default for AppearanceSettings {
@@ -107,6 +117,8 @@ impl Default for AppearanceSettings {
             sidebar_width: DEFAULT_SIDEBAR_WIDTH,
             sidebar_collapsed: false,
             density: Density::Comfortable,
+            address_bar_position: AddressBarPosition::Sidebar,
+            show_full_url: true,
         }
     }
 }
@@ -343,11 +355,22 @@ impl Settings {
             self.appearance.sidebar_collapsed
         ));
         out.push_str(&format!(
-            "density = \"{}\"\n\n",
+            "density = \"{}\"\n",
             match self.appearance.density {
                 Density::Comfortable => "comfortable",
                 Density::Compact => "compact",
             }
+        ));
+        out.push_str(&format!(
+            "address_bar_position = \"{}\"\n",
+            match self.appearance.address_bar_position {
+                AddressBarPosition::Sidebar => "sidebar",
+                AddressBarPosition::Top => "top",
+            }
+        ));
+        out.push_str(&format!(
+            "show_full_url = {}\n\n",
+            self.appearance.show_full_url
         ));
 
         out.push_str("[sidebar]\n");
@@ -552,6 +575,16 @@ fn apply_kv(s: &mut Settings, section: &str, key: &str, val: &str, warnings: &mu
             Some("compact") => s.appearance.density = Density::Compact,
             _ => warnings.push("invalid appearance.density; using default".into()),
         },
+        ("appearance", "address_bar_position") => match unquote_toml(val).as_deref() {
+            Some("sidebar") => s.appearance.address_bar_position = AddressBarPosition::Sidebar,
+            Some("top") => s.appearance.address_bar_position = AddressBarPosition::Top,
+            _ => warnings.push("invalid appearance.address_bar_position; using sidebar".into()),
+        },
+        ("appearance", "show_full_url") => {
+            if let Some(b) = parse_bool(val) {
+                s.appearance.show_full_url = b;
+            }
+        }
         ("sidebar", "auto_hide") => match unquote_toml(val).as_deref() {
             Some("never") => s.sidebar.auto_hide = SidebarAutoHide::Never,
             Some("on_hover") => s.sidebar.auto_hide = SidebarAutoHide::OnHover,
@@ -637,6 +670,8 @@ mod tests {
         s.general.onboarding_done = true;
         s.appearance.sidebar_width = 300;
         s.appearance.density = Density::Compact;
+        s.appearance.address_bar_position = AddressBarPosition::Top;
+        s.appearance.show_full_url = false;
         s.sidebar.auto_hide = SidebarAutoHide::OnHover;
         s.privacy.https_first = false;
         s.shortcuts.insert("new_tab".into(), "Cmd+T".into());
@@ -648,6 +683,31 @@ mod tests {
         let loaded = Settings::load(&path).unwrap();
         assert!(loaded.warnings.is_empty());
         assert_eq!(loaded.settings, s);
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn address_bar_defaults_and_invalid_value() {
+        let d = Settings::default();
+        assert_eq!(
+            d.appearance.address_bar_position,
+            AddressBarPosition::Sidebar
+        );
+        assert!(d.appearance.show_full_url);
+
+        let path =
+            std::env::temp_dir().join(format!("lethe-addr-test-{}.toml", std::process::id()));
+        fs::write(
+            &path,
+            "schema_version = 1\n[appearance]\naddress_bar_position = \"bottom\"\n",
+        )
+        .unwrap();
+        let loaded = Settings::load(&path).unwrap();
+        assert_eq!(
+            loaded.settings.appearance.address_bar_position,
+            AddressBarPosition::Sidebar
+        );
+        assert!(!loaded.warnings.is_empty());
         let _ = fs::remove_file(&path);
     }
 

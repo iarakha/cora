@@ -46,8 +46,15 @@ pub(crate) fn apply_window_appearance(window: &Window) -> Result<(), Error> {
     Ok(())
 }
 
-/// Apply rounded `CALayer` (12 px radius, masksToBounds, 1 px `#242428` subtle border) to content `WKWebView`.
-pub(crate) fn apply_content_card_style(wv: &WebView) -> Result<(), Error> {
+/// `CACornerMask` values. A `WKWebView` is flipped, so "min Y" is the visual top edge.
+pub(crate) const TOP_CORNERS: u64 = 1 | 2;
+pub(crate) const BOTTOM_CORNERS: u64 = 4 | 8;
+pub(crate) const ALL_CORNERS: u64 = 15;
+
+/// Apply rounded `CALayer` (12 px radius, masksToBounds, 1 px `#242428` subtle border) to a card `WKWebView`.
+/// `corners` picks which corners are rounded: the content card and the page-top toolbar (FR-NAV-09)
+/// each round only their outer corners when stacked.
+pub(crate) fn apply_card_style(wv: &WebView, corners: u64) -> Result<(), Error> {
     MainThreadMarker::new().ok_or(Error::NotMainThread)?;
     let wk = wv.webview();
     // SAFETY: `WKWebView` inherits from `NSView` on the main thread; enabling layer backing and
@@ -58,6 +65,7 @@ pub(crate) fn apply_content_card_style(wv: &WebView) -> Result<(), Error> {
         if let Some(layer) = layer {
             let _: () = msg_send![&*layer, setCornerRadius: CARD_RADIUS];
             let _: () = msg_send![&*layer, setMasksToBounds: true];
+            let _: () = msg_send![&*layer, setMaskedCorners: corners];
             let _: () = msg_send![&*layer, setBorderWidth: 1.0_f64];
             if let Some(border) = ns_color_srgb(CARD_BORDER_RGBA) {
                 let cg_color: *const c_void = msg_send![&*border, CGColor];

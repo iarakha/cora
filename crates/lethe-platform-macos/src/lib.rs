@@ -110,6 +110,8 @@ pub enum Ev {
     },
     Menu(MenuAction),
     SidebarFinished(WindowId),
+    /// The page-top toolbar chrome view (FR-NAV-09) finished loading.
+    ToolbarFinished(WindowId),
     PageLoad {
         tab: TabId,
         started: bool,
@@ -209,6 +211,10 @@ pub struct DetachedTab {
 
 pub struct Views {
     sidebar: WebView,
+    /// Second chrome region above the content card; exists once the address bar was put on top.
+    toolbar: Option<WebView>,
+    address_top: bool,
+    window_id: WindowId,
     tabs: HashMap<TabId, WebView>,
     delegates: HashMap<TabId, Retained<navigation::LetheNavigationDelegate>>,
     allowed_insecure_hosts: Rc<RefCell<HashSet<String>>>,
@@ -251,7 +257,18 @@ fn chrome_rect(window: &Window, collapsed: bool, overlay: bool) -> Rect {
     }
 }
 
-fn content_rect_for(window: &Window, collapsed: bool) -> Rect {
+fn toolbar_rect(window: &Window) -> Rect {
+    let s = window.inner_size().to_logical::<f64>(window.scale_factor());
+    rect(
+        SIDEBAR_W + CARD_INSET,
+        CARD_INSET,
+        (s.width - SIDEBAR_W - CARD_INSET * 2.0).max(0.0),
+        TOPBAR_H,
+    )
+}
+
+/// `top` means the page-top toolbar is showing (never together with a collapsed sidebar).
+fn content_rect_for(window: &Window, collapsed: bool, top: bool) -> Rect {
     let s = window.inner_size().to_logical::<f64>(window.scale_factor());
     if collapsed {
         let x = CARD_INSET;
@@ -261,9 +278,13 @@ fn content_rect_for(window: &Window, collapsed: bool) -> Rect {
         rect(x, y, w, h)
     } else {
         let x = SIDEBAR_W + CARD_INSET;
-        let y = CARD_INSET;
+        let y = if top {
+            CARD_INSET + TOPBAR_H
+        } else {
+            CARD_INSET
+        };
         let w = (s.width - SIDEBAR_W - CARD_INSET * 2.0).max(0.0);
-        let h = (s.height - CARD_INSET * 2.0).max(0.0);
+        let h = (s.height - y - CARD_INSET).max(0.0);
         rect(x, y, w, h)
     }
 }
@@ -271,10 +292,11 @@ fn content_rect_for(window: &Window, collapsed: bool) -> Rect {
 fn content_rects_for_split(
     window: &Window,
     collapsed: bool,
+    top: bool,
     split_active: bool,
     ratio_pct: u16,
 ) -> (Rect, Option<Rect>) {
-    let base = content_rect_for(window, collapsed);
+    let base = content_rect_for(window, collapsed, top);
     if !split_active {
         return (base, None);
     }
@@ -284,7 +306,13 @@ fn content_rects_for_split(
     } else {
         SIDEBAR_W + CARD_INSET
     };
-    let origin_y = if collapsed { TOPBAR_H } else { CARD_INSET };
+    let origin_y = if collapsed {
+        TOPBAR_H
+    } else if top {
+        CARD_INSET + TOPBAR_H
+    } else {
+        CARD_INSET
+    };
     let total_w = (s.width - origin_x - CARD_INSET).max(0.0);
     let total_h = (s.height - origin_y - CARD_INSET).max(0.0);
     let gap = CARD_INSET;
@@ -380,6 +408,7 @@ fn sidebar_builder(
     window_id: WindowId,
     t0: Instant,
     tx: EventLoopProxy<Ev>,
+    toolbar: bool,
 ) -> WebViewBuilder<'static> {
     let ipc_tx = tx.clone();
     let load_tx = tx;
@@ -426,7 +455,11 @@ fn sidebar_builder(
                 }
                 PageLoadEvent::Finished => {
                     tracing::info!(pane = "sidebar", ms, %url, "page load Finished");
-                    let _ = load_tx.send_event(Ev::SidebarFinished(window_id));
+                    let _ = load_tx.send_event(if toolbar {
+                        Ev::ToolbarFinished(window_id)
+                    } else {
+                        Ev::SidebarFinished(window_id)
+                    });
                 }
             }
         })
@@ -488,7 +521,7 @@ impl Views {
     pub fn new(window: &Window, t0: Instant, tx: EventLoopProxy<Ev>) -> Result<Self, Error> {
         appearance::apply_window_appearance(window)?;
         let s = window.inner_size().to_logical::<f64>(window.scale_factor());
-        let sidebar = sidebar_builder(window.id(), t0, tx.clone())
+        let sidebar = sidebar_builder(window.id(), t0, tx.clone(), false)
             .with_bounds(rect(0.0, 0.0, SIDEBAR_W, s.height))
             .with_url("lethe://chrome/index.html")
             .build_as_child(window)?;
@@ -497,6 +530,9 @@ impl Views {
         blocker.ensure_compiled();
         Ok(Self {
             sidebar,
+            toolbar: None,
+            address_top: false,
+            window_id: window.id(),
             tabs: HashMap::new(),
             delegates: HashMap::new(),
             allowed_insecure_hosts: Rc::new(RefCell::new(HashSet::new())),
@@ -518,16 +554,82 @@ impl Views {
         collapsed: bool,
         overlay: bool,
     ) -> Result<(), Error> {
+        let top_before = self.top_active();
         let collapsed_changed = self.sidebar_collapsed != collapsed;
         self.sidebar_collapsed = collapsed;
         self.overlay_open = overlay;
         self.sidebar
             .set_bounds(chrome_rect(window, collapsed, overlay))?;
+        self.layout_toolbar(window)?;
         if overlay {
             navigation::bring_webview_to_front(&self.sidebar, window)?;
         }
-        if collapsed_changed {
+        if collapsed_changed || top_before != self.top_active() {
             self.apply_content_bounds(window)?;
+            self.restyle_content_cards()?;
+        }
+        Ok(())
+    }
+
+    /// The page-top toolbar replaces the sidebar address bar only while the sidebar is expanded.
+    fn top_active(&self) -> bool {
+        self.address_top && !self.sidebar_collapsed
+    }
+
+    /// Put the address bar on top of the page (FR-NAV-09, FR-SET-14) or back in the sidebar.
+    pub fn set_address_top(&mut self, window: &Window, top: bool) -> Result<(), Error> {
+        let top_before = self.top_active();
+        self.address_top = top;
+        self.layout_toolbar(window)?;
+        if top_before != self.top_active() {
+            self.apply_content_bounds(window)?;
+            self.restyle_content_cards()?;
+        }
+        Ok(())
+    }
+
+    /// Create the toolbar chrome view on first use, then show, hide and size it.
+    fn layout_toolbar(&mut self, window: &Window) -> Result<(), Error> {
+        let show = self.top_active();
+        if show && self.toolbar.is_none() {
+            let tb = sidebar_builder(self.window_id, self.t0, self.tx.clone(), true)
+                .with_bounds(toolbar_rect(window))
+                .with_url("lethe://chrome/index.html?region=toolbar")
+                .build_as_child(window)?;
+            appearance::apply_card_style(&tb, appearance::TOP_CORNERS)?;
+            self.toolbar = Some(tb);
+            navigation::bring_webview_to_front(&self.sidebar, window)?;
+        }
+        if let Some(tb) = &self.toolbar {
+            tb.set_visible(show)?;
+            if show {
+                tb.set_bounds(toolbar_rect(window))?;
+            }
+        }
+        Ok(())
+    }
+
+    fn card_corners(&self) -> u64 {
+        if self.top_active() {
+            appearance::BOTTOM_CORNERS
+        } else {
+            appearance::ALL_CORNERS
+        }
+    }
+
+    fn restyle_content_cards(&self) -> Result<(), Error> {
+        let corners = self.card_corners();
+        for view in self.tabs.values() {
+            appearance::apply_card_style(view, corners)?;
+        }
+        Ok(())
+    }
+
+    /// Give keyboard focus to the view that holds the address bar.
+    pub fn focus_address_view(&self) -> Result<(), Error> {
+        match (&self.toolbar, self.top_active()) {
+            (Some(tb), true) => tb.focus()?,
+            _ => self.sidebar.focus()?,
         }
         Ok(())
     }
@@ -536,6 +638,7 @@ impl Views {
         let (r1, r2) = content_rects_for_split(
             window,
             self.sidebar_collapsed,
+            self.top_active(),
             self.split_active && self.secondary.is_some(),
             self.split_ratio_pct,
         );
@@ -572,6 +675,7 @@ impl Views {
         let (r1, _) = content_rects_for_split(
             window,
             self.sidebar_collapsed,
+            self.top_active(),
             self.split_active && self.secondary.is_some(),
             self.split_ratio_pct,
         );
@@ -580,7 +684,7 @@ impl Views {
             builder = builder.with_url(url);
         }
         let view = builder.build_as_child(window)?;
-        appearance::apply_content_card_style(&view)?;
+        appearance::apply_card_style(&view, self.card_corners())?;
         navigation::bring_webview_to_front(&self.sidebar, window)?;
         let delegate = navigation::attach_delegate(
             &view,
@@ -803,9 +907,13 @@ impl Views {
             prev.set_visible(false)?;
         }
         navigation::reparent_webview(&view, window)?;
-        appearance::apply_content_card_style(&view)?;
+        appearance::apply_card_style(&view, self.card_corners())?;
         navigation::bring_webview_to_front(&self.sidebar, window)?;
-        view.set_bounds(content_rect_for(window, self.sidebar_collapsed))?;
+        view.set_bounds(content_rect_for(
+            window,
+            self.sidebar_collapsed,
+            self.top_active(),
+        ))?;
         view.set_visible(true)?;
         self.delegates.insert(tab, delegate);
         self.tabs.insert(tab, view);
@@ -969,6 +1077,9 @@ impl Views {
     pub fn push_chrome_event(&self, event: &Event) -> Result<(), Error> {
         let js = ipc::encode_event_js(event)?;
         self.sidebar.evaluate_script(&js)?;
+        if let Some(tb) = &self.toolbar {
+            tb.evaluate_script(&js)?;
+        }
         Ok(())
     }
 
@@ -1070,6 +1181,11 @@ impl Views {
             self.sidebar_collapsed,
             self.overlay_open,
         ))?;
+        if self.top_active()
+            && let Some(tb) = &self.toolbar
+        {
+            tb.set_bounds(toolbar_rect(window))?;
+        }
         self.apply_content_bounds(window)?;
         Ok(())
     }

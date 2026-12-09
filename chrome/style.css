@@ -1662,3 +1662,73 @@ body[data-sidebar="collapsed"]:not([data-peek="true"]) .split-bar {
 
 .setting-editor[hidden] { display: none; }
 .setting-editor .panel-input { width: 100%; }
+
+/* Address bar on top of the page (FR-NAV-09). The sidebar hides its navigation row and address bar; the
+   same chrome document runs a second time as the page toolbar (`?region=toolbar`, Figma 87:7663) and
+   reflows the sidebar markup into one 48 px row: back, forward, reload, address, bookmark, downloads, share, more. */
+body:not([data-region="toolbar"])[data-addr="top"]:not([data-sidebar="collapsed"]) .nav-row,
+body:not([data-region="toolbar"])[data-addr="top"]:not([data-sidebar="collapsed"]) .address-wrap {
+  display: none;
+}
+
+body[data-region="toolbar"],
+body[data-region="toolbar"] #sidebar {
+  background: var(--color-bg-base);
+}
+
+body[data-region="toolbar"] #sidebar {
+  width: 100%;
+  height: 100%;
+  flex-direction: row;
+  align-items: center;
+  padding: 0 12px;
+  gap: 4px;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+body[data-region="toolbar"] .nav-row,
+body[data-region="toolbar"] .nav-group,
+body[data-region="toolbar"] .sidebar-footer {
+  display: contents;
+}
+
+body[data-region="toolbar"] .window-row,
+body[data-region="toolbar"] .row-spacer,
+body[data-region="toolbar"] .private-banner,
+body[data-region="toolbar"] .pinned-section,
+body[data-region="toolbar"] .tab-scroll,
+body[data-region="toolbar"] .find-bar,
+body[data-region="toolbar"] .split-bar,
+body[data-region="toolbar"] #btn-history,
+body[data-region="toolbar"] #btn-settings,
+body[data-region="toolbar"] #peek-top-strip,
+body[data-region="toolbar"] #peek-backdrop {
+  display: none;
+}
+
+body[data-region="toolbar"] .nav-left > .icon-btn {
+  order: 1;
+}
+
+body[data-region="toolbar"] .address-wrap {
+  order: 2;
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+}
+
+body[data-region="toolbar"] #btn-bookmark {
+  order: 3;
+}
+
+body[data-region="toolbar"] #btn-downloads {
+  order: 4;
+}
+
+body[data-region="toolbar"] #btn-share {
+  order: 5;
+}
+
+body[data-region="toolbar"] #btn-page-actions {
+  order: 6;
+}

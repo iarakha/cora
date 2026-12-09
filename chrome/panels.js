@@ -806,7 +806,36 @@
         densSel.appendChild(o);
       }
       densSel.addEventListener("change", () => patch({ appearance: { density: densSel.value } }));
-      col.appendChild(el("div", "field-label", "Density"), densSel);
+      col.append(el("div", "field-label", "Density"), densSel);
+
+      col.appendChild(el("div", "panel-group-label", "Address bar"));
+      const addrCard = el("div", "setting-card");
+      const posSel = el("select", "panel-input compact");
+      for (const [v, l] of [["sidebar", "Sidebar"], ["top", "Top of page"]]) {
+        const o = el("option", null, l);
+        o.value = v;
+        o.selected = (s.appearance.address_bar_position || "sidebar") === v;
+        posSel.appendChild(o);
+      }
+      posSel.addEventListener("change", () => patch({ appearance: { address_bar_position: posSel.value } }));
+      const fullUrl = document.createElement("input");
+      fullUrl.type = "checkbox";
+      fullUrl.className = "panel-switch";
+      fullUrl.setAttribute("role", "switch");
+      fullUrl.checked = s.appearance.show_full_url !== false;
+      fullUrl.addEventListener("change", () => patch({ appearance: { show_full_url: fullUrl.checked } }));
+      const addrRow = (title, hint, control) => {
+        const row = el("div", "setting-row");
+        const text = el("div", "setting-row-text");
+        text.append(el("div", "setting-row-title", title), el("div", "setting-row-hint", hint));
+        row.append(text, control);
+        return row;
+      };
+      addrCard.append(
+        addrRow("Position", "Keep the address bar in the sidebar or show it above the page.", posSel),
+        addrRow("Show full URL", "Show the whole address. Off shows only the site name until you click it.", fullUrl),
+      );
+      col.appendChild(addrCard);
     } else if (settingsSection === "privacy") {
       const blkChk = el("label", "panel-check");
       const blkI = document.createElement("input");

@@ -326,6 +326,10 @@ pub enum Event {
         peeking: bool,
         width: u32,
     },
+    /// Whether the address bar sits above the page (FR-NAV-09); the sidebar then hides its own.
+    AddressBarPosition {
+        top: bool,
+    },
     WindowFullscreen {
         active: bool,
     },

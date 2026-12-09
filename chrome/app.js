@@ -1,4 +1,21 @@
 (() => {
+  // The same chrome document runs twice per window: in the sidebar view and, when the address bar
+  // sits above the page (FR-NAV-09), in the toolbar view (`?region=toolbar`).
+  const REGION = new URLSearchParams(window.location.search).get("region") === "toolbar" ? "toolbar" : "sidebar";
+  document.body.dataset.region = REGION;
+  const TOOLBAR_EVENTS = new Set([
+    "tabs_changed",
+    "nav_state",
+    "focus_address_bar",
+    "autocomplete_suggestion",
+    "sidebar_state",
+    "address_bar_position",
+    "settings_state",
+    "window_fullscreen",
+    "bookmark_status",
+    "private_mode",
+  ]);
+  let showFullUrl = true;
   let nextSeq = 1;
   let activeTabUrl = "";
   let activeTabId = null;
@@ -475,6 +492,18 @@
     securityIcon.replaceChildren(svg);
   }
 
+  // FR-SET-14: with Show full URL off, web pages show only the site name until the field is focused.
+  function addressDisplay(url) {
+    if (showFullUrl || !/^https?:\/\//i.test(url)) {
+      return url;
+    }
+    try {
+      return new URL(url).host.replace(/^www\./, "");
+    } catch (_) {
+      return url;
+    }
+  }
+
   function applyNavState(ev) {
     if (ev.tab !== activeTabId) {
       return;
@@ -485,7 +514,7 @@
     setReloadMode(Boolean(ev.loading));
     setSecurityIcon(ev.security || "neutral");
     if (document.activeElement !== addressInput) {
-      addressInput.value = ev.url;
+      addressInput.value = addressDisplay(ev.url);
     }
     btnBack.disabled = !ev.can_back;
     btnForward.disabled = !ev.can_forward;
@@ -756,6 +785,22 @@
       if (!ev || typeof ev !== "object") {
         return;
       }
+      if (REGION === "toolbar" && !TOOLBAR_EVENTS.has(ev.type)) {
+        return;
+      }
+      if (ev.type === "address_bar_position") {
+        document.body.dataset.addr = ev.top ? "top" : "sidebar";
+        return;
+      }
+      if (ev.type === "settings_state") {
+        const full = !(ev.settings && ev.settings.appearance && ev.settings.appearance.show_full_url === false);
+        if (full !== showFullUrl) {
+          showFullUrl = full;
+          if (document.activeElement !== addressInput && activeTabUrl) {
+            addressInput.value = addressDisplay(activeTabUrl);
+          }
+        }
+      }
       if (ev.type === "tabs_changed") {
         renderTabs(ev.tabs || [], ev.active ?? null);
         if (!overviewOverlay.hidden) {
@@ -815,6 +860,19 @@
     lastAutocompleteFull = null;
     send("navigate", { input });
     addressInput.blur();
+  });
+
+  addressInput.addEventListener("focus", () => {
+    if (!showFullUrl && activeTabUrl && addressInput.value !== activeTabUrl) {
+      addressInput.value = activeTabUrl;
+      addressInput.select();
+    }
+  });
+
+  addressInput.addEventListener("blur", () => {
+    if (!showFullUrl && activeTabUrl) {
+      addressInput.value = addressDisplay(activeTabUrl);
+    }
   });
 
   addressInput.addEventListener("input", (ev) => {
@@ -1045,8 +1103,11 @@
     }
   });
 
-  send("chrome_ready", { fcp_ms: null });
-  if (typeof PerformanceObserver !== "undefined") {
+  // The toolbar view is announced by its page load; only the sidebar view runs the app start-up.
+  if (REGION === "sidebar") {
+    send("chrome_ready", { fcp_ms: null });
+  }
+  if (REGION === "sidebar" && typeof PerformanceObserver !== "undefined") {
     let fcpSent = false;
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) {

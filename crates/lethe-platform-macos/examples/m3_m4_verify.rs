@@ -438,7 +438,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     Stage::VerifySettingsPrivateSplitOnboarding => {
                         if let Some(dom) = dom_slot.lock().unwrap().take() {
                             let v = parse_dom(&dom);
-                            let ok = v["settingsNav"] == 11
+                            let ok = v["appearanceRows"] == 2
+                                && v["appearanceSelects"] == 2
+                                && v["appearancePos"] == "sidebar"
+                                && v["topHidesNav"] == true
+                                && v["sidebarShowsNav"] == true
+                                && v["settingsNav"] == 11
                                 && v["perfRows"] == 6
                                 && v["perfDelay"] == "30"
                                 && v["aboutIconLoaded"] == true
@@ -501,6 +506,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     const settingsNav = document.querySelectorAll('#panel-modal .panel-nav-item').length;
                                     const aboutIcon = document.querySelector('#panel-modal img[src="lethe://chrome/lethe-app-icon.svg"]');
                                     const aboutIconLoaded = Boolean(aboutIcon?.complete && aboutIcon.naturalWidth > 0);
+                                    const appNav = Array.from(document.querySelectorAll('#panel-modal .panel-nav-item')).find((b) => b.textContent === 'Appearance');
+                                    appNav?.click();
+                                    const appearanceRows = document.querySelectorAll('#panel-modal .setting-row').length;
+                                    const appearanceSelects = document.querySelectorAll('#panel-modal select').length;
+                                    const appearancePos = document.querySelector('#panel-modal .setting-card select')?.value;
+                                    window.lethe.onEvent({ type: 'address_bar_position', top: true });
+                                    const topHidesNav = getComputedStyle(document.querySelector('.nav-row')).display === 'none'
+                                        && getComputedStyle(document.querySelector('.address-wrap')).display === 'none';
+                                    window.lethe.onEvent({ type: 'address_bar_position', top: false });
+                                    const sidebarShowsNav = getComputedStyle(document.querySelector('.nav-row')).display !== 'none';
                                     const perfNav = Array.from(document.querySelectorAll('#panel-modal .panel-nav-item')).find((b) => b.textContent === 'Performance');
                                     perfNav?.click();
                                     const perfRows = document.querySelectorAll('#panel-modal .setting-row').length;
@@ -512,7 +527,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     const sourcePre = Boolean(document.querySelector('#panel-modal .source-pre'));
                                     window.lethe.onEvent({ type: 'open_panel', panel: 'onboarding' });
                                     const onbVisible = document.getElementById('panel-modal').textContent.includes('Welcome to Lethe');
-                                    return JSON.stringify({ settingsNav, perfRows, perfDelay, aboutIconLoaded, privateBanner, splitBar, hoverPill, sourcePre, onbVisible });
+                                    return JSON.stringify({ appearanceRows, appearanceSelects, appearancePos, topHidesNav, sidebarShowsNav, settingsNav, perfRows, perfDelay, aboutIconLoaded, privateBanner, splitBar, hoverPill, sourcePre, onbVisible });
                                 })()"#,
                                 move |res| {
                                     *slot.lock().unwrap() = Some(res);

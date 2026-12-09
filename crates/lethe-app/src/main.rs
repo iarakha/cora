@@ -4,7 +4,10 @@ use lethe_core::{
     DEFAULT_HOME_URL,
     ipc::{Command, ErrorInfo, Event, Request, SecurityState, TabId, ToastLevel},
     palette::{self, PaletteAction, SessionIndex},
-    settings::{OpenLinksIn, PerformanceSettings, Settings, SidebarAutoHide, StartupBehavior},
+    settings::{
+        AddressBarPosition, OpenLinksIn, PerformanceSettings, Settings, SidebarAutoHide,
+        StartupBehavior,
+    },
     sleep::{SleepPolicy, SleepTab, SleepTracker, SleepVerdict},
     tabs::{TabManager, TabRecord, security_for_url},
     ui_prefs::{self, DEFAULT_SIDEBAR_WIDTH, UiPrefs},
@@ -39,6 +42,8 @@ pub(crate) struct WindowState {
     pub(crate) chrome_ready: bool,
     pub(crate) private: bool,
     pub(crate) sidebar_collapsed: bool,
+    /// Address bar sits above the page instead of in the sidebar (FR-NAV-09, FR-SET-14).
+    pub(crate) address_top: bool,
     pub(crate) sidebar_peeking: bool,
     pub(crate) modal_overlay: bool,
     pub(crate) split_active: bool,
@@ -286,12 +291,18 @@ impl WindowState {
         self.window.set_title(&title);
         let overlay = self.modal_overlay || (self.sidebar_collapsed && self.sidebar_peeking);
         self.views
+            .set_address_top(&self.window, self.address_top)
+            .map_err(|e| err_info("address_layout_failed", e))?;
+        self.views
             .set_chrome_layout(&self.window, self.sidebar_collapsed, overlay)
             .map_err(|e| err_info("sidebar_layout_failed", e))?;
         self.push_event(&Event::SidebarState {
             collapsed: self.sidebar_collapsed,
             peeking: self.sidebar_peeking,
             width: DEFAULT_SIDEBAR_WIDTH,
+        });
+        self.push_event(&Event::AddressBarPosition {
+            top: self.address_top,
         });
         if let Some(path) = prefs_path {
             let prefs = UiPrefs {
@@ -791,7 +802,7 @@ impl App {
                 .map_err(|e| anyhow::anyhow!(e.message)),
             MenuAction::FocusAddressBar => win
                 .views
-                .focus_sidebar()
+                .focus_address_view()
                 .map(|()| win.push_event(&Event::FocusAddressBar))
                 .map_err(Into::into),
             MenuAction::Find => win
@@ -909,6 +920,7 @@ impl App {
             chrome_ready: false,
             private: is_private,
             sidebar_collapsed: false,
+            address_top: self.settings.appearance.address_bar_position == AddressBarPosition::Top,
             sidebar_peeking: false,
             modal_overlay: false,
             split_active: false,
@@ -1514,6 +1526,7 @@ fn main() -> anyhow::Result<()> {
         chrome_ready: false,
         private: false,
         sidebar_collapsed: collapsed,
+        address_top: settings.appearance.address_bar_position == AddressBarPosition::Top,
         sidebar_peeking: false,
         modal_overlay: false,
         split_active: false,
@@ -1653,6 +1666,28 @@ fn main() -> anyhow::Result<()> {
                             (n + Duration::from_millis(1500), 1400.0, 900.0),
                         ];
                     }
+                }
+            }
+            TaoEvent::UserEvent(Ev::ToolbarFinished(wid)) => {
+                mark("page_finished pane=Toolbar");
+                let focused = app.focused_window == Some(wid);
+                if let Some(win) = app.windows.get_mut(&wid) {
+                    win.sync_chrome(&app.menu, focused);
+                    win.push_event(&Event::SidebarState {
+                        collapsed: win.sidebar_collapsed,
+                        peeking: win.sidebar_peeking,
+                        width: DEFAULT_SIDEBAR_WIDTH,
+                    });
+                    win.push_event(&Event::AddressBarPosition {
+                        top: win.address_top,
+                    });
+                    handlers::push_bookmark_status(win, app.store.as_ref());
+                    handlers::push_settings_state(
+                        win,
+                        app.store.as_ref(),
+                        &app.settings,
+                        app.settings_read_only_version,
+                    );
                 }
             }
             TaoEvent::UserEvent(Ev::PageLoad { tab, started, url }) => {

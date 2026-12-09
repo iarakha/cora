@@ -10,8 +10,8 @@ use lethe_core::{
     palette::{BookmarkEntry, HistoryEntry, SessionIndex},
     qr,
     settings::{
-        Density, MAX_SLEEP_AFTER_MINUTES, MIN_SLEEP_AFTER_MINUTES, OpenLinksIn, Settings,
-        SidebarAutoHide, StartupBehavior, TabCloseBehavior,
+        AddressBarPosition, Density, MAX_SLEEP_AFTER_MINUTES, MIN_SLEEP_AFTER_MINUTES, OpenLinksIn,
+        Settings, SidebarAutoHide, StartupBehavior, TabCloseBehavior,
     },
     sleep::SleepTracker,
     tabs::TabManager,
@@ -475,6 +475,7 @@ pub fn create_private_window(
         chrome_ready: false,
         private: true,
         sidebar_collapsed: false,
+        address_top: app.settings.appearance.address_bar_position == AddressBarPosition::Top,
         sidebar_peeking: false,
         modal_overlay: false,
         split_active: false,
@@ -995,6 +996,18 @@ pub fn handle_m3_m4_command(
                     }
                 }
                 if patch
+                    .get("appearance")
+                    .and_then(|a| a.get("address_bar_position"))
+                    .is_some()
+                {
+                    let top =
+                        app.settings.appearance.address_bar_position == AddressBarPosition::Top;
+                    for win in app.windows.values_mut() {
+                        win.address_top = top;
+                        let _ = win.apply_sidebar_layout(None);
+                    }
+                }
+                if patch
                     .get("sidebar")
                     .and_then(|s| s.get("auto_hide"))
                     .is_some()
@@ -1186,14 +1199,24 @@ fn apply_settings_patch(s: &mut Settings, patch: &serde_json::Value) {
             s.general.spellcheck = b;
         }
     }
-    if let Some(a) = patch.get("appearance")
-        && let Some(v) = a.get("density").and_then(|x| x.as_str())
-    {
-        s.appearance.density = if v == "compact" {
-            Density::Compact
-        } else {
-            Density::Comfortable
-        };
+    if let Some(a) = patch.get("appearance") {
+        if let Some(v) = a.get("density").and_then(|x| x.as_str()) {
+            s.appearance.density = if v == "compact" {
+                Density::Compact
+            } else {
+                Density::Comfortable
+            };
+        }
+        if let Some(v) = a.get("address_bar_position").and_then(|x| x.as_str()) {
+            s.appearance.address_bar_position = if v == "top" {
+                AddressBarPosition::Top
+            } else {
+                AddressBarPosition::Sidebar
+            };
+        }
+        if let Some(b) = a.get("show_full_url").and_then(|x| x.as_bool()) {
+            s.appearance.show_full_url = b;
+        }
     }
     if let Some(sb) = patch.get("sidebar") {
         if let Some(v) = sb.get("auto_hide").and_then(|x| x.as_str()) {
