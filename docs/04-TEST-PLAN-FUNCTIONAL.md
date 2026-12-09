@@ -474,7 +474,7 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-NFR-UX-01-01 | NFR-UX-01 | Dark only; no light theme | Set system appearance to Light | 1) Switch macOS to light mode<br>2) Observe Lethe | Lethe stays dark | Manual | NFR |
 | TC-NFR-UX-01-02 | NFR-UX-01 | Colors come from Lethe tokens only | Source tree | 1) grep for hex color literals outside token file | No hard-coded colors outside token file | Auto | NFR |
 | TC-NFR-UX-01-03 | NFR-UX-01 | SF Pro Rounded only and Lucide 1.5 stroke icons | App running | 1) Inspect fonts used<br>2) Inspect icon stroke width | Font SF Pro Rounded (not plain SF Pro); icon stroke 1.5 | Manual | NFR |
-| TC-NFR-PERF-04-01 | NFR-PERF-04 | Memory with 40 tabs | Release build; fixed local fixtures | 1) Open 40 tabs<br>2) Wait past sleep delay<br>3) Sum footprint of all processes | Value logged in 06; compared with target once set | Manual | NFR |
+| TC-NFR-PERF-04-01 | NFR-PERF-04 | Memory with 40 tabs | Release build; fixed local fixtures | 1) Open 40 tabs<br>2) Wait past sleep delay<br>3) Sum footprint of all processes | Value logged in 06; target: 40 fixture tabs, 39 asleep, at most 150 MB total (`PERF_SLEEP=1 cargo run --release -p lethe-platform-macos --example perf_baseline`) | Manual | NFR |
 | TC-NFR-OSS-01-01 | NFR-OSS-01 | Required files present | Release candidate | 1) Check repository | LICENSE, README, CONTRIBUTING present | Manual | NFR |
 | TC-NFR-OSS-01-02 | NFR-OSS-01 | No secrets or personal data | Full history | 1) Run secret scan<br>2) Search for personal emails and home paths | No findings | Manual | NFR |
 

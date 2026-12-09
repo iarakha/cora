@@ -3,6 +3,7 @@
 //! Run (release, as TC-NFR-PERF-04-01 asks): `cargo run --release -p lethe-platform-macos --example perf_baseline`
 //!
 //! Optional: `PERF_TABS=<n>` changes the tab count (default 40).
+//! `PERF_SLEEP=1` puts every tab except the last to sleep after loading (T-205), the same way the app does.
 //!
 //! What it measures: physical footprint (`footprint`, bytes) of this process plus every WebKit helper
 //! process that appeared after the window was built (a before/after process list, because no public API maps a
@@ -210,10 +211,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(40);
+    let sleep_mode = std::env::var("PERF_SLEEP").is_ok_and(|v| v == "1");
     let port = start_server();
     let hosts_resolve = "t1.localhost:80".to_socket_addrs().is_ok();
     println!(
-        "PERF_BASELINE setup tabs={tab_count} port={port} per_tab_hosts={hosts_resolve} build={}",
+        "PERF_BASELINE setup tabs={tab_count} port={port} per_tab_hosts={hosts_resolve} sleep={sleep_mode} build={}",
         if cfg!(debug_assertions) {
             "debug"
         } else {
@@ -270,6 +272,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let now = Instant::now();
         if settled_at.is_none() {
             if loaded.len() >= tab_count {
+                if sleep_mode {
+                    // Same steps as the app's tab sleep: keep the page state, drop the view.
+                    let keep = tab_ids.last().copied();
+                    let mut asleep = 0usize;
+                    for id in &tab_ids {
+                        if Some(*id) == keep {
+                            continue;
+                        }
+                        let _ = views.capture_tab_state(*id);
+                        let _ = views.discard_tab(*id);
+                        asleep += 1;
+                    }
+                    println!("PERF_BASELINE slept={asleep} kept_awake=1");
+                }
                 settled_at = Some(now + SETTLE);
                 next_sample_at = settled_at;
             } else if now > load_deadline {

@@ -167,7 +167,7 @@ Format: ID | Requirement | Priority | Figma frame.
 - NFR-PLAT-01 macOS (Apple Silicon); universal binary P2.
 - NFR-DIST-01 Signed and notarized .app/.dmg for release.
 - NFR-DIST-02 Ship as Lethe. Crates, URL scheme, environment variables, bundle (`Lethe.app`, `Lethe.icns`), menus, UI, CSP, scripts and current documentation use the Lethe name; no code path reads profiles, data, schemes or environment variables of the former name. Profile directory: `~/Library/Application Support/Lethe/`. Bundle identifier: `app.lethebrowser.Lethe` (domain is a placeholder until the repository address, OD-12, is decided). Data stored under the previous identifier (WebKit cookies and logins, Keychain items) is not carried over. Keep the Figma variable collection name and historical records unchanged. The retired crescent brand folder and its zip were deleted with Kay's approval on 2026-12-09. See section 13.5.
-- NFR-PERF-04 Memory with many tabs: footprint with 40 tabs (sleep on) measured on a fixed fixture set; target set after baseline.
+- NFR-PERF-04 Memory with many tabs: footprint with 40 tabs (sleep on) measured on a fixed fixture set. Target (set 2026-12-09 from measurements, release build, Apple Silicon Mac): 40 fixture tabs with 39 asleep and 1 awake use at most 150 MB in total (app process plus all WebKit helpers). Measured: 123 MB median (102 to 124 MB); the same 40 tabs all awake: 1,146 MB. The fixture is 40 light synthetic pages, so this is a floor; real sites use more and the target covers the fixture only.
 - NFR-OSS-01 Public repository has a license, README, contributing guide, and no secrets or personal data.
 
 ## 8. Design system reference (summary)
