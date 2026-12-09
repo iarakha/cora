@@ -133,7 +133,7 @@ Format: ID | Requirement | Priority | Figma frame.
 - FR-SET-07 | About: logo, version, architecture (Rust, Wry, WebKit WKWebView, HTML/CSS interface), check for update | P1 | Settings / About
 - FR-SET-08 | Settings persisted in a local file; schema versioned | P0 | n/a
 - FR-SET-09 | Performance section: sleep on/off, delay, exceptions, localhost, memory on tab hover, open task manager | P0 | Settings / Performance. Built 2026-12-09: sleep on/off, delay (5 minutes to 4 hours, stored 1 to 1440), Never sleep list, localhost. Memory on hover and Task manager are shown as Soon until FR-TAB-15 (T-006, T-302)
-- FR-SET-10 | Profiles: separate cookies, history, passwords and tabs; create, switch, delete with confirmation | P1 | Settings / Profiles
+- FR-SET-10 | Profiles: separate cookies, history, passwords and tabs; create, switch, delete with confirmation. Switching is also possible outside Settings: a profile chip (avatar and name) in the sidebar footer opens a switcher with the profile list, New profile and Manage profiles (opens Settings > Profiles), and the same list sits in a Profiles menu in the macOS menu bar | P1 | Settings / Profiles; Main / Profile Chip; Overlay / Profile Switcher; Menu bar / Profiles
 - FR-SET-11 | Downloads settings: folder, ask each time, notification, list cleanup (30 days), warn on risky files | P1 | Settings / Downloads
 - FR-SET-12 | Export bookmarks (HTML) and settings; import from a backup file | P2 | Settings / Profiles
 - FR-SET-13 | About shows Source code, Report a bug, Contribute and supported platforms; links open only on click | P1 | Settings / About
