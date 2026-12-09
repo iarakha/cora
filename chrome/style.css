@@ -764,8 +764,8 @@ body[data-sidebar="collapsed"][data-peek="true"] .sidebar-body {
   width: 260px;
   /* Full height like the open sidebar: from under the toolbar to 8px above the window bottom (Figma 17:12429). */
   bottom: var(--space-sm);
-  /* Room for the window-controls row (28) and the nav row (28) that float above it, 12px apart (Figma 17:12429). */
-  padding: 80px 10px var(--space-md);
+  /* Room for the window-buttons row (centre 26, same as the open sidebar) that floats above the content. */
+  padding: 40px 10px var(--space-md);
   border: 1px solid var(--color-border-default);
   border-radius: var(--radius-lg);
   background: var(--color-bg-elevated);
@@ -811,14 +811,20 @@ body[data-sidebar="collapsed"][data-peek="true"] .peek-backdrop {
   top: 48px;
 }
 
-/* The toggle and back/forward/reload belong to the sidebar while it peeks: they sit in the card's top rows (the native
-   traffic lights stay at their collapsed position, which falls on the card's first row) and slide with it. */
+/* The toggle belongs to the sidebar while it peeks: it sits in the card's top row next to the window buttons and slides
+   with it. Back, forward and reload belong to the open sidebar only, so the peek card does not show them (they stay out
+   of the layout flow, which keeps the address bar where it is). */
 body[data-sidebar="collapsed"][data-peek="true"] .traffic-spacer {
   display: none;
 }
 
-body[data-sidebar="collapsed"][data-peek="true"] #btn-sidebar-toggle,
 body[data-sidebar="collapsed"][data-peek="true"] .nav-left > .icon-btn {
+  position: fixed;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+body[data-sidebar="collapsed"][data-peek="true"] #btn-sidebar-toggle {
   position: fixed;
   z-index: 61;
   animation:
@@ -826,8 +832,7 @@ body[data-sidebar="collapsed"][data-peek="true"] .nav-left > .icon-btn {
     peek-fade-in 120ms linear both;
 }
 
-body[data-sidebar="collapsed"][data-peek="true"][data-peek-leaving="true"] #btn-sidebar-toggle,
-body[data-sidebar="collapsed"][data-peek="true"][data-peek-leaving="true"] .nav-left > .icon-btn {
+body[data-sidebar="collapsed"][data-peek="true"][data-peek-leaving="true"] #btn-sidebar-toggle {
   animation:
     peek-slide-out 160ms cubic-bezier(0.4, 0, 1, 1) both,
     peek-fade-out 120ms linear 40ms both;
@@ -839,8 +844,8 @@ body[data-sidebar="collapsed"][data-peek="true"] #btn-sidebar-toggle {
   left: 229px;
 }
 
-/* Window buttons: the peek card draws them so they slide in with it
-   (Figma 17:12429 Window Controls: left edge 25, centre 23). They replace the native buttons, which stay hidden while the
+/* Window buttons: the peek card draws them so they slide in with it, at the same spot and size as the native buttons of
+   the open sidebar (left 16, centre 26, 14 px, 23 px pitch). They replace the native buttons, which stay hidden while the
    sidebar is hidden, in a normal window and in full screen alike. */
 .win-lights {
   display: none;
@@ -859,13 +864,13 @@ body[data-fullscreen="true"]:not([data-sidebar="collapsed"]) .win-lights {
 }
 
 body[data-sidebar="collapsed"][data-peek="true"] .win-lights {
-  --win-light-size: 12px;
+  --win-light-size: 14px;
   position: fixed;
-  top: 17px;
-  left: 25px;
+  top: 19px;
+  left: 16px;
   z-index: 61;
   display: flex;
-  gap: 8px;
+  gap: 9px;
   animation:
     peek-slide-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both,
     peek-fade-in 120ms linear both;
@@ -905,7 +910,8 @@ body[data-sidebar="collapsed"][data-peek="true"][data-peek-leaving="true"] .win-
 .win-min { background: var(--color-window-minimize); color: var(--color-window-minimize-glyph); }
 .win-zoom { background: var(--color-window-zoom); color: var(--color-window-zoom-glyph); }
 
-/* Close, minimize and the full-screen arrows are all strokes, like the system glyphs. */
+/* The full-screen glyphs are filled triangles, like the system ones; close and minimize are strokes. */
+.win-zoom svg { fill: currentColor; stroke: none; }
 
 /* Glyphs appear while the pointer is on the group, like the system buttons. */
 .win-lights:hover .win-close svg,
@@ -927,22 +933,6 @@ body[data-fullscreen="true"] .win-min {
   pointer-events: none;
 }
 body[data-fullscreen="true"] .win-min svg { display: none !important; }
-
-body[data-sidebar="collapsed"][data-peek="true"] .nav-left > .icon-btn {
-  top: 49px;
-}
-
-body[data-sidebar="collapsed"][data-peek="true"] #btn-back {
-  left: 19px;
-}
-
-body[data-sidebar="collapsed"][data-peek="true"] #btn-forward {
-  left: 51px;
-}
-
-body[data-sidebar="collapsed"][data-peek="true"] #btn-reload {
-  left: 83px;
-}
 
 @keyframes peek-slide-in {
   from {
@@ -983,14 +973,12 @@ body[data-sidebar="collapsed"][data-peek="true"] #btn-reload {
 @media (prefers-reduced-motion: reduce) {
   body[data-sidebar="collapsed"][data-peek="true"] .sidebar-body,
   body[data-sidebar="collapsed"][data-peek="true"] .win-lights,
-  body[data-sidebar="collapsed"][data-peek="true"] #btn-sidebar-toggle,
-  body[data-sidebar="collapsed"][data-peek="true"] .nav-left > .icon-btn {
+  body[data-sidebar="collapsed"][data-peek="true"] #btn-sidebar-toggle {
     animation: peek-fade-in 80ms linear both;
   }
   body[data-sidebar="collapsed"][data-peek="true"][data-peek-leaving="true"] .sidebar-body,
   body[data-sidebar="collapsed"][data-peek="true"][data-peek-leaving="true"] .win-lights,
-  body[data-sidebar="collapsed"][data-peek="true"][data-peek-leaving="true"] #btn-sidebar-toggle,
-  body[data-sidebar="collapsed"][data-peek="true"][data-peek-leaving="true"] .nav-left > .icon-btn {
+  body[data-sidebar="collapsed"][data-peek="true"][data-peek-leaving="true"] #btn-sidebar-toggle {
     animation: peek-fade-out 80ms linear both;
   }
 }

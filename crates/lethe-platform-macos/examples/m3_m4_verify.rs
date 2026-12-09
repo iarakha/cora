@@ -634,11 +634,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     const lightsCs = getComputedStyle(lights);
                                     const lightBox = document.getElementById('btn-win-close').getBoundingClientRect();
                                     const winLights = lightsCs.display === 'flex' && lightsCs.position === 'fixed'
-                                        && lightsCs.left === '25px' && Math.abs(lightBox.top + lightBox.height / 2 - 23) <= 1
+                                        && lightsCs.left === '16px' && Math.abs(lightBox.top + lightBox.height / 2 - 26) <= 1
                                         && getComputedStyle(document.getElementById('btn-win-min')).pointerEvents === 'none'
                                         && getComputedStyle(document.getElementById('btn-win-close')).backgroundColor === 'rgb(255, 95, 87)'
                                         && getComputedStyle(document.getElementById('btn-win-zoom')).backgroundColor === 'rgb(40, 200, 64)'
-                                        && lightBox.width === 12 && lightBox.height === 12;
+                                        && lightBox.width === 14 && lightBox.height === 14
+                                        && ['#btn-back', '#btn-forward', '#btn-reload'].every((id) => getComputedStyle(document.querySelector(id)).visibility === 'hidden');
                                     document.body.dataset.sidebar = 'open';
                                     document.body.dataset.peek = 'false';
                                     document.body.dataset.fullscreen = 'true';
