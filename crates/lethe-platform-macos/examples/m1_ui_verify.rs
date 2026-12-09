@@ -51,7 +51,6 @@ fn start_http_fixture() -> (u16, Arc<AtomicBool>) {
                                 "200 OK",
                                 "<!doctype html><title>First OK</title><p>alpha beta lethe</p>",
                             ),
-                            "/missing" => ("404 Not Found", "not found"),
                             _ => ("200 OK", "<!doctype html><title>Other</title><p>other</p>"),
                         };
                         let resp = format!(
@@ -76,9 +75,9 @@ enum Stage {
     WaitBoot,
     WaitSearchNavigate,
     WaitNewTabViaUi,
-    Wait404FromFirstPage,
-    WaitRetryAfter404,
-    WaitBackAfter404,
+    WaitErrorFromFirstPage,
+    WaitRetryAfterError,
+    WaitBackAfterError,
     WaitFindUiMatch,
     WaitFindUiZero,
     Done,
@@ -88,7 +87,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let t0 = Instant::now();
     let (port, stop_http) = start_http_fixture();
     let ok_url = format!("http://127.0.0.1:{port}/ok");
-    let missing_url = format!("http://127.0.0.1:{port}/missing");
+    // A server 404 is no longer replaced (01 OD-15), so the error-page buttons are tested on an
+    // unreachable host, whose page keeps Retry and Go back.
+    let unreachable_url = "https://nonexistent.invalid/";
 
     let event_loop = EventLoopBuilder::<Ev>::with_user_event().build();
     let (_menu, _menu_handle) = lethe_platform_macos::install_menu(event_loop.create_proxy())?;
@@ -202,12 +203,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             let (list, active) = tabs.snapshot();
                             let ok = list.len() == 2 && active == Some(tab);
                             results.push(("UI-NEW-TAB-BTN", ok, format!("tabs={} active={active:?}", list.len())));
-                            // Navigate new tab (fresh history!) from /ok -> /missing to test Go Back from 404!
-                            stage = Stage::Wait404FromFirstPage;
-                            let _ = views.navigate_tab(tab, &missing_url);
+                            // Navigate the new tab (fresh history) from /ok to an unreachable host to test Go back.
+                            stage = Stage::WaitErrorFromFirstPage;
+                            let _ = views.navigate_tab(tab, unreachable_url);
                         }
-                        Stage::WaitBackAfter404 if url == ok_url => {
-                            results.push(("ERR-404-GOBACK-CLICK", true, format!("returned to {url} via lethe://err/back click")));
+                        Stage::WaitBackAfterError if url == ok_url => {
+                            results.push(("ERR-UNREACHABLE-GOBACK-CLICK", true, format!("returned to {url} via lethe://err/back click")));
                             stage = Stage::WaitFindUiMatch;
                             let _ = views.push_chrome_event(&Event::OpenFindBar);
                             let _ = views.inspect_sidebar(
@@ -227,27 +228,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let can_back = views.has_error_back_target(tab);
                 let html = cert_error::render_error_html(kind, &url, can_back, false);
                 let _ = views.show_error_page(tab, &html);
-                if stage == Stage::Wait404FromFirstPage && kind == ErrorKind::PageNotFound {
+                if stage == Stage::WaitErrorFromFirstPage && kind == ErrorKind::UnreachableHost {
                     let has_enabled_back = html.contains(cert_error::ERR_BACK_URL);
                     results.push((
-                        "ERR-404-BACK-BTN-ENABLED",
+                        "ERR-UNREACHABLE-BACK-BTN-ENABLED",
                         has_enabled_back,
                         format!("can_back={can_back} has_enabled_back={has_enabled_back}"),
                     ));
                     err_tab = Some(tab);
                     clicked_ack.store(false, Ordering::SeqCst);
                     pending_click_href = Some(cert_error::ERR_RETRY_URL);
-                    stage = Stage::WaitRetryAfter404;
-                } else if stage == Stage::WaitRetryAfter404 && kind == ErrorKind::PageNotFound {
+                    stage = Stage::WaitRetryAfterError;
+                } else if stage == Stage::WaitRetryAfterError && kind == ErrorKind::UnreachableHost {
                     results.push((
-                        "ERR-404-RETRY-CLICK",
+                        "ERR-UNREACHABLE-RETRY-CLICK",
                         true,
-                        "retry triggered 404 again".into(),
+                        "retry showed the unreachable page again".into(),
                     ));
                     err_tab = Some(tab);
                     clicked_ack.store(false, Ordering::SeqCst);
                     pending_click_href = Some(cert_error::ERR_BACK_URL);
-                    stage = Stage::WaitBackAfter404;
+                    stage = Stage::WaitBackAfterError;
                 }
             }
             TaoEvent::UserEvent(Ev::FindStepDone {

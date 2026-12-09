@@ -11,7 +11,7 @@ use std::{
     path::PathBuf,
     process::{Child, Command, Stdio},
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicBool, Ordering},
     },
     thread,
@@ -142,7 +142,10 @@ fn start_http_fixture() -> (u16, Arc<AtomicBool>) {
                                 "200 OK",
                                 "<!doctype html><title>Page Two</title><p>second</p>",
                             ),
-                            "/missing" => ("404 Not Found", "not found"),
+                            "/missing" => (
+                                "404 Not Found",
+                                "<!doctype html><title>Server 404</title><p>gone from this server</p>",
+                            ),
                             "/slow" => {
                                 thread::sleep(Duration::from_secs(3));
                                 ("200 OK", "<!doctype html><title>Slow</title>")
@@ -182,7 +185,7 @@ enum Stage {
     WaitFindWrap,
     WaitFindBackWrap,
     WaitFindZero,
-    Wait404Error,
+    Wait404ServerPage,
     WaitUnreachableError,
     WaitCertError,
     WaitCertProceedLoaded,
@@ -220,6 +223,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut saw_t1_finish = false;
     let mut saw_t1_favicon = false;
     let saw_t1_ipc_none = Arc::new(AtomicBool::new(false));
+    // Title and text of the server's own 404 page, read from the tab (01 OD-15).
+    let server_404: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
     let mut slow_started_at: Option<Instant> = None;
     let mut results: Vec<(&'static str, bool, String)> = Vec::new();
     let deadline = t0 + Duration::from_secs(35);
@@ -276,6 +281,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 if res.contains("undefined|OK Page") {
                                     flag.store(true, Ordering::SeqCst);
                                 }
+                            },
+                        );
+                    }
+                    Stage::Wait404ServerPage if tab == t1 && !started && url == missing_url => {
+                        let slot = server_404.clone();
+                        let _ = views.inspect_tab(
+                            t1,
+                            "document.title + '|' + document.body.innerText",
+                            move |res| {
+                                *slot.lock().unwrap() = Some(res.to_string());
                             },
                         );
                     }
@@ -379,7 +394,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let _ = views.count_find_matches(tab, &query, case_sensitive);
                 } else if stage == Stage::WaitFindZero {
                     results.push(("FR-FIND-01-zero", true, "0 matches reported cleanly".into()));
-                    stage = Stage::Wait404Error;
+                    stage = Stage::Wait404ServerPage;
                     let _ = views.navigate_tab(t1, &missing_url);
                 }
             }
@@ -441,12 +456,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     cert_error::render_error_html(kind, &url, true, kind == ErrorKind::Certificate);
                 let _ = views.show_error_page(tab, &html);
                 match (stage, kind) {
-                    (Stage::Wait404Error, ErrorKind::PageNotFound) => {
+                    (Stage::Wait404ServerPage, _) => {
+                        // The server's 404 page must not be replaced by a Lethe error page.
                         results.push((
-                            "FR-ERR-02-404",
-                            html.contains("Page not found")
-                                && html.contains(cert_error::ERR_RETRY_URL),
-                            url,
+                            "FR-ERR-02-404-server-page",
+                            false,
+                            format!("Lethe error page {kind:?} for {url}"),
                         ));
                         stage = Stage::WaitUnreachableError;
                         let _ = views.navigate_tab(t1, "https://nonexistent.invalid/");
@@ -476,7 +491,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             TaoEvent::NewEvents(StartCause::ResumeTimeReached { .. })
             | TaoEvent::MainEventsCleared => {
-                if stage == Stage::WaitChromeAndInitialOk
+                let page_404 = if stage == Stage::Wait404ServerPage {
+                    server_404.lock().unwrap().take()
+                } else {
+                    None
+                };
+                if let Some(res) = page_404 {
+                    results.push((
+                        "FR-ERR-02-404-server-page",
+                        res.contains("Server 404") && res.contains("gone from this server"),
+                        res,
+                    ));
+                    stage = Stage::WaitUnreachableError;
+                    let _ = views.navigate_tab(t1, "https://nonexistent.invalid/");
+                } else if stage == Stage::WaitChromeAndInitialOk
                     && saw_chrome
                     && saw_t1_finish
                     && saw_t1_favicon

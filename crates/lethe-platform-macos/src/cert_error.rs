@@ -14,7 +14,6 @@ pub const ERR_CLOSE_TAB_URL: &str = "lethe://err/close";
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ErrorKind {
     NoInternet,
-    PageNotFound,
     UnreachableHost,
     Certificate,
     Crashed,
@@ -50,7 +49,7 @@ pub fn classify_url_error(domain: &str, code: isize) -> Option<ErrorKind> {
         };
     }
     if domain == "WebKitErrorDomain" && code == 102 {
-        // FrameLoadInterruptedByPolicyChange (e.g. cancelled 404 or download).
+        // FrameLoadInterruptedByPolicyChange (e.g. a response turned into a download).
         return None;
     }
     None
@@ -123,7 +122,6 @@ pub fn search_url_for(template: &str, failed_url: &str) -> String {
 pub fn error_title(kind: ErrorKind) -> &'static str {
     match kind {
         ErrorKind::NoInternet => "No internet connection",
-        ErrorKind::PageNotFound => "Page not found",
         ErrorKind::UnreachableHost => "This site can’t be reached",
         ErrorKind::Certificate => "Your connection isn’t private",
         ErrorKind::Crashed => "This tab crashed",
@@ -229,16 +227,6 @@ fn page_content(
                 ],
             )
         }
-        ErrorKind::PageNotFound => {
-            rows.push(DetailRow::new("Address", failed_url));
-            (
-                "The requested page could not be found on this server.",
-                vec![
-                    PageAction::new("Retry", ERR_RETRY_URL, ActionStyle::Primary),
-                    go_back(ActionStyle::Ghost),
-                ],
-            )
-        }
         ErrorKind::Certificate => {
             // The failure reason (issuer, name mismatch) is not read yet (tracker B-15), so the
             // page states only what is known.
@@ -328,7 +316,7 @@ const TOKENS_CSS: &str = include_str!("../../../chrome/tokens.css");
 ///
 /// One template serves every page (PRD 13.3): no icon, one 480 px left-aligned column, title,
 /// message, actions, a divider and detail rows. `code` is the code WebKit reported
-/// (`NSURLErrorDomain −1003`, `HTTP 404`); without one the Error row is left out. The address and
+/// (for example `NSURLErrorDomain −1003`); without one the Error row is left out. The address and
 /// the code are escaped before they go into the page.
 pub fn render_error_page(
     kind: ErrorKind,
@@ -438,9 +426,8 @@ pub fn render_error_html(
 mod tests {
     use super::*;
 
-    const ALL_KINDS: [ErrorKind; 5] = [
+    const ALL_KINDS: [ErrorKind; 4] = [
         ErrorKind::NoInternet,
-        ErrorKind::PageNotFound,
         ErrorKind::UnreachableHost,
         ErrorKind::Certificate,
         ErrorKind::Crashed,
@@ -579,16 +566,16 @@ mod tests {
     #[test]
     fn go_back_is_disabled_without_a_previous_page() {
         let html = render_error_page(
-            ErrorKind::PageNotFound,
-            "https://example.com/missing",
-            Some("HTTP 404"),
+            ErrorKind::UnreachableHost,
+            "https://nonexistent.invalid/",
+            Some("NSURLErrorDomain \u{2212}1003"),
             false,
             false,
         );
         assert!(!html.contains(ERR_BACK_URL));
         assert!(html.contains(r#"aria-disabled="true""#));
-        assert!(html.contains("HTTP 404"));
-        assert!(html.contains("Page not found"));
+        assert!(html.contains("NSURLErrorDomain \u{2212}1003"));
+        assert!(html.contains("can’t be reached"));
     }
 
     #[test]

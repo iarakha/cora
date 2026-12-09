@@ -1,10 +1,8 @@
 //! Custom `WKNavigationDelegate` wrapping Wry's delegate to catch navigation failures,
-//! HTTP 404 responses, and TLS server-trust challenges (FR-ERR-01, FR-ERR-02, FR-SEC-05).
+//! and TLS server-trust challenges (FR-ERR-01, FR-ERR-02, FR-SEC-05). HTTP error pages from the
+//! server, such as a 404, are shown as the server sent them (01 OD-15).
 
-use crate::{
-    Error, Ev,
-    cert_error::{self, ErrorKind},
-};
+use crate::{Error, Ev, cert_error};
 use block2::DynBlock;
 use lethe_core::ipc::TabId;
 use objc2::{
@@ -13,7 +11,7 @@ use objc2::{
     runtime::{NSObject, ProtocolObject},
 };
 use objc2_foundation::{
-    NSError, NSHTTPURLResponse, NSObjectProtocol, NSString, NSURL, NSURLAuthenticationChallenge,
+    NSError, NSObjectProtocol, NSString, NSURL, NSURLAuthenticationChallenge,
     NSURLAuthenticationMethodServerTrust, NSURLCredential, NSURLErrorFailingURLErrorKey,
     NSURLSessionAuthChallengeDisposition,
 };
@@ -103,31 +101,7 @@ define_class!(
             navigation_response: &WKNavigationResponse,
             decision_handler: &DynBlock<dyn Fn(WKNavigationResponsePolicy)>,
         ) {
-            // SAFETY: Reading `isForMainFrame()` and `response()` on a valid WKNavigationResponse.
-            let is_main = unsafe { navigation_response.isForMainFrame() };
-            if is_main {
-                // SAFETY: `response()` returns a valid NSURLResponse reference.
-                let resp = unsafe { navigation_response.response() };
-                if let Some(http) = resp.downcast_ref::<NSHTTPURLResponse>() {
-                    let status = http.statusCode();
-                    if status == 404 {
-                        let url = resp
-                            .URL()
-                            .and_then(|u| u.absoluteString())
-                            .map(|s| s.to_string())
-                            .unwrap_or_default();
-                        self.ivars().showing_error.set(true);
-                        decision_handler.call((WKNavigationResponsePolicy::Cancel,));
-                        let _ = self.ivars().tx.send_event(Ev::NavigationFailed {
-                            tab: self.ivars().tab,
-                            kind: ErrorKind::PageNotFound,
-                            url,
-                            code: Some(format!("HTTP {status}")),
-                        });
-                        return;
-                    }
-                }
-            }
+            // A server's own 404 page is shown as it is (01 OD-15); every response goes to Wry.
             if let Some(inner) = &self.ivars().inner {
                 // SAFETY: Forwarding to Wry's navigation delegate on the main thread.
                 unsafe {
