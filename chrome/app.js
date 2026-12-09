@@ -996,6 +996,10 @@
   if (btnBookmark) {
     btnBookmark.addEventListener("click", () => send("bookmark_popover_open", {}));
   }
+  const btnDownloadsTb = document.getElementById("btn-downloads-tb");
+  if (btnDownloadsTb) {
+    btnDownloadsTb.addEventListener("click", () => send("open_panel", { panel: "downloads" }));
+  }
   if (btnDownloads) {
     btnDownloads.addEventListener("click", () => send("open_panel", { panel: "downloads" }));
   }
@@ -1057,13 +1061,43 @@
       peekDismissTimer = null;
     }
   }
+  // The pointer counts as "on the card" by geometry, not by hover events: while the card slides in under a
+  // stationary pointer WebKit sends no mouseenter, so events alone would dismiss a card the pointer is already on.
+  const pointer = { x: -1, y: -1 };
+  document.addEventListener(
+    "mousemove",
+    (ev) => {
+      pointer.x = ev.clientX;
+      pointer.y = ev.clientY;
+    },
+    true,
+  );
+  function pointerInPeekZone() {
+    const card = document.querySelector(".sidebar-body");
+    if (!card) {
+      return false;
+    }
+    const slop = 12;
+    // offset* ignores the running transform, so this is the card's settled rectangle.
+    const left = 0;
+    const top = card.offsetTop - slop;
+    const right = card.offsetLeft + card.offsetWidth + slop;
+    const bottom = card.offsetTop + card.offsetHeight + slop;
+    return pointer.x >= left && pointer.x <= right && pointer.y >= top && pointer.y <= bottom;
+  }
   function schedulePeekDismiss() {
+    if (pointerInPeekZone()) {
+      cancelPeekDismiss();
+      return;
+    }
     if (peekDismissTimer !== null) {
       return;
     }
     peekDismissTimer = setTimeout(() => {
       peekDismissTimer = null;
-      dismissPeek();
+      if (!pointerInPeekZone()) {
+        dismissPeek();
+      }
     }, 160);
   }
   const sidebarBody = document.querySelector(".sidebar-body");
@@ -1076,7 +1110,16 @@
     cancelPeekDismiss();
     dismissPeek();
   });
-  document.addEventListener("mouseleave", dismissPeek);
+  // Only a real exit dismisses: a mouseleave reported while the pointer is still inside the window (for example when the
+  // window loses focus) must not close the card under the pointer.
+  document.addEventListener("mouseleave", (ev) => {
+    const inside =
+      ev.clientX > 1 && ev.clientY > 1 && ev.clientX < window.innerWidth - 1 && ev.clientY < window.innerHeight - 1;
+    if (inside && pointerInPeekZone()) {
+      return;
+    }
+    dismissPeek();
+  });
 
   pinnedSection.addEventListener("dragover", (ev) => {
     if (!dragState) {

@@ -690,8 +690,9 @@ body[data-sidebar="collapsed"] .nav-group {
   display: contents;
 }
 
+/* Collapsed without peek: the footer (downloads, history, settings, profile) is not shown; its toolbar copies are. */
 body[data-sidebar="collapsed"]:not([data-peek="true"]) .sidebar-footer {
-  display: contents;
+  display: none;
 }
 
 body[data-sidebar="collapsed"] .row-spacer {
@@ -716,8 +717,7 @@ body[data-sidebar="collapsed"] .find-bar {
   order: 3;
 }
 
-body[data-sidebar="collapsed"] .nav-right > .icon-btn,
-body[data-sidebar="collapsed"] #btn-downloads {
+body[data-sidebar="collapsed"] .nav-right > .icon-btn {
   order: 4;
 }
 
@@ -727,7 +727,7 @@ body[data-sidebar="collapsed"]:not([data-peek="true"]) #btn-settings {
 }
 
 /* Native full screen hides the window buttons, so the reserved space goes away (FR-MENU-06) */
-body[data-fullscreen="true"][data-sidebar="collapsed"]:not([data-peek="true"]) .traffic-spacer {
+body[data-fullscreen="true"][data-sidebar="collapsed"] .traffic-spacer {
   display: none;
 }
 
@@ -767,7 +767,8 @@ body[data-sidebar="collapsed"][data-peek="true"] .sidebar-body {
   flex-direction: column;
   gap: var(--space-md);
   width: 260px;
-  max-height: calc(100vh - 60px);
+  /* Full height like the open sidebar: from under the toolbar to 8px above the window bottom (Figma 17:12429). */
+  bottom: var(--space-sm);
   padding: var(--space-md) 10px;
   border: 1px solid var(--color-border-default);
   border-radius: var(--radius-lg);
@@ -800,6 +801,14 @@ body[data-sidebar="collapsed"][data-peek="true"] .sidebar-footer {
   display: flex;
   align-items: center;
   gap: var(--space-xs);
+  margin-top: auto;
+}
+
+body[data-sidebar="collapsed"][data-peek="true"] .tab-scroll {
+  display: block;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 body[data-sidebar="collapsed"][data-peek="true"] .peek-backdrop {
@@ -2911,8 +2920,14 @@ body[data-sidebar="collapsed"] .address-wrap {
 body[data-sidebar="collapsed"] #btn-share { order: 4; }
 body[data-sidebar="collapsed"] #btn-bookmark { order: 5; }
 body[data-sidebar="collapsed"] #btn-page-actions { order: 6; }
-body[data-sidebar="collapsed"] #btn-downloads { order: 7; }
-body[data-sidebar="collapsed"] .avatar-btn { order: 8; margin-left: 4px; }
+body[data-sidebar="collapsed"] #btn-downloads-tb { order: 7; }
+body[data-sidebar="collapsed"] #btn-avatar-tb { order: 8; margin-left: 4px; }
+
+/* Toolbar copies exist only for the collapsed toolbar (and its peek); they never show in the open sidebar or the top toolbar. */
+.tb-copy { display: none; }
+body[data-sidebar="collapsed"] .icon-btn.tb-copy { display: inline-flex; }
+body[data-region="toolbar"] .tb-copy,
+body[data-private="true"] .avatar-btn.tb-copy { display: none !important; }
 
 
 /* Profile switcher as a panel under the toolbar avatar (Figma 119:5365) */

@@ -608,7 +608,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         && Boolean(card.querySelector('#tab-list'))
                                         && getComputedStyle(document.getElementById('address-form')).display !== 'none'
                                         && getComputedStyle(document.getElementById('btn-history')).display !== 'none'
-                                        && getComputedStyle(card).animationName.includes('peek-slide-in');
+                                        && getComputedStyle(card).animationName.includes('peek-slide-in')
+                                        && Math.abs(card.getBoundingClientRect().bottom - (window.innerHeight - 8)) <= 2
+                                        && getComputedStyle(document.getElementById('btn-downloads-tb')).display !== 'none'
+                                        && Boolean(document.getElementById('btn-avatar-tb'))
+                                        && getComputedStyle(document.getElementById('btn-downloads')).display !== 'none'
+                                        && !card.querySelector('#btn-downloads-tb, #btn-avatar-tb');
                                     document.body.dataset.peekLeaving = 'true';
                                     const peekLeave = getComputedStyle(card).animationName.includes('peek-slide-out');
                                     delete document.body.dataset.peekLeaving;
