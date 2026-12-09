@@ -56,7 +56,6 @@ pub enum AddressBarPosition {
 pub enum SidebarAutoHide {
     Never,
     OnHover,
-    Always,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -417,7 +416,6 @@ impl Settings {
             match self.sidebar.auto_hide {
                 SidebarAutoHide::Never => "never",
                 SidebarAutoHide::OnHover => "on_hover",
-                SidebarAutoHide::Always => "always",
             }
         ));
         out.push_str(&format!(
@@ -647,8 +645,8 @@ fn apply_kv(s: &mut Settings, section: &str, key: &str, val: &str, warnings: &mu
         }
         ("sidebar", "auto_hide") => match unquote_toml(val).as_deref() {
             Some("never") => s.sidebar.auto_hide = SidebarAutoHide::Never,
-            Some("on_hover") => s.sidebar.auto_hide = SidebarAutoHide::OnHover,
-            Some("always") => s.sidebar.auto_hide = SidebarAutoHide::Always,
+            // "Always collapsed" was removed; files that still have it keep the sidebar hidden with peek.
+            Some("on_hover") | Some("always") => s.sidebar.auto_hide = SidebarAutoHide::OnHover,
             _ => match parse_bool(val) {
                 Some(false) => s.sidebar.auto_hide = SidebarAutoHide::Never,
                 Some(true) => s.sidebar.auto_hide = SidebarAutoHide::OnHover,
@@ -823,6 +821,13 @@ mod tests {
         let old = Settings::from_toml_str("[sidebar]\nauto_hide = \"never\"\n");
         assert!(old.settings.sidebar.confirm_close_many_tabs);
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn removed_always_collapsed_value_keeps_hover_peek() {
+        let old = Settings::from_toml_str("[sidebar]\nauto_hide = \"always\"\n");
+        assert_eq!(old.settings.sidebar.auto_hide, SidebarAutoHide::OnHover);
+        assert!(old.warnings.is_empty());
     }
 
     #[test]

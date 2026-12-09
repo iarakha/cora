@@ -652,7 +652,9 @@
     return sel;
   }
 
-  function mkSegmented(options, value, onChange, label) {
+  // `applyAgain`: picking the active item still calls onChange (for settings that also act on the window, like
+  // the sidebar's auto-hide, where picking "Never" again must open a sidebar that was collapsed by hand).
+  function mkSegmented(options, value, onChange, label, applyAgain) {
     const group = el("div", "segmented");
     group.setAttribute("role", "radiogroup");
     if (label) group.setAttribute("aria-label", label);
@@ -662,7 +664,7 @@
       b.setAttribute("role", "radio");
       b.setAttribute("aria-checked", v === value ? "true" : "false");
       b.addEventListener("click", () => {
-        if (v === value) return;
+        if (v === value && !applyAgain) return;
         onChange(v);
       });
       group.appendChild(b);
@@ -1567,11 +1569,12 @@
       add.appendChild(form);
     } else if (settingsSection === "sidebar") {
       const side = addSection(col, "Sidebar");
-      side.appendChild(mkRow("Auto-hide sidebar", "Slide away when not in use; reveal on hover at the edge.", mkSelect(
-        [["never", "Never auto-hide"], ["on_hover", "Collapse and peek on hover"], ["always", "Always collapsed"]],
+      side.appendChild(mkRow("Auto-hide sidebar", "Slide away when not in use; reveal on hover at the edge.", mkSegmented(
+        [["never", "Never"], ["on_hover", "On hover"]],
         s.sidebar.auto_hide,
         (v) => patch({ sidebar: { auto_hide: v } }),
         "Auto-hide sidebar",
+        true,
       )));
       const closing = addSection(col, "Closing tabs");
       closing.appendChild(mkRow("Confirm before closing multiple tabs", "Ask first when Close others or Close below would close several tabs.", mkSwitch(

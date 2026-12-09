@@ -290,7 +290,7 @@ Common checks for all Settings frames (applied to every case below):
 
 | TC ID | PRD FR ID | Figma frame | Check | Expected | Tolerance |
 |---|---|---|---|---|---|
-| TC-UI-SETTINGS-SIDEBAR-TABS-01 | FR-SET-05 | Settings / Sidebar & Tabs | Auto-hide option set (D) | Options: Never, On hover, Always; selected in accent | TOL-COLOR |
+| TC-UI-SETTINGS-SIDEBAR-TABS-01 | FR-SET-05 | Settings / Sidebar & Tabs | Auto-hide option set (D) | Segmented control with Never and On hover (no Always); selected in accent | TOL-COLOR |
 | TC-UI-SETTINGS-SIDEBAR-TABS-02 | FR-SET-05 | Settings / Sidebar & Tabs | Pinned behavior and tab close behavior | Labels and helper Captions readable (text/secondary) | TOL-TYPE |
 
 #### SETTINGS-SHORTCUTS (Figma frame: `Settings / Shortcuts`)

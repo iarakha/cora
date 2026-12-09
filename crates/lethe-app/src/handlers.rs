@@ -1718,8 +1718,7 @@ fn apply_settings_patch(s: &mut Settings, patch: &serde_json::Value) {
     if let Some(sb) = patch.get("sidebar") {
         if let Some(v) = sb.get("auto_hide").and_then(|x| x.as_str()) {
             s.sidebar.auto_hide = match v {
-                "on_hover" => SidebarAutoHide::OnHover,
-                "always" => SidebarAutoHide::Always,
+                "on_hover" | "always" => SidebarAutoHide::OnHover,
                 _ => SidebarAutoHide::Never,
             };
         }

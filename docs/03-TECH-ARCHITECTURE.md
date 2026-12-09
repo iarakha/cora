@@ -426,7 +426,7 @@ sidebar_collapsed = false
 density        = "comfortable"     # comfortable | compact (FR-SET-03)
 
 [sidebar]
-auto_hide      = false             # FR-SET-05
+auto_hide      = "never"           # never | on_hover (FR-SET-05)
 close_behavior = "next"            # next | previous | none
 
 [privacy]
