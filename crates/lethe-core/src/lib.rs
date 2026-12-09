@@ -10,6 +10,7 @@ pub mod qr;
 pub mod settings;
 pub mod sleep;
 pub mod tabs;
+pub mod task_stats;
 pub mod ui_prefs;
 
 use url::Url;

@@ -168,6 +168,8 @@ impl Default for PrivacySettings {
 /// Performance section (FR-SET-09): time-based tab sleep (FR-TAB-13) and its exceptions (FR-TAB-14).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PerformanceSettings {
+    /// Show a tab's memory use when the pointer rests on it (FR-SET-09).
+    pub memory_on_hover: bool,
     pub sleep_enabled: bool,
     pub sleep_after_minutes: u32,
     /// Normalized hosts; a host also covers its subdomains (see `sleep::normalize_site`).
@@ -178,6 +180,7 @@ pub struct PerformanceSettings {
 impl Default for PerformanceSettings {
     fn default() -> Self {
         Self {
+            memory_on_hover: true,
             sleep_enabled: true,
             sleep_after_minutes: DEFAULT_SLEEP_AFTER_MINUTES,
             never_sleep: Vec::new(),
@@ -454,6 +457,10 @@ impl Settings {
 
         out.push_str("[performance]\n");
         out.push_str(&format!(
+            "memory_on_hover = {}\n",
+            self.performance.memory_on_hover
+        ));
+        out.push_str(&format!(
             "sleep_enabled = {}\n",
             self.performance.sleep_enabled
         ));
@@ -695,6 +702,11 @@ fn apply_kv(s: &mut Settings, section: &str, key: &str, val: &str, warnings: &mu
         ("privacy", "crash_reports") => {
             if let Some(b) = parse_bool(val) {
                 s.privacy.crash_reports = b;
+            }
+        }
+        ("performance", "memory_on_hover") => {
+            if let Some(b) = parse_bool(val) {
+                s.performance.memory_on_hover = b;
             }
         }
         ("performance", "sleep_enabled") => {

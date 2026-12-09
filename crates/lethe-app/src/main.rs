@@ -2,7 +2,7 @@ mod handlers;
 
 use lethe_core::{
     DEFAULT_HOME_URL, archive,
-    ipc::{Command, ErrorInfo, Event, Request, SecurityState, TabId, ToastLevel},
+    ipc::{Command, ErrorInfo, Event, Request, SecurityState, TabId, TaskRow, ToastLevel},
     palette::{self, PaletteAction, SessionIndex},
     settings::{
         AddressBarPosition, OpenLinksIn, PerformanceSettings, Settings, SidebarAutoHide,
@@ -39,6 +39,16 @@ const SLEEP_SCAN_INTERVAL: Duration = Duration::from_secs(15);
 const ARCHIVE_SCAN_FIRST: Duration = Duration::from_secs(20);
 const ARCHIVE_SCAN_INTERVAL: Duration = Duration::from_secs(600);
 
+/// Why the page check refused to let a tab sleep, in words for the user.
+fn awake_reason(verdict: SleepVerdict) -> &'static str {
+    match verdict {
+        SleepVerdict::FormEdited => "It has text you have not submitted.",
+        SleepVerdict::MediaPlaying => "It is playing audio or video.",
+        SleepVerdict::InCall => "It is using the camera or microphone.",
+        SleepVerdict::Safe | SleepVerdict::Unknown => "The page did not answer.",
+    }
+}
+
 /// A tab showing one of Lethe's error pages: what failed, kept for the page's buttons.
 #[derive(Clone)]
 pub(crate) struct TabError {
@@ -71,6 +81,9 @@ pub(crate) struct WindowState {
     pub(crate) tab_errors: HashMap<TabId, TabError>,
     pub(crate) pending_https_upgrades: HashMap<TabId, String>,
     pub(crate) sleep: SleepTracker,
+    /// Tabs the user asked to sleep from the task manager, waiting for the page's answer.
+    pub(crate) manual_sleep: std::collections::HashSet<TabId>,
+    pub(crate) cpu: lethe_core::task_stats::CpuMeter,
 }
 
 pub(crate) struct App {
@@ -207,7 +220,15 @@ impl WindowState {
         perf: &PerformanceSettings,
         now: Instant,
     ) -> bool {
+        let manual = self.manual_sleep.remove(&tab);
         if !self.sleep.finish_check(tab, verdict, now) {
+            if manual {
+                self.push_event(&Event::Toast {
+                    level: ToastLevel::Info,
+                    message: "Tab kept awake".into(),
+                    detail: Some(awake_reason(verdict).into()),
+                });
+            }
             return false;
         }
         let policy = SleepPolicy::from_settings(perf);
@@ -219,9 +240,9 @@ impl WindowState {
         let Some(rec) = self.tabs.get(tab) else {
             return false;
         };
-        if !policy.enabled
+        // A tab the user put to sleep by hand skips the automatic rules, but never the page check.
+        if (!manual && (!policy.enabled || policy.exempt(&rec.url)))
             || rec.audio_playing
-            || policy.exempt(&rec.url)
             || self.tabs.active_id() == Some(tab)
             || secondary == Some(tab)
             || !self.views.has_tab_view(tab)
@@ -240,6 +261,77 @@ impl WindowState {
         self.sleep.slept(tab);
         tracing::info!(tab = tab.0, "tab put to sleep");
         true
+    }
+
+    /// Task manager "Sleep": ask the page first, exactly like automatic sleep.
+    pub(crate) fn request_manual_sleep(&mut self, tab: TabId, now: Instant) {
+        let on_screen = self.tabs.active_id() == Some(tab)
+            || (self.split_active && self.split_secondary == Some(tab));
+        if on_screen || !self.views.has_tab_view(tab) {
+            return;
+        }
+        self.manual_sleep.insert(tab);
+        self.sleep.begin_check(tab, now);
+        let _ = self.views.check_sleep(tab);
+    }
+
+    /// Task manager "Wake all": rebuild every sleeping tab, then show the same tab as before.
+    pub(crate) fn wake_all_tabs(&mut self) {
+        let (tabs, active) = self.tabs.snapshot();
+        for tab in tabs {
+            if !self.views.has_tab_view(tab.id)
+                && let Err(e) = self.show_tab(tab.id)
+            {
+                tracing::warn!(code = e.code, "waking a tab failed");
+            }
+        }
+        if let Some(active) = active
+            && let Err(e) = self.show_tab(active)
+        {
+            tracing::warn!(code = e.code, "returning to the active tab failed");
+        }
+    }
+
+    /// Send the task manager its rows (FR-TAB-15).
+    pub(crate) fn push_task_stats(&mut self, perf: &PerformanceSettings, now: Instant) {
+        let policy = SleepPolicy::from_settings(perf);
+        let (tabs, active) = self.tabs.snapshot();
+        let samples: Vec<_> = tabs
+            .iter()
+            .filter(|t| self.views.has_tab_view(t.id))
+            .map(|t| (t, self.views.tab_process_sample(t.id)))
+            .collect();
+        let pids: Vec<i32> = samples
+            .iter()
+            .filter_map(|(_, s)| s.map(|s| s.pid))
+            .collect();
+        self.cpu.retain(&pids);
+        let mut cpu_by_pid = HashMap::new();
+        let rows = samples
+            .iter()
+            .map(|(tab, sample)| TaskRow {
+                tab: tab.id,
+                title: if tab.title.is_empty() {
+                    tab.url.clone()
+                } else {
+                    tab.title.clone()
+                },
+                memory_bytes: sample.map(|s| s.footprint_bytes),
+                cpu_pct: sample.and_then(|s| {
+                    *cpu_by_pid
+                        .entry(s.pid)
+                        .or_insert_with(|| self.cpu.percent(s.pid, s.cpu_ns, now))
+                }),
+                active: Some(tab.id) == active,
+                kept_awake: policy.exempt(&tab.url),
+                shared: sample.is_some_and(|s| pids.iter().filter(|p| **p == s.pid).count() > 1),
+            })
+            .collect();
+        self.push_event(&Event::TaskStats {
+            rows,
+            total_tabs: tabs.len(),
+            sleeping: tabs.len() - samples.len(),
+        });
     }
 
     pub(crate) fn target_tab_id(&self) -> Option<TabId> {
@@ -799,6 +891,17 @@ impl App {
                 }
                 return;
             }
+            MenuAction::OpenTaskManager => {
+                let (store, settings, ro) = (
+                    self.store.as_ref(),
+                    &self.settings,
+                    self.settings_read_only_version,
+                );
+                if let Some(win) = self.windows.get_mut(&wid) {
+                    let _ = handlers::open_panel(win, store, settings, ro, "task_manager", None);
+                }
+                return;
+            }
             MenuAction::OpenArchivedTabs => {
                 let (store, settings, ro) = (
                     self.store.as_ref(),
@@ -1116,6 +1219,8 @@ impl App {
             tab_errors,
             pending_https_upgrades: HashMap::new(),
             sleep: SleepTracker::default(),
+            manual_sleep: Default::default(),
+            cpu: Default::default(),
         };
         self.windows.insert(new_wid, state);
         self.focused_window = Some(new_wid);
@@ -1822,6 +1927,8 @@ fn main() -> anyhow::Result<()> {
         tab_errors: HashMap::new(),
         pending_https_upgrades: HashMap::new(),
         sleep: SleepTracker::default(),
+        manual_sleep: Default::default(),
+        cpu: Default::default(),
     };
     main_state.apply_window_buttons();
     let open_initial_tab = |main_state: &mut WindowState,

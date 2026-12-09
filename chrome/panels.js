@@ -119,8 +119,66 @@
     return `${(n / 1048576).toFixed(1)} MB`;
   }
 
+  // The task manager refreshes every two seconds while it is open, and only then.
+  let taskTimer = null;
+  function stopTaskTimer() {
+    if (taskTimer !== null) clearInterval(taskTimer);
+    taskTimer = null;
+  }
+
+  function renderTaskManager() {
+    const col = pageShell("Task manager", null);
+    const stats = state.taskStats;
+    if (!stats) {
+      col.appendChild(el("div", "settings-sub", "Reading memory use…"));
+      return;
+    }
+    const known = new Map();
+    for (const r of stats.rows) if (r.memory_bytes !== null) known.set(r.shared ? `m${r.memory_bytes}` : `t${r.tab}`, r.memory_bytes);
+    const total = Array.from(known.values()).reduce((a, b) => a + b, 0);
+    const parts = [`${stats.total_tabs} tabs`];
+    if (known.size) parts.push(`${formatBytes(total)} used by pages`);
+    parts.push(`${stats.sleeping} sleeping`);
+    col.appendChild(el("div", "settings-sub", parts.join(" · ")));
+
+    const awake = addSection(col, "Active");
+    for (const r of [...stats.rows].sort((a, b) => (b.memory_bytes || 0) - (a.memory_bytes || 0))) {
+      const facts = [r.memory_bytes === null ? "Memory not available" : formatBytes(r.memory_bytes)];
+      if (r.cpu_pct !== null) facts.push(`CPU ${r.cpu_pct}%`);
+      if (r.shared) facts.push("shared with another tab");
+      if (r.kept_awake) facts.push("kept awake");
+      const control = r.active
+        ? el("span", "setting-value", "On screen")
+        : mkButton("Sleep", "ghost", () => {
+            sendFn("task_sleep", { tab: r.tab });
+            setTimeout(() => sendFn("task_stats_query", {}), 300);
+          }, `Sleep ${r.title}`);
+      awake.appendChild(mkRow(r.title, facts.join(" · "), control));
+    }
+    if (stats.sleeping) {
+      const asleep = addSection(col, "Sleeping");
+      asleep.appendChild(mkRow(
+        `${stats.sleeping} ${stats.sleeping === 1 ? "tab" : "tabs"}`,
+        "Using almost no memory until opened.",
+        mkButton("Wake all", "ghost", () => {
+          sendFn("task_wake_all", {});
+          setTimeout(() => sendFn("task_stats_query", {}), 300);
+        }),
+      ));
+    }
+  }
+
   function openPanel(name, section) {
+    stopTaskTimer();
     currentPanel = name;
+    if (name === "task_manager") {
+      state.taskStats = null;
+      sendFn("task_stats_query", {});
+      taskTimer = setInterval(() => {
+        if (currentPanel === "task_manager" && !overlay.hidden) sendFn("task_stats_query", {});
+        else stopTaskTimer();
+      }, 2000);
+    }
     if (section === "profiles_new") {
       settingsSection = "profiles";
       state.profileForm = { name: "", copy: false };
@@ -158,7 +216,7 @@
   function panelLayoutClass(name) {
     if (name === "settings") return "is-full";
     if (name === "onboarding") return "is-onb";
-    if (name === "history" || name === "bookmarks" || name === "archived_tabs") return "is-page";
+    if (name === "history" || name === "bookmarks" || name === "archived_tabs" || name === "task_manager") return "is-page";
     if (name === "downloads") return "is-popover-bl";
     if (name === "add_bookmark") return "is-popover-tl";
     if (name === "profile_menu") return "is-popover-tr";
@@ -166,7 +224,7 @@
   }
 
   function panelSizeClass(name) {
-    if (name === "settings" || name === "bookmarks" || name === "history" || name === "archived_tabs" || name === "view_source") {
+    if (name === "settings" || name === "bookmarks" || name === "history" || name === "archived_tabs" || name === "task_manager" || name === "view_source") {
       return "wide";
     }
     if (name === "onboarding") return "medium";
@@ -174,6 +232,7 @@
   }
 
   function closePanel() {
+    stopTaskTimer();
     if (!overlay.hidden) {
       overlay.hidden = true;
       modal.replaceChildren();
@@ -1645,12 +1704,10 @@
       ));
       devCard.appendChild(mkRow(
         "Show memory usage on tab hover",
-        "See which tabs are heavy. Needs per-tab memory, which is not built yet (Soon).",
-        mkSwitch(false, () => {}, true, "Show memory usage on tab hover"),
+        "See which tabs are heavy.",
+        mkSwitch(perf.memory_on_hover, (v) => patch({ performance: { memory_on_hover: v } }), false, "Show memory usage on tab hover"),
       ));
-      const tm = mkButton("Open", "ghost", () => {});
-      tm.disabled = true;
-      devCard.appendChild(mkRow("Task manager", "Memory and CPU per tab. Not built yet (Soon).", tm));
+      devCard.appendChild(mkRow("Task manager", "Memory and CPU per tab. Shortcut ⇧Esc.", mkButton("Open", "ghost", () => openPanel("task_manager"), "Open task manager")));
     } else if (settingsSection === "shortcuts") {
       const list = [
         ["New Tab", "⌘T"],
@@ -1952,6 +2009,7 @@
     if (currentPanel === "add_bookmark") renderAddBookmark();
     else if (currentPanel === "history") renderHistory();
     else if (currentPanel === "archived_tabs") renderArchivedTabs();
+    else if (currentPanel === "task_manager") renderTaskManager();
     else if (currentPanel === "bookmarks") renderBookmarks();
     else if (currentPanel === "clear_data") renderClearData();
     else if (currentPanel === "close_tabs") renderCloseTabs();
@@ -2017,6 +2075,17 @@
         state.profiles = { list: ev.profiles || [], supported: ev.supported !== false };
         renderProfileChip();
         if (currentPanel === "settings" && settingsSection === "profiles") renderCurrentPanel();
+        return true;
+      }
+      if (ev.type === "task_stats") {
+        state.taskStats = ev;
+        if (currentPanel === "task_manager") {
+          const scroll = modal.querySelector(".page-scroll");
+          const top = scroll ? scroll.scrollTop : 0;
+          renderCurrentPanel();
+          const next = modal.querySelector(".page-scroll");
+          if (next) next.scrollTop = top;
+        }
         return true;
       }
       if (ev.type === "import_result") {

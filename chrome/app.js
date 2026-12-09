@@ -351,6 +351,7 @@
     normalTabs.forEach((tab, normalIndex) => {
       const li = document.createElement("li");
       li.className = "tab-item";
+      li.addEventListener("mouseenter", () => send("tab_memory_query", { tab: tab.id }));
       if (tab.id === active) {
         li.classList.add("active");
         activeTabUrl = tab.url;
@@ -806,6 +807,17 @@
             addressInput.value = addressDisplay(activeTabUrl);
           }
         }
+      }
+      if (ev.type === "tab_memory") {
+        const item = document.querySelector(`.tab-item[data-tab-id="${ev.tab}"]`);
+        if (item) {
+          if (!item.dataset.title) item.dataset.title = item.title;
+          const text = `${item.dataset.title}\n${(ev.bytes / 1048576).toFixed(0)} MB`;
+          item.title = text;
+          const label = item.querySelector(".tab-title");
+          if (label) label.title = text;
+        }
+        return;
       }
       if (ev.type === "tabs_changed") {
         renderTabs(ev.tabs || [], ev.active ?? null);

@@ -798,6 +798,8 @@ pub fn create_private_window(
         tab_errors: HashMap::new(),
         pending_https_upgrades: HashMap::new(),
         sleep: SleepTracker::default(),
+        manual_sleep: Default::default(),
+        cpu: Default::default(),
     };
     app.windows.insert(wid, state);
     app.focused_window = Some(wid);
@@ -1679,6 +1681,38 @@ pub fn handle_m3_m4_command(
             }
             return Some(Ok(()));
         }
+        Command::TaskStatsQuery => {
+            let perf = app.settings.performance.clone();
+            if let Some(win) = app.windows.get_mut(&wid) {
+                win.push_task_stats(&perf, std::time::Instant::now());
+            }
+            return Some(Ok(()));
+        }
+        Command::TaskSleep { tab } => {
+            if let Some(win) = app.windows.get_mut(&wid) {
+                win.request_manual_sleep(tab, std::time::Instant::now());
+            }
+            return Some(Ok(()));
+        }
+        Command::TaskWakeAll => {
+            if let Some(win) = app.windows.get_mut(&wid) {
+                win.wake_all_tabs();
+                win.sync_chrome(&app.menu, focused);
+            }
+            return Some(Ok(()));
+        }
+        Command::TabMemoryQuery { tab } => {
+            if app.settings.performance.memory_on_hover
+                && let Some(win) = app.windows.get(&wid)
+                && let Some(sample) = win.views.tab_process_sample(tab)
+            {
+                win.push_event(&Event::TabMemory {
+                    tab,
+                    bytes: sample.footprint_bytes,
+                });
+            }
+            return Some(Ok(()));
+        }
         Command::TabDiscard { tab } => {
             if let Some(win) = app.windows.get_mut(&wid)
                 && win.tabs.active_id() != Some(tab)
@@ -1760,6 +1794,9 @@ fn apply_settings_patch(s: &mut Settings, patch: &serde_json::Value) {
         }
     }
     if let Some(p) = patch.get("performance") {
+        if let Some(b) = p.get("memory_on_hover").and_then(|x| x.as_bool()) {
+            s.performance.memory_on_hover = b;
+        }
         if let Some(b) = p.get("sleep_enabled").and_then(|x| x.as_bool()) {
             s.performance.sleep_enabled = b;
         }

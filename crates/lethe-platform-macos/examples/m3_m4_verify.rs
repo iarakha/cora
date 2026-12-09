@@ -679,6 +679,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 ("FR-SET-04-GOOGLE-DEFAULT", &["googleDefault"][..]),
                                 ("FR-SET-07-ABOUT-ARCH", &["aboutArch", "updateOff"][..]),
                                 ("FR-HIS-03-CLEAR-DIALOG", &["clearRange", "clearSwitches", "clearDisabled"][..]),
+                                ("FR-TAB-15-PANEL", &["taskPanel"][..]),
                                 ("FR-SET-13-ABOUT-LINKS", &["aboutLinks"][..]),
                                 ("FR-ONB-02-IMPORT-STATES", &["impRunning", "impFailed", "impDone"][..]),
                                 ("FR-ONB-01-SKIP-PRIVACY", &["onbSkip", "onbPrivacy", "onbPolicy", "settingsPrivacy"][..]),
@@ -714,6 +715,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     nav('Privacy & Security');
                                     const settingsPrivacy = modal().querySelector('input[aria-label="Send crash reports"]')?.checked === false;
 
+                                    window.lethe.onEvent({ type: 'open_panel', panel: 'task_manager' });
+                                    window.lethe.onEvent({ type: 'task_stats', total_tabs: 3, sleeping: 1, rows: [
+                                        { tab: 1, title: 'Alpha', memory_bytes: 52428800, cpu_pct: 6, active: true, kept_awake: false, shared: false },
+                                        { tab: 2, title: 'Beta', memory_bytes: null, cpu_pct: null, active: false, kept_awake: true, shared: false } ] });
+                                    const taskPanel = modal().textContent.includes('3 tabs · 50.0 MB used by pages · 1 sleeping')
+                                        && modal().textContent.includes('CPU 6%')
+                                        && modal().textContent.includes('Memory not available · kept awake')
+                                        && Boolean(modal().querySelector('button[aria-label="Sleep Beta"]'))
+                                        && !modal().querySelector('button[aria-label="Sleep Alpha"]')
+                                        && Boolean(button('Wake all'));
+                                    modal().querySelector('button[aria-label="Sleep Beta"]').click();
+                                    button('Wake all').click();
+
                                     window.lethe.onEvent({ type: 'open_panel', panel: 'clear_data' });
                                     const clearRange = modal().querySelector('.panel-seg-btn.active')?.textContent === '7 days';
                                     const boxes = Array.from(modal().querySelectorAll('input[type=checkbox]'));
@@ -743,7 +757,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     button('Read privacy policy').click();
                                     const onbPolicy = modal().querySelector('.privacy-policy')?.textContent.includes('No telemetry') === true;
                                     modal().querySelector('input[aria-label="Send crash reports"]').click();
-                                    return JSON.stringify({ googleDefault, aboutArch, updateOff, settingsPrivacy, clearRange, clearSwitches, clearDisabled, aboutLinks, onbSkip, onbPrivacy, onbPolicy, impRunning, impFailed, impDone });
+                                    return JSON.stringify({ googleDefault, aboutArch, updateOff, settingsPrivacy, clearRange, clearSwitches, clearDisabled, aboutLinks, onbSkip, onbPrivacy, onbPolicy, impRunning, impFailed, impDone, taskPanel });
                                 })()"#,
                                 move |res| {
                                     *slot.lock().unwrap() = Some(res);
@@ -776,6 +790,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             report.as_deref().is_some_and(|c| c.contains("0.0.1"))
                                 && sent.iter().filter(|c| c.starts_with("TabNew")).count() == 1,
                             format!("{report:?}"),
+                        ));
+                        let sample = views.tab_process_sample(t1);
+                        results.push((
+                            "FR-TAB-15-PROCESS-SAMPLE",
+                            sample.is_some_and(|s| s.footprint_bytes > 1_000_000 && s.cpu_ns > 0),
+                            format!("{sample:?}"),
+                        ));
+                        results.push((
+                            "FR-TAB-15-SENDS",
+                            ["TaskStatsQuery", "TaskSleep", "TaskWakeAll"]
+                                .iter()
+                                .all(|name| sent.iter().any(|c| c.starts_with(name))),
+                            String::new(),
                         ));
                         let opted_in = sent
                             .iter()

@@ -266,6 +266,15 @@ pub enum Command {
     TabDiscard {
         tab: TabId,
     },
+    // FR-TAB-15 task manager
+    TaskStatsQuery,
+    TaskSleep {
+        tab: TabId,
+    },
+    TaskWakeAll,
+    TabMemoryQuery {
+        tab: TabId,
+    },
     OpenPanel {
         panel: String,
         /// Settings section to show (`profiles`, or `profiles_new` with the New profile form).
@@ -380,9 +389,34 @@ pub struct ErrorInfo {
 }
 
 /// Event pushed from core to chrome (`window.lethe.onEvent(<json>)`).
+/// One awake tab in the task manager. `memory_bytes` is `None` when it cannot be read.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct TaskRow {
+    pub tab: TabId,
+    pub title: String,
+    pub memory_bytes: Option<u64>,
+    pub cpu_pct: Option<u32>,
+    /// The tab on screen; it cannot be put to sleep.
+    pub active: bool,
+    /// Covered by "Never sleep" or "Keep localhost awake".
+    pub kept_awake: bool,
+    /// Its process also serves another tab, so the numbers are for both.
+    pub shared: bool,
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Event {
+    /// Task manager rows for this window's awake tabs (FR-TAB-15).
+    TaskStats {
+        rows: Vec<TaskRow>,
+        total_tabs: usize,
+        sleeping: usize,
+    },
+    TabMemory {
+        tab: TabId,
+        bytes: u64,
+    },
     /// Outcome of `BookmarksImport` (FR-ONB-02). `error` is set when nothing or only part was saved.
     ImportResult {
         source: String,

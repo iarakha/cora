@@ -30,6 +30,7 @@ mod download;
 mod find;
 pub mod menu;
 mod navigation;
+pub mod process_stats;
 pub mod profile;
 pub mod web_ops;
 pub use cert_error::{ErrorAction, ErrorKind};
@@ -729,6 +730,18 @@ impl Views {
 
     pub fn has_tab_view(&self, tab: TabId) -> bool {
         self.tabs.contains_key(&tab)
+    }
+
+    /// Memory and CPU time of the process showing `tab` (FR-TAB-15); `None` for a sleeping tab.
+    pub fn tab_process_sample(&self, tab: TabId) -> Option<process_stats::ProcessSample> {
+        self.tabs
+            .get(&tab)
+            .and_then(process_stats::web_content_sample)
+    }
+
+    /// The tab currently on screen.
+    pub fn active_view(&self) -> Option<TabId> {
+        self.active
     }
 
     pub fn activate_tab(&mut self, window: &Window, tab: TabId) -> Result<(), Error> {

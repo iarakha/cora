@@ -1192,6 +1192,7 @@ dependencies = [
  "block2",
  "lethe-core",
  "lethe-store",
+ "libc",
  "muda",
  "objc2",
  "objc2-core-foundation",
