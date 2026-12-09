@@ -607,7 +607,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     document.getAnimations().forEach((a) => { try { a.finish(); } catch (e) {} });
                                     const rect = (sel) => { const e = document.querySelector(sel); if (!e) return null; const b = e.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map((n) => Math.round(n * 10) / 10); };
                                     const peekRects = {};
-                                    ['.sidebar-body', '#btn-win-close', '#btn-win-min', '#btn-win-zoom', '#btn-sidebar-toggle', '#btn-back', '#btn-forward', '#btn-reload', '.pinned-section', '.pinned-tile', '.tab-scroll', '#tab-list .tab', '#btn-new-tab', '.sidebar-footer', '#btn-downloads', '#btn-history', '#btn-settings', '#btn-profile'].forEach((k) => { peekRects[k] = rect(k); });
+                                    ['.sidebar-body', '.address-wrap', '#btn-share', '#btn-bookmark', '#btn-win-close', '#btn-win-min', '#btn-win-zoom', '#btn-sidebar-toggle', '#btn-back', '#btn-forward', '#btn-reload', '.pinned-section', '.pinned-tile', '.tab-scroll', '#tab-list .tab', '#btn-new-tab', '.sidebar-footer', '#btn-downloads', '#btn-history', '#btn-settings', '#btn-profile'].forEach((k) => { peekRects[k] = rect(k); });
                                     document.body.dataset.fullscreen = 'false';
                                     const card = document.querySelector('.sidebar-body');
                                     const peekCard = getComputedStyle(card).position === 'fixed'
@@ -618,7 +618,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         && getComputedStyle(card).animationName.includes('peek-slide-in')
                                         && Math.abs(card.getBoundingClientRect().bottom - (window.innerHeight - 8)) <= 2
                                         && getComputedStyle(document.getElementById('btn-sidebar-toggle')).position === 'fixed'
-                                        && getComputedStyle(document.querySelector('.address-wrap')).position === 'fixed'
+                                        && getComputedStyle(document.querySelector('.address-wrap')).position !== 'fixed'
+                                        && Math.abs(document.querySelector('.address-wrap').getBoundingClientRect().left - 156) <= 1
+                                        && document.querySelector('.address-wrap').getBoundingClientRect().width >= 400
                                         && Math.abs(card.getBoundingClientRect().top - 8) <= 1
                                         && getComputedStyle(document.getElementById('btn-downloads-tb')).display !== 'none'
                                         && getComputedStyle(document.getElementById('btn-downloads')).display !== 'none'
@@ -632,6 +634,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     const winLights = lightsCs.display === 'flex' && lightsCs.position === 'fixed'
                                         && lightsCs.left === '25px' && Math.abs(lightBox.top + lightBox.height / 2 - 23) <= 1
                                         && getComputedStyle(document.getElementById('btn-win-min')).pointerEvents === 'none'
+                                        && getComputedStyle(document.getElementById('btn-win-close')).backgroundColor === 'rgb(255, 95, 87)'
+                                        && getComputedStyle(document.getElementById('btn-win-zoom')).backgroundColor === 'rgb(40, 200, 64)'
                                         && lightBox.width === 12 && lightBox.height === 12;
                                     document.body.dataset.fullscreen = 'false';
                                     document.body.dataset.peekLeaving = 'true';

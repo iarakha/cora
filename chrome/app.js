@@ -12,6 +12,7 @@
     "address_bar_position",
     "settings_state",
     "window_fullscreen",
+    "window_focus",
     "bookmark_status",
     "private_mode",
   ]);
@@ -813,6 +814,12 @@
         applySidebarState(ev.collapsed, ev.peeking);
       } else if (ev.type === "window_fullscreen") {
         document.body.dataset.fullscreen = ev.active ? "true" : "false";
+        const zoomBtn = document.getElementById("btn-win-zoom");
+        const zoomLabel = ev.active ? "Exit full screen" : "Enter full screen";
+        zoomBtn.title = zoomLabel;
+        zoomBtn.setAttribute("aria-label", zoomLabel);
+      } else if (ev.type === "window_focus") {
+        document.body.dataset.windowActive = ev.active ? "true" : "false";
       } else if (ev.type === "nav_state") {
         applyNavState(ev);
       } else if (ev.type === "focus_address_bar") {

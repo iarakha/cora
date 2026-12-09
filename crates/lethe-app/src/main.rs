@@ -2277,6 +2277,16 @@ fn main() -> anyhow::Result<()> {
                 app.focused_window = Some(window_id);
                 if let Some(win) = app.windows.get(&window_id) {
                     win.sync_chrome(&app.menu, true);
+                    win.push_event(&Event::WindowFocus { active: true });
+                }
+            }
+            TaoEvent::WindowEvent {
+                window_id,
+                event: WindowEvent::Focused(false),
+                ..
+            } => {
+                if let Some(win) = app.windows.get(&window_id) {
+                    win.push_event(&Event::WindowFocus { active: false });
                 }
             }
             TaoEvent::WindowEvent {

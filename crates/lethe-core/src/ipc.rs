@@ -402,6 +402,10 @@ pub enum Event {
     WindowFullscreen {
         active: bool,
     },
+    /// Whether the window is the key window; the chrome greys its window buttons when it is not.
+    WindowFocus {
+        active: bool,
+    },
     NavState {
         tab: TabId,
         url: String,

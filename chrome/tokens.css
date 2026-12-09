@@ -30,6 +30,14 @@
   --color-state-danger: #FF6B6B;
   --color-state-success: #5BD98A;
   --color-state-warning: #F2B84B;
+  /* macOS window buttons (Human Interface Guidelines): fills, glyphs and the inactive-window grey */
+  --color-window-close: #FF5F57;
+  --color-window-minimize: #FEBC2E;
+  --color-window-zoom: #28C840;
+  --color-window-close-glyph: #4D0000;
+  --color-window-minimize-glyph: #995700;
+  --color-window-zoom-glyph: #006500;
+  --color-window-inactive: #4D4D52;
 
   /* Colors: Semantic Tints & Elevation */
   --color-scrim: color-mix(in srgb, #0E0E10 60%, transparent);
