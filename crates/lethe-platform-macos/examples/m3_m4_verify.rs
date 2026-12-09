@@ -679,6 +679,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 ("FR-SET-04-GOOGLE-DEFAULT", &["googleDefault"][..]),
                                 ("FR-SET-07-ABOUT-ARCH", &["aboutArch", "updateOff"][..]),
                                 ("FR-HIS-03-CLEAR-DIALOG", &["clearRange", "clearSwitches", "clearDisabled"][..]),
+                                ("FR-ONB-02-IMPORT-STATES", &["impRunning", "impFailed", "impDone"][..]),
                                 ("FR-ONB-01-SKIP-PRIVACY", &["onbSkip", "onbPrivacy", "onbPolicy", "settingsPrivacy"][..]),
                             ] {
                                 let ok = keys.iter().all(|k| v[*k] == true);
@@ -720,7 +721,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     window.lethe.onEvent({ type: 'open_panel', panel: 'onboarding' });
                                     const onbSkip = Boolean(button('Skip')) && Boolean(button('Get started'));
                                     button('Get started').click();
-                                    button('Skip for now').click();
+                                    button('Import').click();
+                                    const impRunning = modal().textContent.includes('Importing from Google Chrome');
+                                    window.lethe.onEvent({ type: 'import_result', source: 'chrome', imported: 0, error: 'Could not open file' });
+                                    const impFailed = modal().textContent.includes('Nothing in your old browser was changed')
+                                        && Boolean(button('Try again')) && Boolean(button('Skip'));
+                                    button('Try again').click();
+                                    window.lethe.onEvent({ type: 'import_result', source: 'chrome', imported: 214, error: null });
+                                    const impDone = modal().textContent.includes('Everything is here')
+                                        && modal().textContent.includes('214 imported');
+                                    button('Continue').click();
                                     button('Continue').click();
                                     const onbPrivacy = modal().textContent.includes('Crash reports are off unless you turn them on')
                                         && modal().textContent.includes('By continuing you accept the open-source license and privacy policy.')
@@ -728,7 +738,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     button('Read privacy policy').click();
                                     const onbPolicy = modal().querySelector('.privacy-policy')?.textContent.includes('No telemetry') === true;
                                     modal().querySelector('input[aria-label="Send crash reports"]').click();
-                                    return JSON.stringify({ googleDefault, aboutArch, updateOff, settingsPrivacy, clearRange, clearSwitches, clearDisabled, onbSkip, onbPrivacy, onbPolicy });
+                                    return JSON.stringify({ googleDefault, aboutArch, updateOff, settingsPrivacy, clearRange, clearSwitches, clearDisabled, onbSkip, onbPrivacy, onbPolicy, impRunning, impFailed, impDone });
                                 })()"#,
                                 move |res| {
                                     *slot.lock().unwrap() = Some(res);

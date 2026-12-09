@@ -38,6 +38,7 @@
     splitState: { active: false, ratio_pct: 50, focused_pane: 1 },
     onboardingStep: 1,
     showPolicy: false,
+    importState: null,
     onboardingSource: "chrome",
   };
 
@@ -126,7 +127,10 @@
     } else if (section) {
       settingsSection = section;
     }
-    if (name === "onboarding") state.onboardingStep = 1;
+    if (name === "onboarding") {
+      state.onboardingStep = 1;
+      state.importState = null;
+    }
     if (name === "history") {
       state.historyQuery = "";
       state.historyRange = "all";
@@ -1739,6 +1743,12 @@
     closeAllFn();
   }
 
+  function startImport(source) {
+    state.importState = { source, status: "running", imported: 0, error: null };
+    sendFn("bookmarks_import", { source });
+    renderCurrentPanel();
+  }
+
   function renderOnboarding() {
     modal.classList.add("panel-onboarding");
     const step = state.onboardingStep;
@@ -1777,6 +1787,37 @@
       actions.append(plain("Skip", finishOnboarding), next("Get started", () => go(1)));
       page.appendChild(actions);
       page.appendChild(el("div", "onb-note", "Takes about a minute. You can change everything later in Settings."));
+    } else if (step === 2 && state.importState) {
+      // FR-ONB-02 (Figma "Onboarding / Import progress, done, failed"). Only bookmarks are imported.
+      const run = state.importState;
+      const source = (ONBOARDING_SOURCES.find(([id]) => id === run.source) || [run.source, run.source])[1];
+      const leave = () => {
+        state.importState = null;
+        go(1);
+      };
+      let detail;
+      if (run.status === "running") {
+        title(`Importing from ${source}`, "You can keep going. This continues in the background.");
+        detail = "Importing…";
+        actions.appendChild(next("Continue", leave));
+      } else if (run.status === "done") {
+        title("Everything is here", `Your bookmarks were imported from ${source}.`);
+        detail = `${run.imported} imported`;
+        actions.appendChild(next("Continue", leave));
+      } else {
+        title("Some items didn’t import", "Nothing in your old browser was changed.");
+        detail = `${run.imported ? `${run.imported} imported. ` : "Not imported — "}${run.error}`;
+        actions.append(plain("Skip", leave), next("Try again", () => startImport(run.source)));
+      }
+      const list = el("div", "onb-list");
+      list.setAttribute("role", "status");
+      const row = el("div", "onb-option onb-static", null);
+      row.append(
+        el("span", "setting-row-title", "Bookmarks"),
+        el("span", `setting-row-hint${run.status === "failed" ? " danger" : ""}`, detail),
+      );
+      list.appendChild(row);
+      page.append(list, actions);
     } else if (step === 2) {
       title("Bring your stuff along", "Import bookmarks from another browser.");
       const list = el("div", "onb-list");
@@ -1798,10 +1839,7 @@
       page.appendChild(list);
       actions.append(
         plain("Skip for now", () => go(1)),
-        next("Import", () => {
-          sendFn("bookmarks_import", { source: state.onboardingSource });
-          go(1);
-        }),
+        next("Import", () => startImport(state.onboardingSource)),
       );
       page.appendChild(actions);
     } else if (step === 3) {
@@ -1960,6 +1998,18 @@
         state.profiles = { list: ev.profiles || [], supported: ev.supported !== false };
         renderProfileChip();
         if (currentPanel === "settings" && settingsSection === "profiles") renderCurrentPanel();
+        return true;
+      }
+      if (ev.type === "import_result") {
+        if (state.importState && state.importState.source === ev.source) {
+          state.importState = {
+            source: ev.source,
+            status: ev.error ? "failed" : "done",
+            imported: ev.imported,
+            error: ev.error,
+          };
+          if (currentPanel === "onboarding") renderCurrentPanel();
+        }
         return true;
       }
       if (ev.type === "archived_tabs") {

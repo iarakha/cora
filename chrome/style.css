@@ -2772,6 +2772,7 @@ body[data-sidebar="collapsed"] #panel-overlay.is-page { left: 0; }
 }
 
 .onb-option.onb-static { cursor: default; justify-content: space-between; }
+.setting-row-hint.danger { color: var(--color-state-danger); overflow-wrap: anywhere; text-align: right; }
 .privacy-policy {
   width: 100%;
   max-width: 480px;

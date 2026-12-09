@@ -383,6 +383,12 @@ pub struct ErrorInfo {
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Event {
+    /// Outcome of `BookmarksImport` (FR-ONB-02). `error` is set when nothing or only part was saved.
+    ImportResult {
+        source: String,
+        imported: usize,
+        error: Option<String>,
+    },
     Response {
         id: u64,
         ok: bool,

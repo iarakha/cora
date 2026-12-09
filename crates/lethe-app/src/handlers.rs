@@ -1067,18 +1067,29 @@ pub fn handle_m3_m4_command(
             return Some(Ok(()));
         }
         Command::BookmarksImport { source } => {
+            // Only reads the other browser's files; nothing there is changed (FR-ONB-02).
             let res = web_ops::import_bookmarks(&source);
             match res {
                 Ok(items) => {
-                    let imported = items.len();
+                    let total = items.len();
+                    let mut imported = 0;
                     if let Some(s) = &app.store {
                         for (folder, title, url) in items {
                             let fid = s.create_bookmark_folder(&folder).ok();
-                            let _ = s.save_bookmark(&url, &title, fid);
+                            if s.save_bookmark(&url, &title, fid).is_ok() {
+                                imported += 1;
+                            }
                         }
                         load_palette_from_store(s, &mut app.session_index);
                     }
                     if let Some(win) = app.windows.get(&wid) {
+                        win.push_event(&Event::ImportResult {
+                            source: source.clone(),
+                            imported,
+                            error: (imported < total).then(|| {
+                                format!("{} bookmarks could not be saved", total - imported)
+                            }),
+                        });
                         push_bookmarks_data(win, app.store.as_ref(), None, "");
                         win.push_event(&Event::Toast {
                             level: ToastLevel::Success,
@@ -1089,6 +1100,11 @@ pub fn handle_m3_m4_command(
                 }
                 Err(msg) => {
                     if let Some(win) = app.windows.get(&wid) {
+                        win.push_event(&Event::ImportResult {
+                            source: source.clone(),
+                            imported: 0,
+                            error: Some(msg.clone()),
+                        });
                         win.push_event(&Event::Toast {
                             level: ToastLevel::Warning,
                             message: "Import unavailable".into(),
