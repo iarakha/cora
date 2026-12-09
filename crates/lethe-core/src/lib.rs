@@ -12,7 +12,7 @@ use url::Url;
 
 pub const DEFAULT_HOME_URL: &str = "lethe://newtab/index.html";
 pub const MAX_INPUT_LEN: usize = 2048;
-pub const DEFAULT_SEARCH_TEMPLATE: &str = "https://duckduckgo.com/?q={query}";
+pub const DEFAULT_SEARCH_TEMPLATE: &str = "https://www.google.com/search?q={query}";
 
 /// What the address bar should do with the typed text (FR-NAV-01).
 #[derive(Debug, PartialEq, Eq)]
@@ -116,7 +116,7 @@ mod tests {
     fn encodes_search_query_into_url() {
         assert_eq!(
             resolve_to_url("rust & macos", DEFAULT_SEARCH_TEMPLATE).as_deref(),
-            Some("https://duckduckgo.com/?q=rust+%26+macos")
+            Some("https://www.google.com/search?q=rust+%26+macos")
         );
     }
 

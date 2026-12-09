@@ -216,15 +216,15 @@ pub fn ensure_default_search_engines(conn: &Connection) -> Result<(), Error> {
     }
     let seeds = [
         (
-            "DuckDuckGo",
-            "duckduckgo",
-            "https://duckduckgo.com/?q={searchTerms}",
-            1,
-        ),
-        (
             "Google",
             "google",
             "https://www.google.com/search?q={searchTerms}",
+            1,
+        ),
+        (
+            "DuckDuckGo",
+            "duckduckgo",
+            "https://duckduckgo.com/?q={searchTerms}",
             0,
         ),
         ("Kagi", "kagi", "https://kagi.com/search?q={searchTerms}", 0),
@@ -310,7 +310,7 @@ pub fn set_default_search_engine(conn: &Connection, keyword: &str) -> Result<(),
     )?;
     if updated == 0 {
         conn.execute(
-            "UPDATE search_engines SET is_default = 1 WHERE keyword = 'duckduckgo'",
+            "UPDATE search_engines SET is_default = 1 WHERE keyword = 'google'",
             [],
         )?;
     }
@@ -324,7 +324,7 @@ pub fn default_search_template(conn: &Connection) -> String {
         [],
         |r| r.get(0),
     )
-    .unwrap_or_else(|_| "https://duckduckgo.com/?q={searchTerms}".into())
+    .unwrap_or_else(|_| "https://www.google.com/search?q={searchTerms}".into())
 }
 
 pub fn list_favorites(conn: &Connection) -> Result<Vec<FavoriteTile>, Error> {

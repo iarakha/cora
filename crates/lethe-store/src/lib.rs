@@ -524,6 +524,18 @@ mod tests {
         s.set_blocker_exempt("x.test", true).unwrap();
         assert!(s.is_blocker_exempt("X.TEST").unwrap());
         assert_eq!(s.list_search_engines().unwrap().len(), 4);
+        assert_eq!(
+            s.default_search_template(),
+            "https://www.google.com/search?q={searchTerms}"
+        );
+        let defaults: Vec<_> = s
+            .list_search_engines()
+            .unwrap()
+            .into_iter()
+            .filter(|e| e.is_default)
+            .map(|e| e.keyword)
+            .collect();
+        assert_eq!(defaults, ["google"]);
     }
 
     #[test]

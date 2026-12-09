@@ -84,7 +84,7 @@ pub struct SearchSettings {
 impl Default for SearchSettings {
     fn default() -> Self {
         Self {
-            default_engine: "duckduckgo".into(),
+            default_engine: "google".into(),
             suggestions: true,
         }
     }

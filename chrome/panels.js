@@ -910,6 +910,8 @@
       icon.alt = "";
       col.append(icon, el("div", "panel-row-title", `Lethe Browser v${st.app_version}`));
       col.appendChild(el("div", "panel-row-sub", "Quiet macOS browser built on WKWebView. Zero telemetry."));
+      col.appendChild(el("div", "panel-group-label", "Architecture"));
+      col.appendChild(el("div", "panel-row-sub", "Rust · Wry · WebKit (WKWebView) · HTML/CSS interface"));
       const upChk = el("label", "panel-check");
       const upI = document.createElement("input");
       upI.type = "checkbox";
