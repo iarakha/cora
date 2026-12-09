@@ -151,7 +151,7 @@ Format: ID | Requirement | Priority | Figma frame.
 
 ### 6.13 Error pages (FR-ERR)
 - FR-ERR-01 | No internet page with Retry; layout in section 13.3 | P0 | Error · No internet
-- FR-ERR-02 | 404 / unreachable host page with Retry and Go back; the unreachable page also offers Search instead; see section 13 | P0 | Error · Site can’t be reached
+- FR-ERR-02 | Unreachable host page with Retry, Go back and Search instead; a server's own 404 page is shown as the server sent it (01 OD-15); see section 13 | P0 | Error · Site can’t be reached
 - FR-ERR-03 | Crashed-tab page with Reload; layout in section 13.3 | P1 | Figma `Error · Tab crashed`
 - FR-ERR-04 | Network diagnosis from the No internet page: shows checks and "Run again"; layout in section 13.3 | P2 | Error · No internet · Diagnose
 
@@ -200,7 +200,7 @@ Every FR has: Figma frame (above), test cases (TC-<FR-ID>-nn) in docs 04/05, and
 - Buttons in order: Retry (primary), Go back, Search instead.
 - Retry loads the same address again. Go back returns to the previous page (disabled when there is none). Search instead sends the address to the default search engine, without its scheme and trailing slash (for example `exmaple.com`).
 - Details rows: Address, and Error with the WebKit code, for example `NSURLErrorDomain −1003`. Layout: section 13.3.
-- Whether a server's own 404 page is replaced is still open (01-BRD.md OD-15).
+- A server's own 404 page is not replaced: Lethe shows it as the server sent it (Kay, 2026-12-10, 01-BRD.md OD-15). This error page is only for a host that cannot be reached.
 
 ### 13.2 Clear browsing data dialog (FR-HIS-03), frame `Dialog / Clear browsing data`
 - Text: "Time range. This cannot be undone."

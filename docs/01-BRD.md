@@ -294,13 +294,13 @@ No usage analytics or telemetry (NFR-SEC-02). All metrics are measured locally b
 | OD-09 | Default search engine list | Set of engines to ship | Kay | Before M3 | FR-SET-04 |
 | OD-10 | Milestone dates | Set after M0 spike, or keep milestone-order tracking only | Kay | After M0 | C-08, R4 |
 | OD-11 | Open-source license | MPL-2.0, MIT, GPL-3.0 | Kay | Before the repository is public | NFR-OSS-01 |
-| OD-12 | Public repository location (Source code, Report a bug) | Not chosen | Kay | Before FR-SET-13 | FR-SET-13 |
+| OD-12 | Public repository location (Source code, Report a bug) | RESOLVED 2026-12-10: GitHub, under Kay's personal account (Issues for bug reports). Exact repository address not set yet | Kay | Closed | FR-SET-13 |
 | OD-13 | Main brand message | "The web forgets you here." (privacy) or light with many tabs (developers) | Kay | Before 1.0.0 | G5 |
 | OD-14 | Default search engine | RESOLVED 2026-12-09: Google | Kay | Closed | FR-SET-04 |
-| OD-15 | Replace a server's own 404 page? | Keep FR-ERR-02 as built, or show the server page and keep only the unreachable-host page | Kay | Before 1.0.0 | FR-ERR-02 |
+| OD-15 | Replace a server's own 404 page? | RESOLVED 2026-12-10: show the server's own 404 page as it is; Lethe's error page stays only for an unreachable host (T-104 changes the code) | Kay | Closed | FR-ERR-02 |
 | OD-16 | Funding | Donations or sponsors, search partnership, none | Kay | Not urgent | BR-15 |
 | OD-17 | Where opt-in crash reports are sent | Own server, hosted service, or user attaches a local report to an issue | Kay | Before FR-SEC-08 | FR-SEC-08, NFR-SEC-02 |
-| OD-18 | Privacy policy shown in onboarding | Write one, or remove the acceptance sentence | Kay | Before 1.0.0 | FR-ONB-01, NFR-OSS-01 |
+| OD-18 | Privacy policy shown in onboarding | RESOLVED 2026-12-10: write a short privacy policy and keep the sentence in onboarding, linked to it. Policy text not written yet | Kay | Closed | FR-ONB-01, NFR-OSS-01 |
 | OD-19 | What closing the last window does (tracker B-17) | RESOLVED 2026-12-10: closing the last window quits Lethe at once, as built; Lethe does not stay running in the Dock and there is no Dock reopen. The session is saved on close and restored on the next launch (FR-SET-05) | Kay | Closed | FR-MENU-06, T-507 |
 
 ---
