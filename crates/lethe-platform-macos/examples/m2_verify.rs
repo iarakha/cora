@@ -539,7 +539,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     const poll = () => {
                                         if (document.body.dataset.peek === 'true') {
                                             window.__m2Peek = 'true';
-                                            window.__m2PeekShadow = getComputedStyle(document.getElementById('sidebar')).boxShadow;
+                                            // Since 1299939 the peek is a floating card: its shadow sits on .sidebar-body, not on #sidebar.
+                                            window.__m2PeekShadow = getComputedStyle(document.querySelector('#sidebar .sidebar-body')).boxShadow;
                                             document.getElementById('btn-sidebar-toggle').click();
                                         } else {
                                             // The collapse event can arrive after the first hover; repeat it until peek shows.
