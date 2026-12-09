@@ -30,7 +30,7 @@ pub mod menu;
 mod navigation;
 pub mod web_ops;
 pub use cert_error::{ErrorAction, ErrorKind};
-pub use download::DownloadEvent;
+pub use download::{DownloadConfig, DownloadEvent, choose_folder, set_download_config};
 pub use menu::{MenuAction, MenuHandle, install_menu};
 use wry::WebViewExtMacOS;
 

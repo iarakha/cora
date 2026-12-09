@@ -164,6 +164,8 @@ pub enum Command {
         id: i64,
     },
     DownloadsClear,
+    /// Open the native folder picker and store the result as the download folder (FR-SET-11).
+    DownloadsChooseFolder,
     // M3: Site info, permissions, blocker, zoom (FR-SEC-01..04, FR-MENU-04)
     SiteInfoQuery,
     SitePermissionSet {

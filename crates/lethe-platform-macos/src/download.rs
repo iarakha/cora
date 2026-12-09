@@ -7,8 +7,57 @@ use std::{
     fs, io,
     path::{Path, PathBuf},
     rc::Rc,
+    sync::Mutex,
 };
 use wry::WebViewBuilder;
+
+/// Where new downloads go and whether to ask first (FR-SET-11). Set by the app from
+/// `settings.toml` at start-up and after every change; read on the main thread per download.
+#[derive(Debug, Clone, Default)]
+pub struct DownloadConfig {
+    /// Absolute folder. `None` falls back to `~/Downloads`.
+    pub directory: Option<PathBuf>,
+    pub ask_each_time: bool,
+}
+
+static CONFIG: Mutex<DownloadConfig> = Mutex::new(DownloadConfig {
+    directory: None,
+    ask_each_time: false,
+});
+
+pub fn set_download_config(config: DownloadConfig) {
+    if let Ok(mut guard) = CONFIG.lock() {
+        *guard = config;
+    }
+}
+
+fn current_config() -> DownloadConfig {
+    CONFIG.lock().map(|g| g.clone()).unwrap_or_default()
+}
+
+fn default_directory() -> Option<PathBuf> {
+    std::env::var_os("HOME").map(|home| PathBuf::from(home).join("Downloads"))
+}
+
+/// Native folder picker. `None` when the person cancels.
+pub fn choose_folder(start: Option<&Path>) -> Option<PathBuf> {
+    let mut dialog = rfd::FileDialog::new().set_title("Choose download folder");
+    if let Some(dir) = start.filter(|d| d.is_dir()) {
+        dialog = dialog.set_directory(dir);
+    }
+    dialog.pick_folder()
+}
+
+/// Native save panel for "ask each time". `None` when the person cancels.
+fn choose_save_path(dir: Option<&Path>, suggested: &str) -> Option<PathBuf> {
+    let mut dialog = rfd::FileDialog::new()
+        .set_title("Save download")
+        .set_file_name(suggested);
+    if let Some(dir) = dir.filter(|d| d.is_dir()) {
+        dialog = dialog.set_directory(dir);
+    }
+    dialog.save_file()
+}
 
 #[derive(Debug, Clone)]
 pub enum DownloadEvent {
@@ -19,6 +68,10 @@ pub enum DownloadEvent {
     Rejected {
         url: String,
         reason: String,
+    },
+    /// The person dismissed the save dialog ("ask each time"); nothing was written.
+    Cancelled {
+        url: String,
     },
     Completed {
         url: String,
@@ -33,16 +86,33 @@ pub(crate) fn with_downloads<'a>(
     builder: WebViewBuilder<'a>,
     emit: impl Fn(DownloadEvent) + 'static,
 ) -> WebViewBuilder<'a> {
-    let dir = std::env::var_os("HOME").map(|home| PathBuf::from(home).join("Downloads"));
     let pending = Rc::new(RefCell::new(Pending::default()));
     let started = pending.clone();
     let emit_started = Rc::new(emit);
     let emit_completed = emit_started.clone();
     builder
         .with_download_started_handler(move |url, destination| {
-            let result = started
-                .borrow_mut()
-                .start(dir.as_deref(), &url, destination);
+            let config = current_config();
+            let mut dir = config.directory.or_else(default_directory);
+            let mut suggested = destination.clone();
+            if config.ask_each_time {
+                let name = destination
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("download")
+                    .to_owned();
+                match choose_save_path(dir.as_deref(), &name) {
+                    Some(chosen) => {
+                        dir = chosen.parent().map(Path::to_path_buf);
+                        suggested = chosen;
+                    }
+                    None => {
+                        emit_started(DownloadEvent::Cancelled { url });
+                        return false;
+                    }
+                }
+            }
+            let result = started.borrow_mut().start(dir.as_deref(), &url, &suggested);
             match result {
                 Ok(path) => {
                     *destination = path.clone();

@@ -146,6 +146,16 @@ pub fn clear_completed(conn: &Connection) -> Result<(), Error> {
     Ok(())
 }
 
+/// Drop finished downloads (completed, failed, cancelled) whose end time is before `cutoff_ms`.
+/// Active and paused rows stay. Returns how many rows went; files on disk are not touched.
+pub fn purge_finished_before(conn: &Connection, cutoff_ms: i64) -> Result<usize, Error> {
+    Ok(conn.execute(
+        "DELETE FROM downloads WHERE state IN ('completed', 'failed', 'cancelled')
+         AND COALESCE(finished_at, started_at) < ?1",
+        params![cutoff_ms],
+    )?)
+}
+
 pub fn delete_download(conn: &Connection, id: i64) -> Result<(), Error> {
     conn.execute("DELETE FROM downloads WHERE id = ?1", params![id])?;
     Ok(())

@@ -371,6 +371,10 @@ impl Store {
         downloads::clear_completed(&self.conn)
     }
 
+    pub fn purge_finished_downloads_before(&self, cutoff_ms: i64) -> Result<usize, Error> {
+        downloads::purge_finished_before(&self.conn, cutoff_ms)
+    }
+
     pub fn delete_download(&self, id: i64) -> Result<(), Error> {
         downloads::delete_download(&self.conn, id)
     }
@@ -583,6 +587,32 @@ mod tests {
             .map(|e| e.keyword)
             .collect();
         assert_eq!(defaults, ["google"]);
+    }
+
+    #[test]
+    fn purge_removes_only_old_finished_downloads() {
+        let s = Store::open(":memory:").unwrap();
+        let old_done = s
+            .record_download_started("https://a.test/a", "/tmp/a", "a")
+            .unwrap();
+        s.finish_download(old_done, DownloadState::Completed, Some("/tmp/a"), None)
+            .unwrap();
+        let old_active = s
+            .record_download_started("https://a.test/b", "/tmp/b", "b")
+            .unwrap();
+        let failed = s
+            .record_download_rejected("https://a.test/c", "c", "nope")
+            .unwrap();
+        // Everything above was written "now"; a cutoff in the past removes nothing.
+        assert_eq!(s.purge_finished_downloads_before(0).unwrap(), 0);
+        assert_eq!(s.list_downloads().unwrap().len(), 3);
+        // A cutoff in the future removes finished rows only; the active one stays.
+        let future = i64::MAX / 2;
+        assert_eq!(s.purge_finished_downloads_before(future).unwrap(), 2);
+        let left = s.list_downloads().unwrap();
+        assert_eq!(left.len(), 1);
+        assert_eq!(left[0].id, old_active);
+        assert!(left.iter().all(|d| d.id != old_done && d.id != failed));
     }
 
     #[test]

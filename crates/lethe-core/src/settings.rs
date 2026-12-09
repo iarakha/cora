@@ -184,14 +184,43 @@ impl Default for PerformanceSettings {
 pub struct DownloadSettings {
     pub directory: String,
     pub warn_executables: bool,
+    /// Show a save dialog for every download instead of using `directory` (FR-SET-11).
+    pub ask_each_time: bool,
+    /// Show a toast when a download finishes. Failures are always reported.
+    pub notify_on_complete: bool,
+    /// Remove finished downloads from the list after `DOWNLOAD_LIST_RETENTION_DAYS` days.
+    /// Only the list entry goes; the file on disk is never touched.
+    pub cleanup_list: bool,
 }
+
+/// How long finished downloads stay in the list when cleanup is on (FR-SET-11).
+pub const DOWNLOAD_LIST_RETENTION_DAYS: i64 = 30;
 
 impl Default for DownloadSettings {
     fn default() -> Self {
         Self {
             directory: "~/Downloads".into(),
             warn_executables: true,
+            ask_each_time: false,
+            notify_on_complete: true,
+            cleanup_list: false,
         }
+    }
+}
+
+impl DownloadSettings {
+    /// Absolute download folder: `~` and `~/x` expand against `home`; a relative path or an
+    /// empty home yields `None` so callers fall back to `~/Downloads` or refuse.
+    pub fn resolve_directory(&self, home: &std::path::Path) -> Option<std::path::PathBuf> {
+        let raw = self.directory.trim();
+        let path = if raw == "~" {
+            home.to_path_buf()
+        } else if let Some(rest) = raw.strip_prefix("~/") {
+            home.join(rest)
+        } else {
+            std::path::PathBuf::from(raw)
+        };
+        path.is_absolute().then_some(path)
     }
 }
 
@@ -436,8 +465,20 @@ impl Settings {
             quote_toml(&self.downloads.directory)
         ));
         out.push_str(&format!(
-            "warn_executables = {}\n\n",
+            "warn_executables = {}\n",
             self.downloads.warn_executables
+        ));
+        out.push_str(&format!(
+            "ask_each_time = {}\n",
+            self.downloads.ask_each_time
+        ));
+        out.push_str(&format!(
+            "notify_on_complete = {}\n",
+            self.downloads.notify_on_complete
+        ));
+        out.push_str(&format!(
+            "cleanup_list = {}\n\n",
+            self.downloads.cleanup_list
         ));
 
         out.push_str("[updates]\n");
@@ -665,6 +706,21 @@ fn apply_kv(s: &mut Settings, section: &str, key: &str, val: &str, warnings: &mu
                 s.downloads.warn_executables = b;
             }
         }
+        ("downloads", "ask_each_time") => {
+            if let Some(b) = parse_bool(val) {
+                s.downloads.ask_each_time = b;
+            }
+        }
+        ("downloads", "notify_on_complete") => {
+            if let Some(b) = parse_bool(val) {
+                s.downloads.notify_on_complete = b;
+            }
+        }
+        ("downloads", "cleanup_list") => {
+            if let Some(b) = parse_bool(val) {
+                s.downloads.cleanup_list = b;
+            }
+        }
         ("updates", "check_enabled") => {
             if let Some(b) = parse_bool(val) {
                 s.updates.check_enabled = b;
@@ -705,6 +761,35 @@ mod tests {
         assert!(loaded.warnings.is_empty());
         assert_eq!(loaded.settings, s);
         let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn download_settings_roundtrip_and_directory_resolution() {
+        let mut s = Settings::default();
+        assert!(!s.downloads.ask_each_time);
+        assert!(s.downloads.notify_on_complete);
+        assert!(!s.downloads.cleanup_list);
+        s.downloads.directory = "/Volumes/Work/dl".into();
+        s.downloads.ask_each_time = true;
+        s.downloads.notify_on_complete = false;
+        s.downloads.cleanup_list = true;
+        let back = Settings::from_toml_str(&s.to_toml_string());
+        assert!(back.warnings.is_empty(), "{:?}", back.warnings);
+        assert_eq!(back.settings.downloads, s.downloads);
+
+        let home = std::path::Path::new("/Users/a");
+        let mut d = DownloadSettings::default();
+        assert_eq!(
+            d.resolve_directory(home),
+            Some(std::path::PathBuf::from("/Users/a/Downloads"))
+        );
+        d.directory = "relative/dir".into();
+        assert_eq!(d.resolve_directory(home), None);
+        d.directory = "/tmp/x".into();
+        assert_eq!(
+            d.resolve_directory(home),
+            Some(std::path::PathBuf::from("/tmp/x"))
+        );
     }
 
     #[test]

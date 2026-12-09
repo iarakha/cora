@@ -438,7 +438,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     Stage::VerifySettingsPrivateSplitOnboarding => {
                         if let Some(dom) = dom_slot.lock().unwrap().take() {
                             let v = parse_dom(&dom);
-                            let ok = v["archEmpty"] == true
+                            let ok = v["dlChecks"] == 4
+                                && v["dlChoose"] == true
+                                && v["archEmpty"] == true
                                 && v["archRows"] == 1
                                 && v["archRestore"] == true
                                 && v["archNoMatch"] == true
@@ -524,6 +526,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     perfNav?.click();
                                     const perfRows = document.querySelectorAll('#panel-modal .setting-row').length;
                                     const perfDelay = document.querySelector('#panel-modal select')?.value;
+                                    const dlNav = Array.from(document.querySelectorAll('#panel-modal .panel-nav-item')).find((b) => b.textContent === 'Downloads');
+                                    dlNav?.click();
+                                    const dlChecks = document.querySelectorAll('#panel-modal input[type=checkbox]').length;
+                                    const dlChoose = Boolean(document.querySelector('#panel-modal button[aria-label="Choose download folder"]'));
                                     const privateBanner = !document.getElementById('private-banner').hidden;
                                     const splitBar = !document.getElementById('split-bar').hidden;
                                     const hoverPill = !document.getElementById('hover-url-pill').hidden;
@@ -539,7 +545,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     const archNoMatch = document.getElementById('panel-modal').textContent.includes('No matching archived tabs');
                                     window.lethe.onEvent({ type: 'open_panel', panel: 'onboarding' });
                                     const onbVisible = document.getElementById('panel-modal').textContent.includes('Welcome to Lethe');
-                                    return JSON.stringify({ archEmpty, archRows, archRestore, archNoMatch, appearanceRows, appearanceSelects, appearancePos, topHidesNav, sidebarShowsNav, settingsNav, perfRows, perfDelay, aboutIconLoaded, privateBanner, splitBar, hoverPill, sourcePre, onbVisible });
+                                    return JSON.stringify({ dlChecks, dlChoose, archEmpty, archRows, archRestore, archNoMatch, appearanceRows, appearanceSelects, appearancePos, topHidesNav, sidebarShowsNav, settingsNav, perfRows, perfDelay, aboutIconLoaded, privateBanner, splitBar, hoverPill, sourcePre, onbVisible });
                                 })()"#,
                                 move |res| {
                                     *slot.lock().unwrap() = Some(res);

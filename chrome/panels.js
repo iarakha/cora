@@ -1061,14 +1061,32 @@
         col.appendChild(r);
       }
     } else if (settingsSection === "downloads") {
-      col.appendChild(el("div", "field-label", "Download folder"), el("div", "panel-row-sub", s.downloads.directory));
-      const wChk = el("label", "panel-check");
-      const wI = document.createElement("input");
-      wI.type = "checkbox";
-      wI.checked = Boolean(s.downloads.warn_executables);
-      wI.addEventListener("change", () => patch({ downloads: { warn_executables: wI.checked } }));
-      wChk.append(wI, el("span", null, "Warn before opening executable files"));
-      col.appendChild(wChk);
+      const folderRow = el("div", "panel-list-row");
+      const folderText = el("div", "panel-list-main", null);
+      folderText.append(
+        el("span", "panel-row-title", "Download folder"),
+        el("span", "panel-row-sub", s.downloads.directory),
+      );
+      const choose = el("button", "panel-btn ghost sm", "Choose...");
+      choose.type = "button";
+      choose.setAttribute("aria-label", "Choose download folder");
+      choose.addEventListener("click", () => sendFn("downloads_choose_folder", {}));
+      folderRow.append(folderText, choose);
+      col.appendChild(folderRow);
+      const dlToggle = (key, label) => {
+        const chk = el("label", "panel-check");
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.checked = Boolean(s.downloads[key]);
+        input.addEventListener("change", () => patch({ downloads: { [key]: input.checked } }));
+        chk.append(input, el("span", null, label));
+        col.appendChild(chk);
+      };
+      dlToggle("ask_each_time", "Ask where to save each file");
+      dlToggle("notify_on_complete", "Show a notification when a download finishes");
+      dlToggle("warn_executables", "Warn before opening executable files");
+      dlToggle("cleanup_list", "Remove finished downloads from the list after 30 days");
+      col.appendChild(el("div", "panel-row-sub", "Cleanup only clears the list. Downloaded files stay where they are."));
     } else if (settingsSection === "about") {
       const icon = el("img");
       icon.src = "lethe://chrome/lethe-app-icon.svg";

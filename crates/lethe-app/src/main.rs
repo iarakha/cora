@@ -1567,6 +1567,9 @@ fn main() -> anyhow::Result<()> {
         }
     };
 
+    handlers::apply_download_config(&settings);
+    handlers::cleanup_download_list(store.as_ref(), &settings);
+
     let prefs_path = data_dir.join("ui_prefs.json");
     let prefs = ui_prefs::load_ui_prefs(&prefs_path);
     let seq = Arc::new(AtomicU64::new(1));
@@ -2071,6 +2074,12 @@ fn main() -> anyhow::Result<()> {
                 }
                 if now >= next_archive_scan {
                     next_archive_scan = now + ARCHIVE_SCAN_INTERVAL;
+                    if !bench && handlers::cleanup_download_list(app.store.as_ref(), &app.settings)
+                    {
+                        for win in app.windows.values() {
+                            handlers::push_downloads(win, app.store.as_ref());
+                        }
+                    }
                     if !bench && let Some(store) = app.store.as_ref() {
                         let days = app.settings.sidebar.archive_after_days;
                         let focused_wid = app.focused_window;

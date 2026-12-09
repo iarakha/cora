@@ -16,7 +16,9 @@ use lethe_core::{
     sleep::SleepTracker,
     tabs::TabManager,
 };
-use lethe_platform_macos::{DownloadEvent, Ev, Views, blocker, cert_error, web_ops};
+use lethe_platform_macos::{
+    DownloadConfig, DownloadEvent, Ev, Views, blocker, cert_error, set_download_config, web_ops,
+};
 use lethe_store::{
     ClearRange, DownloadState, PermissionDecision, PermissionKind, SessionTab, Store,
 };
@@ -526,6 +528,38 @@ pub fn create_private_window(
     Ok(())
 }
 
+/// Push the folder and "ask each time" choice to the download handler (FR-SET-11).
+pub fn apply_download_config(settings: &Settings) {
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let directory = home
+        .as_deref()
+        .and_then(|h| settings.downloads.resolve_directory(h));
+    set_download_config(DownloadConfig {
+        directory,
+        ask_each_time: settings.downloads.ask_each_time,
+    });
+}
+
+/// Drop finished downloads older than the retention period from the list when the setting is on.
+/// Files on disk stay. Returns `true` when at least one row was removed.
+pub fn cleanup_download_list(store: Option<&Store>, settings: &Settings) -> bool {
+    if !settings.downloads.cleanup_list {
+        return false;
+    }
+    let Some(store) = store else {
+        return false;
+    };
+    let cutoff = lethe_core::archive::now_ms()
+        - lethe_core::settings::DOWNLOAD_LIST_RETENTION_DAYS * lethe_core::archive::MS_PER_DAY;
+    match store.purge_finished_downloads_before(cutoff) {
+        Ok(n) => n > 0,
+        Err(e) => {
+            tracing::warn!(%e, "download list cleanup failed");
+            false
+        }
+    }
+}
+
 pub fn handle_download_event(app: &mut App, event: DownloadEvent) {
     let Some(store) = &app.store else {
         return;
@@ -557,6 +591,9 @@ pub fn handle_download_event(app: &mut App, event: DownloadEvent) {
                 });
             }
         }
+        DownloadEvent::Cancelled { .. } => {
+            // The person closed the save dialog: no row, no toast.
+        }
         DownloadEvent::Completed { url, path, success } => {
             let state = if success {
                 DownloadState::Completed
@@ -572,8 +609,12 @@ pub fn handle_download_event(app: &mut App, event: DownloadEvent) {
                     (!success).then_some("Download failed"),
                 );
             }
+            let notify = app.settings.downloads.notify_on_complete;
             for win in app.windows.values() {
                 push_downloads(win, app.store.as_ref());
+                if success && !notify {
+                    continue;
+                }
                 win.push_event(&Event::Toast {
                     level: if success {
                         ToastLevel::Success
@@ -841,6 +882,31 @@ pub fn handle_m3_m4_command(
             }
             return Some(Ok(()));
         }
+        Command::DownloadsChooseFolder => {
+            if app.settings_read_only_version.is_some() {
+                return Some(Ok(()));
+            }
+            let home = std::env::var_os("HOME").map(PathBuf::from);
+            let start = home
+                .as_deref()
+                .and_then(|h| app.settings.downloads.resolve_directory(h));
+            if let Some(dir) = lethe_platform_macos::choose_folder(start.as_deref())
+                && let Some(text) = dir.to_str()
+            {
+                app.settings.downloads.directory = text.to_owned();
+                let _ = app.settings.save_atomic(&app.settings_path);
+                apply_download_config(&app.settings);
+            }
+            if let Some(win) = app.windows.get(&wid) {
+                push_settings_state(
+                    win,
+                    app.store.as_ref(),
+                    &app.settings,
+                    app.settings_read_only_version,
+                );
+            }
+            return Some(Ok(()));
+        }
         Command::DownloadsClear => {
             if let Some(s) = &app.store {
                 let _ = s.clear_completed_downloads();
@@ -1045,6 +1111,14 @@ pub fn handle_m3_m4_command(
             if app.settings_read_only_version.is_none() {
                 apply_settings_patch(&mut app.settings, &patch);
                 let _ = app.settings.save_atomic(&app.settings_path);
+                if patch.get("downloads").is_some() {
+                    apply_download_config(&app.settings);
+                    if cleanup_download_list(app.store.as_ref(), &app.settings) {
+                        for win in app.windows.values() {
+                            push_downloads(win, app.store.as_ref());
+                        }
+                    }
+                }
                 if let Some(g) = patch.get("privacy").and_then(|p| p.get("content_blocking"))
                     && g.is_boolean()
                 {
@@ -1323,10 +1397,19 @@ fn apply_settings_patch(s: &mut Settings, patch: &serde_json::Value) {
             s.performance.never_sleep = lethe_core::sleep::normalize_site_list(&raw);
         }
     }
-    if let Some(d) = patch.get("downloads")
-        && let Some(b) = d.get("warn_executables").and_then(|x| x.as_bool())
-    {
-        s.downloads.warn_executables = b;
+    if let Some(d) = patch.get("downloads") {
+        if let Some(b) = d.get("warn_executables").and_then(|x| x.as_bool()) {
+            s.downloads.warn_executables = b;
+        }
+        if let Some(b) = d.get("ask_each_time").and_then(|x| x.as_bool()) {
+            s.downloads.ask_each_time = b;
+        }
+        if let Some(b) = d.get("notify_on_complete").and_then(|x| x.as_bool()) {
+            s.downloads.notify_on_complete = b;
+        }
+        if let Some(b) = d.get("cleanup_list").and_then(|x| x.as_bool()) {
+            s.downloads.cleanup_list = b;
+        }
     }
     if let Some(u) = patch.get("updates")
         && let Some(b) = u.get("check_enabled").and_then(|x| x.as_bool())
