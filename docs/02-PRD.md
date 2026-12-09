@@ -198,7 +198,7 @@ Every FR has: Figma frame (above), test cases (TC-<FR-ID>-nn) in docs 04/05, and
 - Title: "This site can’t be reached".
 - Message: "The server address couldn’t be found. Check the address for typos, or check your DNS and connection."
 - Buttons in order: Retry (primary), Go back, Search instead.
-- Retry loads the same address again. Go back returns to the previous page. Search instead sends the typed address to the default search engine.
+- Retry loads the same address again. Go back returns to the previous page (disabled when there is none). Search instead sends the address to the default search engine, without its scheme and trailing slash (for example `exmaple.com`).
 - Details rows: Address, and Error with the WebKit code, for example `NSURLErrorDomain −1003`. Layout: section 13.3.
 - Whether a server's own 404 page is replaced is still open (01-BRD.md OD-15).
 
@@ -229,6 +229,7 @@ Decided 2026-12-09. Every error page uses one layout:
 
 - Certificate and diagnosis rows show only what the app can actually determine. If WebKit does not say why a certificate failed, show one row, "Certificate: Could not be verified" (feasibility not verified; tracker B-15).
 - Figma has no frame for Page not found; it follows this layout.
+- Until FR-ERR-04 ships, the No internet page shows only Try again; the Diagnose button is added with that requirement. The rows Network, Wi-Fi and Proxy are hints about what to check, not test results.
 
 ### 13.4 Native window controls (FR-MENU-06)
 - Use the standard macOS close, minimize and zoom/full-screen controls in normal, new, private and Settings windows. The OS owns spacing, sizing, hover, inactive appearance, Option-click and accessibility. Figma circles indicate position only.

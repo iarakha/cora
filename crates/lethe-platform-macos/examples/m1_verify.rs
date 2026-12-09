@@ -436,7 +436,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 _ => {}
             },
-            TaoEvent::UserEvent(Ev::NavigationFailed { tab, kind, url }) => {
+            TaoEvent::UserEvent(Ev::NavigationFailed { tab, kind, url, .. }) => {
                 let html =
                     cert_error::render_error_html(kind, &url, true, kind == ErrorKind::Certificate);
                 let _ = views.show_error_page(tab, &html);
@@ -463,7 +463,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     (Stage::WaitCertError, ErrorKind::Certificate) => {
                         results.push((
                             "FR-SEC-05-block",
-                            html.contains("Connection not private")
+                            html.contains("Your connection isn’t private")
                                 && html.contains(cert_error::CERT_ERROR_PROCEED_URL),
                             url,
                         ));

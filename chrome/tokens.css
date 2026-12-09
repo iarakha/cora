@@ -57,6 +57,10 @@
   --font-sans: ui-rounded, -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "SF Pro Text", system-ui, sans-serif;
   --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
+  --text-display-size: 28px;
+  --text-display-line: 34px;
+  --text-display-weight: 600;
+
   --text-title-size: 20px;
   --text-title-line: 28px;
   --text-title-weight: 600;

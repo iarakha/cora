@@ -45,7 +45,7 @@ pub(crate) struct WindowState {
     pub(crate) content_blocking: bool,
     pub(crate) find_query: String,
     pub(crate) find_case_sensitive: bool,
-    pub(crate) tab_errors: HashMap<TabId, (ErrorKind, String)>,
+    pub(crate) tab_errors: HashMap<TabId, (ErrorKind, String, Option<String>)>,
     pub(crate) pending_https_upgrades: HashMap<TabId, String>,
 }
 
@@ -388,6 +388,7 @@ impl WindowState {
         tab: TabId,
         kind: ErrorKind,
         raw_url: String,
+        code: Option<String>,
         menu: &MenuHandle,
         focused: bool,
     ) {
@@ -407,7 +408,7 @@ impl WindowState {
         } else {
             raw_url
         };
-        self.tab_errors.insert(tab, (kind, failed_url.clone()));
+        self.tab_errors.insert(tab, (kind, failed_url.clone(), code.clone()));
         self.tabs.set_loading(tab, false, Some(&failed_url));
         let sec = if kind == ErrorKind::Certificate {
             SecurityState::Warning
@@ -415,18 +416,12 @@ impl WindowState {
             security_for_url(&failed_url, self.views.is_insecure_url(&failed_url))
         };
         self.tabs.set_security(tab, sec);
-        let title = match kind {
-            ErrorKind::NoInternet => "No internet connection",
-            ErrorKind::PageNotFound => "Page not found",
-            ErrorKind::UnreachableHost => "Site can’t be reached",
-            ErrorKind::Certificate => "Connection not private",
-            ErrorKind::Crashed => "Tab crashed",
-        };
-        self.tabs.set_title(tab, title);
+        self.tabs.set_title(tab, cert_error::error_title(kind));
         let can_back = self.views.has_error_back_target(tab);
         let (_, can_forward) = self.views.nav_capabilities(tab);
         self.tabs.set_nav_capabilities(tab, can_back, can_forward);
-        let html = cert_error::render_error_html(kind, &failed_url, can_back, false);
+        let html =
+            cert_error::render_error_page(kind, &failed_url, code.as_deref(), can_back, false);
         if let Err(e) = self.views.show_error_page(tab, &html) {
             tracing::error!(%e, "show_error_page failed");
         }
@@ -437,10 +432,11 @@ impl WindowState {
         &mut self,
         tab: TabId,
         action: ErrorAction,
+        search_template: &str,
         menu: &MenuHandle,
         focused: bool,
     ) {
-        let Some((kind, failed_url)) = self.tab_errors.get(&tab).cloned() else {
+        let Some((kind, failed_url, code)) = self.tab_errors.get(&tab).cloned() else {
             return;
         };
         match action {
@@ -458,9 +454,24 @@ impl WindowState {
                     tracing::error!(%e, "error go_back failed");
                 }
             }
+            ErrorAction::SearchInstead => {
+                let search_url = cert_error::search_url_for(search_template, &failed_url);
+                self.tab_errors.remove(&tab);
+                self.tabs.set_loading(tab, true, Some(&search_url));
+                if let Err(e) = self.views.navigate_tab(tab, &search_url) {
+                    tracing::error!(%e, "search instead navigate failed");
+                }
+                self.sync_chrome(menu, focused);
+            }
+            ErrorAction::CloseTab => {
+                if let Err(e) = self.close_tab(tab, menu, focused) {
+                    tracing::error!(message = %e.message, "close crashed tab failed");
+                }
+            }
             ErrorAction::CertAdvanced => {
                 let can_back = self.views.has_error_back_target(tab);
-                let html = cert_error::render_error_html(kind, &failed_url, can_back, true);
+                let html =
+                    cert_error::render_error_page(kind, &failed_url, code.as_deref(), can_back, true);
                 if let Err(e) = self.views.show_error_page(tab, &html) {
                     tracing::error!(%e, "show advanced cert page failed");
                 }
@@ -1619,19 +1630,20 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
             }
-            TaoEvent::UserEvent(Ev::NavigationFailed { tab, kind, url }) => {
+            TaoEvent::UserEvent(Ev::NavigationFailed { tab, kind, url, code }) => {
                 if let Some(wid) = app.window_for_tab(tab) {
                     let focused = app.focused_window == Some(wid);
                     if let Some(win) = app.windows.get_mut(&wid) {
-                        win.handle_navigation_failed(tab, kind, url, &app.menu, focused);
+                        win.handle_navigation_failed(tab, kind, url, code, &app.menu, focused);
                     }
                 }
             }
             TaoEvent::UserEvent(Ev::ErrorAction { tab, action }) => {
+                let search_template = handlers::search_template(&app);
                 if let Some(wid) = app.window_for_tab(tab) {
                     let focused = app.focused_window == Some(wid);
                     if let Some(win) = app.windows.get_mut(&wid) {
-                        win.handle_error_action(tab, action, &app.menu, focused);
+                        win.handle_error_action(tab, action, &search_template, &app.menu, focused);
                     }
                 }
             }
@@ -1727,6 +1739,7 @@ fn main() -> anyhow::Result<()> {
                             tab,
                             ErrorKind::Crashed,
                             url,
+                            None,
                             &app.menu,
                             focused,
                         );

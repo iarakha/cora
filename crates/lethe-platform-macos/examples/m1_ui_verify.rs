@@ -222,7 +222,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 tabs.set_title(tab, &title);
                 sync(&tabs, &views, chrome_ready);
             }
-            TaoEvent::UserEvent(Ev::NavigationFailed { tab, kind, url }) => {
+            TaoEvent::UserEvent(Ev::NavigationFailed { tab, kind, url, .. }) => {
                 tab_errors.insert(tab, (kind, url.clone()));
                 let can_back = views.has_error_back_target(tab);
                 let html = cert_error::render_error_html(kind, &url, can_back, false);

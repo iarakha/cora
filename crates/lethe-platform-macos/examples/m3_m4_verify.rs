@@ -528,7 +528,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         let _ = views.discard_tab(t2);
                         let discarded_ok = !views.has_tab_view(t2);
                         let state_ok = captured.as_ref().is_some_and(|b| !b.is_empty());
-                        let crash_ok = crash_html.contains("Tab crashed")
+                        let crash_ok = crash_html.contains("This tab crashed")
                             && crash_html.contains(cert_error::ERR_RETRY_URL);
                         results.push((
                             "FR-ERR-03/TAB-10/TAB-12",

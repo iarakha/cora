@@ -8,20 +8,8 @@ pub const CERT_ERROR_ADVANCED_URL: &str = "lethe://cert-error/advanced";
 pub const CERT_ERROR_PROCEED_URL: &str = "lethe://cert-error/proceed";
 pub const ERR_RETRY_URL: &str = "lethe://err/retry";
 pub const ERR_BACK_URL: &str = "lethe://err/back";
-
-/// Static local interstitial; never interpolate a failed URL or load its resources.
-pub const CERT_ERROR_HTML: &str = r#"<!doctype html>
-<html lang="en">
-<meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Connection not private</title>
-<main>
-<h1>Connection not private</h1>
-<p>This site’s certificate could not be verified. Lethe blocked the connection.</p>
-<a href="lethe://cert-error/back">Go back</a>
-</main>
-</html>"#;
+pub const ERR_SEARCH_URL: &str = "lethe://err/search";
+pub const ERR_CLOSE_TAB_URL: &str = "lethe://err/close";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ErrorKind {
@@ -38,6 +26,8 @@ pub enum ErrorAction {
     Back,
     CertAdvanced,
     CertProceed,
+    SearchInstead,
+    CloseTab,
 }
 
 /// Match only Foundation's explicit server-certificate navigation errors.
@@ -73,6 +63,8 @@ pub fn parse_error_action(url: &str) -> Option<ErrorAction> {
         ERR_BACK_URL | CERT_ERROR_BACK_URL => Some(ErrorAction::Back),
         CERT_ERROR_ADVANCED_URL => Some(ErrorAction::CertAdvanced),
         CERT_ERROR_PROCEED_URL => Some(ErrorAction::CertProceed),
+        ERR_SEARCH_URL => Some(ErrorAction::SearchInstead),
+        ERR_CLOSE_TAB_URL => Some(ErrorAction::CloseTab),
         _ => None,
     }
 }
@@ -100,101 +92,249 @@ pub fn escape_html(raw: &str) -> String {
     out
 }
 
-const TOKENS_CSS: &str = include_str!("../../../chrome/tokens.css");
+/// Format a Foundation error the way the error pages show it, for example
+/// `NSURLErrorDomain −1003` (typographic minus, as in the design).
+pub fn format_error_code(domain: &str, code: isize) -> String {
+    let number = code.to_string().replace('-', "\u{2212}");
+    format!("{domain} {number}")
+}
 
-fn error_icon_svg(kind: ErrorKind) -> &'static str {
+/// The address to search for when the user picks "Search instead": the failed address without
+/// its scheme and trailing slash.
+pub fn search_query_for(failed_url: &str) -> String {
+    let trimmed = failed_url.trim();
+    let without_scheme = trimmed
+        .strip_prefix("https://")
+        .or_else(|| trimmed.strip_prefix("http://"))
+        .unwrap_or(trimmed);
+    without_scheme.trim_end_matches('/').to_owned()
+}
+
+/// Fill `template` (the default engine's `{query}` / `{searchTerms}` URL) with the failed address.
+pub fn search_url_for(template: &str, failed_url: &str) -> String {
+    let query = search_query_for(failed_url);
+    let encoded: String = url::form_urlencoded::byte_serialize(query.as_bytes()).collect();
+    template
+        .replace("{query}", &encoded)
+        .replace("{searchTerms}", &encoded)
+}
+
+/// Title of the error page for `kind`; also used as the tab title.
+pub fn error_title(kind: ErrorKind) -> &'static str {
     match kind {
-        ErrorKind::NoInternet => {
-            r#"<svg class="err-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M10.71 5.05A16 16 0 0 1 22.58 9"/><path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="m2 2 20 20"/></svg>"#
-        }
-        ErrorKind::PageNotFound | ErrorKind::UnreachableHost => {
-            r#"<svg class="err-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20Z"/></svg>"#
-        }
-        ErrorKind::Certificate => {
-            r#"<svg class="err-icon warning" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>"#
-        }
-        ErrorKind::Crashed => {
-            r#"<svg class="err-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>"#
-        }
+        ErrorKind::NoInternet => "No internet connection",
+        ErrorKind::PageNotFound => "Page not found",
+        ErrorKind::UnreachableHost => "This site can’t be reached",
+        ErrorKind::Certificate => "Your connection isn’t private",
+        ErrorKind::Crashed => "This tab crashed",
     }
 }
 
-/// Render a local dark-theme error page with strict CSP (`default-src 'none'`, no scripts).
-pub fn render_error_html(
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ActionStyle {
+    Primary,
+    Ghost,
+    Danger,
+}
+
+struct PageAction {
+    label: &'static str,
+    href: &'static str,
+    style: ActionStyle,
+    enabled: bool,
+}
+
+impl PageAction {
+    fn new(label: &'static str, href: &'static str, style: ActionStyle) -> Self {
+        Self {
+            label,
+            href,
+            style,
+            enabled: true,
+        }
+    }
+
+    fn enabled_if(mut self, enabled: bool) -> Self {
+        self.enabled = enabled;
+        self
+    }
+}
+
+struct DetailRow {
+    label: &'static str,
+    value: String,
+    failed: bool,
+}
+
+impl DetailRow {
+    fn new(label: &'static str, value: impl Into<String>) -> Self {
+        Self {
+            label,
+            value: value.into(),
+            failed: false,
+        }
+    }
+
+    fn failed(mut self) -> Self {
+        self.failed = true;
+        self
+    }
+}
+
+/// Everything the shared template needs (PRD 13.3): title, message, ordered actions, detail rows.
+struct PageContent {
+    title: &'static str,
+    message: &'static str,
+    actions: Vec<PageAction>,
+    rows: Vec<DetailRow>,
+}
+
+fn page_content(
     kind: ErrorKind,
     failed_url: &str,
+    code: Option<&str>,
     can_go_back: bool,
     advanced: bool,
-) -> String {
-    let host = escape_html(&extract_host(failed_url));
-    let icon_svg = error_icon_svg(kind);
-    let (badge_class, badge_label, title, body, actions, adv_block) = match kind {
-        ErrorKind::NoInternet => (
-            "neutral",
-            "Offline",
-            "No internet connection",
-            "Check your Wi-Fi or network cable and try again.",
-            format!(r#"<a class="btn primary" href="{ERR_RETRY_URL}">Retry</a>"#),
-            String::new(),
-        ),
-        ErrorKind::PageNotFound => {
-            let back_btn = if can_go_back {
-                format!(r#"<a class="btn ghost" href="{ERR_BACK_URL}">Go back</a>"#)
-            } else {
-                r#"<span class="btn ghost disabled" aria-disabled="true">Go back</span>"#.into()
-            };
+) -> PageContent {
+    let mut rows = Vec::new();
+    let go_back = |style| PageAction::new("Go back", ERR_BACK_URL, style).enabled_if(can_go_back);
+    let (message, actions) = match kind {
+        ErrorKind::NoInternet => {
+            // Hints only: the app does not read the network state, so these rows say what to
+            // check and never claim a result.
+            rows.push(DetailRow::new("Network", "Check the cable, modem and router"));
+            rows.push(DetailRow::new("Wi-Fi", "Reconnect to your network"));
+            rows.push(DetailRow::new("Proxy", "Check proxy and firewall settings"));
             (
-                "neutral",
-                "404",
-                "Page not found",
-                "The requested page could not be found on this server.",
-                format!(r#"<a class="btn primary" href="{ERR_RETRY_URL}">Retry</a>{back_btn}"#),
-                String::new(),
+                "Lethe can’t reach the network. Check your connection, then try again.",
+                vec![PageAction::new("Try again", ERR_RETRY_URL, ActionStyle::Primary)],
             )
         }
         ErrorKind::UnreachableHost => {
-            let back_btn = if can_go_back {
-                format!(r#"<a class="btn ghost" href="{ERR_BACK_URL}">Go back</a>"#)
-            } else {
-                r#"<span class="btn ghost disabled" aria-disabled="true">Go back</span>"#.into()
-            };
+            rows.push(DetailRow::new("Address", failed_url));
             (
-                "neutral",
-                "Unreachable",
-                "This site can’t be reached",
-                "The server could not be found or took too long to respond.",
-                format!(r#"<a class="btn primary" href="{ERR_RETRY_URL}">Retry</a>{back_btn}"#),
-                String::new(),
+                "The server address couldn’t be found. Check the address for typos, or check \
+                 your DNS and connection.",
+                vec![
+                    PageAction::new("Retry", ERR_RETRY_URL, ActionStyle::Primary),
+                    go_back(ActionStyle::Ghost),
+                    PageAction::new("Search instead", ERR_SEARCH_URL, ActionStyle::Ghost),
+                ],
+            )
+        }
+        ErrorKind::PageNotFound => {
+            rows.push(DetailRow::new("Address", failed_url));
+            (
+                "The requested page could not be found on this server.",
+                vec![
+                    PageAction::new("Retry", ERR_RETRY_URL, ActionStyle::Primary),
+                    go_back(ActionStyle::Ghost),
+                ],
             )
         }
         ErrorKind::Certificate => {
-            let adv = if advanced {
-                format!(
-                    r#"<div class="advanced-box"><p>The certificate presented by <span class="host-inline">{host}</span> is not trusted by macOS. Attackers might be able to read or alter data sent to this site.</p><a class="btn danger" href="{CERT_ERROR_PROCEED_URL}">Proceed to {host} (unsafe)</a></div>"#
+            // The failure reason (issuer, name mismatch) is not read yet (tracker B-15), so the
+            // page states only what is known.
+            rows.push(DetailRow::new("Certificate", "Could not be verified").failed());
+            let back = PageAction::new("Go back", CERT_ERROR_BACK_URL, ActionStyle::Primary);
+            if advanced {
+                (
+                    "Only continue if you control this server, for example a local or staging \
+                     environment with a self-signed certificate.",
+                    vec![
+                        back,
+                        PageAction::new(
+                            "Proceed anyway (unsafe)",
+                            CERT_ERROR_PROCEED_URL,
+                            ActionStyle::Danger,
+                        ),
+                    ],
                 )
             } else {
-                String::new()
-            };
+                (
+                    "Attackers might be trying to steal your information from this site, such \
+                     as passwords or messages. The certificate could not be verified.",
+                    vec![
+                        back,
+                        PageAction::new("Advanced", CERT_ERROR_ADVANCED_URL, ActionStyle::Ghost),
+                    ],
+                )
+            }
+        }
+        ErrorKind::Crashed => {
+            if !failed_url.is_empty() {
+                rows.push(DetailRow::new("Address", failed_url));
+            }
+            rows.push(DetailRow::new("Reason", "Web content process terminated"));
             (
-                "warning",
-                "Certificate error",
-                "Connection not private",
-                "This site’s certificate could not be verified. Lethe blocked the connection.",
-                format!(
-                    r#"<a class="btn primary" href="{CERT_ERROR_BACK_URL}">Go back</a><a class="btn ghost" href="{CERT_ERROR_ADVANCED_URL}">Advanced</a>"#
-                ),
-                adv,
+                "Something went wrong while showing this page. Other tabs are not affected.",
+                vec![
+                    PageAction::new("Reload", ERR_RETRY_URL, ActionStyle::Primary),
+                    PageAction::new("Close tab", ERR_CLOSE_TAB_URL, ActionStyle::Ghost),
+                ],
             )
         }
-        ErrorKind::Crashed => (
-            "neutral",
-            "Tab crashed",
-            "Aw, this tab stopped responding",
-            "The web content process ended unexpectedly. Reload to restore the page.",
-            format!(r#"<a class="btn primary" href="{ERR_RETRY_URL}">Reload</a>"#),
-            String::new(),
-        ),
     };
+    if let Some(code) = code {
+        rows.push(DetailRow::new("Error", code));
+    }
+    PageContent {
+        title: error_title(kind),
+        message,
+        actions,
+        rows,
+    }
+}
+
+fn render_action(action: &PageAction) -> String {
+    let class = match action.style {
+        ActionStyle::Primary => "btn primary",
+        ActionStyle::Ghost => "btn ghost",
+        ActionStyle::Danger => "btn danger",
+    };
+    if action.enabled {
+        format!(
+            r#"<a class="{class}" href="{}">{}</a>"#,
+            action.href,
+            escape_html(action.label)
+        )
+    } else {
+        format!(
+            r#"<span class="{class} disabled" aria-disabled="true">{}</span>"#,
+            escape_html(action.label)
+        )
+    }
+}
+
+fn render_row(row: &DetailRow) -> String {
+    let value_class = if row.failed { r#" class="failed""# } else { "" };
+    format!(
+        "<div class=\"row\"><dt>{}</dt><dd{value_class}>{}</dd></div>",
+        escape_html(row.label),
+        escape_html(&row.value)
+    )
+}
+
+const TOKENS_CSS: &str = include_str!("../../../chrome/tokens.css");
+
+/// Render a local dark-theme error page with strict CSP (`default-src 'none'`, no scripts).
+///
+/// One template serves every page (PRD 13.3): no icon, one 480 px left-aligned column, title,
+/// message, actions, a divider and detail rows. `code` is the code WebKit reported
+/// (`NSURLErrorDomain −1003`, `HTTP 404`); without one the Error row is left out. The address and
+/// the code are escaped before they go into the page.
+pub fn render_error_page(
+    kind: ErrorKind,
+    failed_url: &str,
+    code: Option<&str>,
+    can_go_back: bool,
+    advanced: bool,
+) -> String {
+    let content = page_content(kind, failed_url, code, can_go_back, advanced);
+    let title = escape_html(content.title);
+    let message = escape_html(content.message);
+    let actions: String = content.actions.iter().map(render_action).collect();
+    let rows: String = content.rows.iter().map(render_row).collect();
 
     format!(
         r#"<!doctype html>
@@ -206,9 +346,14 @@ pub fn render_error_html(
 <style>
 {TOKENS_CSS}
   * {{ box-sizing: border-box; }}
-  html, body {{
+  html {{ height: 100%; }}
+  body {{
     margin: 0;
-    height: 100%;
+    min-height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-xl) var(--space-xl) calc(var(--space-xl) + 12vh);
     color-scheme: dark;
     background: var(--color-bg-base);
     color: var(--color-text-primary);
@@ -218,58 +363,20 @@ pub fn render_error_html(
     font-weight: var(--text-body-weight);
     -webkit-font-smoothing: antialiased;
   }}
-  body {{ display: flex; align-items: center; justify-content: center; padding: var(--space-xl); }}
-  .card {{
-    width: 100%;
-    max-width: 480px;
-    padding: var(--space-xl);
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-lg);
-    background: var(--color-bg-sidebar);
-  }}
-  .err-head {{ display: flex; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-md); }}
-  .err-icon {{
-    width: 20px;
-    height: 20px;
-    flex-shrink: 0;
-    fill: none;
-    stroke: var(--color-text-secondary);
-    stroke-width: 1.5;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }}
-  .err-icon.warning {{ stroke: var(--color-state-warning); }}
-  .badge {{
-    display: inline-block;
-    padding: var(--space-2xs) var(--space-sm);
-    border-radius: var(--radius-full);
-    font-size: var(--text-caption-size);
-    line-height: var(--text-caption-line);
-    font-weight: var(--text-caption-weight);
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-  }}
-  .badge.neutral {{ background: var(--color-bg-elevated); color: var(--color-text-secondary); }}
-  .badge.warning {{ background: var(--color-warning-tint); color: var(--color-state-warning); }}
+  main {{ width: 100%; max-width: 480px; }}
   h1 {{
-    margin: 0 0 var(--space-sm);
-    font-size: var(--text-heading-size);
-    line-height: var(--text-heading-line);
-    font-weight: var(--text-heading-weight);
+    margin: 0;
+    font-size: var(--text-display-size);
+    line-height: var(--text-display-line);
+    font-weight: var(--text-display-weight);
     color: var(--color-text-primary);
   }}
-  .host {{
-    margin: 0 0 var(--space-md);
-    font-size: var(--text-body-size);
-    line-height: var(--text-body-line);
+  .message {{
+    margin: var(--space-md) 0 0;
+    max-width: 420px;
     color: var(--color-text-secondary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    max-width: 100%;
   }}
-  p {{ margin: 0 0 var(--space-lg); color: var(--color-text-secondary); }}
-  .actions {{ display: flex; flex-wrap: wrap; gap: var(--space-sm); }}
+  .actions {{ display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-top: var(--space-xl); }}
   .btn {{
     display: inline-flex;
     align-items: center;
@@ -283,49 +390,54 @@ pub fn render_error_html(
     text-decoration: none;
     cursor: pointer;
   }}
-  .btn:focus-visible {{
-    outline: 2px solid var(--color-focus-ring);
-    outline-offset: 2px;
-  }}
+  .btn:focus-visible {{ outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }}
   .btn.primary {{ background: var(--color-accent-default); color: var(--color-text-on-accent); }}
   .btn.ghost {{ border: 1px solid var(--color-border-control); color: var(--color-text-primary); background: transparent; }}
-  .btn.ghost.disabled {{ opacity: 0.4; pointer-events: none; }}
   .btn.danger {{ border: 1px solid var(--color-state-danger); color: var(--color-state-danger); background: var(--color-danger-tint); }}
-  .advanced-box {{
-    margin-top: var(--space-lg);
-    padding: var(--space-md);
-    border-radius: var(--radius-md);
-    border: 1px solid var(--color-border-control);
-    background: var(--color-bg-base);
+  .btn.disabled {{ opacity: 0.4; pointer-events: none; cursor: default; }}
+  .details {{
+    display: grid;
+    row-gap: var(--space-sm);
+    margin: var(--space-2xl) 0 0;
+    padding-top: var(--space-lg);
+    border-top: 1px solid var(--color-border-subtle);
   }}
-  .advanced-box p {{ margin-bottom: var(--space-md); font-size: var(--text-body-size); line-height: var(--text-body-line); }}
-  .host-inline {{ word-break: break-all; color: var(--color-text-primary); }}
+  .row {{ display: grid; grid-template-columns: 128px minmax(0, 1fr); column-gap: var(--space-lg); }}
+  dt {{ margin: 0; color: var(--color-text-tertiary); }}
+  dd {{ margin: 0; color: var(--color-text-secondary); overflow-wrap: anywhere; }}
+  dd.failed {{ color: var(--color-state-danger); }}
 </style>
-<main class="card">
-  <div class="err-head">{icon_svg}<span class="badge {badge_class}">{badge_label}</span></div>
+<main>
   <h1>{title}</h1>
-  <div class="host" title="{host}">{host}</div>
-  <p>{body}</p>
+  <p class="message">{message}</p>
   <div class="actions">{actions}</div>
-  {adv_block}
+  <dl class="details">{rows}</dl>
 </main>
 </html>"#
     )
+}
+
+/// Same as [`render_error_page`] when the WebKit code is not known; the Error row is omitted.
+pub fn render_error_html(
+    kind: ErrorKind,
+    failed_url: &str,
+    can_go_back: bool,
+    advanced: bool,
+) -> String {
+    render_error_page(kind, failed_url, None, can_go_back, advanced)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn page_offers_only_a_local_back_action() {
-        let page = CERT_ERROR_HTML;
-        assert!(page.contains("<h1>Connection not private</h1>"));
-        assert!(page.contains("default-src 'none'; base-uri 'none'; form-action 'none'"));
-        assert!(page.contains(&format!(r#"<a href="{CERT_ERROR_BACK_URL}">Go back</a>"#)));
-        assert_eq!(page.matches("href=").count(), 1);
-        assert!(!page.contains("<script"));
-    }
+    const ALL_KINDS: [ErrorKind; 5] = [
+        ErrorKind::NoInternet,
+        ErrorKind::PageNotFound,
+        ErrorKind::UnreachableHost,
+        ErrorKind::Certificate,
+        ErrorKind::Crashed,
+    ];
 
     #[test]
     fn only_explicit_server_certificate_errors_get_the_interstitial() {
@@ -358,33 +470,158 @@ mod tests {
     }
 
     #[test]
-    fn rendered_error_pages_escape_host_and_have_no_scripts() {
-        let html = render_error_html(
-            ErrorKind::Certificate,
-            "https://<script>alert(1)</script>.example/",
-            true,
-            true,
+    fn parses_every_error_page_link() {
+        assert_eq!(parse_error_action(ERR_RETRY_URL), Some(ErrorAction::Retry));
+        assert_eq!(parse_error_action(ERR_BACK_URL), Some(ErrorAction::Back));
+        assert_eq!(
+            parse_error_action(CERT_ERROR_BACK_URL),
+            Some(ErrorAction::Back)
         );
-        assert!(!html.contains("<script>"));
-        assert!(html.contains("&lt;script&gt;"));
-        assert!(html.contains(CERT_ERROR_BACK_URL));
-        assert!(html.contains(CERT_ERROR_ADVANCED_URL));
-        assert!(html.contains(CERT_ERROR_PROCEED_URL));
+        assert_eq!(
+            parse_error_action(ERR_SEARCH_URL),
+            Some(ErrorAction::SearchInstead)
+        );
+        assert_eq!(
+            parse_error_action(ERR_CLOSE_TAB_URL),
+            Some(ErrorAction::CloseTab)
+        );
+        assert_eq!(parse_error_action("https://example.com/"), None);
+    }
 
-        let offline =
-            render_error_html(ErrorKind::NoInternet, "https://example.com/", false, false);
-        assert!(offline.contains(ERR_RETRY_URL));
+    #[test]
+    fn formats_codes_with_a_typographic_minus() {
+        assert_eq!(
+            format_error_code("NSURLErrorDomain", -1003),
+            "NSURLErrorDomain \u{2212}1003"
+        );
+        assert_eq!(format_error_code("WebKitErrorDomain", 102), "WebKitErrorDomain 102");
+    }
 
-        let not_found = render_error_html(
-            ErrorKind::PageNotFound,
-            "https://example.com/missing",
+    #[test]
+    fn search_instead_uses_the_address_without_scheme() {
+        assert_eq!(search_query_for("https://exmaple.com/"), "exmaple.com");
+        assert_eq!(
+            search_query_for("http://a.test/x y?z=1"),
+            "a.test/x y?z=1"
+        );
+        assert_eq!(
+            search_url_for("https://engine.test/?q={query}", "https://a b.test/"),
+            "https://engine.test/?q=a+b.test"
+        );
+    }
+
+    #[test]
+    fn every_page_uses_the_plain_text_layout() {
+        for kind in ALL_KINDS {
+            let html = render_error_page(
+                kind,
+                "https://example.com/",
+                Some("NSURLErrorDomain \u{2212}1003"),
+                true,
+                false,
+            );
+            assert!(!html.contains("<svg"), "{kind:?}");
+            assert!(!html.contains("<img"), "{kind:?}");
+            assert!(!html.contains("<script"), "{kind:?}");
+            assert!(!html.contains("ERR_"), "{kind:?}");
+            assert!(html.contains("<dl class=\"details\">"), "{kind:?}");
+            assert!(html.contains("--text-display-size"), "{kind:?}");
+            assert!(html.contains(&format!("<h1>{}</h1>", error_title(kind))), "{kind:?}");
+            assert!(html.contains("default-src 'none'"), "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn offline_page_lists_what_to_check_and_the_code() {
+        let html = render_error_page(
+            ErrorKind::NoInternet,
+            "https://example.com/",
+            Some("NSURLErrorDomain \u{2212}1009"),
+            false,
+            false,
+        );
+        for label in ["Network", "Wi-Fi", "Proxy", "Error"] {
+            assert!(html.contains(&format!("<dt>{label}</dt>")), "{label}");
+        }
+        assert!(html.contains("NSURLErrorDomain \u{2212}1009"));
+        assert!(html.contains(ERR_RETRY_URL));
+        assert!(html.contains(">Try again<"));
+        assert!(!html.contains("Diagnose"));
+    }
+
+    #[test]
+    fn unreachable_page_offers_search_and_shows_the_full_address() {
+        let html = render_error_page(
+            ErrorKind::UnreachableHost,
+            "https://nonexistent.invalid/a/very/long/path?x=<b>",
+            Some("NSURLErrorDomain \u{2212}1003"),
             true,
             false,
         );
-        assert!(not_found.contains(ERR_RETRY_URL));
-        assert!(not_found.contains(ERR_BACK_URL));
-        assert!(not_found.contains("--color-border-control"));
-        assert!(not_found.contains("--color-focus-ring"));
-        assert!(not_found.contains(r#"class="err-icon""#));
+        assert!(html.contains(ERR_RETRY_URL));
+        assert!(html.contains(ERR_BACK_URL));
+        assert!(html.contains(ERR_SEARCH_URL));
+        assert!(html.contains("https://nonexistent.invalid/a/very/long/path?x=&lt;b&gt;"));
+        assert!(!html.contains("<b>"));
+        assert!(html.contains("NSURLErrorDomain \u{2212}1003"));
+    }
+
+    #[test]
+    fn go_back_is_disabled_without_a_previous_page() {
+        let html = render_error_page(
+            ErrorKind::PageNotFound,
+            "https://example.com/missing",
+            Some("HTTP 404"),
+            false,
+            false,
+        );
+        assert!(!html.contains(ERR_BACK_URL));
+        assert!(html.contains(r#"aria-disabled="true""#));
+        assert!(html.contains("HTTP 404"));
+        assert!(html.contains("Page not found"));
+    }
+
+    #[test]
+    fn certificate_page_states_only_known_facts() {
+        let first = render_error_page(
+            ErrorKind::Certificate,
+            "https://<script>alert(1)</script>.example/",
+            Some("NSURLErrorDomain \u{2212}1202"),
+            true,
+            false,
+        );
+        assert!(first.contains(CERT_ERROR_BACK_URL));
+        assert!(first.contains(CERT_ERROR_ADVANCED_URL));
+        assert!(!first.contains(CERT_ERROR_PROCEED_URL));
+        assert!(first.contains(r#"<dd class="failed">Could not be verified</dd>"#));
+        assert!(!first.contains("<script>"));
+        assert!(!first.contains("Certificate issuer"));
+
+        let advanced = render_error_page(
+            ErrorKind::Certificate,
+            "https://self-signed.test/",
+            Some("NSURLErrorDomain \u{2212}1202"),
+            true,
+            true,
+        );
+        assert!(advanced.contains(CERT_ERROR_PROCEED_URL));
+        assert!(advanced.contains("Proceed anyway (unsafe)"));
+        assert!(!advanced.contains(CERT_ERROR_ADVANCED_URL));
+    }
+
+    #[test]
+    fn crashed_page_offers_reload_and_close_tab() {
+        let html = render_error_page(
+            ErrorKind::Crashed,
+            "https://example.com/start",
+            None,
+            true,
+            false,
+        );
+        assert!(html.contains(ERR_RETRY_URL));
+        assert!(html.contains(ERR_CLOSE_TAB_URL));
+        assert!(html.contains("<dt>Address</dt>"));
+        assert!(html.contains("<dt>Reason</dt>"));
+        assert!(!html.contains("<dt>Error</dt>"));
     }
 }

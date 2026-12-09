@@ -122,6 +122,7 @@ define_class!(
                             tab: self.ivars().tab,
                             kind: ErrorKind::PageNotFound,
                             url,
+                            code: Some(format!("HTTP {status}")),
                         });
                         return;
                     }
@@ -334,6 +335,7 @@ impl LetheNavigationDelegate {
             tab: self.ivars().tab,
             kind,
             url: failing_url,
+            code: Some(cert_error::format_error_code(&domain, code)),
         });
     }
 }

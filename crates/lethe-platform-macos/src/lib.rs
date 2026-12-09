@@ -79,6 +79,8 @@ pub enum Ev {
         tab: TabId,
         kind: ErrorKind,
         url: String,
+        /// The code WebKit reported, such as `NSURLErrorDomain −1003` or `HTTP 404`.
+        code: Option<String>,
     },
     ErrorAction {
         tab: TabId,

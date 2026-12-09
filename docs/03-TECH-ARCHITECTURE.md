@@ -552,7 +552,9 @@ One template renders every error page from: title, message, ordered actions, and
 | Certificate | `NSURLErrorDomain` −1200 range | the code received |
 | Crashed | `webViewWebContentProcessDidTerminate` | none; reason text |
 
-- The code list for offline and unreachable matches what the tracker records as built (`a50e839`); the code was not read for this update.
+- Classification is in `cert_error::classify_url_error` (read 2026-12-09): `NSURLErrorDomain` −1009 and −1005 are offline; −1201 to −1204 are certificate errors; −999 (cancelled) and `WebKitErrorDomain` 102 show no page; every other `NSURLErrorDomain` code is unreachable (for example −1003, −1001, −1004).
+- The page is built by `cert_error::render_error_page(kind, address, code, can_go_back, advanced)`. `Ev::NavigationFailed` carries the code string (`format_error_code`, for example `NSURLErrorDomain −1003`, or `HTTP 404` for a 404 response); without a code the Error row is left out.
+- Page links use the `lethe://err/*` and `lethe://cert-error/*` addresses; the navigation delegate cancels them and sends `Ev::ErrorAction` (Retry, Back, Search instead, Close tab, Advanced, Proceed).
 - Escape the address and any server-supplied text before putting it in the page.
 - [U] Whether the certificate failure reason (issuer, name mismatch) can be read from the trust object, and which network checks are possible without extra permissions: spike before building (tracker B-15).
 
