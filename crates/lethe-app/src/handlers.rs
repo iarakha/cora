@@ -25,33 +25,17 @@ use tao::{event_loop::EventLoopWindowTarget, window::WindowId};
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub fn data_dir() -> PathBuf {
-    // Keep legacy overrides working so existing launchers do not open a different profile.
-    if let Some(dir) = [
-        "LETHE_DATA_DIR",
-        "LETHE_STATE_DIR",
-        "CORA_DATA_DIR",
-        "CORA_STATE_DIR",
-    ]
-    .into_iter()
-    .find_map(std::env::var_os)
+    if let Some(dir) = ["LETHE_DATA_DIR", "LETHE_STATE_DIR"]
+        .into_iter()
+        .find_map(std::env::var_os)
     {
         return PathBuf::from(dir);
     }
     let home = std::env::var_os("HOME").unwrap_or_default();
-    default_profile_path(
-        &PathBuf::from(home)
-            .join("Library")
-            .join("Application Support"),
-    )
-}
-
-fn default_profile_path(support: &std::path::Path) -> PathBuf {
-    let legacy = support.join("Cora");
-    // Keep the existing path even for symlinks or metadata errors; never silently switch profiles.
-    match std::fs::symlink_metadata(&legacy) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => support.join("Lethe"),
-        _ => legacy,
-    }
+    PathBuf::from(home)
+        .join("Library")
+        .join("Application Support")
+        .join("Lethe")
 }
 
 pub fn load_palette_from_store(store: &Store, index: &mut SessionIndex) {
@@ -1244,30 +1228,5 @@ fn apply_settings_patch(s: &mut Settings, patch: &serde_json::Value) {
         && let Some(b) = u.get("check_enabled").and_then(|x| x.as_bool())
     {
         s.updates.check_enabled = b;
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn profile_selection_prefers_existing_cora_path() -> std::io::Result<()> {
-        let support = std::env::temp_dir().join(format!("lethe-profile-{}", std::process::id()));
-        std::fs::create_dir(&support)?;
-        let result = (|| {
-            let legacy = support.join("Cora");
-            let fresh = support.join("Lethe");
-            assert_eq!(default_profile_path(&support), fresh);
-            std::fs::create_dir(&fresh)?;
-            std::fs::create_dir(&legacy)?;
-            std::fs::write(legacy.join("cora.db"), b"fixture")?;
-            assert_eq!(default_profile_path(&support), legacy);
-            assert_eq!(std::fs::read(legacy.join("cora.db"))?, b"fixture");
-            assert!(!fresh.join("cora.db").exists());
-            Ok(())
-        })();
-        std::fs::remove_dir_all(support)?;
-        result
     }
 }

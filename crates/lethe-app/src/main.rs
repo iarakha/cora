@@ -9,8 +9,7 @@ use lethe_core::{
     ui_prefs::{self, DEFAULT_SIDEBAR_WIDTH, UiPrefs},
 };
 use lethe_platform_macos::{
-    ErrorAction, ErrorKind, Ev, MenuAction, MenuHandle, TOPBAR_H, Views, cert_error,
-    newtab_favorites, web_ops,
+    ErrorAction, ErrorKind, Ev, MenuAction, MenuHandle, TOPBAR_H, Views, cert_error, web_ops,
 };
 use lethe_store::Store;
 use std::{
@@ -818,7 +817,6 @@ impl App {
         req: Request,
         target: &EventLoopWindowTarget<Ev>,
         mark: impl Fn(&str),
-        initial_tab_pending: bool,
     ) {
         if matches!(req.cmd, Command::ChromeReady { fcp_ms: None }) {
             mark("chrome_ready_ipc");
@@ -855,8 +853,7 @@ impl App {
                     }
                 } else {
                     win.chrome_ready = true;
-                    if !initial_tab_pending
-                        && win.tabs.active_id().is_none()
+                    if win.tabs.active_id().is_none()
                         && let Err(e) =
                             win.open_tab(self.initial_url.to_owned(), &self.menu, focused)
                     {
@@ -1303,20 +1300,8 @@ fn err_info(code: &'static str, err: impl std::fmt::Display) -> ErrorInfo {
     }
 }
 
-fn restored_target<'a>(url: &'a str, state: Option<&'a [u8]>) -> (&'a str, Option<&'a [u8]>) {
-    // Old internal interaction state would navigate back to the retired origin.
-    if matches!(
-        url,
-        "cora://newtab" | "cora://newtab/" | "cora://newtab/index.html"
-    ) {
-        (DEFAULT_HOME_URL, None)
-    } else {
-        (url, state)
-    }
-}
-
 fn resolve_home_page(url: &str, search_template: &str) -> Option<String> {
-    let (url, _) = restored_target(url.trim(), None);
+    let url = url.trim();
     if url == DEFAULT_HOME_URL {
         Some(url.to_owned())
     } else {
@@ -1372,8 +1357,7 @@ fn main() -> anyhow::Result<()> {
         tracing::warn!(%w, "settings warning");
     }
     let settings = settings_load.settings;
-    // Keep the existing SQLite profile filename.
-    let store = match Store::open(data_dir.join("cora.db")) {
+    let store = match Store::open(data_dir.join("lethe.db")) {
         Ok(s) => Some(s),
         Err(e) => {
             tracing::error!(%e, "failed to open SQLite store");
@@ -1422,14 +1406,7 @@ fn main() -> anyhow::Result<()> {
         {
             let items: Vec<(String, String, bool, bool)> = saved
                 .iter()
-                .map(|r| {
-                    (
-                        restored_target(&r.url, None).0.to_owned(),
-                        r.title.clone(),
-                        r.pinned,
-                        r.active,
-                    )
-                })
+                .map(|r| (r.url.clone(), r.title.clone(), r.pinned, r.active))
                 .collect();
             let (_ids, active_id) = main_state.tabs.restore_tabs(items);
             if let Some(act_id) = active_id
@@ -1438,7 +1415,7 @@ fn main() -> anyhow::Result<()> {
                 let blob = saved
                     .iter()
                     .find(|r| r.active)
-                    .and_then(|r| restored_target(&r.url, r.interaction_state.as_deref()).1);
+                    .and_then(|r| r.interaction_state.as_deref());
                 main_state.tabs.set_discarded(act_id, false);
                 main_state.views.open_tab_with_options(
                     &main_state.window,
@@ -1465,15 +1442,7 @@ fn main() -> anyhow::Result<()> {
         }
         Ok(())
     };
-    // Keep startup/restore from rendering defaults before the copy completes.
-    let mut migration = if bench {
-        None
-    } else {
-        newtab_favorites::Migration::start(&main_state.window, &data_dir, tx.clone())
-    };
-    if migration.is_some() {
-        main_state.window.set_visible(false);
-    } else if !defer {
+    if !defer {
         open_initial_tab(&mut main_state, &settings, &store, &menu_handle)?;
     }
 
@@ -1509,16 +1478,6 @@ fn main() -> anyhow::Result<()> {
     let mut initial_loads = 0u8;
     let mut steps: Vec<(Instant, f64, f64)> = vec![];
     let mut next_audio_poll = Instant::now() + AUDIO_POLL_INTERVAL;
-    let finish_startup = move |app: &mut App| {
-        if let Some(win) = app.windows.get_mut(&main_wid) {
-            if win.tabs.active_id().is_none()
-                && let Err(error) = open_initial_tab(win, &app.settings, &app.store, &app.menu)
-            {
-                tracing::error!(%error, "could not open initial tab");
-            }
-            win.window.set_visible(true);
-        }
-    };
     event_loop.run(move |event, target, flow| {
         let next_tick = steps
             .first()
@@ -1526,7 +1485,6 @@ fn main() -> anyhow::Result<()> {
             .into_iter()
             .chain(exit_at)
             .chain(app.dirty_session_at)
-            .chain(migration.as_ref().map(|m| m.deadline))
             .chain(std::iter::once(next_audio_poll))
             .min();
         *flow = next_tick.map_or(ControlFlow::Wait, ControlFlow::WaitUntil);
@@ -1535,20 +1493,11 @@ fn main() -> anyhow::Result<()> {
             TaoEvent::UserEvent(Ev::ChromeRequest {
                 window: wid,
                 result: Ok(req),
-            }) => app.handle_request(wid, req, target, mark, migration.is_some()),
+            }) => app.handle_request(wid, req, target, mark),
             TaoEvent::UserEvent(Ev::ChromeRequest {
                 result: Err(err), ..
             }) => {
                 tracing::warn!(%err, "rejected invalid chrome ipc");
-            }
-            TaoEvent::UserEvent(Ev::FavoritesMigration(step)) => {
-                if migration
-                    .as_ref()
-                    .is_some_and(|m| !m.advance(step, &data_dir))
-                {
-                    migration = None;
-                    finish_startup(&mut app);
-                }
             }
             TaoEvent::UserEvent(Ev::Menu(action)) => app.handle_menu(action, target),
             TaoEvent::UserEvent(Ev::SidebarFinished(wid)) => {
@@ -1833,11 +1782,6 @@ fn main() -> anyhow::Result<()> {
             }
             TaoEvent::NewEvents(StartCause::ResumeTimeReached { .. }) => {
                 let now = Instant::now();
-                if migration.as_ref().is_some_and(|m| now >= m.deadline) {
-                    tracing::warn!("New Tab favorites migration timed out");
-                    migration = None;
-                    finish_startup(&mut app);
-                }
                 if exit_at.is_some_and(|t| now >= t) {
                     app.flush_session_now();
                     tracing::info!(ms = t0.elapsed().as_millis() as u64, "autoexit");
@@ -1927,25 +1871,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn stored_newtab_target_uses_lethe_without_replaying_old_origin_state() {
-        let old = "cora://newtab/index.html";
-        let web = "https://example.test/";
-        let state = Some(b"state".as_slice());
+    fn home_page_resolution_keeps_internal_newtab_and_rejects_chrome_origin() {
         assert_eq!(
-            restored_target(old, state),
-            ("lethe://newtab/index.html", None)
-        );
-        assert_eq!(
-            restored_target("cora://newtab/", state),
-            ("lethe://newtab/index.html", None)
-        );
-        assert_eq!(restored_target(web, state), (web, state));
-        assert_eq!(
-            restored_target("cora://chrome/", state),
-            ("cora://chrome/", state)
-        );
-        assert_eq!(
-            resolve_home_page(old, lethe_core::DEFAULT_SEARCH_TEMPLATE).as_deref(),
+            resolve_home_page(
+                " lethe://newtab/index.html ",
+                lethe_core::DEFAULT_SEARCH_TEMPLATE
+            )
+            .as_deref(),
             Some("lethe://newtab/index.html")
         );
         assert_eq!(

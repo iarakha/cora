@@ -1,6 +1,6 @@
 # Lethe Browser — Business Requirements Document (BRD)
 
-> **Naming:** the product is **Lethe** (formerly Cora): `lethe-*` crates, `lethe://`, `Lethe.app` and `LETHE_*`. New profiles use `Lethe/`; existing profiles keep `Cora/`. The bundle identifier `app.corabrowser.Cora` and Figma variable collection `Cora` are retained.
+> **Naming:** the product is **Lethe**: `lethe-*` crates, `lethe://`, `Lethe.app` and `LETHE_*`. The profile lives in `Lethe/` (database `lethe.db`); support for profiles, schemes and variables of the former name was removed on 2026-12-09. The bundle identifier is `app.lethebrowser.Lethe`. The Figma variable collection keeps its original name.
 
 Version: 1.0.0 | Date: 2026-12-09 | Owner: Kay | Status: Draft for approval
 Related: 02-PRD.md (scope, FR/NFR IDs), 03-TECH-ARCHITECTURE.md, 04-TEST-PLAN-FUNCTIONAL.md, 05-TEST-PLAN-UIUX.md, 06-PROGRESS-TRACKER.md
@@ -193,7 +193,7 @@ Every FR and NFR in 02-PRD.md must map to at least one BR, or be recorded as a d
 |---|---|---|
 | C-01 | Solo capacity: one developer; weekly hours available not quantified | Scope cut to P0 first; P1/P2 can slip without breaking MVP |
 | C-02 | Figma Starter plan | Design system must stay within Starter plan limits; plan limits to be verified before the design file grows |
-| C-03 | Version 1.0.0 is macOS only (Apple Silicon, macOS 14+); Windows and Linux later | No cross-platform abstractions in 1.0.0; keep platform code in `cora-platform-macos` |
+| C-03 | Version 1.0.0 is macOS only (Apple Silicon, macOS 14+); Windows and Linux later | No cross-platform abstractions in 1.0.0; keep platform code in `lethe-platform-macos` |
 | C-04 | WKWebView limits: extension APIs, download APIs and content-blocking behavior differ from Chromium engines (R1) | Some FRs (FR-DL, FR-SEC-04, FR-SEC-07) may need a workaround or a deferred decision |
 | C-05 | Rust toolchain not yet installed (A4) | Blocks M0 until installed |
 | C-06 | No usage telemetry or analytics; crash reports opt-in only (NFR-SEC-02, FR-SEC-08) | All measurement is manual and local |

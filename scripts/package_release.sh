@@ -53,7 +53,7 @@ cat > "$APP_DIR/Contents/Info.plist" <<'PLIST'
 <dict>
   <key>CFBundleName</key><string>Lethe</string>
   <key>CFBundleDisplayName</key><string>Lethe</string>
-  <key>CFBundleIdentifier</key><string>app.corabrowser.Cora</string>
+  <key>CFBundleIdentifier</key><string>app.lethebrowser.Lethe</string>
   <key>CFBundleVersion</key><string>0.0.1</string>
   <key>CFBundleShortVersionString</key><string>0.0.1</string>
   <key>CFBundleExecutable</key><string>lethe-app</string>

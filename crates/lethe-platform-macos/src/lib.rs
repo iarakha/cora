@@ -27,7 +27,6 @@ mod download;
 mod find;
 pub mod menu;
 mod navigation;
-pub mod newtab_favorites;
 pub mod web_ops;
 pub use cert_error::{ErrorAction, ErrorKind};
 pub use download::DownloadEvent;
@@ -59,7 +58,6 @@ pub enum Ev {
     },
     Menu(MenuAction),
     SidebarFinished(WindowId),
-    FavoritesMigration(newtab_favorites::Step),
     PageLoad {
         tab: TabId,
         started: bool,
@@ -1007,7 +1005,7 @@ mod tests {
             "lethe://chrome/index.html"
         )));
         assert!(is_chrome_origin(&Uri::from_static("lethe://chrome/")));
-        assert!(!is_chrome_origin(&Uri::from_static("cora://chrome/")));
+        assert!(!is_chrome_origin(&Uri::from_static("other://chrome/")));
         assert!(!is_chrome_origin(&Uri::from_static("lethe://newtab/")));
         assert!(!is_chrome_origin(&Uri::from_static(
             "lethe://other/index.html"
@@ -1022,7 +1020,7 @@ mod tests {
         assert!(is_allowed_content_url("http://127.0.0.1:8080/"));
         assert!(is_allowed_content_url("lethe://newtab/index.html"));
         assert!(is_allowed_content_url("about:blank"));
-        assert!(!is_allowed_content_url("cora://newtab/index.html"));
+        assert!(!is_allowed_content_url("other://newtab/index.html"));
         assert!(!is_allowed_content_url("lethe://chrome/index.html"));
         assert!(!is_allowed_content_url("lethe://cert-error/back"));
         assert!(!is_allowed_content_url("file:///etc/passwd"));

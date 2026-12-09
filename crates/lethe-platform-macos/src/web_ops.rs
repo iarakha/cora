@@ -402,6 +402,6 @@ pub fn is_default_browser() -> bool {
             return false;
         };
         let bid: Option<Retained<NSString>> = msg_send![&*target_bundle, bundleIdentifier];
-        bid.is_some_and(|s| s.to_string() == "app.corabrowser.Cora")
+        bid.is_some_and(|s| s.to_string() == "app.lethebrowser.Lethe")
     }
 }

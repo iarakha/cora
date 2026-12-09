@@ -52,7 +52,6 @@ pub fn record_visit(
         || trimmed.len() > 2048
         || trimmed == "about:blank"
         || trimmed.starts_with("lethe://")
-        || trimmed.starts_with("cora://")
     {
         return Ok(());
     }

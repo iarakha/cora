@@ -1,6 +1,6 @@
 # Lethe Browser — Product Requirements Document (PRD)
 
-> **Naming:** the product is **Lethe** (formerly Cora): `lethe-*` crates, `lethe://`, `Lethe.app` and `LETHE_*`. New profiles use `Lethe/`; existing profiles keep `Cora/`. The bundle identifier `app.corabrowser.Cora` and Figma variable collection `Cora` are retained.
+> **Naming:** the product is **Lethe**: `lethe-*` crates, `lethe://`, `Lethe.app` and `LETHE_*`. The profile lives in `Lethe/` (database `lethe.db`); support for profiles, schemes and variables of the former name was removed on 2026-12-09. The bundle identifier is `app.lethebrowser.Lethe`. The Figma variable collection keeps its original name.
 
 Version: 1.0.0 | Date: 2026-12-09 | Owner: Kay | Status: Draft for approval
 Related: 01-BRD.md, 03-TECH-ARCHITECTURE.md, 04-TEST-PLAN-FUNCTIONAL.md, 05-TEST-PLAN-UIUX.md, 06-PROGRESS-TRACKER.md
@@ -166,7 +166,7 @@ Format: ID | Requirement | Priority | Figma frame.
 - NFR-REL-01 Session restore after force-quit; no data loss of bookmarks/history on crash (atomic writes).
 - NFR-PLAT-01 macOS (Apple Silicon); universal binary P2.
 - NFR-DIST-01 Signed and notarized .app/.dmg for release.
-- NFR-DIST-02 Ship as Lethe without breaking existing profiles. Rename `cora-*` crates, `cora://`, `CORA_*`, `Cora.app`, `Cora.icns`, menus, UI, CSP, scripts and current documentation. Keep Figma variable collection `Cora` and historical records unchanged. Do not delete `cora-crescent/` without approval. Changing the bundle identifier or data directory requires separate approval; propose a copy-only migration and verify the old profile's open tabs, pins, history, bookmarks and settings, plus WebKit cookies/logins and any Keychain access affected by the change. See section 13.5.
+- NFR-DIST-02 Ship as Lethe. Crates, URL scheme, environment variables, bundle (`Lethe.app`, `Lethe.icns`), menus, UI, CSP, scripts and current documentation use the Lethe name; no code path reads profiles, data, schemes or environment variables of the former name. Profile directory: `~/Library/Application Support/Lethe/`. Bundle identifier: `app.lethebrowser.Lethe` (domain is a placeholder until the repository address, OD-12, is decided). Data stored under the previous identifier (WebKit cookies and logins, Keychain items) is not carried over. Keep the Figma variable collection name and historical records unchanged. Do not delete the retired crescent brand folder at the repository root without approval. See section 13.5.
 - NFR-PERF-04 Memory with many tabs: footprint with 40 tabs (sleep on) measured on a fixed fixture set; target set after baseline.
 - NFR-OSS-01 Public repository has a license, README, contributing guide, and no secrets or personal data.
 

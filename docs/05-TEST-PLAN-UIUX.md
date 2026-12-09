@@ -1,6 +1,6 @@
 # Lethe Browser — UI/UX Test Plan
 
-> **Naming:** the product is **Lethe** (formerly Cora): `lethe-*` crates, `lethe://`, `Lethe.app` and `LETHE_*`. New profiles use `Lethe/`; existing profiles keep `Cora/`. The bundle identifier `app.corabrowser.Cora` and Figma variable collection `Cora` are retained.
+> **Naming:** the product is **Lethe**: `lethe-*` crates, `lethe://`, `Lethe.app` and `LETHE_*`. The profile lives in `Lethe/` (database `lethe.db`); support for profiles, schemes and variables of the former name was removed on 2026-12-09. The bundle identifier is `app.lethebrowser.Lethe`. The Figma variable collection keeps its original name.
 
 Version: 1.0.0 | Date: 2026-12-09 | Owner: Kay | Status: Draft for review
 Related: 02-PRD.md (source of truth), 04-TEST-PLAN-FUNCTIONAL.md, 06-PROGRESS-TRACKER.md
@@ -26,7 +26,7 @@ Scope of this document: visual fidelity against Figma, design-system conformance
 | Step | Tool | Output |
 |---|---|---|
 | Export Figma reference | Figma REST API `GET /v1/images/o58WEkUowypEyP3zud1UU5?ids=<frame-node-ids>&scale=1` and `scale=2` (personal access token stored in local env, never committed) | `ref/1x/<frame>.png`, `ref/2x/<frame>.png` |
-| Capture app window | `screencapture -x -o -l <windowid> <file>.png` (`-x` silent, `-o` no shadow). Window ID from Quartz: `python3 -c "import Quartz;..."` using `CGWindowListCopyWindowInfo`, filter by owner name `Cora` | `app/1x/<case>.png`, `app/2x/<case>.png` (2x via Retina display or `--scale 2` setting on a Retina host) |
+| Capture app window | `screencapture -x -o -l <windowid> <file>.png` (`-x` silent, `-o` no shadow). Window ID from Quartz: `python3 -c "import Quartz;..."` using `CGWindowListCopyWindowInfo`, filter by owner name `Lethe` | `app/1x/<case>.png`, `app/2x/<case>.png` (2x via Retina display or `--scale 2` setting on a Retina host) |
 | Normalize | Crop to frame bounds; scale app capture to Figma frame size if DPR differs; strip dynamic regions (clock on New Tab, download progress, cursor) via a mask file per frame | `norm/` |
 | Pixel diff | Python 3 + Pillow + NumPy: per-pixel ΔE (CIE76 is sufficient for this check) and SSIM (scikit-image). Pass if §1.3 thresholds hold | `diff/<case>.json`, `diff/<case>-heat.png` |
 | Manual review | Side-by-side overlay at 2x for anything that fails auto-diff; reviewer signs off in the result log (§8) | Log entry |

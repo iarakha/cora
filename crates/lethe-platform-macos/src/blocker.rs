@@ -8,7 +8,7 @@ use objc2_foundation::{NSError, NSString};
 use objc2_web_kit::{WKContentRuleList, WKContentRuleListStore, WKWebView};
 use std::{cell::RefCell, path::Path, rc::Rc};
 
-const RULE_LIST_ID: &str = "cora-tracker-rules-v1";
+const RULE_LIST_ID: &str = "lethe-tracker-rules-v1";
 
 /// Safari content-blocker JSON rules (compiled once by WebKit).
 const TRACKER_RULES_JSON: &str = r#"[

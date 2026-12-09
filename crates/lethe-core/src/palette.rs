@@ -186,11 +186,7 @@ impl SessionIndex {
     }
 
     pub fn record_visit(&mut self, url: &str, title: &str) {
-        if url.is_empty()
-            || url == "about:blank"
-            || url.starts_with("lethe://")
-            || url.starts_with("cora://")
-        {
+        if url.is_empty() || url == "about:blank" || url.starts_with("lethe://") {
             return;
         }
         if let Some(pos) = self.history.iter().position(|h| h.url == url) {
@@ -416,7 +412,7 @@ pub fn autocomplete_prefix(
         .chain(bookmarks.iter().map(|b| b.url.as_str()));
 
     for url in candidates {
-        if url == "about:blank" || url.starts_with("lethe://") || url.starts_with("cora://") {
+        if url == "about:blank" || url.starts_with("lethe://") {
             continue;
         }
         let url_lower = url.to_ascii_lowercase();

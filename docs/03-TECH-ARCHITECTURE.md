@@ -1,6 +1,6 @@
 # Lethe Browser: Technical Requirements and Architecture Decisions (TRD)
 
-> **Naming:** the product is **Lethe** (formerly Cora): `lethe-*` crates, `lethe://`, `Lethe.app` and `LETHE_*`. New profiles use `Lethe/`; existing profiles keep `Cora/`. The bundle identifier `app.corabrowser.Cora` and Figma variable collection `Cora` are retained.
+> **Naming:** the product is **Lethe**: `lethe-*` crates, `lethe://`, `Lethe.app` and `LETHE_*`. The profile lives in `Lethe/` (database `lethe.db`); support for profiles, schemes and variables of the former name was removed on 2026-12-09. The bundle identifier is `app.lethebrowser.Lethe`. The Figma variable collection keeps its original name.
 
 Version: 1.0.0 | Date: 2026-12-09 | Owner: Kay | Status: Draft for approval
 Source of truth for requirements: `02-PRD.md` (v1.0.0). Every FR/NFR ID cited here exists in that file. Research below is dated 2026-12-03 and was not repeated for this update.
@@ -128,7 +128,7 @@ Fallback: if S3 fails on latency or overlay hit-testing, build the sidebar nativ
 Decision:
 - SQLite via `rusqlite` 0.43.0 with `bundled` feature (bundles SQLite 3.54.1) [V crates.io, rusqlite 0.43.0 Nov 15 2026]. Used for history, bookmarks, downloads, permissions, zoom, session, favorites, search engines.
 - Settings: TOML file (`settings.toml`), with `schema_version` integer, validated on load (FR-SET-08). TOML chosen over JSON for hand-editable config; crate `toml` version [U].
-- Paths: `~/Library/Application Support/Lethe/` for fresh profiles, or `~/Library/Application Support/Cora/` when that legacy path exists. The profile holds `cora.db`, `settings.toml` and `ui_prefs.json`. `LETHE_DATA_DIR` / `LETHE_STATE_DIR` override the path; `CORA_DATA_DIR` / `CORA_STATE_DIR` remain fallback aliases. Default downloads: `~/Downloads` (FR-DL-01).
+- Paths: `~/Library/Application Support/Lethe/`. The profile holds `lethe.db`, `settings.toml` and `ui_prefs.json`. `LETHE_DATA_DIR` / `LETHE_STATE_DIR` override the path. Default downloads: `~/Downloads` (FR-DL-01).
 
 Rules:
 - SQLite: `PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;` Single writer thread owns the write connection (ADR-004). Schema migrations in numbered SQL strings; `PRAGMA user_version` tracks version.
@@ -146,7 +146,7 @@ Decision:
 - Main thread: tao event loop, all WKWebView/AppKit objects, all `MainThreadMarker` work, the entire tab manager and permissions manager state. No locks needed for UI state.
 - Store thread: one `std::thread` owns the rusqlite write connection; receives commands via `std::sync::mpsc`; posts results back via tao `EventLoopProxy::send_event` [V tao changelog mentions `EventLoopProxy::send_event`].
 - Async runtime: none for MVP. Use blocking std I/O on the store thread and a download worker only if needed. Add `tokio` only if the update check (FR-SET-07) or another dependency requires it [I]. Tokio is not added speculatively.
-- Logging: `tracing` 0.1.44 [V crates.io] with `tracing-subscriber` writing to `~/Library/Logs/Cora/`. No network export (NFR-SEC-02).
+- Logging: `tracing` 0.1.44 [V crates.io] with `tracing-subscriber` writing to `~/Library/Logs/Lethe/`. No network export (NFR-SEC-02).
 
 Threading rules:
 - Every WebKit or AppKit call happens on the main thread.
@@ -578,7 +578,7 @@ One template renders every error page from: title, message, ordered actions, and
 - Later (P2): `cargo vet` to record reviews. Motivation: 2026 supply-chain incidents on crates.io were reported in search results [V thehackernews 2026-08, safeguard.sh 2026-11]; treat new crates as needing justification.
 
 ### 5.10 Telemetry and network (NFR-SEC-02)
-- No analytics SDK and no usage telemetry. Crash reports (FR-SEC-08) are opt-in and off by default; the destination is not decided (01 OD-17), so until then diagnostics stay local (`~/Library/Logs/Cora/`). Reports must not contain page addresses, form data or credentials.
+- No analytics SDK and no usage telemetry. Crash reports (FR-SEC-08) are opt-in and off by default; the destination is not decided (01 OD-17), so until then diagnostics stay local (`~/Library/Logs/Lethe/`). Reports must not contain page addresses, form data or credentials.
 - Only network calls: user navigation, and the opt-in update check (`updates.check_enabled`). Documented in About page.
 
 ---

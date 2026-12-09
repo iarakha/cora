@@ -1,5 +1,5 @@
 (() => {
-  const STORAGE_KEY = "cora_newtab_favorites_v1";
+  const STORAGE_KEY = "lethe_newtab_favorites_v1";
   const DEFAULT_FAVORITES = [
     { title: "Example", url: "https://example.com/", icon: "compass" },
     { title: "Rust Docs", url: "https://doc.rust-lang.org/", icon: "book" },
