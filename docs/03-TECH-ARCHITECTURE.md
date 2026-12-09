@@ -232,8 +232,8 @@ Tab sleep is the main lever for NFR-PERF-04; measure before claiming Lethe is li
 
 ### ADR-006 Open source and platforms
 
-Status: Direction decided by Kay (2026-12-08); license open (01 OD-11).
-- Before publishing: choose a license, add README and CONTRIBUTING, scan history for secrets and personal data, check licenses of bundled assets (fonts, Lucide).
+Status: Direction decided by Kay (2026-12-08); license MPL-2.0 (Kay, 2026-12-10, 01 OD-11).
+- Before publishing (T-503): add the MPL-2.0 LICENSE file and set `license = "MPL-2.0"` in the workspace `Cargo.toml`, add README and CONTRIBUTING, scan history for secrets and personal data, check licenses of bundled assets (fonts, Lucide).
 - macOS first. A Windows/Linux port needs another WebView backend and replacements for objc2 features (find, downloads, content rules, data store, Keychain, Finder).
 
 ## 3 Component diagram
@@ -690,7 +690,7 @@ Feasibility: green = standard public API or Cora-owned logic; yellow = works wit
 | NFR-PLAT-01 | Build | `aarch64-apple-darwin` target; universal P2 | green | None |
 | NFR-DIST-01 | Packaging | Developer ID signing, notarytool, stapled DMG (§7.4) | green | Requires Apple Developer account [U: owner/cost not checked] |
 | NFR-PERF-04 | Tab manager, measurement scripts | Sleep inactive tabs; measure footprint | yellow | Depends on ADR-005 |
-| NFR-OSS-01 | Repository | License, guides, secret scan | green | License not chosen |
+| NFR-OSS-01 | Repository | License, guides, secret scan | green | MPL-2.0 chosen; LICENSE file not added yet |
 
 Coverage check: 65 FR rows and 10 NFR rows, one row per PRD ID.
 

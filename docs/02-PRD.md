@@ -31,7 +31,7 @@ Non-goals (MVP)
 - A4 CLOSED (2026-12-04): Rust toolchain installed (tracker B-01).
 - A5 CLOSED (Kay, 2026-12-03): AI assistant panel dropped. No AI features in product. FR-ADV-02 kept as DROPPED for ID traceability.
 - A6 Brand is Lethe. `Lethe-brand-assets/` supersedes Figma `Brand/*` for logos. App assets follow §13.5 (NFR-DIST-02, tracker B-10).
-- A7 Open source (Kay, 2026-12-08). License not chosen yet.
+- A7 Open source (Kay, 2026-12-08). License MPL-2.0 (Kay, 2026-12-10, 01 OD-11).
 - A8 macOS first; Windows and Linux later (Kay, 2026-12-08).
 
 ## 5. Priorities and milestones

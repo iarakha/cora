@@ -250,7 +250,7 @@ Likelihood (L) and impact (I) are Kay's solo estimates: H = high, M = medium, L 
 | R13 | Publishing the repository exposes personal data (commit email, local paths in docs) | H | M | Review history and docs before going public | NFR-OSS-01 |
 | R14 | A later Windows/Linux port needs replacements for WKWebView, Keychain and Finder features | M | M | Keep platform code in one crate | C-03 |
 | R15 | Error pages promise detail (certificate reason, network checks) that WebKit or macOS may not expose | M | M | Show only what can be determined; spike before building (06 B-15) | FR-SEC-05, FR-ERR-04 |
-| R16 | Onboarding asks users to accept a license and privacy policy that do not exist yet | H | H | Choose the license and write the privacy policy before 1.0.0, or remove the sentence | NFR-OSS-01, FR-ONB-01 |
+| R16 | Onboarding asks users to accept a license and privacy policy that do not exist yet | H | H | License chosen (MPL-2.0, OD-11) and a short privacy policy decided (OD-18); add LICENSE and write the policy before 1.0.0 | NFR-OSS-01, FR-ONB-01 |
 
 ---
 
@@ -293,7 +293,7 @@ No usage analytics or telemetry (NFR-SEC-02). All metrics are measured locally b
 | OD-08 | Apple Developer Program membership and signing identity available | Yes or not yet; if not, enrol before M4 | Kay | Before M4 | NFR-DIST-01, R8 |
 | OD-09 | Default search engine list | Set of engines to ship | Kay | Before M3 | FR-SET-04 |
 | OD-10 | Milestone dates | Set after M0 spike, or keep milestone-order tracking only | Kay | After M0 | C-08, R4 |
-| OD-11 | Open-source license | MPL-2.0, MIT, GPL-3.0 | Kay | Before the repository is public | NFR-OSS-01 |
+| OD-11 | Open-source license | RESOLVED 2026-12-10: MPL-2.0 (file-level copyleft). The LICENSE file and the `license` field in `Cargo.toml` (now `UNLICENSED`) are added in T-503 | Kay | Closed | NFR-OSS-01 |
 | OD-12 | Public repository location (Source code, Report a bug) | RESOLVED 2026-12-10: GitHub, under Kay's personal account (Issues for bug reports). Exact repository address not set yet | Kay | Closed | FR-SET-13 |
 | OD-13 | Main brand message | "The web forgets you here." (privacy) or light with many tabs (developers) | Kay | Before 1.0.0 | G5 |
 | OD-14 | Default search engine | RESOLVED 2026-12-09: Google | Kay | Closed | FR-SET-04 |
