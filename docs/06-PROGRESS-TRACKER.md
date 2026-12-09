@@ -209,11 +209,11 @@ Figma work (W-01..W-08, W-12, W-15) lives in the Figma file, not in git.
 | DD-14 | Unreachable page buttons differ from FR-ERR-02 (05 GAP-19) | Error · Site can’t be reached | FIXED IN FIGMA & DOCS 2026-12-09 |
 | DD-15 | Clear data dialog differs from FR-HIS-03 (05 GAP-20) | Dialog / Clear browsing data | FIXED IN FIGMA & DOCS 2026-12-09 |
 | DD-16 | Default search engine differs (05 GAP-21) | Settings / Search, Onboarding / 3 | FIXED IN FIGMA & DOCS 2026-12-09 |
-| DD-17 | Automatic update switch is on although the check must be opt-in (05 GAP-22) | Settings / About | OPEN (decided 2026-12-10: default off; Figma not updated yet) |
+| DD-17 | Automatic update switch is on although the check must be opt-in (05 GAP-22) | Settings / About | CLOSED 2026-12-10 (switch drawn off) |
 | DD-18 | Error pages looked generic: icon circle, boxed checklist with ticks on failures (05 GAP-23) | Six Error frames | FIXED IN FIGMA & DOCS 2026-12-09 |
 | DD-19 | Error codes used Chromium names (05 GAP-24) | Six Error frames | FIXED IN FIGMA & DOCS 2026-12-09 |
 | DD-20 | PRD and tests described 3 onboarding steps; Figma has 4 | Onboarding | FIXED IN DOCS 2026-12-09; app rework in FR-ONB-01 |
-| DD-21 | Welcome has no Skip control (05 GAP-25) | Onboarding / 1 Welcome | OPEN (decided 2026-12-10: add Skip; Figma not updated yet) |
+| DD-21 | Welcome has no Skip control (05 GAP-25) | Onboarding / 1 Welcome | CLOSED 2026-12-10 (ghost Skip drawn; app change in T-105) |
 | DD-22 | Onboarding asks to accept a license and privacy policy that do not exist (05 GAP-26) | Onboarding / 4 Privacy | OPEN (decided 2026-12-10: MPL-2.0 and a short policy; texts not added yet) |
 
 Design gap GAP-09 (content card radius): RESOLVED 2026-12-04, radius 12 (`radius/lg`) applied in Figma (recommended default; Kay may still override).
@@ -424,3 +424,4 @@ Append one line per working session: date, what moved, what is next.
 - 2026-12-10 (T-001 license, Kay): MPL-2.0 (01 OD-11). With the repository decision, T-001 is done and B-09 is CLOSED. The LICENSE file and `license = "MPL-2.0"` in the workspace `Cargo.toml` (now `UNLICENSED`) wait for T-503; no code changed. T-304 still needs the repository address.
 - 2026-12-10 (T-003 crash report destination, Kay): by email. Lethe opens a draft in the user's mail app with the report attached and the user sends it; no server for now, a server may follow once the app is stable (01 OD-17). B-13 CLOSED; FR-SEC-08 text in 02, 03 §5.10 and TC-FR-SEC-08-02 updated. Open: the project email address (needed before T-308). No code changed.
 - 2026-12-10 (T-004 brand message, Kay): "Stays light, however many tabs you open.", chosen from three wordings Claude proposed (01 OD-13, PRD G5). With the 404 decision T-004 is done and B-12 is CLOSED. The only brand copy in the app, the Welcome subtitle "An open-source browser that stays light, even with many tabs.", already matches; no code changed. Stage 0 decisions T-001 to T-005 are now all made; still to set: the repository address, the project email address, and the privacy policy text.
+- 2026-12-10 (T-005 in Figma, checked by screenshot): Settings / About (17:12119): the "Automatically update Lethe" switch (17:12217) swapped from Toggle/on to Toggle/off; the app already defaults to off. Onboarding / 1 Welcome (17:13197): ghost "Skip" (copy of the Import step's ghost button) added before Get started, as in TC-UI-ONBOARDING-1-WELCOME-03. GAP-22, GAP-25, DD-17 and DD-21 CLOSED, so T-005 is done. The app's Welcome step still shows only Get started; adding Skip there is part of T-105. No code changed.
