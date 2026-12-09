@@ -2,7 +2,7 @@
 //! and TLS server-trust challenges (FR-ERR-01, FR-ERR-02, FR-SEC-05). HTTP error pages from the
 //! server, such as a 404, are shown as the server sent them (01 OD-15).
 
-use crate::{Error, Ev, cert_error};
+use crate::{Error, Ev, cert_error, cert_trust};
 use block2::DynBlock;
 use lethe_core::ipc::TabId;
 use objc2::{
@@ -304,12 +304,18 @@ impl LetheNavigationDelegate {
                 })
                 .unwrap_or_default()
         };
+        let cert = if kind == cert_error::ErrorKind::Certificate {
+            cert_trust::report_from_error(error, &cert_error::extract_host(&failing_url))
+        } else {
+            None
+        };
         self.ivars().showing_error.set(true);
         let _ = self.ivars().tx.send_event(Ev::NavigationFailed {
             tab: self.ivars().tab,
             kind,
             url: failing_url,
             code: Some(cert_error::format_error_code(&domain, code)),
+            cert,
         });
     }
 }

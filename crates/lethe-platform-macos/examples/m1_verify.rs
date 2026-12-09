@@ -451,9 +451,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 _ => {}
             },
-            TaoEvent::UserEvent(Ev::NavigationFailed { tab, kind, url, .. }) => {
-                let html =
-                    cert_error::render_error_html(kind, &url, true, kind == ErrorKind::Certificate);
+            TaoEvent::UserEvent(Ev::NavigationFailed {
+                tab,
+                kind,
+                url,
+                code,
+                cert,
+            }) => {
+                let html = cert_error::render_error_page(
+                    kind,
+                    &url,
+                    code.as_deref(),
+                    cert.as_ref(),
+                    true,
+                    kind == ErrorKind::Certificate,
+                );
                 let _ = views.show_error_page(tab, &html);
                 match (stage, kind) {
                     (Stage::Wait404ServerPage, _) => {
@@ -476,6 +488,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         let _ = views.navigate_tab(t1, &tls_url);
                     }
                     (Stage::WaitCertError, ErrorKind::Certificate) => {
+                        // The fixture is self-signed for IP 127.0.0.1: only the issuer fails.
+                        let rows_ok = cert.as_ref().is_some_and(|c| {
+                            c.issuer_trusted == Some(false)
+                                && !c.name_mismatch
+                                && c.date.is_none()
+                                && c.name.as_deref() == Some("127.0.0.1")
+                        }) && html.contains("Certificate issuer")
+                            && html.contains("Not trusted");
+                        results.push(("FR-SEC-05-rows", rows_ok, format!("{cert:?}")));
                         results.push((
                             "FR-SEC-05-block",
                             html.contains("Your connection isn’t private")

@@ -13,7 +13,9 @@ use lethe_core::{
     ui_prefs::{self, DEFAULT_SIDEBAR_WIDTH, UiPrefs},
 };
 use lethe_platform_macos::{
-    ErrorAction, ErrorKind, Ev, MenuAction, MenuHandle, TOPBAR_H, Views, cert_error, web_ops,
+    ErrorAction, ErrorKind, Ev, MenuAction, MenuHandle, TOPBAR_H, Views,
+    cert_error::{self, CertReport},
+    web_ops,
 };
 use lethe_store::Store;
 use std::{
@@ -37,6 +39,15 @@ const SLEEP_SCAN_INTERVAL: Duration = Duration::from_secs(15);
 const ARCHIVE_SCAN_FIRST: Duration = Duration::from_secs(20);
 const ARCHIVE_SCAN_INTERVAL: Duration = Duration::from_secs(600);
 
+/// A tab showing one of Lethe's error pages: what failed, kept for the page's buttons.
+#[derive(Clone)]
+pub(crate) struct TabError {
+    kind: ErrorKind,
+    url: String,
+    code: Option<String>,
+    cert: Option<CertReport>,
+}
+
 pub(crate) struct WindowState {
     pub(crate) window: Window,
     pub(crate) tabs: TabManager,
@@ -57,7 +68,7 @@ pub(crate) struct WindowState {
     pub(crate) content_blocking: bool,
     pub(crate) find_query: String,
     pub(crate) find_case_sensitive: bool,
-    pub(crate) tab_errors: HashMap<TabId, (ErrorKind, String, Option<String>)>,
+    pub(crate) tab_errors: HashMap<TabId, TabError>,
     pub(crate) pending_https_upgrades: HashMap<TabId, String>,
     pub(crate) sleep: SleepTracker,
 }
@@ -593,12 +604,16 @@ impl WindowState {
     fn handle_navigation_failed(
         &mut self,
         tab: TabId,
-        kind: ErrorKind,
-        raw_url: String,
-        code: Option<String>,
+        error: TabError,
         menu: &MenuHandle,
         focused: bool,
     ) {
+        let TabError {
+            kind,
+            url: raw_url,
+            code,
+            cert,
+        } = error;
         if let Some(http_fallback) = self.pending_https_upgrades.remove(&tab)
             && kind == ErrorKind::UnreachableHost
         {
@@ -615,8 +630,15 @@ impl WindowState {
         } else {
             raw_url
         };
-        self.tab_errors
-            .insert(tab, (kind, failed_url.clone(), code.clone()));
+        self.tab_errors.insert(
+            tab,
+            TabError {
+                kind,
+                url: failed_url.clone(),
+                code: code.clone(),
+                cert: cert.clone(),
+            },
+        );
         self.tabs.set_loading(tab, false, Some(&failed_url));
         let sec = if kind == ErrorKind::Certificate {
             SecurityState::Warning
@@ -628,8 +650,14 @@ impl WindowState {
         let can_back = self.views.has_error_back_target(tab);
         let (_, can_forward) = self.views.nav_capabilities(tab);
         self.tabs.set_nav_capabilities(tab, can_back, can_forward);
-        let html =
-            cert_error::render_error_page(kind, &failed_url, code.as_deref(), can_back, false);
+        let html = cert_error::render_error_page(
+            kind,
+            &failed_url,
+            code.as_deref(),
+            cert.as_ref(),
+            can_back,
+            false,
+        );
         if let Err(e) = self.views.show_error_page(tab, &html) {
             tracing::error!(%e, "show_error_page failed");
         }
@@ -644,7 +672,13 @@ impl WindowState {
         menu: &MenuHandle,
         focused: bool,
     ) {
-        let Some((kind, failed_url, code)) = self.tab_errors.get(&tab).cloned() else {
+        let Some(TabError {
+            kind,
+            url: failed_url,
+            code,
+            cert,
+        }) = self.tab_errors.get(&tab).cloned()
+        else {
             return;
         };
         match action {
@@ -682,6 +716,7 @@ impl WindowState {
                     kind,
                     &failed_url,
                     code.as_deref(),
+                    cert.as_ref(),
                     can_back,
                     true,
                 );
@@ -2038,11 +2073,18 @@ fn main() -> anyhow::Result<()> {
                 kind,
                 url,
                 code,
+                cert,
             }) => {
                 if let Some(wid) = app.window_for_tab(tab) {
                     let focused = app.focused_window == Some(wid);
                     if let Some(win) = app.windows.get_mut(&wid) {
-                        win.handle_navigation_failed(tab, kind, url, code, &app.menu, focused);
+                        let error = TabError {
+                            kind,
+                            url,
+                            code,
+                            cert,
+                        };
+                        win.handle_navigation_failed(tab, error, &app.menu, focused);
                     }
                 }
             }
@@ -2154,14 +2196,13 @@ fn main() -> anyhow::Result<()> {
                     let focused = app.focused_window == Some(wid);
                     if let Some(win) = app.windows.get_mut(&wid) {
                         let url = win.tabs.get(tab).map(|t| t.url.clone()).unwrap_or_default();
-                        win.handle_navigation_failed(
-                            tab,
-                            ErrorKind::Crashed,
+                        let error = TabError {
+                            kind: ErrorKind::Crashed,
                             url,
-                            None,
-                            &app.menu,
-                            focused,
-                        );
+                            code: None,
+                            cert: None,
+                        };
+                        win.handle_navigation_failed(tab, error, &app.menu, focused);
                     }
                 }
             }

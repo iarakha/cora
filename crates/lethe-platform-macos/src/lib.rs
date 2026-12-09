@@ -24,6 +24,7 @@ use wry::{
 mod appearance;
 pub mod blocker;
 pub mod cert_error;
+mod cert_trust;
 mod dialogs;
 mod download;
 mod find;
@@ -155,6 +156,8 @@ pub enum Ev {
         url: String,
         /// The code WebKit reported, such as `NSURLErrorDomain −1003`.
         code: Option<String>,
+        /// Why the certificate failed, for certificate errors that came with the server's chain.
+        cert: Option<cert_error::CertReport>,
     },
     ErrorAction {
         tab: TabId,

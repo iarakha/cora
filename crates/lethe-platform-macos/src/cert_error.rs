@@ -19,6 +19,25 @@ pub enum ErrorKind {
     Crashed,
 }
 
+/// What the app could determine about a failed certificate. Unknown facts stay `None`/`false`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CertReport {
+    /// Whether this Mac trusts the issuer.
+    pub issuer_trusted: Option<bool>,
+    /// Name of the issuing certificate, when the server's chain includes it.
+    pub issuer: Option<String>,
+    /// Name the certificate was issued to.
+    pub name: Option<String>,
+    pub name_mismatch: bool,
+    pub date: Option<CertDateProblem>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CertDateProblem {
+    Expired,
+    NotValidYet,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ErrorAction {
     Retry,
@@ -179,6 +198,39 @@ impl DetailRow {
     }
 }
 
+/// Certificate rows (PRD 13.3). At least one row always states the failure in words.
+fn certificate_rows(report: Option<&CertReport>) -> Vec<DetailRow> {
+    let mut rows = Vec::new();
+    if let Some(report) = report {
+        if report.issuer_trusted == Some(false) {
+            rows.push(DetailRow::new("Certificate issuer", "Not trusted").failed());
+        } else if let Some(issuer) = &report.issuer {
+            rows.push(DetailRow::new("Certificate issuer", issuer.as_str()));
+        }
+        if report.name_mismatch {
+            rows.push(DetailRow::new("Certificate name", "Doesn’t match this site").failed());
+        } else if let Some(name) = &report.name {
+            rows.push(DetailRow::new("Certificate name", name.as_str()));
+        }
+        match report.date {
+            Some(CertDateProblem::Expired) => {
+                rows.push(DetailRow::new("Certificate date", "Expired").failed());
+            }
+            Some(CertDateProblem::NotValidYet) => {
+                rows.push(DetailRow::new("Certificate date", "Not valid yet").failed());
+            }
+            None => {}
+        }
+    }
+    if !rows.iter().any(|row| row.failed) {
+        rows.insert(
+            0,
+            DetailRow::new("Certificate", "Could not be verified").failed(),
+        );
+    }
+    rows
+}
+
 /// Everything the shared template needs (PRD 13.3): title, message, ordered actions, detail rows.
 struct PageContent {
     title: &'static str,
@@ -191,6 +243,7 @@ fn page_content(
     kind: ErrorKind,
     failed_url: &str,
     code: Option<&str>,
+    cert: Option<&CertReport>,
     can_go_back: bool,
     advanced: bool,
 ) -> PageContent {
@@ -228,9 +281,7 @@ fn page_content(
             )
         }
         ErrorKind::Certificate => {
-            // The failure reason (issuer, name mismatch) is not read yet (tracker B-15), so the
-            // page states only what is known.
-            rows.push(DetailRow::new("Certificate", "Could not be verified").failed());
+            rows.extend(certificate_rows(cert));
             let back = PageAction::new("Go back", CERT_ERROR_BACK_URL, ActionStyle::Primary);
             if advanced {
                 (
@@ -316,16 +367,18 @@ const TOKENS_CSS: &str = include_str!("../../../chrome/tokens.css");
 ///
 /// One template serves every page (PRD 13.3): no icon, one 480 px left-aligned column, title,
 /// message, actions, a divider and detail rows. `code` is the code WebKit reported
-/// (for example `NSURLErrorDomain −1003`); without one the Error row is left out. The address and
-/// the code are escaped before they go into the page.
+/// (for example `NSURLErrorDomain −1003`); without one the Error row is left out. `cert` fills the
+/// certificate rows. The address, the code and certificate names are escaped before they go into
+/// the page.
 pub fn render_error_page(
     kind: ErrorKind,
     failed_url: &str,
     code: Option<&str>,
+    cert: Option<&CertReport>,
     can_go_back: bool,
     advanced: bool,
 ) -> String {
-    let content = page_content(kind, failed_url, code, can_go_back, advanced);
+    let content = page_content(kind, failed_url, code, cert, can_go_back, advanced);
     let title = escape_html(content.title);
     let message = escape_html(content.message);
     let actions: String = content.actions.iter().map(render_action).collect();
@@ -419,7 +472,7 @@ pub fn render_error_html(
     can_go_back: bool,
     advanced: bool,
 ) -> String {
-    render_error_page(kind, failed_url, None, can_go_back, advanced)
+    render_error_page(kind, failed_url, None, None, can_go_back, advanced)
 }
 
 #[cfg(test)]
@@ -511,6 +564,7 @@ mod tests {
                 kind,
                 "https://example.com/",
                 Some("NSURLErrorDomain \u{2212}1003"),
+                None,
                 true,
                 false,
             );
@@ -534,6 +588,7 @@ mod tests {
             ErrorKind::NoInternet,
             "https://example.com/",
             Some("NSURLErrorDomain \u{2212}1009"),
+            None,
             false,
             false,
         );
@@ -552,6 +607,7 @@ mod tests {
             ErrorKind::UnreachableHost,
             "https://nonexistent.invalid/a/very/long/path?x=<b>",
             Some("NSURLErrorDomain \u{2212}1003"),
+            None,
             true,
             false,
         );
@@ -569,6 +625,7 @@ mod tests {
             ErrorKind::UnreachableHost,
             "https://nonexistent.invalid/",
             Some("NSURLErrorDomain \u{2212}1003"),
+            None,
             false,
             false,
         );
@@ -584,6 +641,7 @@ mod tests {
             ErrorKind::Certificate,
             "https://<script>alert(1)</script>.example/",
             Some("NSURLErrorDomain \u{2212}1202"),
+            None,
             true,
             false,
         );
@@ -598,6 +656,7 @@ mod tests {
             ErrorKind::Certificate,
             "https://self-signed.test/",
             Some("NSURLErrorDomain \u{2212}1202"),
+            None,
             true,
             true,
         );
@@ -612,6 +671,7 @@ mod tests {
             ErrorKind::Crashed,
             "https://example.com/start",
             None,
+            None,
             true,
             false,
         );
@@ -620,5 +680,59 @@ mod tests {
         assert!(html.contains("<dt>Address</dt>"));
         assert!(html.contains("<dt>Reason</dt>"));
         assert!(!html.contains("<dt>Error</dt>"));
+    }
+
+    fn certificate_page(report: Option<&CertReport>) -> String {
+        render_error_page(
+            ErrorKind::Certificate,
+            "https://self-signed.test/",
+            Some("NSURLErrorDomain \u{2212}1202"),
+            report,
+            true,
+            false,
+        )
+    }
+
+    fn row(label: &str, value: &str, failed: bool) -> String {
+        let class = if failed { r#" class="failed""# } else { "" };
+        format!("<dt>{label}</dt><dd{class}>{value}</dd>")
+    }
+
+    #[test]
+    fn certificate_rows_report_each_failure_in_words() {
+        let html = certificate_page(Some(&CertReport {
+            issuer_trusted: Some(false),
+            issuer: Some("Some CA".into()),
+            name: Some("other.test".into()),
+            name_mismatch: true,
+            date: Some(CertDateProblem::Expired),
+        }));
+        assert!(html.contains(&row("Certificate issuer", "Not trusted", true)));
+        assert!(html.contains(&row("Certificate name", "Doesn’t match this site", true)));
+        assert!(html.contains(&row("Certificate date", "Expired", true)));
+        assert!(!html.contains("Could not be verified</dd>"));
+    }
+
+    #[test]
+    fn certificate_rows_show_names_when_nothing_failed_and_escape_them() {
+        let html = certificate_page(Some(&CertReport {
+            issuer_trusted: Some(true),
+            issuer: Some("<b>CA</b>".into()),
+            name: Some("self-signed.test".into()),
+            name_mismatch: false,
+            date: None,
+        }));
+        assert!(html.contains(&row("Certificate issuer", "&lt;b&gt;CA&lt;/b&gt;", false)));
+        assert!(html.contains(&row("Certificate name", "self-signed.test", false)));
+        assert!(!html.contains("Certificate date"));
+        // The page still says in words that verification failed.
+        assert!(html.contains(&row("Certificate", "Could not be verified", true)));
+    }
+
+    #[test]
+    fn certificate_page_without_a_report_keeps_the_single_row() {
+        let html = certificate_page(None);
+        assert!(html.contains(&row("Certificate", "Could not be verified", true)));
+        assert!(!html.contains("Certificate issuer"));
     }
 }
