@@ -326,6 +326,9 @@ pub enum Event {
         peeking: bool,
         width: u32,
     },
+    WindowFullscreen {
+        active: bool,
+    },
     NavState {
         tab: TabId,
         url: String,

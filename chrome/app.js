@@ -763,6 +763,8 @@
         }
       } else if (ev.type === "sidebar_state") {
         applySidebarState(ev.collapsed, ev.peeking);
+      } else if (ev.type === "window_fullscreen") {
+        document.body.dataset.fullscreen = ev.active ? "true" : "false";
       } else if (ev.type === "nav_state") {
         applyNavState(ev);
       } else if (ev.type === "focus_address_bar") {

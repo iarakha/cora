@@ -22,7 +22,7 @@ use tao::{
     dpi::{LogicalPosition, LogicalSize},
     event::{Event as TaoEvent, StartCause, WindowEvent},
     event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy, EventLoopWindowTarget},
-    platform::macos::WindowBuilderExtMacOS,
+    platform::macos::{WindowBuilderExtMacOS, WindowExtMacOS},
     window::{Theme, Window, WindowBuilder, WindowId},
 };
 
@@ -68,6 +68,17 @@ pub(crate) struct App {
     pub(crate) focused_window: Option<WindowId>,
 }
 
+/// Close-button position in logical pixels (PRD 13.4): left edge and, as derived from tao,
+/// vertical center. Open sidebar (including the top address bar) versus collapsed (including
+/// peek). Measure on each tested macOS version; the system owns button size and spacing.
+fn traffic_light_inset(sidebar_collapsed: bool) -> LogicalPosition<f64> {
+    if sidebar_collapsed {
+        LogicalPosition::new(18.0, 22.0)
+    } else {
+        LogicalPosition::new(16.0, 26.0)
+    }
+}
+
 pub(crate) fn build_browser_window(target: &EventLoopWindowTarget<Ev>) -> anyhow::Result<Window> {
     Ok(WindowBuilder::new()
         .with_title("Lethe")
@@ -75,7 +86,7 @@ pub(crate) fn build_browser_window(target: &EventLoopWindowTarget<Ev>) -> anyhow
         .with_titlebar_transparent(true)
         .with_title_hidden(true)
         .with_fullsize_content_view(true)
-        .with_traffic_light_inset(LogicalPosition::new(16.0, 12.0))
+        .with_traffic_light_inset(traffic_light_inset(false))
         .with_inner_size(LogicalSize::new(1200.0, 800.0))
         .with_min_inner_size(LogicalSize::new(900.0, 600.0))
         .build(target)?)
@@ -190,6 +201,9 @@ impl WindowState {
         &mut self,
         prefs_path: Option<&Path>,
     ) -> Result<(), ErrorInfo> {
+        let inset = traffic_light_inset(self.sidebar_collapsed);
+        self.window.set_traffic_light_inset(inset);
+        self.window.request_redraw();
         let overlay = self.modal_overlay || (self.sidebar_collapsed && self.sidebar_peeking);
         self.views
             .set_chrome_layout(&self.window, self.sidebar_collapsed, overlay)
@@ -1309,6 +1323,17 @@ fn resolve_home_page(url: &str, search_template: &str) -> Option<String> {
     }
 }
 
+fn close_window(app: &mut App, window_id: WindowId, flow: &mut ControlFlow) {
+    app.flush_session_now();
+    app.windows.remove(&window_id);
+    if app.focused_window == Some(window_id) {
+        app.focused_window = app.windows.keys().next().copied();
+    }
+    if app.windows.is_empty() {
+        *flow = ControlFlow::Exit;
+    }
+}
+
 fn main() -> anyhow::Result<()> {
     let t0 = Instant::now();
     tracing_subscriber::fmt()
@@ -1498,6 +1523,11 @@ fn main() -> anyhow::Result<()> {
                 result: Err(err), ..
             }) => {
                 tracing::warn!(%err, "rejected invalid chrome ipc");
+            }
+            TaoEvent::UserEvent(Ev::Menu(MenuAction::CloseWindow)) => {
+                if let Some(window_id) = app.target_window_id() {
+                    close_window(&mut app, window_id, flow);
+                }
             }
             TaoEvent::UserEvent(Ev::Menu(action)) => app.handle_menu(action, target),
             TaoEvent::UserEvent(Ev::SidebarFinished(wid)) => {
@@ -1822,16 +1852,7 @@ fn main() -> anyhow::Result<()> {
                 window_id,
                 event: WindowEvent::CloseRequested,
                 ..
-            } => {
-                app.flush_session_now();
-                app.windows.remove(&window_id);
-                if app.focused_window == Some(window_id) {
-                    app.focused_window = app.windows.keys().next().copied();
-                }
-                if app.windows.is_empty() {
-                    *flow = ControlFlow::Exit;
-                }
-            }
+            } => close_window(&mut app, window_id, flow),
             TaoEvent::WindowEvent {
                 window_id,
                 event: WindowEvent::CursorMoved { position, .. },
@@ -1855,10 +1876,13 @@ fn main() -> anyhow::Result<()> {
                 event: WindowEvent::Resized(_),
                 ..
             } => {
-                if let Some(win) = app.windows.get(&window_id)
-                    && let Err(e) = win.views.resize(&win.window)
-                {
-                    tracing::error!(%e, "resize failed");
+                if let Some(win) = app.windows.get(&window_id) {
+                    if let Err(e) = win.views.resize(&win.window) {
+                        tracing::error!(%e, "resize failed");
+                    }
+                    win.push_event(&Event::WindowFullscreen {
+                        active: win.window.fullscreen().is_some(),
+                    });
                 }
             }
             _ => {}
@@ -1869,6 +1893,12 @@ fn main() -> anyhow::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn traffic_light_inset_follows_sidebar_state() {
+        assert_eq!(traffic_light_inset(false), LogicalPosition::new(16.0, 26.0));
+        assert_eq!(traffic_light_inset(true), LogicalPosition::new(18.0, 22.0));
+    }
 
     #[test]
     fn home_page_resolution_keeps_internal_newtab_and_rejects_chrome_origin() {

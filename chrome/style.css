@@ -626,6 +626,15 @@ body[data-sidebar="collapsed"]:not([data-peek="true"]) .traffic-spacer {
   display: block;
 }
 
+/* Native full screen hides the window buttons, so the reserved space goes away (FR-MENU-06) */
+body[data-fullscreen="true"]:not([data-sidebar="collapsed"]) #sidebar {
+  padding-top: var(--space-md);
+}
+
+body[data-fullscreen="true"][data-sidebar="collapsed"]:not([data-peek="true"]) .traffic-spacer {
+  display: none;
+}
+
 body[data-sidebar="collapsed"]:not([data-peek="true"]) .brand-row {
   padding: 0;
 }
