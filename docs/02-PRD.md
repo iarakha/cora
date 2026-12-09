@@ -113,7 +113,7 @@ Format: ID | Requirement | Priority | Figma frame.
 - FR-SEC-05 | Certificate error interstitial: Go back (primary), Advanced (ghost); layout in section 13.3 | P0 | Error · Insecure connection
 - FR-SEC-06 | Private window: no history/cookie persistence, distinct banner, closes wipes data | P1 | Private window
 - FR-SEC-07 | Password manager with a platform-neutral interface: offer to save, autofill after confirming identity, Passwords page with search, add, edit, delete, copy and reveal. Secrets live in the operating system's secure storage, never in Lethe files or logs | P2 | Passwords; Dialog / Save, Autofill, Edit password
-- FR-SEC-08 | Optional crash reports: off by default, switch in onboarding and Privacy & Security; no page addresses, form data or credentials; destination not decided | P1 | Onboarding / 4 Privacy
+- FR-SEC-08 | Optional crash reports: off by default, switch in onboarding and Privacy & Security; no page addresses, form data or credentials; sent by email: Lethe opens a mail draft with the report attached and the user sends it (01 OD-17) | P1 | Onboarding / 4 Privacy
 
 ### 6.9 Menus, sharing, notifications (FR-MENU)
 - FR-MENU-01 | Page actions (...) menu with items and shortcuts (zoom, print, save, view source, etc.) | P1 | Page actions

@@ -299,7 +299,7 @@ No usage analytics or telemetry (NFR-SEC-02). All metrics are measured locally b
 | OD-14 | Default search engine | RESOLVED 2026-12-09: Google | Kay | Closed | FR-SET-04 |
 | OD-15 | Replace a server's own 404 page? | RESOLVED 2026-12-10: show the server's own 404 page as it is; Lethe's error page stays only for an unreachable host (T-104 changes the code) | Kay | Closed | FR-ERR-02 |
 | OD-16 | Funding | Donations or sponsors, search partnership, none | Kay | Not urgent | BR-15 |
-| OD-17 | Where opt-in crash reports are sent | Own server, hosted service, or user attaches a local report to an issue | Kay | Before FR-SEC-08 | FR-SEC-08, NFR-SEC-02 |
+| OD-17 | Where opt-in crash reports are sent | RESOLVED 2026-12-10: by email. Lethe opens a draft in the user's mail app, addressed to the project and with the report file attached; the user sends it. No server for now; a server may replace this once the app is stable. The project email address is not set yet | Kay | Closed | FR-SEC-08, NFR-SEC-02 |
 | OD-18 | Privacy policy shown in onboarding | RESOLVED 2026-12-10: write a short privacy policy and keep the sentence in onboarding, linked to it. Policy text not written yet | Kay | Closed | FR-ONB-01, NFR-OSS-01 |
 | OD-19 | What closing the last window does (tracker B-17) | RESOLVED 2026-12-10: closing the last window quits Lethe at once, as built; Lethe does not stay running in the Dock and there is no Dock reopen. The session is saved on close and restored on the next launch (FR-SET-05) | Kay | Closed | FR-MENU-06, T-507 |
 

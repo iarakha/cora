@@ -321,7 +321,7 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-SEC-07-04 | FR-SEC-07 | Manage saved logins | One saved login | 1) Open password manager<br>2) Search<br>3) Edit<br>4) Delete and confirm | Changes persist; deleted login gone | Manual | P2 |
 | TC-FR-SEC-07-05 | FR-SEC-07 | Reveal needs confirmation | One saved login | 1) Click Show<br>2) Cancel the identity prompt | Password stays hidden; nothing in logs | Manual | P2 |
 | TC-FR-SEC-08-01 | FR-SEC-08 | Off by default, nothing sent | Fresh profile; network monitor | 1) Trigger a test crash | No report leaves the machine | Manual | P1 |
-| TC-FR-SEC-08-02 | FR-SEC-08 | Report content after opt-in | Switch on; test destination | 1) Trigger a test crash | Report has no page address, form data or credentials | Manual | P1 |
+| TC-FR-SEC-08-02 | FR-SEC-08 | Report by email after opt-in | Switch on; mail app set up with a test account | 1) Trigger a test crash<br>2) Relaunch and choose to send the report | A mail draft opens, addressed to the project, with the report attached; nothing is sent until the user sends it; the report has no page address, form data or credentials | Manual | P1 |
 
 ### MENU
 

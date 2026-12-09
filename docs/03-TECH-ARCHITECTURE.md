@@ -581,7 +581,7 @@ One template renders every error page from: title, message, ordered actions, and
 - Later (P2): `cargo vet` to record reviews. Motivation: 2026 supply-chain incidents on crates.io were reported in search results [V thehackernews 2026-08, safeguard.sh 2026-11]; treat new crates as needing justification.
 
 ### 5.10 Telemetry and network (NFR-SEC-02)
-- No analytics SDK and no usage telemetry. Crash reports (FR-SEC-08) are opt-in and off by default; the destination is not decided (01 OD-17), so until then diagnostics stay local (`~/Library/Logs/Lethe/`). Reports must not contain page addresses, form data or credentials.
+- No analytics SDK and no usage telemetry. Crash reports (FR-SEC-08) are opt-in and off by default. Reports are written locally (`~/Library/Logs/Lethe/`); when the switch is on, Lethe offers at the next launch to send one by email: it opens a draft in the user's mail app with the report attached (`NSSharingService` compose-email service) and sends nothing itself (01 OD-17). Without a set-up mail app it shows the report file in Finder and the project address to copy. A server may replace email later. Reports must not contain page addresses, form data or credentials.
 - Only network calls: user navigation, and the opt-in update check (`updates.check_enabled`). Documented in About page.
 
 ---
@@ -644,7 +644,7 @@ Feasibility: green = standard public API or Cora-owned logic; yellow = works wit
 | FR-SEC-05 | WebView host, error page | Error page on failed navigation; proceed via challenge handler (§5.5) | yellow | Advanced proceed flow [U, S6] |
 | FR-SEC-06 | WebView host, Store | `nonPersistent` store; no DB writes | green | Verify no disk residue in S6 |
 | FR-SEC-07 | Password store behind a small trait; macOS Keychain backend | Own Passwords page and prompts; Keychain items (`kSecClassInternetPassword`) through the Security framework; form detection and fill by a script in an isolated `WKContentWorld` [P]; confirm identity with LocalAuthentication before reveal or fill | yellow | Feasible (§9.2 T-008). Keychain access prompts likely repeat after each ad-hoc build until Developer ID signing (NFR-DIST-01) [I]. Other OS backends later |
-| FR-SEC-08 | Settings, crash handler | Local report first; send only when enabled | yellow | Destination not decided |
+| FR-SEC-08 | Settings, crash handler | Local report first; mail draft with the report attached, sent by the user, only when enabled | yellow | Project email address not set; attachment through the compose-email sharing service not yet tried [U] |
 | FR-MENU-01 | Window menu, WebView host | Menu items: zoom, print (`printOperation(with:)`), save, view source [U] | green | Print supported macOS 11+ [V] |
 | FR-MENU-02 | Chrome popover, AppKit share | `NSSharingServicePicker` for AirDrop/Mail/Messages; QR via Core Image [U] | green | Needs objc2-app-kit call; `unsafe` in platform crate |
 | FR-MENU-03 | Chrome toast | Toast events; auto-dismiss in chrome | green | None |
