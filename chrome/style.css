@@ -839,15 +839,16 @@ body[data-sidebar="collapsed"][data-peek="true"][data-peek-leaving="true"] #btn-
   pointer-events: none;
 }
 
-/* Mirrors the window buttons: same centre line (26) and the same 8 px from the card edge on the right as the buttons
-   are on the left. */
+/* Card padding rule: the window buttons (left, top) and the toggle icon (right) sit 11 px from the card's outer edge, the
+   same as the tab rows (1 px border + 10 px padding). Centre line 26 for both. The toggle's icon is inset 8 px inside
+   its 28 px box, so the box starts at 237. */
 body[data-sidebar="collapsed"][data-peek="true"] #btn-sidebar-toggle {
   top: 12px;
-  left: 239px;
+  left: 237px;
 }
 
-/* Window buttons: the peek card draws them so they slide in with it, at the same spot and size as the native buttons of
-   the open sidebar (left 16, centre 26, 14 px, 23 px pitch). They replace the native buttons, which stay hidden while the
+/* Window buttons: the peek card draws them so they slide in with it, at the size and pitch of the native buttons of
+   the open sidebar (14 px, 23 px pitch), 11 px in from the card edge like the tab rows. They replace the native buttons, which stay hidden while the
    sidebar is hidden, in a normal window and in full screen alike. */
 .win-lights {
   display: none;
@@ -869,7 +870,7 @@ body[data-sidebar="collapsed"][data-peek="true"] .win-lights {
   --win-light-size: 14px;
   position: fixed;
   top: 19px;
-  left: 16px;
+  left: 19px;
   z-index: 61;
   display: flex;
   gap: 9px;
