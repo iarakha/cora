@@ -4,8 +4,8 @@ use crate::{App, DEFAULT_HOME_URL, WindowState, build_browser_window, err_info};
 use lethe_core::{
     DEFAULT_SEARCH_TEMPLATE,
     ipc::{
-        BookmarkView, Command, DownloadView, ErrorInfo, Event, FolderView, HistoryItemView,
-        SearchEngineView, SitePermissionView, ToastLevel,
+        ArchivedTabView, BookmarkView, Command, DownloadView, ErrorInfo, Event, FolderView,
+        HistoryItemView, SearchEngineView, SitePermissionView, TabId, ToastLevel,
     },
     palette::{BookmarkEntry, HistoryEntry, SessionIndex},
     qr,
@@ -101,6 +101,7 @@ pub fn save_session(win: &WindowState, store: &mut Store) {
         return;
     }
     let (views, active) = win.tabs.snapshot();
+    let snapshot_ids: Vec<TabId> = views.iter().map(|t| t.id).collect();
     let mut rows = Vec::with_capacity(views.len());
     for (idx, t) in views.into_iter().enumerate() {
         let interaction_state = if Some(t.id) == active {
@@ -120,6 +121,14 @@ pub fn save_session(win: &WindowState, store: &mut Store) {
     }
     if let Err(e) = store.save_session(&rows) {
         tracing::warn!(%e, "save_session failed");
+        return;
+    }
+    let clocks: Vec<i64> = snapshot_ids
+        .iter()
+        .map(|id| win.tabs.last_active_ms(*id))
+        .collect();
+    if let Err(e) = store.save_session_activity(&clocks) {
+        tracing::warn!(%e, "save_session_activity failed");
     }
 }
 
@@ -319,6 +328,7 @@ pub fn open_panel(
         "add_bookmark" => push_bookmark_status(win, store),
         "bookmarks" => push_bookmarks_data(win, store, None, ""),
         "history" => push_history(win, store, ""),
+        "archived_tabs" => push_archived_tabs(win, store, ""),
         "downloads" => push_downloads(win, store),
         "site_info" | "page_actions" => push_site_info(win, store, settings, None),
         "settings" => push_settings_state(win, store, settings, read_only_schema),
@@ -340,6 +350,28 @@ pub fn open_panel(
         section: section.map(str::to_owned),
     });
     Ok(())
+}
+
+pub fn push_archived_tabs(win: &WindowState, store: Option<&Store>, query: &str) {
+    let items = store
+        .and_then(|s| s.list_archived_tabs(query, 200).ok())
+        .unwrap_or_default()
+        .into_iter()
+        .map(|t| ArchivedTabView {
+            id: t.id,
+            url: t.url,
+            title: t.title,
+            archived_at: t.archived_at,
+        })
+        .collect();
+    let total = store
+        .and_then(|s| s.count_archived_tabs().ok())
+        .unwrap_or(0);
+    win.push_event(&Event::ArchivedTabs {
+        items,
+        total,
+        query: query.to_owned(),
+    });
 }
 
 pub fn push_history(win: &WindowState, store: Option<&Store>, query: &str) {
@@ -584,6 +616,35 @@ pub fn handle_m3_m4_command(
             let ro = app.settings_read_only_version;
             let win = app.windows.get_mut(&wid)?;
             return Some(open_panel(win, store, settings, ro, "add_bookmark", None));
+        }
+        Command::ArchivedTabsQuery { query } => {
+            let win = app.windows.get(&wid)?;
+            push_archived_tabs(win, app.store.as_ref(), &query);
+            return Some(Ok(()));
+        }
+        Command::ArchivedTabRestore { id } => {
+            let row = app
+                .store
+                .as_ref()
+                .and_then(|s| s.take_archived_tab(id).ok().flatten());
+            let win = app.windows.get_mut(&wid)?;
+            let result = match row {
+                Some(tab) => {
+                    let opened = win.open_tab(tab.url.clone(), &app.menu, focused);
+                    if opened.is_err()
+                        && let Some(s) = &app.store
+                    {
+                        // Opening failed: put the row back so the tab is not lost.
+                        let _ = s.archive_tab(&tab.url, &tab.title, tab.archived_at);
+                    }
+                    opened
+                        .map(|_| ())
+                        .map_err(|e| err_info("archived_restore_failed", e))
+                }
+                None => Ok(()),
+            };
+            push_archived_tabs(win, app.store.as_ref(), "");
+            return Some(result);
         }
         Command::HistoryQuery { query } => {
             let win = app.windows.get(&wid)?;

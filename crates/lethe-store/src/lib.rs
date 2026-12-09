@@ -1,6 +1,7 @@
 //! SQLite store (docs/03 ADR-003): sessions, history, bookmarks, downloads, permissions, zoom, search engines, favorites.
 #![forbid(unsafe_code)]
 
+pub mod archive;
 pub mod bookmarks;
 pub mod downloads;
 pub mod history;
@@ -10,6 +11,7 @@ use std::path::Path;
 
 use rusqlite::{Connection, params};
 
+pub use archive::ArchivedTab;
 pub use bookmarks::{Bookmark, BookmarkFolder};
 pub use downloads::{DownloadEntry, DownloadState};
 pub use history::{ClearRange, HistoryEntry, now_epoch_ms};
@@ -130,6 +132,19 @@ CREATE TABLE IF NOT EXISTS content_block_exceptions (
 );
 ";
 
+const MIGRATION_3: &str = "
+CREATE TABLE IF NOT EXISTS archived_tabs (
+  id          INTEGER PRIMARY KEY,
+  url         TEXT    NOT NULL,
+  title       TEXT    NOT NULL DEFAULT '',
+  archived_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS session_activity (
+  position       INTEGER PRIMARY KEY,
+  last_active_ms INTEGER NOT NULL
+);
+";
+
 pub struct Store {
     conn: Connection,
 }
@@ -152,7 +167,13 @@ impl Store {
             ))?;
             v = 2;
         }
-        if v != 2 {
+        if v == 2 {
+            conn.execute_batch(&format!(
+                "BEGIN; {MIGRATION_3} PRAGMA user_version=3; COMMIT;"
+            ))?;
+            v = 3;
+        }
+        if v != 3 {
             return Err(Error::Version(v));
         }
         bookmarks::ensure_default_folder(&conn)?;
@@ -200,6 +221,32 @@ impl Store {
             })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// Save the last-used clock (epoch ms) of each session tab, in session position order.
+    pub fn save_session_activity(&self, last_active_ms: &[i64]) -> Result<(), Error> {
+        archive::save_activity(&self.conn, last_active_ms)
+    }
+
+    pub fn load_session_activity(&self) -> Result<Vec<(i64, i64)>, Error> {
+        archive::load_activity(&self.conn)
+    }
+
+    // Archived tabs (FR-TAB-16)
+    pub fn archive_tab(&self, url: &str, title: &str, now_ms: i64) -> Result<i64, Error> {
+        archive::archive_tab(&self.conn, url, title, now_ms)
+    }
+
+    pub fn list_archived_tabs(&self, query: &str, limit: usize) -> Result<Vec<ArchivedTab>, Error> {
+        archive::list_archived(&self.conn, query, limit)
+    }
+
+    pub fn count_archived_tabs(&self) -> Result<i64, Error> {
+        archive::count_archived(&self.conn)
+    }
+
+    pub fn take_archived_tab(&self, id: i64) -> Result<Option<ArchivedTab>, Error> {
+        archive::take_archived(&self.conn, id)
     }
 
     pub fn integrity_check(&self) -> Result<(), Error> {
@@ -536,6 +583,44 @@ mod tests {
             .map(|e| e.keyword)
             .collect();
         assert_eq!(defaults, ["google"]);
+    }
+
+    #[test]
+    fn archived_tabs_search_restore_and_empty_state() {
+        let s = Store::open(":memory:").unwrap();
+        assert_eq!(s.count_archived_tabs().unwrap(), 0);
+        assert!(s.list_archived_tabs("", 50).unwrap().is_empty());
+        let a = s
+            .archive_tab("https://a.test/docs", "Rust Book", 1_000)
+            .unwrap();
+        let b = s
+            .archive_tab("https://b.test/", "Cooking 100%", 2_000)
+            .unwrap();
+        assert!(s.archive_tab("  ", "x", 3_000).is_err());
+
+        let all = s.list_archived_tabs("", 50).unwrap();
+        assert_eq!(all.iter().map(|t| t.id).collect::<Vec<_>>(), [b, a]);
+        let hit = s.list_archived_tabs("rust", 50).unwrap();
+        assert_eq!(hit.len(), 1);
+        assert_eq!(hit[0].url, "https://a.test/docs");
+        // Wildcards in the query are literal text, and a search deletes nothing.
+        assert_eq!(s.list_archived_tabs("100%", 50).unwrap().len(), 1);
+        assert!(s.list_archived_tabs("%", 50).unwrap().len() == 1);
+        assert_eq!(s.count_archived_tabs().unwrap(), 2);
+
+        let taken = s.take_archived_tab(a).unwrap().unwrap();
+        assert_eq!(taken.title, "Rust Book");
+        assert!(s.take_archived_tab(a).unwrap().is_none());
+        assert_eq!(s.count_archived_tabs().unwrap(), 1);
+    }
+
+    #[test]
+    fn session_activity_roundtrip_replaces_rows() {
+        let s = Store::open(":memory:").unwrap();
+        assert!(s.load_session_activity().unwrap().is_empty());
+        s.save_session_activity(&[10, 20, 30]).unwrap();
+        s.save_session_activity(&[40, 50]).unwrap();
+        assert_eq!(s.load_session_activity().unwrap(), [(0, 40), (1, 50)]);
     }
 
     #[test]

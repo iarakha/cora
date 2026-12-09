@@ -1,6 +1,7 @@
 //! Pure logic: no display, no WebView, no unsafe (docs/03 ADR, NFR-SEC-01).
 #![forbid(unsafe_code)]
 
+pub mod archive;
 pub mod ipc;
 pub mod palette;
 pub mod qr;

@@ -438,7 +438,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     Stage::VerifySettingsPrivateSplitOnboarding => {
                         if let Some(dom) = dom_slot.lock().unwrap().take() {
                             let v = parse_dom(&dom);
-                            let ok = v["appearanceRows"] == 2
+                            let ok = v["archEmpty"] == true
+                                && v["archRows"] == 1
+                                && v["archRestore"] == true
+                                && v["archNoMatch"] == true
+                                && v["appearanceRows"] == 2
                                 && v["appearanceSelects"] == 2
                                 && v["appearancePos"] == "sidebar"
                                 && v["topHidesNav"] == true
@@ -525,9 +529,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     const hoverPill = !document.getElementById('hover-url-pill').hidden;
                                     window.lethe.onEvent({ type: 'page_source', url: 'https://example.com/', source: '<html></html>' });
                                     const sourcePre = Boolean(document.querySelector('#panel-modal .source-pre'));
+                                    window.lethe.onEvent({ type: 'archived_tabs', items: [], total: 0, query: '' });
+                                    window.lethe.onEvent({ type: 'open_panel', panel: 'archived_tabs' });
+                                    const archEmpty = document.getElementById('panel-modal').textContent.includes('No archived tabs');
+                                    window.lethe.onEvent({ type: 'archived_tabs', items: [{ id: 1, url: 'https://a.test/', title: 'Alpha', archived_at: Date.now() }], total: 1, query: '' });
+                                    const archRows = document.querySelectorAll('#panel-modal .panel-list-row').length;
+                                    const archRestore = Boolean(document.querySelector('#panel-modal button[aria-label="Restore Alpha"]'));
+                                    window.lethe.onEvent({ type: 'archived_tabs', items: [], total: 1, query: 'zzz' });
+                                    const archNoMatch = document.getElementById('panel-modal').textContent.includes('No matching archived tabs');
                                     window.lethe.onEvent({ type: 'open_panel', panel: 'onboarding' });
                                     const onbVisible = document.getElementById('panel-modal').textContent.includes('Welcome to Lethe');
-                                    return JSON.stringify({ appearanceRows, appearanceSelects, appearancePos, topHidesNav, sidebarShowsNav, settingsNav, perfRows, perfDelay, aboutIconLoaded, privateBanner, splitBar, hoverPill, sourcePre, onbVisible });
+                                    return JSON.stringify({ archEmpty, archRows, archRestore, archNoMatch, appearanceRows, appearanceSelects, appearancePos, topHidesNav, sidebarShowsNav, settingsNav, perfRows, perfDelay, aboutIconLoaded, privateBanner, splitBar, hoverPill, sourcePre, onbVisible });
                                 })()"#,
                                 move |res| {
                                     *slot.lock().unwrap() = Some(res);

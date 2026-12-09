@@ -116,6 +116,13 @@ pub enum Command {
     HistoryDelete {
         id: i64,
     },
+    // M5: Archived tabs (FR-TAB-16)
+    ArchivedTabsQuery {
+        query: String,
+    },
+    ArchivedTabRestore {
+        id: i64,
+    },
     ClearData {
         range: String,
         history: bool,
@@ -243,6 +250,14 @@ pub enum ToastLevel {
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct ArchivedTabView {
+    pub id: i64,
+    pub url: String,
+    pub title: String,
+    pub archived_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct HistoryItemView {
     pub id: i64,
     pub url: String,
@@ -364,6 +379,12 @@ pub enum Event {
     },
     HistoryList {
         entries: Vec<HistoryItemView>,
+    },
+    /// `total` counts the whole archive, `items` only what matches the query.
+    ArchivedTabs {
+        items: Vec<ArchivedTabView>,
+        total: i64,
+        query: String,
     },
     BookmarkStatus {
         url: String,

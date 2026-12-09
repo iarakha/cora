@@ -14,6 +14,9 @@ pub const DEFAULT_SLEEP_AFTER_MINUTES: u32 = 30;
 pub const MIN_SLEEP_AFTER_MINUTES: u32 = 1;
 pub const MAX_SLEEP_AFTER_MINUTES: u32 = 1440;
 pub const MAX_NEVER_SLEEP_SITES: usize = 200;
+pub const DEFAULT_ARCHIVE_AFTER_DAYS: u32 = 7;
+pub const MIN_ARCHIVE_AFTER_DAYS: u32 = 1;
+pub const MAX_ARCHIVE_AFTER_DAYS: u32 = 365;
 pub const MIN_SIDEBAR_WIDTH: u16 = 220;
 pub const MAX_SIDEBAR_WIDTH: u16 = 360;
 pub const DEFAULT_SIDEBAR_WIDTH: u16 = 260;
@@ -127,6 +130,8 @@ impl Default for AppearanceSettings {
 pub struct SidebarSettings {
     pub auto_hide: SidebarAutoHide,
     pub close_behavior: TabCloseBehavior,
+    /// Unpinned tabs unused for this many days move to Archived tabs (FR-TAB-16).
+    pub archive_after_days: u32,
 }
 
 impl Default for SidebarSettings {
@@ -134,6 +139,7 @@ impl Default for SidebarSettings {
         Self {
             auto_hide: SidebarAutoHide::Never,
             close_behavior: TabCloseBehavior::Next,
+            archive_after_days: DEFAULT_ARCHIVE_AFTER_DAYS,
         }
     }
 }
@@ -383,12 +389,18 @@ impl Settings {
             }
         ));
         out.push_str(&format!(
-            "close_behavior = \"{}\"\n\n",
+            "close_behavior = \"{}\"\n",
             match self.sidebar.close_behavior {
                 TabCloseBehavior::Next => "next",
                 TabCloseBehavior::Previous => "previous",
                 TabCloseBehavior::None => "none",
             }
+        ));
+        out.push_str(&format!(
+            "archive_after_days = {}\n\n",
+            self.sidebar
+                .archive_after_days
+                .clamp(MIN_ARCHIVE_AFTER_DAYS, MAX_ARCHIVE_AFTER_DAYS)
         ));
 
         out.push_str("[privacy]\n");
@@ -601,6 +613,15 @@ fn apply_kv(s: &mut Settings, section: &str, key: &str, val: &str, warnings: &mu
             Some("none") => s.sidebar.close_behavior = TabCloseBehavior::None,
             _ => warnings.push("invalid sidebar.close_behavior; using default".into()),
         },
+        ("sidebar", "archive_after_days") => match val.parse::<u32>() {
+            Ok(d) if (MIN_ARCHIVE_AFTER_DAYS..=MAX_ARCHIVE_AFTER_DAYS).contains(&d) => {
+                s.sidebar.archive_after_days = d;
+            }
+            _ => {
+                warnings.push("sidebar.archive_after_days out of range; using 7".into());
+                s.sidebar.archive_after_days = DEFAULT_ARCHIVE_AFTER_DAYS;
+            }
+        },
         ("privacy", "content_blocking") => {
             if let Some(b) = parse_bool(val) {
                 s.privacy.content_blocking = b;
@@ -683,6 +704,33 @@ mod tests {
         let loaded = Settings::load(&path).unwrap();
         assert!(loaded.warnings.is_empty());
         assert_eq!(loaded.settings, s);
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn archive_after_days_default_roundtrip_and_range() {
+        assert_eq!(Settings::default().sidebar.archive_after_days, 7);
+        let mut s = Settings::default();
+        s.sidebar.archive_after_days = 30;
+        let path =
+            std::env::temp_dir().join(format!("lethe-arch-test-{}.toml", std::process::id()));
+        s.save_atomic(&path).unwrap();
+        assert_eq!(
+            Settings::load(&path)
+                .unwrap()
+                .settings
+                .sidebar
+                .archive_after_days,
+            30
+        );
+        fs::write(
+            &path,
+            "schema_version = 1\n[sidebar]\narchive_after_days = 0\n",
+        )
+        .unwrap();
+        let loaded = Settings::load(&path).unwrap();
+        assert_eq!(loaded.settings.sidebar.archive_after_days, 7);
+        assert!(!loaded.warnings.is_empty());
         let _ = fs::remove_file(&path);
     }
 

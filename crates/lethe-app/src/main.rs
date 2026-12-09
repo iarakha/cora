@@ -1,7 +1,7 @@
 mod handlers;
 
 use lethe_core::{
-    DEFAULT_HOME_URL,
+    DEFAULT_HOME_URL, archive,
     ipc::{Command, ErrorInfo, Event, Request, SecurityState, TabId, ToastLevel},
     palette::{self, PaletteAction, SessionIndex},
     settings::{
@@ -34,6 +34,8 @@ const AUDIO_POLL_INTERVAL: Duration = Duration::from_millis(900);
 const SESSION_DEBOUNCE: Duration = Duration::from_millis(500);
 /// How often idle tabs are checked for sleep (FR-TAB-13). A tab can sleep up to this much early.
 const SLEEP_SCAN_INTERVAL: Duration = Duration::from_secs(15);
+const ARCHIVE_SCAN_FIRST: Duration = Duration::from_secs(20);
+const ARCHIVE_SCAN_INTERVAL: Duration = Duration::from_secs(600);
 
 pub(crate) struct WindowState {
     pub(crate) window: Window,
@@ -104,6 +106,46 @@ pub(crate) fn build_browser_window(target: &EventLoopWindowTarget<Ev>) -> anyhow
 }
 
 impl WindowState {
+    /// Move tabs unused for `days` days into the archive (FR-TAB-16). Pinned tabs, the active tab,
+    /// a split pane and tabs playing audio stay. A tab is only closed once it is saved, so nothing
+    /// is lost when the store fails. Returns how many tabs were archived.
+    pub(crate) fn archive_scan(
+        &mut self,
+        store: &Store,
+        days: u32,
+        menu: &MenuHandle,
+        focused: bool,
+    ) -> usize {
+        if self.private {
+            return 0;
+        }
+        let now = archive::now_ms();
+        self.tabs.stamp_active(now);
+        let secondary: Vec<TabId> = if self.split_active {
+            self.split_secondary.into_iter().collect()
+        } else {
+            Vec::new()
+        };
+        let due = archive::select_for_archive(&self.tabs.archive_candidates(&secondary), now, days);
+        let mut archived = 0;
+        for id in due {
+            let Some(tab) = self.tabs.get(id).cloned() else {
+                continue;
+            };
+            if archive::is_worth_archiving(&tab.url) {
+                if let Err(e) = store.archive_tab(&tab.url, &tab.title, now) {
+                    tracing::warn!(%e, "archive_tab failed; keeping the tab");
+                    continue;
+                }
+                archived += 1;
+            }
+            if let Err(e) = self.close_tab(id, menu, focused) {
+                tracing::warn!(code = e.code, "closing archived tab failed");
+            }
+        }
+        archived
+    }
+
     /// Ask every tab that has been idle long enough whether it is safe to sleep (FR-TAB-13).
     /// The page answers later through `Ev::SleepCheck`; nothing is discarded here.
     pub(crate) fn sleep_scan(&mut self, perf: &PerformanceSettings, now: Instant) {
@@ -656,6 +698,17 @@ impl App {
             MenuAction::NewPrivateWindow => {
                 if let Err(e) = handlers::create_private_window(self, target) {
                     tracing::error!(?e, "private window failed");
+                }
+                return;
+            }
+            MenuAction::OpenArchivedTabs => {
+                let (store, settings, ro) = (
+                    self.store.as_ref(),
+                    &self.settings,
+                    self.settings_read_only_version,
+                );
+                if let Some(win) = self.windows.get_mut(&wid) {
+                    let _ = handlers::open_panel(win, store, settings, ro, "archived_tabs", None);
                 }
                 return;
             }
@@ -1249,6 +1302,9 @@ impl App {
                         "open_history" => Some(Command::OpenPanel {
                             panel: "history".into(),
                         }),
+                        "open_archived_tabs" => Some(Command::OpenPanel {
+                            panel: "archived_tabs".into(),
+                        }),
                         "open_bookmarks" => Some(Command::OpenPanel {
                             panel: "bookmarks".into(),
                         }),
@@ -1556,7 +1612,16 @@ fn main() -> anyhow::Result<()> {
                 .iter()
                 .map(|r| (r.url.clone(), r.title.clone(), r.pinned, r.active))
                 .collect();
-            let (_ids, active_id) = main_state.tabs.restore_tabs(items);
+            let (ids, active_id) = main_state.tabs.restore_tabs(items);
+            if let Ok(clocks) = s.load_session_activity() {
+                for (pos, id) in ids.iter().enumerate() {
+                    if let Some((_, ms)) = clocks.iter().find(|(p, _)| *p == pos as i64)
+                        && *ms > 0
+                    {
+                        main_state.tabs.set_last_active(*id, *ms);
+                    }
+                }
+            }
             if let Some(act_id) = active_id
                 && let Some(act_rec) = main_state.tabs.get(act_id).cloned()
             {
@@ -1627,6 +1692,7 @@ fn main() -> anyhow::Result<()> {
     let mut steps: Vec<(Instant, f64, f64)> = vec![];
     let mut next_audio_poll = Instant::now() + AUDIO_POLL_INTERVAL;
     let mut next_sleep_scan = Instant::now() + SLEEP_SCAN_INTERVAL;
+    let mut next_archive_scan = Instant::now() + ARCHIVE_SCAN_FIRST;
     event_loop.run(move |event, target, flow| {
         let next_tick = steps
             .first()
@@ -1636,6 +1702,7 @@ fn main() -> anyhow::Result<()> {
             .chain(app.dirty_session_at)
             .chain(std::iter::once(next_audio_poll))
             .chain(std::iter::once(next_sleep_scan))
+            .chain(std::iter::once(next_archive_scan))
             .min();
         *flow = next_tick.map_or(ControlFlow::Wait, ControlFlow::WaitUntil);
 
@@ -1995,8 +2062,36 @@ fn main() -> anyhow::Result<()> {
                     next_sleep_scan = now + SLEEP_SCAN_INTERVAL;
                     if !bench {
                         let perf = app.settings.performance.clone();
+                        let wall = archive::now_ms();
                         for win in app.windows.values_mut() {
+                            win.tabs.stamp_active(wall);
                             win.sleep_scan(&perf, now);
+                        }
+                    }
+                }
+                if now >= next_archive_scan {
+                    next_archive_scan = now + ARCHIVE_SCAN_INTERVAL;
+                    if !bench && let Some(store) = app.store.as_ref() {
+                        let days = app.settings.sidebar.archive_after_days;
+                        let focused_wid = app.focused_window;
+                        let mut archived = 0;
+                        for (wid, win) in &mut app.windows {
+                            archived +=
+                                win.archive_scan(store, days, &app.menu, focused_wid == Some(*wid));
+                        }
+                        if archived > 0 {
+                            let message = if archived == 1 {
+                                "1 inactive tab moved to Archived tabs".to_owned()
+                            } else {
+                                format!("{archived} inactive tabs moved to Archived tabs")
+                            };
+                            for win in app.windows.values() {
+                                win.push_event(&Event::Toast {
+                                    level: ToastLevel::Info,
+                                    message: message.clone(),
+                                    detail: Some("Open them from History > Archived Tabs".into()),
+                                });
+                            }
                         }
                     }
                 }

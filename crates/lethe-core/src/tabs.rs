@@ -30,6 +30,8 @@ pub struct TabRecord {
     pub can_forward: bool,
     pub security: SecurityState,
     pub discarded: bool,
+    /// Epoch ms the tab was last seen in use (FR-TAB-16); 0 = unknown.
+    pub last_active_ms: i64,
 }
 
 pub fn security_for_url(url: &str, insecure_proceeded: bool) -> SecurityState {
@@ -150,6 +152,7 @@ impl TabManager {
                 can_forward: false,
                 security: sec,
                 discarded: !is_active,
+                last_active_ms: crate::archive::now_ms(),
             });
             ids.push(id);
             if is_active {
@@ -194,6 +197,7 @@ impl TabManager {
                 can_forward: false,
                 security: security_for_url(&url, false),
                 discarded: false,
+                last_active_ms: crate::archive::now_ms(),
             },
         );
         self.active = Some(id);
@@ -275,10 +279,47 @@ impl TabManager {
                 can_forward: false,
                 security: security_for_url(&url, false),
                 discarded: false,
+                last_active_ms: crate::archive::now_ms(),
             },
         );
         self.active = Some(new_id);
         Some((new_id, url))
+    }
+
+    /// Record that the active tab is in use now; the periodic scan and every session save call this.
+    pub fn stamp_active(&mut self, now_ms: i64) {
+        if let Some(id) = self.active
+            && let Some(t) = self.tabs.iter_mut().find(|t| t.id == id)
+        {
+            t.last_active_ms = now_ms;
+        }
+    }
+
+    /// Restore a saved last-used clock after a session restore.
+    pub fn set_last_active(&mut self, id: TabId, ms: i64) {
+        if let Some(t) = self.tabs.iter_mut().find(|t| t.id == id) {
+            t.last_active_ms = ms;
+        }
+    }
+
+    pub fn last_active_ms(&self, id: TabId) -> i64 {
+        self.get(id).map_or(0, |t| t.last_active_ms)
+    }
+
+    /// Candidates for the archive policy: every tab with its pin state and use flags.
+    pub fn archive_candidates(
+        &self,
+        also_in_use: &[TabId],
+    ) -> Vec<crate::archive::ArchiveCandidate> {
+        self.tabs
+            .iter()
+            .map(|t| crate::archive::ArchiveCandidate {
+                id: t.id,
+                pinned: t.pinned,
+                in_use: self.active == Some(t.id) || t.audio_playing || also_in_use.contains(&t.id),
+                last_active_ms: t.last_active_ms,
+            })
+            .collect()
     }
 
     pub fn is_empty(&self) -> bool {
@@ -493,6 +534,33 @@ impl TabManager {
 mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
+
+    #[test]
+    fn archive_candidates_follow_activity_pin_and_use() {
+        let mut mgr = TabManager::new();
+        let old = mgr.open_tab("https://old.test/");
+        let pinned = mgr.open_tab("https://pinned.test/");
+        let current = mgr.open_tab("https://now.test/");
+        assert!(mgr.set_pinned(pinned, true));
+        mgr.set_last_active(old, 1_000);
+        mgr.set_last_active(pinned, 1_000);
+        mgr.stamp_active(9_000);
+        assert_eq!(mgr.last_active_ms(current), 9_000);
+
+        let picked = crate::archive::select_for_archive(
+            &mgr.archive_candidates(&[]),
+            1_000 + 8 * crate::archive::MS_PER_DAY,
+            7,
+        );
+        assert_eq!(picked, [old]);
+        // A tab shown elsewhere (split pane) is left alone.
+        let picked = crate::archive::select_for_archive(
+            &mgr.archive_candidates(&[old]),
+            1_000 + 8 * crate::archive::MS_PER_DAY,
+            7,
+        );
+        assert!(picked.is_empty());
+    }
 
     #[test]
     fn open_activate_close_and_reopen_tabs_at_original_index() {

@@ -19,6 +19,8 @@
   const state = {
     history: [],
     historyQuery: "",
+    archived: { items: [], total: 0 },
+    archivedQuery: "",
     bookmarkStatus: { url: "", bookmarked: false, bookmark: null, folders: [] },
     bookmarksData: { folders: [], bookmarks: [] },
     bookmarksQuery: "",
@@ -114,11 +116,13 @@
     if (section) settingsSection = section;
     if (name === "onboarding") state.onboardingStep = 1;
     if (name === "history") state.historyQuery = "";
+    if (name === "archived_tabs") state.archivedQuery = "";
     if (name === "bookmarks") state.bookmarksQuery = "";
     modal.className = `panel-modal panel-size-${panelSizeClass(name)}`;
     overlay.hidden = false;
     renderCurrentPanel();
     if (name === "history") sendFn("history_query", { query: "" });
+    if (name === "archived_tabs") sendFn("archived_tabs_query", { query: "" });
     if (name === "bookmarks") sendFn("bookmarks_query", { folder_id: selectedFolderId, query: "" });
     if (name === "downloads") sendFn("downloads_query", {});
     if (name === "site_info") sendFn("site_info_query", {});
@@ -127,7 +131,7 @@
   }
 
   function panelSizeClass(name) {
-    if (name === "settings" || name === "bookmarks" || name === "history" || name === "view_source") {
+    if (name === "settings" || name === "bookmarks" || name === "history" || name === "archived_tabs" || name === "view_source") {
       return "wide";
     }
     if (name === "onboarding") return "medium";
@@ -278,6 +282,61 @@
     const list = el("div", "panel-scroll");
     list.id = "history-rows";
     renderHistoryRows(list);
+    wrap.appendChild(list);
+    modal.appendChild(wrap);
+    setTimeout(() => search.focus(), 0);
+  }
+
+  function renderArchivedRows(list) {
+    if (!list) return;
+    list.replaceChildren();
+    const { items, total } = state.archived;
+    if (items.length === 0) {
+      const sb = state.settingsState && state.settingsState.settings && state.settingsState.settings.sidebar;
+      const days = (sb && sb.archive_after_days) || 7;
+      list.appendChild(el(
+        "div",
+        "panel-empty",
+        total === 0
+          ? `No archived tabs. Tabs you have not used for ${days} days appear here.`
+          : "No matching archived tabs",
+      ));
+      return;
+    }
+    for (const item of items) {
+      const row = el("div", "panel-list-row");
+      const main = el("div", "panel-list-main", null);
+      main.append(
+        el("span", "panel-row-title", item.title || item.url),
+        el("span", "panel-row-sub", `${item.url}  ·  Archived ${formatDayGroup(item.archived_at)}`),
+      );
+      const restore = el("button", "panel-btn ghost sm", "Restore");
+      restore.type = "button";
+      restore.setAttribute("aria-label", `Restore ${item.title || item.url}`);
+      restore.addEventListener("click", () => {
+        sendFn("archived_tab_restore", { id: item.id });
+        closeAllFn();
+      });
+      row.append(main, restore);
+      list.appendChild(row);
+    }
+  }
+
+  function renderArchivedTabs() {
+    modal.appendChild(headerRow("Archived tabs"));
+    const search = el("input", "panel-input");
+    search.placeholder = "Search archived tabs...";
+    search.value = state.archivedQuery;
+    search.setAttribute("aria-label", "Search archived tabs");
+    search.addEventListener("input", () => {
+      state.archivedQuery = search.value;
+      sendFn("archived_tabs_query", { query: search.value });
+    });
+    const wrap = el("div", "panel-body-col");
+    wrap.appendChild(search);
+    const list = el("div", "panel-scroll");
+    list.id = "archived-rows";
+    renderArchivedRows(list);
     wrap.appendChild(list);
     modal.appendChild(wrap);
     setTimeout(() => search.focus(), 0);
@@ -1098,6 +1157,7 @@
     modal.replaceChildren();
     if (currentPanel === "add_bookmark") renderAddBookmark();
     else if (currentPanel === "history") renderHistory();
+    else if (currentPanel === "archived_tabs") renderArchivedTabs();
     else if (currentPanel === "bookmarks") renderBookmarks();
     else if (currentPanel === "clear_data") renderClearData();
     else if (currentPanel === "downloads") renderDownloads();
@@ -1148,6 +1208,15 @@
         if (currentPanel === "history") {
           const rows = document.getElementById("history-rows");
           if (rows) renderHistoryRows(rows);
+          else renderCurrentPanel();
+        }
+        return true;
+      }
+      if (ev.type === "archived_tabs") {
+        state.archived = { items: ev.items || [], total: ev.total || 0 };
+        if (currentPanel === "archived_tabs") {
+          const rows = document.getElementById("archived-rows");
+          if (rows) renderArchivedRows(rows);
           else renderCurrentPanel();
         }
         return true;

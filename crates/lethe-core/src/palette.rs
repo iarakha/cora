@@ -139,6 +139,12 @@ const COMMANDS: &[BuiltinCmd] = &[
         shortcut: "⌘Y",
     },
     BuiltinCmd {
+        id: "open_archived_tabs",
+        title: "Open Archived Tabs",
+        keywords: "archive archived inactive old tabs restore",
+        shortcut: "⇧⌘E",
+    },
+    BuiltinCmd {
         id: "open_bookmarks",
         title: "Open Bookmarks",
         keywords: "bookmarks saved folders",
