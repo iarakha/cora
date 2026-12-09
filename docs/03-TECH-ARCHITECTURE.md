@@ -470,7 +470,7 @@ keep_localhost_awake = true
 memory_on_hover      = true
 
 [appearance]               # additions to the existing section
-address_bar_position = "sidebar"   # sidebar | top
+address_bar_position = "top"       # always top; an old "sidebar" is read as top
 show_full_url        = true
 
 [privacy]                  # addition to the existing section
@@ -601,7 +601,7 @@ Feasibility: green = standard public API or Cora-owned logic; yellow = works wit
 | FR-NAV-06 | WebView host (title KVO, JS injection for favicon) | Title from `WKWebView.title` KVO; favicon via injected script | yellow | No public favicon API [I] |
 | FR-NAV-07 | WebView host navigation policy | Rewrite `http` to `https` on first try; interstitial on failure | green | Cancel-and-retry logic in delegate |
 | FR-NAV-08 | WebView host | Injected `mouseover` listener reports hover URL to core through a `WKScriptMessageHandler` in a non-page content world [U]; fallback: drop feature to P2 | yellow | Content WebViews must not expose `window.ipc`; a separate handler is required [U] |
-| FR-NAV-09 | Window/Layout, Chrome | Second chrome region above the content card (a top toolbar already exists for the collapsed sidebar) | yellow | Overlay and bounds rules from §2.2.1 |
+| FR-NAV-09 | Window/Layout, Chrome | Second chrome region above the content card, always shown while the sidebar is open (`address_top` is true for every window; a top toolbar also exists for the collapsed sidebar) | yellow | Overlay and bounds rules from §2.2.1 |
 | FR-TAB-01 | Tab manager | Create/close; closed stack in memory and session | green | None |
 | FR-TAB-02 | Chrome UI, Tab manager | Vertical list rendered from `TabsChanged` | green | None |
 | FR-TAB-03 | Chrome UI, Tab manager | Pinned grid; `TabPin` command; persisted in session | green | None |

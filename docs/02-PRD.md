@@ -12,7 +12,7 @@ Lethe is an open-source, minimal, dark-only web browser for developers who keep 
 ## 2. Goals / non-goals
 Goals
 - G1 Daily-driver browsing on macOS with fast, quiet UI.
-- G2 Vertical sidebar as the single navigation surface (address bar, pinned tabs, tabs).
+- G2 Vertical sidebar as the single navigation surface for pinned tabs and tabs; the address bar and navigation buttons sit in the header above the page.
 - G3 Consistent design system: dark only, neutral grey, near-white accent `#F4F4F5`, SF Pro Rounded only (matches the logo wordmark), Lucide icons.
 - G4 Privacy by default (tracker blocking, HTTPS-first, no usage telemetry; crash reports only if the user turns them on).
 - G5 Stays light with many tabs open (tab sleep, archive, task manager).
@@ -57,7 +57,7 @@ Format: ID | Requirement | Priority | Figma frame.
 - FR-NAV-06 | Loading indicator for the active tab; title and favicon update after load | P0 | Sidebar / Tab States
 - FR-NAV-07 | HTTPS-first: try https before http when scheme omitted; interstitial before http-only load | P1 | Error · Insecure connection
 - FR-NAV-08 | Link hover shows destination URL in status pill | P2 | Main / Sidebar Open
-- FR-NAV-09 | Address bar on top of the page (optional): back, forward, reload/stop, security icon, full URL, bookmark, downloads, share and page actions above the content; sidebar then hides its address bar and navigation row | P1 | Main / Address Bar on Top
+- FR-NAV-09 | Address bar in the header above the page (always, Kay 10 Dec): back, forward, reload/stop, security icon, full URL, bookmark, downloads, share and page actions above the content; the open sidebar has no address bar or navigation row | P1 | Main / Address Bar on Top
 
 ### 6.2 Tabs and sidebar (FR-TAB)
 - FR-TAB-01 | Open new tab (Cmd+T), close tab (Cmd+W), reopen closed tab (Cmd+Shift+T) | P0 | Main / Sidebar Open
@@ -137,7 +137,7 @@ Format: ID | Requirement | Priority | Figma frame.
 - FR-SET-11 | Downloads settings: folder, ask each time, notification, list cleanup (30 days), warn on risky files | P1 | Settings / Downloads
 - FR-SET-12 | Export bookmarks (HTML) and settings; import from a backup file | P2 | Settings / Profiles
 - FR-SET-13 | About shows Source code, Report a bug, Contribute and supported platforms; links open only on click | P1 | Settings / About
-- FR-SET-14 | Appearance: address bar position (Sidebar, default; or Top of page) and Show full URL (default on) | P1 | Settings / Appearance
+- FR-SET-14 | Appearance: Show full URL (default on). The address bar position setting was removed (the bar is always in the header); an old `address_bar_position = "sidebar"` is read as top | P1 | Settings / Appearance
 
 ### 6.11 Onboarding (FR-ONB)
 - FR-ONB-01 | First-run flow: Welcome, Import, Choose search engine + set default browser, Privacy (crash reports, off by default); skippable | P1 | Onboarding / 1-4
@@ -233,7 +233,7 @@ Decided 2026-12-09. Every error page uses one layout:
 
 ### 13.4 Native window controls (FR-MENU-06)
 - Use the standard macOS close, minimize and zoom/full-screen controls in normal, new, private and Settings windows, with the sidebar open and over the peek card, so the buttons are the same in both. The OS owns spacing, sizing, hover, inactive appearance, Option-click and accessibility. Figma circles indicate position only.
-- Position the left edge and vertical center of Close at (16, 26) with the sidebar open, including the top address bar. While the hidden sidebar peeks in, show the same native buttons over the peek card, 3 px further right (Close center at x 26, y 26) so they sit 11 px in from the card edge like the tab rows; hide them again when the peek closes. With the sidebar hidden and no peek, no window buttons are shown. Measure system button size on each tested macOS version; older mock coordinates are not the target.
+- Position the left edge and vertical center of Close at (16, 26) with the sidebar open (the header above the page holds the address bar, not the sidebar). While the hidden sidebar peeks in, show the same native buttons over the peek card, 3 px further right (Close center at x 26, y 26) so they sit 11 px in from the card edge like the tab rows; hide them again when the peek closes. With the sidebar hidden and no peek, no window buttons are shown. Measure system button size on each tested macOS version; older mock coordinates are not the target.
 - The hover peek works only while the sidebar is collapsed, which is the case when Settings > Sidebar & Tabs > Auto-hide sidebar is "On hover" or when the person collapsed it by hand (toggle button, Cmd+S). Choosing "Never" opens the sidebar, even when it was collapsed by hand and "Never" was already selected, and then locks it open: the toggle button is hidden, and Cmd+S, View > Toggle Sidebar (disabled) and the "Toggle sidebar" palette command do nothing. A sidebar collapsed in an earlier session does not carry over to a launch with "Never". With "On hover" the toggle button and Cmd+S work again. The peek card overlays the page and does not push it, and it omits back, forward and reload (the collapsed toolbar keeps them).
 - Native full screen has no system buttons, so the web chrome draws them there (sidebar top row, and the peek card) at the native size and pitch (14 px, 23 px pitch, center y 26): fill, 1 px darker rim and glyph colors follow the community file "Mac OS Traffic Light Buttons", the full-screen glyph is the system's two-triangle form, and Minimize is disabled. The native reveal strip is removed.
 - Reserve hit-test clearance and allow dragging on empty areas above the sidebar and toolbar. Double-click follows the system setting. Enter native full screen without manually resizing the window; remove the reserved space while full screen and restore it on exit.

@@ -137,9 +137,9 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-NAV-07-03 | FR-NAV-07 | HTTPS scheme-less URL logic (unit) | Unit test module url_input | 1) Run cargo test https_first<br>2) Input 'localhost:8080' and 'example.com' | Candidate order is https then http for scheme-less input; explicit http:// kept as http | Auto | P1 |
 | TC-FR-NAV-08-01 | FR-NAV-08 | Hover over link shows destination in status pill | Fixture /links.html with link to /ok | 1) Move pointer over the link<br>2) Observe status pill | Pill shows http or https URL of target; hides after pointer leaves | Manual | P2 |
 | TC-FR-NAV-08-02 | FR-NAV-08 | No pill over non-link content | Fixture /links.html | 1) Hover plain text<br>2) Observe | No status pill shown | Manual | P2 |
-| TC-FR-NAV-09-01 | FR-NAV-09 | Top address bar mode | Position set to Top of page | 1) Open a page with query and fragment | Toolbar above content shows full URL and back, forward, reload, bookmark, downloads, share, page actions; sidebar has no address bar | Manual | P1 |
+| TC-FR-NAV-09-01 | FR-NAV-09 | Header address bar | Sidebar open | 1) Open a page with query and fragment | Toolbar above content shows full URL and back, forward, reload, bookmark, downloads, share, page actions; sidebar has no address bar | Manual | P1 |
 | TC-FR-NAV-09-02 | FR-NAV-09 | Toolbar buttons work | Top mode; history of 2 pages | 1) Back<br>2) Forward<br>3) Reload<br>4) Downloads | Each action works with correct enabled state | Manual | P1 |
-| TC-FR-NAV-09-03 | FR-NAV-09 | Cmd+L in top mode | Top mode | 1) Press Cmd+L | Top address bar focused, URL selected | Manual | P1 |
+| TC-FR-NAV-09-03 | FR-NAV-09 | Cmd+L with the sidebar open | Sidebar open | 1) Press Cmd+L | Top address bar focused, URL selected | Manual | P1 |
 
 ### TAB
 
@@ -391,7 +391,7 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-SET-13-02 | FR-SET-13 | No network before click | Network monitor on | 1) Open About | No request until a link is clicked | Manual | P1 |
 | TC-FR-SET-04-05 | FR-SET-04 | Google is the default engine | Fresh profile | 1) Type words in address bar<br>2) Press Enter | Search opens on Google | Manual | P0 |
 | TC-FR-SET-07-03 | FR-SET-07 | Architecture shown | Settings About | 1) Read info rows | Rust, Wry, WebKit (WKWebView) listed; no Chromium | Manual | P1 |
-| TC-FR-SET-14-01 | FR-SET-14 | Switch address bar position | Settings Appearance | 1) Choose Top of page<br>2) Relaunch | Top toolbar shown and kept | Manual | P1 |
+| TC-FR-SET-14-01 | FR-SET-14 | Address bar always in the header | Settings Appearance; old settings.toml with address_bar_position = "sidebar" | 1) Open Appearance<br>2) Relaunch | No position control; header toolbar shown and kept | Manual | P1 |
 | TC-FR-SET-14-02 | FR-SET-14 | Show full URL off | Page with query | 1) Turn off Show full URL | Shortened address shown; full URL on focus | Manual | P1 |
 
 ### ONB

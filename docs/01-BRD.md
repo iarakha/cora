@@ -138,7 +138,7 @@ Each BR maps to PRD FR and NFR IDs. All IDs below exist in 02-PRD.md.
 | BR | Business requirement | Linked objectives | PRD FR / NFR IDs | Priority |
 |---|---|---|---|---|
 | BR-01 | Kay can browse daily on Lethe for normal web tasks | BO-01 | FR-NAV-01, -02, -03, -06, -08; FR-MENU-04; FR-TAB-01, -02, -03; FR-FIND-01; FR-DL-01, -02, -03; FR-ERR-01, -02, -03; FR-HIS-01 | P0 |
-| BR-02 | The sidebar is the primary navigation surface; the address bar can optionally sit above the page | BO-01, BO-04 | FR-TAB-02, -03, -04, -05, -06, -08, -09; FR-SET-05, -14; FR-NAV-09; FR-CMD-01, -02; NFR-UX-01 | P0 |
+| BR-02 | The sidebar is the primary navigation surface for tabs; the address bar and navigation buttons sit in the header above the page (Kay, 2026-12-10) | BO-01, BO-04 | FR-TAB-02, -03, -04, -05, -06, -08, -09; FR-SET-05, -14; FR-NAV-09; FR-CMD-01, -02; NFR-UX-01 | P0 |
 | BR-03 | The UI responds quickly and feels calm | BO-03 | NFR-PERF-01, -02, -03; FR-TAB-08 (peek and animation); FR-TAB-12 (discard under memory pressure) | P0 |
 | BR-04 | Privacy is on by default with no usage telemetry | BO-05 | NFR-SEC-02; FR-SEC-08; FR-SEC-03, -04, -06; FR-HIS-03; FR-SEC-01; FR-SEC-02; FR-NAV-07; FR-HIS-01 | P0/P1 |
 | BR-05 | User data survives crashes and restarts | BO-01, BO-02 | NFR-REL-01; FR-TAB-10; FR-HIS-02; FR-BKM-01; FR-SET-08; FR-DL-03 | P0 |

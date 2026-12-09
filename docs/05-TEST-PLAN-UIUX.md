@@ -93,7 +93,7 @@ Conventions:
 
 | Test ID | Req | State | Expected | Method |
 |---|---|---|---|---|
-| TC-UI-NATIVE-WINDOW-01 | FR-MENU-06 | Sidebar open (both address bar positions), collapsed and peek; active and inactive | Standard controls at PRD §13.4 positions; OS hover, Option-click and inactive visuals; no fake or overlapping clickable controls | Inspect native bounds and record measured sizes on each tested macOS version; check system AX labels and hit-test clearance |
+| TC-UI-NATIVE-WINDOW-01 | FR-MENU-06 | Sidebar open, collapsed and peek; active and inactive | Standard controls at PRD §13.4 positions; OS hover, Option-click and inactive visuals; no fake or overlapping clickable controls | Inspect native bounds and record measured sizes on each tested macOS version; check system AX labels and hit-test clearance |
 | TC-UI-NATIVE-WINDOW-02 | FR-MENU-06 | Enter/exit full screen, resize, move to a second display; normal, new, private and Settings windows | No stale reserved gap in full screen; clearance and drag area return on exit; no clipping or overlap across sizes/displays | Native full-screen walkthrough and screenshots; mark unavailable macOS 14 or second-display cases not run. In full screen the web chrome draws the buttons (PRD §13.4): check their size and pitch against the native ones, the disabled Minimize and the exit glyph |
 | TC-UI-LETHE-BRAND-01 | NFR-DIST-02 | Dock, About and internal pages | Lethe assets per PRD §13.5, with Dock icon sized on the macOS grid and favicon legible at 16 and 32 px | Compare Dock screenshot with grid; inspect source asset, rendered favicon and About |
 
@@ -102,8 +102,8 @@ Conventions:
 | TC ID | PRD FR ID | Figma frame | Check | Expected | Tolerance |
 |---|---|---|---|---|---|
 | TC-UI-MAIN-SIDEBAR-OPEN-01 | FR-NAV-02 | Main / Sidebar Open | Back, Forward, Reload toolbar state (D/Dis) | Back disabled at first page and Forward disabled with no forward history use text/tertiary; enabled use text/secondary; Reload shows as Stop while loading | TOL-COLOR, TOL-POS |
-| TC-UI-MAIN-SIDEBAR-OPEN-02 | FR-NAV-03 | Main / Sidebar Open | Address bar security icon (HTTPS / HTTP / invalid cert) | HTTPS shows lock; HTTP and invalid cert show warning in warning token; icon Lucide 1.5 px stroke | TOL-COLOR, TOL-POS |
-| TC-UI-MAIN-SIDEBAR-OPEN-03 | FR-NAV-01 | Main / Sidebar Open | Address bar focus (F) | 2 px focus ring in accent with 2 px offset; no layout shift | TOL-POS ±1 px |
+| TC-UI-MAIN-SIDEBAR-OPEN-02 | FR-NAV-03 | Main / Sidebar Open (address bar in the header) | Address bar security icon (HTTPS / HTTP / invalid cert) | HTTPS shows lock; HTTP and invalid cert show warning in warning token; icon Lucide 1.5 px stroke | TOL-COLOR, TOL-POS |
+| TC-UI-MAIN-SIDEBAR-OPEN-03 | FR-NAV-01 | Main / Sidebar Open (address bar in the header) | Address bar focus (F) | 2 px focus ring in accent with 2 px offset; no layout shift | TOL-POS ±1 px |
 | TC-UI-MAIN-SIDEBAR-OPEN-04 | FR-TAB-02 | Main / Sidebar Open | Active tab row (A) vs inactive row (D) | Active row shows bg/elevated fill and an accent indicator bar (2 px); title in text/primary. Inactive row title in text/secondary. Contrast ≥ 3:1 between active and inactive row boundary (see §5.2) | TOL-COLOR |
 | TC-UI-MAIN-SIDEBAR-OPEN-05 | FR-TAB-03 | Main / Sidebar Open | Pinned tab grid above tab list | Grid of 54 x 40 tiles (radius 10, fill bg/surface) with favicon, 8 px gap, 4 columns, 1 px divider below the grid (GAP-29); no empty squares (GAP-01 must be closed) | TOL-POS, visual |
 | TC-UI-MAIN-SIDEBAR-OPEN-06 | FR-TAB-04 | Main / Sidebar Open | Tab row loading (L), audio (playing), muted, hover with close button (H) | Loading spinner 11 px in text/secondary; audio icon; muted icon; close button appears only on hover/focus | TOL-POS ±1 px |
@@ -111,7 +111,7 @@ Conventions:
 | TC-UI-MAIN-SIDEBAR-OPEN-08 | FR-NAV-06 | Main / Sidebar Open | Tab title and favicon after load | Title replaces URL in row; favicon updates; no flash of empty tile | Visual |
 | TC-UI-MAIN-SIDEBAR-OPEN-09 | FR-NAV-08 | Main / Sidebar Open | Link hover status pill (P2) | Pill at bottom-left of content card, bg/elevated, Caption 11/14 text/secondary, URL truncated with ellipsis | TOL-POS, visual |
 | TC-UI-MAIN-SIDEBAR-OPEN-10 | FR-TAB-06 | Main / Sidebar Open | Drag preview (A) | Dragged tile/row shows elevated preview; drop indicator is a 2 px accent line | TOL-COLOR |
-| TC-UI-MAIN-SIDEBAR-OPEN-11 | FR-NAV-01 | Main / Sidebar Open | Address bar with long URL (D) | URL in URL style 13/18; host visible, path truncated end; no wrapping onto a second line (GAP-02) | TOL-TYPE |
+| TC-UI-MAIN-SIDEBAR-OPEN-11 | FR-NAV-01 | Main / Sidebar Open (address bar in the header) | Address bar with long URL (D) | URL in URL style 13/18; host visible, path truncated end; no wrapping onto a second line (GAP-02) | TOL-TYPE |
 | TC-UI-MAIN-SIDEBAR-OPEN-12 | FR-TAB-01 | Main / Sidebar Open | New tab control (D, H) | "New tab" row at the end of the tab list (16 px plus icon and the text "New tab", text/tertiary, 34 px high, hover fill bg/hover) as in Figma 17:12297; tooltip with the shortcut. Replaces the former icon-only button in the brand row (changed 2026-12-09 on Kay's request) | TOL-COLOR |
 | TC-UI-MAIN-SIDEBAR-OPEN-13 | FR-TAB-01 | Main / Sidebar Open | Empty tab list (Em) | Tab list area shows Caption text in text/tertiary only if contrast passes (see §5.2; currently fails, use text/secondary) | TOL-COLOR |
 
@@ -485,8 +485,8 @@ Total: 33 frames, 129 visual cases (before 1.0.0). Added in §3.10: 21 frames, 2
 | TC-UI-ARCHIVED-EMPTY-01 | FR-TAB-16 | Archived tabs · Empty | Default state | Title and empty message | TOL-POS, TOL-COLOR, TOL-TYPE |
 | TC-UI-PASSWORDS-01 | FR-SEC-07 | Passwords | Default state | Search, saved logins with masked password, Copy, Edit, Add password | TOL-POS, TOL-COLOR, TOL-TYPE |
 | TC-UI-EDIT-PASSWORD-01 | FR-SEC-07 | Dialog / Edit password | Default state | Site, username, masked password with Show; Delete, Cancel, Save | TOL-POS, TOL-COLOR, TOL-TYPE |
-| TC-UI-TOP-ADDRESS-BAR-01 | FR-NAV-09 | Main / Address Bar on Top | Default state | Toolbar above content with full URL and navigation, bookmark, downloads, share, more | TOL-POS, TOL-COLOR, TOL-TYPE |
-| TC-UI-APPEARANCE-ADDRESS-01 | FR-SET-14 | Settings / Appearance | Default state | Address bar group: position control and Show full URL switch | TOL-POS, TOL-COLOR, TOL-TYPE |
+| TC-UI-TOP-ADDRESS-BAR-01 | FR-NAV-09 | Main / Address Bar on Top | Default state (the only mode; also shown with the sidebar open) | Toolbar above content with full URL and navigation, bookmark, downloads, share, more | TOL-POS, TOL-COLOR, TOL-TYPE |
+| TC-UI-APPEARANCE-ADDRESS-01 | FR-SET-14 | Settings / Appearance | Default state | Address bar group: Show full URL switch only (no position control) | TOL-POS, TOL-COLOR, TOL-TYPE |
 | TC-UI-CRASH-REPORTS-01 | FR-SEC-08 | Onboarding / 4 Privacy | Default state | One switch for crash reports, off | TOL-POS, TOL-COLOR, TOL-TYPE |
 
 Added 2026-12-09: the last six rows above.
@@ -499,8 +499,8 @@ Every surface must be fully operable without a mouse. Test with Full Keyboard Ac
 
 | Surface | Entry key | Required keyboard path | Exit | Test ID |
 |---|---|---|---|---|
-| Main window | Cmd+L | Address bar → Back → Forward → Reload → tab list → pinned tiles → new tab → content | Esc returns focus to content | TC-UX-KB-MAIN-01 |
-| Sidebar (expanded) | Cmd+S (revised by Kay 2026-12-09) | Toggle → address bar → pinned → tab list (Up/Down) | Esc returns to content | TC-UX-KB-SIDEBAR-01 |
+| Main window | Cmd+L | Header toolbar (Back, Forward, Reload, address bar, bookmark, downloads, share, more; order to be re-measured after the 2026-12-10 move) → tab list → pinned tiles → new tab → content | Esc returns focus to content | TC-UX-KB-MAIN-01 |
+| Sidebar (expanded) | Cmd+S (revised by Kay 2026-12-09) | Toggle (hidden while Auto-hide is Never) → pinned → tab list (Up/Down) | Esc returns to content | TC-UX-KB-SIDEBAR-01 |
 | Sidebar (peek) | Keyboard reveal shortcut (to define) | Peek reachable without pointer; Tab enters sidebar | Esc or leaving focus collapses peek | TC-UX-KB-PEEK-01 |
 | Command palette | Cmd+K | Input → results (Up/Down) → Enter / Cmd+Enter → Esc | Esc closes; focus returns to prior element | TC-UX-KB-PALETTE-01 |
 | Tab context menu | Keyboard menu key or Shift+F10 on tab row | Up/Down, Enter, Esc | Focus returns to tab row | TC-UX-KB-CTX-01 |
