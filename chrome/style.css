@@ -675,7 +675,7 @@ body:not([data-sidebar="collapsed"]) #btn-sidebar-toggle {
 
 /* Collapsed topbar mode (FR-TAB-08). Wrapper rows dissolve so the controls line up like Figma 17:12429:
    toggle, back, forward, reload, address bar, then bookmark, share, more and downloads. */
-body[data-sidebar="collapsed"]:not([data-peek="true"]) #sidebar {
+body[data-sidebar="collapsed"] #sidebar {
   width: 100%;
   height: 48px;
   flex-direction: row;
@@ -684,37 +684,40 @@ body[data-sidebar="collapsed"]:not([data-peek="true"]) #sidebar {
   gap: var(--space-sm);
 }
 
-body[data-sidebar="collapsed"]:not([data-peek="true"]) .window-row,
-body[data-sidebar="collapsed"]:not([data-peek="true"]) .nav-row,
-body[data-sidebar="collapsed"]:not([data-peek="true"]) .nav-group,
+body[data-sidebar="collapsed"] .window-row,
+body[data-sidebar="collapsed"] .nav-row,
+body[data-sidebar="collapsed"] .nav-group {
+  display: contents;
+}
+
 body[data-sidebar="collapsed"]:not([data-peek="true"]) .sidebar-footer {
   display: contents;
 }
 
-body[data-sidebar="collapsed"]:not([data-peek="true"]) .row-spacer {
+body[data-sidebar="collapsed"] .row-spacer {
   display: none;
 }
 
-body[data-sidebar="collapsed"]:not([data-peek="true"]) .traffic-spacer {
+body[data-sidebar="collapsed"] .traffic-spacer {
   display: block;
   order: 0;
 }
 
-body[data-sidebar="collapsed"]:not([data-peek="true"]) #btn-sidebar-toggle {
+body[data-sidebar="collapsed"] #btn-sidebar-toggle {
   order: 1;
 }
 
-body[data-sidebar="collapsed"]:not([data-peek="true"]) .nav-left > .icon-btn {
+body[data-sidebar="collapsed"] .nav-left > .icon-btn {
   order: 2;
 }
 
-body[data-sidebar="collapsed"]:not([data-peek="true"]) .address-wrap,
-body[data-sidebar="collapsed"]:not([data-peek="true"]) .find-bar {
+body[data-sidebar="collapsed"] .address-wrap,
+body[data-sidebar="collapsed"] .find-bar {
   order: 3;
 }
 
-body[data-sidebar="collapsed"]:not([data-peek="true"]) .nav-right > .icon-btn,
-body[data-sidebar="collapsed"]:not([data-peek="true"]) #btn-downloads {
+body[data-sidebar="collapsed"] .nav-right > .icon-btn,
+body[data-sidebar="collapsed"] #btn-downloads {
   order: 4;
 }
 
@@ -733,37 +736,119 @@ body[data-sidebar="collapsed"]:not([data-peek="true"]) .tab-scroll {
   display: none;
 }
 
-body[data-sidebar="collapsed"]:not([data-peek="true"]) .address-wrap {
+body[data-sidebar="collapsed"] .address-wrap {
   flex: 1;
   min-width: 0;
   height: 36px;
 }
 
-body[data-sidebar="collapsed"]:not([data-peek="true"]) .find-bar {
+body[data-sidebar="collapsed"] .find-bar {
   width: 210px;
   flex-shrink: 0;
 }
 
-/* Floating peek sidebar overlay (FR-TAB-08, distinct border/elevated fill/shadow, no reflow) */
-body[data-sidebar="collapsed"][data-peek="true"] #sidebar {
+/* Peek (FR-TAB-08): the chrome view grows to the whole window, the toolbar row stays exactly as in the collapsed
+   state (no jump), and only the pins, tabs and tools float as a card on the left (Figma 17:12429). The card holds
+   no URL: the address bar belongs to the toolbar. */
+.sidebar-body {
+  display: contents;
+}
+
+body[data-sidebar="collapsed"][data-peek="true"] .peek-top-strip {
+  display: none;
+}
+
+body[data-sidebar="collapsed"][data-peek="true"] .sidebar-body {
   position: fixed;
-  top: 56px;
+  top: 52px;
   left: var(--space-sm);
-  bottom: var(--space-sm);
-  width: 260px;
-  height: auto;
   z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  width: 260px;
+  max-height: calc(100vh - 60px);
   padding: var(--space-md) 10px;
   border: 1px solid var(--color-border-default);
   border-radius: var(--radius-lg);
   background: var(--color-bg-elevated);
   box-shadow: var(--shadow-popover);
+  /* Slide in from the left window edge (Figma "Hover / 1..3"): 220ms, ease-out-quint; opacity settles in the first 120ms. */
+  animation:
+    peek-slide-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both,
+    peek-fade-in 120ms linear both;
+  will-change: transform, opacity;
 }
 
-body[data-sidebar="collapsed"][data-peek="true"] .window-row,
-body[data-sidebar="collapsed"][data-peek="true"] .nav-row,
-body[data-sidebar="collapsed"][data-peek="true"] .address-wrap {
-  display: none; /* the peek card lists pins, tabs and tools only; the URL lives in the toolbar (Figma 17:12429) */
+/* Leaving: the card slides back out to the left before the view shrinks to the toolbar (set by app.js). */
+body[data-sidebar="collapsed"][data-peek="true"][data-peek-leaving="true"] .sidebar-body {
+  animation:
+    peek-slide-out 160ms cubic-bezier(0.4, 0, 1, 1) both,
+    peek-fade-out 120ms linear 40ms both;
+  pointer-events: none;
+}
+
+/* Invisible margin around the card so the pointer travelling from the window edge never touches the backdrop. */
+body[data-sidebar="collapsed"][data-peek="true"] .sidebar-body::before {
+  content: "";
+  position: absolute;
+  inset: -8px -12px -8px -10px;
+  z-index: -1;
+}
+
+body[data-sidebar="collapsed"][data-peek="true"] .sidebar-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+body[data-sidebar="collapsed"][data-peek="true"] .peek-backdrop {
+  top: 48px;
+}
+
+@keyframes peek-slide-in {
+  from {
+    transform: translateX(calc(-100% - var(--space-sm)));
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes peek-slide-out {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateX(calc(-100% - var(--space-sm)));
+  }
+}
+
+@keyframes peek-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes peek-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-sidebar="collapsed"][data-peek="true"] .sidebar-body {
+    animation: peek-fade-in 80ms linear both;
+  }
+  body[data-sidebar="collapsed"][data-peek="true"][data-peek-leaving="true"] .sidebar-body {
+    animation: peek-fade-out 80ms linear both;
+  }
 }
 
 /* Modal Scrim + Command Palette (FR-CMD-01..04) */
@@ -1167,8 +1252,8 @@ body[data-density="compact"] .panel-list-row {
   flex-shrink: 0;
 }
 
-body[data-sidebar="collapsed"]:not([data-peek="true"]) .private-banner,
-body[data-sidebar="collapsed"]:not([data-peek="true"]) .split-bar {
+body[data-sidebar="collapsed"] .private-banner,
+body[data-sidebar="collapsed"] .split-bar {
   display: none;
 }
 
@@ -2818,19 +2903,17 @@ body[data-private="true"] .avatar-btn { display: none !important; }
 
 /* Collapsed toolbar order and widths follow Figma: left group, centred 520 px address bar, then share, bookmark,
    (page actions), downloads and the avatar. */
-body[data-sidebar="collapsed"]:not([data-peek="true"]) .address-wrap {
+body[data-sidebar="collapsed"] .address-wrap {
   flex: 0 1 520px;
   margin: 0 auto;
 }
 
-body[data-sidebar="collapsed"]:not([data-peek="true"]) #btn-share { order: 4; }
-body[data-sidebar="collapsed"]:not([data-peek="true"]) #btn-bookmark { order: 5; }
-body[data-sidebar="collapsed"]:not([data-peek="true"]) #btn-page-actions { order: 6; }
-body[data-sidebar="collapsed"]:not([data-peek="true"]) #btn-downloads { order: 7; }
-body[data-sidebar="collapsed"]:not([data-peek="true"]) .avatar-btn { order: 8; margin-left: 4px; }
+body[data-sidebar="collapsed"] #btn-share { order: 4; }
+body[data-sidebar="collapsed"] #btn-bookmark { order: 5; }
+body[data-sidebar="collapsed"] #btn-page-actions { order: 6; }
+body[data-sidebar="collapsed"] #btn-downloads { order: 7; }
+body[data-sidebar="collapsed"] .avatar-btn { order: 8; margin-left: 4px; }
 
-/* Peek overlay: avatar sits at the right end of the bottom row */
-body[data-sidebar="collapsed"][data-peek="true"] .sidebar-footer { display: flex; align-items: center; }
 
 /* Profile switcher as a panel under the toolbar avatar (Figma 119:5365) */
 #panel-overlay.is-popover-tr {

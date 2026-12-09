@@ -447,6 +447,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 && v["profNoDeleteActive"] == true
                                 && v["profConfirm"] == true
                                 && v["avatarMenu"] == true
+                                && v["peekCard"] == true
+                                && v["peekLeave"] == true
                                 && v["profUnsupported"] == true
                                 && v["dlChecks"] == 4
                                 && v["dlChoose"] == true
@@ -598,7 +600,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     const avatarMenu = pm.querySelectorAll('.profile-row').length === 2
                                         && document.getElementById('panel-overlay').classList.contains('is-popover-tr')
                                         && Boolean(avatarBtn) && !avatarBtn.hidden && avatarBtn.textContent.length === 1;
-                                    return JSON.stringify({ avatarMenu, backupBtns, chipShown, chipPopover, closeTabsDialog, profRows, profSwitch, profNoDeleteActive, profConfirm, profUnsupported, dlChecks, dlChoose, archEmpty, archRows, archRestore, archNoMatch, appearanceRows, appearanceSelects, appearancePos, topHidesNav, sidebarShowsNav, settingsNav, perfRows, perfDelay, aboutIconLoaded, privateBanner, splitBar, hoverPill, sourcePre, onbVisible });
+                                    document.body.dataset.sidebar = 'collapsed';
+                                    document.body.dataset.peek = 'true';
+                                    const card = document.querySelector('.sidebar-body');
+                                    const peekCard = getComputedStyle(card).position === 'fixed'
+                                        && !card.querySelector('.address-wrap, .nav-row')
+                                        && Boolean(card.querySelector('#tab-list'))
+                                        && getComputedStyle(document.getElementById('address-form')).display !== 'none'
+                                        && getComputedStyle(document.getElementById('btn-history')).display !== 'none'
+                                        && getComputedStyle(card).animationName.includes('peek-slide-in');
+                                    document.body.dataset.peekLeaving = 'true';
+                                    const peekLeave = getComputedStyle(card).animationName.includes('peek-slide-out');
+                                    delete document.body.dataset.peekLeaving;
+                                    document.body.dataset.sidebar = 'open';
+                                    document.body.dataset.peek = 'false';
+                                    return JSON.stringify({ peekCard, peekLeave, avatarMenu, backupBtns, chipShown, chipPopover, closeTabsDialog, profRows, profSwitch, profNoDeleteActive, profConfirm, profUnsupported, dlChecks, dlChoose, archEmpty, archRows, archRestore, archNoMatch, appearanceRows, appearanceSelects, appearancePos, topHidesNav, sidebarShowsNav, settingsNav, perfRows, perfDelay, aboutIconLoaded, privateBanner, splitBar, hoverPill, sourcePre, onbVisible });
                                 })()"#,
                                 move |res| {
                                     *slot.lock().unwrap() = Some(res);

@@ -329,6 +329,21 @@ impl WindowState {
         }
     }
 
+    /// Peek only changes how far the chrome view reaches. Skipping the traffic-light and title re-apply keeps the
+    /// window buttons from flickering each time the pointer touches the left edge.
+    pub(crate) fn apply_peek_layout(&mut self) -> Result<(), ErrorInfo> {
+        let overlay = self.modal_overlay || (self.sidebar_collapsed && self.sidebar_peeking);
+        self.views
+            .set_chrome_layout(&self.window, self.sidebar_collapsed, overlay)
+            .map_err(|e| err_info("sidebar_layout_failed", e))?;
+        self.push_event(&Event::SidebarState {
+            collapsed: self.sidebar_collapsed,
+            peeking: self.sidebar_peeking,
+            width: DEFAULT_SIDEBAR_WIDTH,
+        });
+        Ok(())
+    }
+
     pub(crate) fn apply_sidebar_layout(
         &mut self,
         prefs_path: Option<&Path>,
@@ -1349,7 +1364,7 @@ impl App {
                 let next = win.sidebar_collapsed && peeking;
                 if win.sidebar_peeking != next {
                     win.sidebar_peeking = next;
-                    if let Err(err) = win.apply_sidebar_layout(None) {
+                    if let Err(err) = win.apply_peek_layout() {
                         error = Some(err);
                     }
                 }
@@ -2252,7 +2267,7 @@ fn main() -> anyhow::Result<()> {
                     let pos = position.to_logical::<f64>(win.window.scale_factor());
                     if pos.x <= 8.0 && pos.y >= TOPBAR_H {
                         win.sidebar_peeking = true;
-                        if let Err(e) = win.apply_sidebar_layout(None) {
+                        if let Err(e) = win.apply_peek_layout() {
                             tracing::error!(?e, "hover peek layout failed");
                         }
                     }

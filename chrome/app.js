@@ -547,6 +547,9 @@
   }
 
   function applySidebarState(collapsed, peeking) {
+    if (!peeking) {
+      cancelPeekLeave();
+    }
     sidebarCollapsed = Boolean(collapsed);
     sidebarPeeking = Boolean(collapsed && peeking);
     document.body.dataset.sidebar = sidebarCollapsed ? "collapsed" : "open";
@@ -1023,13 +1026,56 @@
       send("sidebar_peek", { peeking: true });
     }
   });
+  // Leaving plays the slide-out first (160ms); only then does the native view shrink back to the toolbar.
+  const PEEK_LEAVE_MS = 160;
+  let peekLeaveTimer = null;
   function dismissPeek() {
-    if (sidebarCollapsed && sidebarPeeking && contextMenu.hidden && !dragState) {
+    if (!sidebarCollapsed || !sidebarPeeking || !contextMenu.hidden || dragState) {
+      return;
+    }
+    if (peekLeaveTimer !== null) {
+      return;
+    }
+    document.body.dataset.peekLeaving = "true";
+    peekLeaveTimer = setTimeout(() => {
+      peekLeaveTimer = null;
       send("sidebar_peek", { peeking: false });
+    }, PEEK_LEAVE_MS);
+  }
+  function cancelPeekLeave() {
+    if (peekLeaveTimer !== null) {
+      clearTimeout(peekLeaveTimer);
+      peekLeaveTimer = null;
+    }
+    delete document.body.dataset.peekLeaving;
+  }
+  // A short grace period keeps the card from flickering when the pointer briefly crosses the backdrop.
+  let peekDismissTimer = null;
+  function cancelPeekDismiss() {
+    if (peekDismissTimer !== null) {
+      clearTimeout(peekDismissTimer);
+      peekDismissTimer = null;
     }
   }
-  peekBackdrop.addEventListener("mousemove", dismissPeek);
-  peekBackdrop.addEventListener("click", dismissPeek);
+  function schedulePeekDismiss() {
+    if (peekDismissTimer !== null) {
+      return;
+    }
+    peekDismissTimer = setTimeout(() => {
+      peekDismissTimer = null;
+      dismissPeek();
+    }, 160);
+  }
+  const sidebarBody = document.querySelector(".sidebar-body");
+  if (sidebarBody) {
+    sidebarBody.addEventListener("mouseenter", cancelPeekDismiss);
+    sidebarBody.addEventListener("mousemove", cancelPeekDismiss);
+  }
+  peekBackdrop.addEventListener("mousemove", schedulePeekDismiss);
+  peekBackdrop.addEventListener("click", () => {
+    cancelPeekDismiss();
+    dismissPeek();
+  });
   document.addEventListener("mouseleave", dismissPeek);
 
   pinnedSection.addEventListener("dragover", (ev) => {
