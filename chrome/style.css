@@ -760,8 +760,10 @@ body[data-sidebar="collapsed"][data-peek="true"] #sidebar {
   box-shadow: var(--shadow-popover);
 }
 
-body[data-sidebar="collapsed"][data-peek="true"] .window-row {
-  display: none;
+body[data-sidebar="collapsed"][data-peek="true"] .window-row,
+body[data-sidebar="collapsed"][data-peek="true"] .nav-row,
+body[data-sidebar="collapsed"][data-peek="true"] .address-wrap {
+  display: none; /* the peek card lists pins, tabs and tools only; the URL lives in the toolbar (Figma 17:12429) */
 }
 
 /* Modal Scrim + Command Palette (FR-CMD-01..04) */
