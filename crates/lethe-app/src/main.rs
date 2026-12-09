@@ -408,7 +408,8 @@ impl WindowState {
         } else {
             raw_url
         };
-        self.tab_errors.insert(tab, (kind, failed_url.clone(), code.clone()));
+        self.tab_errors
+            .insert(tab, (kind, failed_url.clone(), code.clone()));
         self.tabs.set_loading(tab, false, Some(&failed_url));
         let sec = if kind == ErrorKind::Certificate {
             SecurityState::Warning
@@ -470,8 +471,13 @@ impl WindowState {
             }
             ErrorAction::CertAdvanced => {
                 let can_back = self.views.has_error_back_target(tab);
-                let html =
-                    cert_error::render_error_page(kind, &failed_url, code.as_deref(), can_back, true);
+                let html = cert_error::render_error_page(
+                    kind,
+                    &failed_url,
+                    code.as_deref(),
+                    can_back,
+                    true,
+                );
                 if let Err(e) = self.views.show_error_page(tab, &html) {
                     tracing::error!(%e, "show advanced cert page failed");
                 }
@@ -1630,7 +1636,12 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
             }
-            TaoEvent::UserEvent(Ev::NavigationFailed { tab, kind, url, code }) => {
+            TaoEvent::UserEvent(Ev::NavigationFailed {
+                tab,
+                kind,
+                url,
+                code,
+            }) => {
                 if let Some(wid) = app.window_for_tab(tab) {
                     let focused = app.focused_window == Some(wid);
                     if let Some(win) = app.windows.get_mut(&wid) {

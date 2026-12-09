@@ -202,12 +202,19 @@ fn page_content(
         ErrorKind::NoInternet => {
             // Hints only: the app does not read the network state, so these rows say what to
             // check and never claim a result.
-            rows.push(DetailRow::new("Network", "Check the cable, modem and router"));
+            rows.push(DetailRow::new(
+                "Network",
+                "Check the cable, modem and router",
+            ));
             rows.push(DetailRow::new("Wi-Fi", "Reconnect to your network"));
             rows.push(DetailRow::new("Proxy", "Check proxy and firewall settings"));
             (
                 "Lethe can’t reach the network. Check your connection, then try again.",
-                vec![PageAction::new("Try again", ERR_RETRY_URL, ActionStyle::Primary)],
+                vec![PageAction::new(
+                    "Try again",
+                    ERR_RETRY_URL,
+                    ActionStyle::Primary,
+                )],
             )
         }
         ErrorKind::UnreachableHost => {
@@ -494,16 +501,16 @@ mod tests {
             format_error_code("NSURLErrorDomain", -1003),
             "NSURLErrorDomain \u{2212}1003"
         );
-        assert_eq!(format_error_code("WebKitErrorDomain", 102), "WebKitErrorDomain 102");
+        assert_eq!(
+            format_error_code("WebKitErrorDomain", 102),
+            "WebKitErrorDomain 102"
+        );
     }
 
     #[test]
     fn search_instead_uses_the_address_without_scheme() {
         assert_eq!(search_query_for("https://exmaple.com/"), "exmaple.com");
-        assert_eq!(
-            search_query_for("http://a.test/x y?z=1"),
-            "a.test/x y?z=1"
-        );
+        assert_eq!(search_query_for("http://a.test/x y?z=1"), "a.test/x y?z=1");
         assert_eq!(
             search_url_for("https://engine.test/?q={query}", "https://a b.test/"),
             "https://engine.test/?q=a+b.test"
@@ -526,7 +533,10 @@ mod tests {
             assert!(!html.contains("ERR_"), "{kind:?}");
             assert!(html.contains("<dl class=\"details\">"), "{kind:?}");
             assert!(html.contains("--text-display-size"), "{kind:?}");
-            assert!(html.contains(&format!("<h1>{}</h1>", error_title(kind))), "{kind:?}");
+            assert!(
+                html.contains(&format!("<h1>{}</h1>", error_title(kind))),
+                "{kind:?}"
+            );
             assert!(html.contains("default-src 'none'"), "{kind:?}");
         }
     }
