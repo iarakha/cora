@@ -68,14 +68,16 @@ pub(crate) struct App {
     pub(crate) focused_window: Option<WindowId>,
 }
 
-/// Close-button position in logical pixels (PRD 13.4): left edge and, as derived from tao,
-/// vertical center. Open sidebar (including the top address bar) versus collapsed (including
-/// peek). Measure on each tested macOS version; the system owns button size and spacing.
+/// tao inset for the traffic lights. PRD 13.4 wants the Close left edge and vertical center at
+/// (16, 26) with the sidebar open (including the top address bar) and (18, 22) collapsed
+/// (including peek). Measured on the Mac with accessibility frames, tao puts the vertical
+/// center 2 px above the y it is given, so y is PRD y + 2. Re-measure on each tested macOS
+/// version; the system owns button size and spacing.
 fn traffic_light_inset(sidebar_collapsed: bool) -> LogicalPosition<f64> {
     if sidebar_collapsed {
-        LogicalPosition::new(18.0, 22.0)
+        LogicalPosition::new(18.0, 24.0)
     } else {
-        LogicalPosition::new(16.0, 26.0)
+        LogicalPosition::new(16.0, 28.0)
     }
 }
 
@@ -203,7 +205,10 @@ impl WindowState {
     ) -> Result<(), ErrorInfo> {
         let inset = traffic_light_inset(self.sidebar_collapsed);
         self.window.set_traffic_light_inset(inset);
-        self.window.request_redraw();
+        // tao stores the inset and only applies it on `drawRect:` (which the chrome web
+        // views never trigger) and after a title change, so re-set the title to apply it now.
+        let title = self.window.title();
+        self.window.set_title(&title);
         let overlay = self.modal_overlay || (self.sidebar_collapsed && self.sidebar_peeking);
         self.views
             .set_chrome_layout(&self.window, self.sidebar_collapsed, overlay)
@@ -1920,8 +1925,8 @@ mod tests {
 
     #[test]
     fn traffic_light_inset_follows_sidebar_state() {
-        assert_eq!(traffic_light_inset(false), LogicalPosition::new(16.0, 26.0));
-        assert_eq!(traffic_light_inset(true), LogicalPosition::new(18.0, 22.0));
+        assert_eq!(traffic_light_inset(false), LogicalPosition::new(16.0, 28.0));
+        assert_eq!(traffic_light_inset(true), LogicalPosition::new(18.0, 24.0));
     }
 
     #[test]
