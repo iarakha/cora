@@ -295,7 +295,7 @@ No usage analytics or telemetry (NFR-SEC-02). All metrics are measured locally b
 | OD-10 | Milestone dates | Set after M0 spike, or keep milestone-order tracking only | Kay | After M0 | C-08, R4 |
 | OD-11 | Open-source license | RESOLVED 2026-12-10: MPL-2.0 (file-level copyleft). The LICENSE file and the `license` field in `Cargo.toml` (now `UNLICENSED`) are added in T-503 | Kay | Closed | NFR-OSS-01 |
 | OD-12 | Public repository location (Source code, Report a bug) | RESOLVED 2026-12-10: GitHub, under Kay's personal account (Issues for bug reports). Exact repository address not set yet | Kay | Closed | FR-SET-13 |
-| OD-13 | Main brand message | "The web forgets you here." (privacy) or light with many tabs (developers) | Kay | Before 1.0.0 | G5 |
+| OD-13 | Main brand message | RESOLVED 2026-12-10: "Stays light, however many tabs you open." (light with many tabs, for developers). The Welcome subtitle already says the same | Kay | Closed | G5 |
 | OD-14 | Default search engine | RESOLVED 2026-12-09: Google | Kay | Closed | FR-SET-04 |
 | OD-15 | Replace a server's own 404 page? | RESOLVED 2026-12-10: show the server's own 404 page as it is; Lethe's error page stays only for an unreachable host (T-104 changes the code) | Kay | Closed | FR-ERR-02 |
 | OD-16 | Funding | Donations or sponsors, search partnership, none | Kay | Not urgent | BR-15 |

@@ -15,7 +15,7 @@ Goals
 - G2 Vertical sidebar as the single navigation surface for pinned tabs and tabs; the address bar and navigation buttons sit in the header above the page.
 - G3 Consistent design system: dark only, neutral grey, near-white accent `#F4F4F5`, SF Pro Rounded only (matches the logo wordmark), Lucide icons.
 - G4 Privacy by default (tracker blocking, HTTPS-first, no usage telemetry; crash reports only if the user turns them on).
-- G5 Stays light with many tabs open (tab sleep, archive, task manager).
+- G5 Stays light with many tabs open (tab sleep, archive, task manager). Brand message: "Stays light, however many tabs you open." (01 OD-13).
 - G6 Open source, free for everyone to use and contribute to.
 Non-goals (MVP)
 - Windows/Linux builds (planned after 1.0.0), mobile, extensions ecosystem, sync accounts, Spaces/folders in sidebar, light theme, custom accent colors, AI assistant/features.
