@@ -802,6 +802,10 @@ impl WindowState {
                     tracing::error!(message = %e.message, "close crashed tab failed");
                 }
             }
+            ErrorAction::Diagnose => {
+                self.views
+                    .start_diagnosis(tab, cert_error::extract_host(&failed_url));
+            }
             ErrorAction::CertAdvanced => {
                 let can_back = self.views.has_error_back_target(tab);
                 let html = cert_error::render_error_page(
@@ -2280,6 +2284,18 @@ fn main() -> anyhow::Result<()> {
                     {
                         win.sync_chrome(&app.menu, focused);
                     }
+                }
+            }
+            TaoEvent::UserEvent(Ev::Diagnosis { tab, report }) => {
+                // Only if the tab still shows the error page the checks were started from.
+                if let Some(wid) = app.window_for_tab(tab)
+                    && let Some(win) = app.windows.get_mut(&wid)
+                    && win.tab_errors.contains_key(&tab)
+                    && let Err(e) = win
+                        .views
+                        .show_error_page(tab, &cert_error::render_diagnosis_page(&report))
+                {
+                    tracing::error!(%e, "show diagnosis page failed");
                 }
             }
             TaoEvent::UserEvent(Ev::SleepCheck { tab, verdict }) => {

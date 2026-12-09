@@ -6,10 +6,13 @@
 pub const CERT_ERROR_BACK_URL: &str = "lethe://cert-error/back";
 pub const CERT_ERROR_ADVANCED_URL: &str = "lethe://cert-error/advanced";
 pub const CERT_ERROR_PROCEED_URL: &str = "lethe://cert-error/proceed";
+use crate::diagnose::Diagnosis;
+
 pub const ERR_RETRY_URL: &str = "lethe://err/retry";
 pub const ERR_BACK_URL: &str = "lethe://err/back";
 pub const ERR_SEARCH_URL: &str = "lethe://err/search";
 pub const ERR_CLOSE_TAB_URL: &str = "lethe://err/close";
+pub const ERR_DIAGNOSE_URL: &str = "lethe://err/diagnose";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ErrorKind {
@@ -46,6 +49,7 @@ pub enum ErrorAction {
     CertProceed,
     SearchInstead,
     CloseTab,
+    Diagnose,
 }
 
 /// Match only Foundation's explicit server-certificate navigation errors.
@@ -83,6 +87,7 @@ pub fn parse_error_action(url: &str) -> Option<ErrorAction> {
         CERT_ERROR_PROCEED_URL => Some(ErrorAction::CertProceed),
         ERR_SEARCH_URL => Some(ErrorAction::SearchInstead),
         ERR_CLOSE_TAB_URL => Some(ErrorAction::CloseTab),
+        ERR_DIAGNOSE_URL => Some(ErrorAction::Diagnose),
         _ => None,
     }
 }
@@ -261,11 +266,10 @@ fn page_content(
             rows.push(DetailRow::new("Proxy", "Check proxy and firewall settings"));
             (
                 "Lethe can’t reach the network. Check your connection, then try again.",
-                vec![PageAction::new(
-                    "Try again",
-                    ERR_RETRY_URL,
-                    ActionStyle::Primary,
-                )],
+                vec![
+                    PageAction::new("Try again", ERR_RETRY_URL, ActionStyle::Primary),
+                    PageAction::new("Diagnose", ERR_DIAGNOSE_URL, ActionStyle::Ghost),
+                ],
             )
         }
         ErrorKind::UnreachableHost => {
@@ -378,7 +382,61 @@ pub fn render_error_page(
     can_go_back: bool,
     advanced: bool,
 ) -> String {
-    let content = page_content(kind, failed_url, code, cert, can_go_back, advanced);
+    render_template(&page_content(
+        kind,
+        failed_url,
+        code,
+        cert,
+        can_go_back,
+        advanced,
+    ))
+}
+
+/// The page shown after Diagnose (PRD 13.3, FR-ERR-04). Each row states only a check that ran.
+pub fn render_diagnosis_page(report: &Diagnosis) -> String {
+    let state = |ok: Option<bool>, good: &str, bad: &str, label| match ok {
+        Some(true) => DetailRow::new(label, good),
+        Some(false) => DetailRow::new(label, bad).failed(),
+        None => DetailRow::new(label, "Not checked"),
+    };
+    let (message, next) = match (report.connected, report.dns) {
+        (Some(false), _) => (
+            "This Mac is not connected to a network.",
+            "Connect to Wi-Fi or plug in a cable",
+        ),
+        (_, Some(false)) => (
+            "The network is connected, but the address could not be looked up.",
+            "Check DNS or proxy settings",
+        ),
+        _ => ("The checks that could run passed.", "Try the page again"),
+    };
+    let proxy = match report.proxy {
+        Some(true) => "In use",
+        Some(false) => "None",
+        None => "Not checked",
+    };
+    render_template(&PageContent {
+        title: "Diagnosis complete",
+        message,
+        actions: vec![
+            PageAction::new("Try again", ERR_RETRY_URL, ActionStyle::Primary),
+            PageAction::new("Run again", ERR_DIAGNOSE_URL, ActionStyle::Ghost),
+        ],
+        rows: vec![
+            state(
+                report.connected,
+                "Working",
+                "Not connected",
+                "Network adapter",
+            ),
+            DetailRow::new("Proxy", proxy),
+            state(report.dns, "Working", "Failed", "DNS lookup"),
+            DetailRow::new("Next step", next),
+        ],
+    })
+}
+
+fn render_template(content: &PageContent) -> String {
     let title = escape_html(content.title);
     let message = escape_html(content.message);
     let actions: String = content.actions.iter().map(render_action).collect();
@@ -598,7 +656,7 @@ mod tests {
         assert!(html.contains("NSURLErrorDomain \u{2212}1009"));
         assert!(html.contains(ERR_RETRY_URL));
         assert!(html.contains(">Try again<"));
-        assert!(!html.contains("Diagnose"));
+        assert!(html.contains(ERR_DIAGNOSE_URL));
     }
 
     #[test]
@@ -734,5 +792,20 @@ mod tests {
         let html = certificate_page(None);
         assert!(html.contains(&row("Certificate", "Could not be verified", true)));
         assert!(!html.contains("Certificate issuer"));
+    }
+
+    #[test]
+    fn offline_page_offers_diagnose_and_the_result_names_the_failed_check() {
+        let offline = render_error_html(ErrorKind::NoInternet, "https://a.test/", false, false);
+        assert!(offline.contains(ERR_DIAGNOSE_URL));
+        let result = render_diagnosis_page(&Diagnosis {
+            connected: Some(true),
+            proxy: Some(false),
+            dns: Some(false),
+        });
+        assert!(result.contains("Diagnosis complete"));
+        assert!(result.contains("<dd class=\"failed\">Failed</dd>"));
+        assert!(result.contains("Check DNS or proxy settings"));
+        assert!(result.contains("Run again"));
     }
 }

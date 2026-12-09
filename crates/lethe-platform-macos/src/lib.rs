@@ -25,6 +25,7 @@ mod appearance;
 pub mod blocker;
 pub mod cert_error;
 mod cert_trust;
+pub mod diagnose;
 mod dialogs;
 mod download;
 mod find;
@@ -126,6 +127,11 @@ pub enum Ev {
         result: Result<Request, IpcError>,
     },
     Menu(MenuAction),
+    /// Result of the network checks started for the error page in `tab`.
+    Diagnosis {
+        tab: TabId,
+        report: diagnose::Diagnosis,
+    },
     SidebarFinished(WindowId),
     /// The page-top toolbar chrome view (FR-NAV-09) finished loading.
     ToolbarFinished(WindowId),
@@ -737,6 +743,15 @@ impl Views {
         self.tabs
             .get(&tab)
             .and_then(process_stats::web_content_sample)
+    }
+
+    /// Run the network checks off the main thread; the answer arrives as `Ev::Diagnosis`.
+    pub fn start_diagnosis(&self, tab: TabId, host: String) {
+        let tx = self.tx.clone();
+        std::thread::spawn(move || {
+            let report = diagnose::run(&host);
+            let _ = tx.send_event(Ev::Diagnosis { tab, report });
+        });
     }
 
     /// The tab currently on screen.
