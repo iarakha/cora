@@ -376,8 +376,8 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-SET-08-01 | FR-SET-08 | Settings file written and reloaded | Fresh profile | 1) Change search engine<br>2) Quit<br>3) Inspect settings file<br>4) Relaunch | Settings file contains new value and schema version key; value survives restart | Manual | P0 |
 | TC-FR-SET-08-02 | FR-SET-08 | Schema version migration (unit) | Unit test module settings | 1) Run cargo test settings_migrate<br>2) Load v0 fixture | Migrated to current schema with defaults for new keys; unknown keys preserved | Auto | P0 |
 | TC-FR-SET-08-03 | FR-SET-08 | Corrupt settings file falls back to defaults | Settings file contains 'not json' | 1) Launch Lethe | Defaults applied; corrupt file backed up; no crash | Manual | P0 |
-| TC-FR-SET-09-01 | FR-SET-09 | Performance section visible | Settings open | 1) Open Performance | Defaults: sleep on, 30 min, localhost awake | Manual | P0 |
-| TC-FR-SET-09-02 | FR-SET-09 | Values persist | Settings open | 1) Change delay<br>2) Relaunch | Value kept | Manual | P0 |
+| TC-FR-SET-09-01 | FR-SET-09 | Performance section visible | Settings open | 1) Open Performance | Defaults: sleep on, 30 min, localhost awake | Auto (m3_m4_verify) + Manual | P0 |
+| TC-FR-SET-09-02 | FR-SET-09 | Values persist | Settings open | 1) Change delay<br>2) Relaunch | Value kept | Auto (unit) + Manual | P0 |
 | TC-FR-SET-09-03 | FR-SET-09 | Open task manager | Performance section | 1) Click Open | Task manager appears | Manual | P0 |
 | TC-FR-SET-10-01 | FR-SET-10 | New profile starts empty | Signed in on a test site | 1) Create profile<br>2) Open same site | Not signed in; no shared history | Manual | P1 |
 | TC-FR-SET-10-02 | FR-SET-10 | Switch back keeps data | Two profiles | 1) Switch back | Original session intact | Manual | P1 |

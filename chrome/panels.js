@@ -738,6 +738,7 @@
       ["privacy", "Privacy & Security"],
       ["search", "Search"],
       ["sidebar", "Sidebar & Tabs"],
+      ["performance", "Performance"],
       ["shortcuts", "Shortcuts"],
       ["downloads", "Downloads"],
       ["profiles", "Profiles (Soon)"],
@@ -823,14 +824,6 @@
       hChk.append(hI, el("span", null, "HTTPS-First mode (upgrade HTTP automatically)"));
       col.appendChild(hChk);
 
-      const dChk = el("label", "panel-check");
-      const dI = document.createElement("input");
-      dI.type = "checkbox";
-      dI.checked = Boolean(s.privacy.tab_discard_idle);
-      dI.addEventListener("change", () => patch({ privacy: { tab_discard_idle: dI.checked } }));
-      dChk.append(dI, el("span", null, "Discard inactive tabs to save memory (P2)"));
-      col.appendChild(dChk);
-
       col.appendChild(el("div", "panel-row-sub", "Saved passwords: macOS Keychain (Soon)"));
       const clrB = el("button", "panel-btn danger sm", "Clear browsing data...");
       clrB.type = "button";
@@ -870,6 +863,92 @@
       }
       selHide.addEventListener("change", () => patch({ sidebar: { auto_hide: selHide.value } }));
       col.appendChild(el("div", "field-label", "Sidebar auto-hide"), selHide);
+    } else if (settingsSection === "performance") {
+      // Figma "Settings / Performance" (83:3696): two cards, each row a title, a hint and one control.
+      const perf = s.performance || {};
+      const mkRow = (title, hint, control) => {
+        const row = el("div", "setting-row");
+        const text = el("div", "setting-row-text");
+        text.append(el("div", "setting-row-title", title), el("div", "setting-row-hint", hint));
+        row.append(text, control);
+        return row;
+      };
+      const mkSwitch = (checked, onChange, disabled) => {
+        const inp = document.createElement("input");
+        inp.type = "checkbox";
+        inp.className = "panel-switch";
+        inp.setAttribute("role", "switch");
+        inp.checked = Boolean(checked);
+        inp.disabled = Boolean(disabled);
+        inp.addEventListener("change", () => onChange(inp.checked));
+        return inp;
+      };
+      col.appendChild(el("div", "settings-lead", "Keep many tabs open and stay light."));
+
+      col.appendChild(el("div", "panel-group-label", "Memory saver"));
+      const memCard = el("div", "setting-card");
+      memCard.appendChild(mkRow(
+        "Sleep inactive tabs",
+        "Free memory from tabs you are not using. They reload when opened.",
+        mkSwitch(perf.sleep_enabled, (v) => patch({ performance: { sleep_enabled: v } })),
+      ));
+
+      const delaySel = el("select", "panel-input compact");
+      const minutes = [5, 15, 30, 60, 120, 240];
+      const cur = Number(perf.sleep_after_minutes) || 30;
+      if (!minutes.includes(cur)) minutes.push(cur);
+      minutes.sort((x, y) => x - y);
+      for (const m of minutes) {
+        const label = m < 60 ? `${m} minutes` : m % 60 === 0 ? `${m / 60} hour${m === 60 ? "" : "s"}` : `${m} minutes`;
+        const o = el("option", null, label);
+        o.value = String(m);
+        o.selected = m === cur;
+        delaySel.appendChild(o);
+      }
+      delaySel.disabled = !perf.sleep_enabled;
+      delaySel.addEventListener("change", () => patch({ performance: { sleep_after_minutes: Number(delaySel.value) } }));
+      memCard.appendChild(mkRow("Put tabs to sleep after", "Time without activity.", delaySel));
+
+      const manageBtn = el("button", "panel-btn ghost sm", "Manage");
+      manageBtn.type = "button";
+      const editor = el("div", "setting-editor");
+      editor.hidden = true;
+      const ta = el("textarea", "panel-input");
+      ta.rows = 5;
+      ta.placeholder = "One site per line, e.g. music.example.com";
+      ta.value = (perf.never_sleep || []).join("\n");
+      const saveBtn = el("button", "panel-btn primary sm", "Save");
+      saveBtn.type = "button";
+      saveBtn.addEventListener("click", () => {
+        const list = ta.value.split(/[\n,]+/).map((x) => x.trim()).filter(Boolean);
+        patch({ performance: { never_sleep: list } });
+        editor.hidden = true;
+      });
+      editor.append(ta, el("div", "setting-row-hint", "A site also covers its subdomains. Invalid entries are dropped."), saveBtn);
+      manageBtn.addEventListener("click", () => {
+        editor.hidden = !editor.hidden;
+      });
+      memCard.appendChild(mkRow("Never sleep these sites", "Dev servers, music, calls and other long-running pages.", manageBtn));
+      memCard.appendChild(editor);
+      col.appendChild(memCard);
+
+      col.appendChild(el("div", "panel-group-label", "For developers"));
+      const devCard = el("div", "setting-card");
+      devCard.appendChild(mkRow(
+        "Keep localhost tabs awake",
+        "Local dev servers and hot reload stay connected.",
+        mkSwitch(perf.keep_localhost_awake, (v) => patch({ performance: { keep_localhost_awake: v } })),
+      ));
+      devCard.appendChild(mkRow(
+        "Show memory usage on tab hover (Soon)",
+        "See which tabs are heavy. Needs per-tab memory, which is not built yet.",
+        mkSwitch(false, () => {}, true),
+      ));
+      const tmBtn = el("button", "panel-btn ghost sm", "Open");
+      tmBtn.type = "button";
+      tmBtn.disabled = true;
+      devCard.appendChild(mkRow("Task manager (Soon)", "Memory and CPU per tab. Shortcut ⇧Esc.", tmBtn));
+      col.appendChild(devCard);
     } else if (settingsSection === "shortcuts") {
       const list = [
         ["New Tab", "⌘T"],

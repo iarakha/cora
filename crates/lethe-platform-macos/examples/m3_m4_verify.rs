@@ -438,7 +438,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     Stage::VerifySettingsPrivateSplitOnboarding => {
                         if let Some(dom) = dom_slot.lock().unwrap().take() {
                             let v = parse_dom(&dom);
-                            let ok = v["settingsNav"] == 10
+                            let ok = v["settingsNav"] == 11
+                                && v["perfRows"] == 6
+                                && v["perfDelay"] == "30"
                                 && v["aboutIconLoaded"] == true
                                 && v["privateBanner"] == true
                                 && v["splitBar"] == true
@@ -499,6 +501,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     const settingsNav = document.querySelectorAll('#panel-modal .panel-nav-item').length;
                                     const aboutIcon = document.querySelector('#panel-modal img[src="lethe://chrome/lethe-app-icon.svg"]');
                                     const aboutIconLoaded = Boolean(aboutIcon?.complete && aboutIcon.naturalWidth > 0);
+                                    const perfNav = Array.from(document.querySelectorAll('#panel-modal .panel-nav-item')).find((b) => b.textContent === 'Performance');
+                                    perfNav?.click();
+                                    const perfRows = document.querySelectorAll('#panel-modal .setting-row').length;
+                                    const perfDelay = document.querySelector('#panel-modal select')?.value;
                                     const privateBanner = !document.getElementById('private-banner').hidden;
                                     const splitBar = !document.getElementById('split-bar').hidden;
                                     const hoverPill = !document.getElementById('hover-url-pill').hidden;
@@ -506,7 +512,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     const sourcePre = Boolean(document.querySelector('#panel-modal .source-pre'));
                                     window.lethe.onEvent({ type: 'open_panel', panel: 'onboarding' });
                                     const onbVisible = document.getElementById('panel-modal').textContent.includes('Welcome to Lethe');
-                                    return JSON.stringify({ settingsNav, aboutIconLoaded, privateBanner, splitBar, hoverPill, sourcePre, onbVisible });
+                                    return JSON.stringify({ settingsNav, perfRows, perfDelay, aboutIconLoaded, privateBanner, splitBar, hoverPill, sourcePre, onbVisible });
                                 })()"#,
                                 move |res| {
                                     *slot.lock().unwrap() = Some(res);
