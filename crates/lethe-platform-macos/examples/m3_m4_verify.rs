@@ -679,6 +679,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 ("FR-SET-04-GOOGLE-DEFAULT", &["googleDefault"][..]),
                                 ("FR-SET-07-ABOUT-ARCH", &["aboutArch", "updateOff"][..]),
                                 ("FR-HIS-03-CLEAR-DIALOG", &["clearRange", "clearSwitches", "clearDisabled"][..]),
+                                ("FR-SET-13-ABOUT-LINKS", &["aboutLinks"][..]),
                                 ("FR-ONB-02-IMPORT-STATES", &["impRunning", "impFailed", "impDone"][..]),
                                 ("FR-ONB-01-SKIP-PRIVACY", &["onbSkip", "onbPrivacy", "onbPolicy", "settingsPrivacy"][..]),
                             ] {
@@ -706,6 +707,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     nav('About');
                                     const aboutArch = modal().textContent.includes('Rust · Wry · WebKit (WKWebView) · HTML/CSS interface');
                                     const updateOff = modal().querySelector('input[aria-label="Manual update checks"]')?.checked === false;
+                                    const aboutLinks = ['View code', 'Report', 'Read guide'].every((l) => Boolean(button(l)))
+                                        && modal().textContent.includes('macOS today');
+                                    button('Report').click();
+                                    window.lethe.onEvent({ type: 'open_panel', panel: 'settings', section: 'privacy' });
                                     nav('Privacy & Security');
                                     const settingsPrivacy = modal().querySelector('input[aria-label="Send crash reports"]')?.checked === false;
 
@@ -738,7 +743,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     button('Read privacy policy').click();
                                     const onbPolicy = modal().querySelector('.privacy-policy')?.textContent.includes('No telemetry') === true;
                                     modal().querySelector('input[aria-label="Send crash reports"]').click();
-                                    return JSON.stringify({ googleDefault, aboutArch, updateOff, settingsPrivacy, clearRange, clearSwitches, clearDisabled, onbSkip, onbPrivacy, onbPolicy, impRunning, impFailed, impDone });
+                                    return JSON.stringify({ googleDefault, aboutArch, updateOff, settingsPrivacy, clearRange, clearSwitches, clearDisabled, aboutLinks, onbSkip, onbPrivacy, onbPolicy, impRunning, impFailed, impDone });
                                 })()"#,
                                 move |res| {
                                     *slot.lock().unwrap() = Some(res);
@@ -761,6 +766,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     && c.contains("cookies: false")
                             }),
                             format!("{cleared:?}"),
+                        ));
+                        let report = sent
+                            .iter()
+                            .find(|c| c.starts_with("TabNew") && c.contains("/issues/new"))
+                            .cloned();
+                        results.push((
+                            "FR-SET-13-REPORT-OPENS-ON-CLICK",
+                            report.as_deref().is_some_and(|c| c.contains("0.0.1"))
+                                && sent.iter().filter(|c| c.starts_with("TabNew")).count() == 1,
+                            format!("{report:?}"),
                         ));
                         let opted_in = sent
                             .iter()

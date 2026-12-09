@@ -1706,11 +1706,30 @@
         "Manual update checks",
       )));
       upd.appendChild(mkRow("Check for update", null, mkButton("Check", "primary", () => sendFn("check_for_updates", {}))));
+      // FR-SET-13 (Figma "Settings / About"). Nothing is requested until a button is clicked.
+      const oss = addSection(col, "Open source");
+      const link = (label, url) => mkButton(label, "ghost", () => {
+        sendFn("tab_new", { url });
+        closeAllFn();
+      }, label);
+      const report = `${REPO_URL}/issues/new?body=${encodeURIComponent(`Lethe version: ${st.app_version}\n\nWhat happened:\n`)}`;
+      oss.appendChild(mkRow("Source code", "Lethe is open source (MPL-2.0) and free for everyone.", link("View code", REPO_URL)));
+      oss.appendChild(mkRow("Report a bug", "Opens a new issue with your version attached.", link("Report", report)));
+      oss.appendChild(mkRow("Contribute", "Guidelines for code, design and translations.", link("Read guide", `${REPO_URL}/blob/main/CONTRIBUTING.md`)));
+      oss.appendChild(mkRow("Platforms", "macOS today. Windows and Linux are planned."));
+      oss.appendChild(mkRow("Privacy policy", "What Lethe stores and sends.", mkButton(state.showPolicy ? "Hide" : "Read", "ghost", () => {
+        state.showPolicy = !state.showPolicy;
+        renderCurrentPanel();
+      }, "Privacy policy")));
+      if (state.showPolicy) oss.appendChild(privacyPolicyBlock());
     } else {
       const soon = addSection(col, null);
       soon.appendChild(mkRow("Coming in a future milestone", "Extensions are not part of 1.0.0."));
     }
   }
+
+  // The public repository (01 OD-12). Change here if the repository is renamed.
+  const REPO_URL = "https://github.com/iarakha/cora";
 
   // The same text as PRIVACY.md (a lethe-core test keeps the two equal).
   const PRIVACY_POLICY = [
