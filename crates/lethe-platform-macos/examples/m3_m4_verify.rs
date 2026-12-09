@@ -299,7 +299,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             let _ = views.inspect_sidebar_cb(
                                 r#"(() => {
                                     const histRows = document.querySelectorAll('#panel-modal .panel-list-row').length;
-                                    const todayGrp = Array.from(document.querySelectorAll('#panel-modal .panel-group-label')).some(e => e.textContent === 'Today');
+                                    const todayGrp = Array.from(document.querySelectorAll('#panel-modal .page-group-label')).some(e => e.textContent.startsWith('Today'));
                                     const starActive = document.getElementById('btn-bookmark').classList.contains('active');
                                     window.lethe.onEvent({ type: 'open_panel', panel: 'bookmarks' });
                                     const bkmRows = document.querySelectorAll('#panel-modal .panel-list-row').length;
@@ -438,7 +438,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     Stage::VerifySettingsPrivateSplitOnboarding => {
                         if let Some(dom) = dom_slot.lock().unwrap().take() {
                             let v = parse_dom(&dom);
-                            let ok = v["profRows"] == 4
+                            let ok = v["profRows"] == 5
                                 && v["backupBtns"] == 2
                                 && v["chipShown"] == true
                                 && v["chipPopover"] == true
@@ -453,7 +453,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 && v["archRows"] == 1
                                 && v["archRestore"] == true
                                 && v["archNoMatch"] == true
-                                && v["appearanceRows"] == 2
+                                && v["appearanceRows"] == 4
                                 && v["appearanceSelects"] == 2
                                 && v["appearancePos"] == "sidebar"
                                 && v["topHidesNav"] == true
@@ -524,8 +524,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     const appNav = Array.from(document.querySelectorAll('#panel-modal .panel-nav-item')).find((b) => b.textContent === 'Appearance');
                                     appNav?.click();
                                     const appearanceRows = document.querySelectorAll('#panel-modal .setting-row').length;
-                                    const appearanceSelects = document.querySelectorAll('#panel-modal select').length;
-                                    const appearancePos = document.querySelector('#panel-modal .setting-card select')?.value;
+                                    const appearanceSelects = document.querySelectorAll('#panel-modal .segmented').length;
+                                    const appearancePos = document.querySelector('#panel-modal .segmented-item.active')?.textContent === 'Sidebar' ? 'sidebar' : 'other';
                                     window.lethe.onEvent({ type: 'address_bar_position', top: true });
                                     const topHidesNav = getComputedStyle(document.querySelector('.nav-row')).display === 'none'
                                         && getComputedStyle(document.querySelector('.address-wrap')).display === 'none';
@@ -540,7 +540,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     window.lethe.onEvent({ type: 'profiles', supported: true, profiles: [
                                         { id: 'default', name: 'Default', is_active: true, is_default: true },
                                         { id: 'aa'.repeat(16), name: 'Work', is_active: false, is_default: false } ] });
-                                    const profRows = document.querySelectorAll('#panel-modal .panel-list-row').length;
+                                    const profRows = document.querySelectorAll('#panel-modal .setting-row').length;
                                     const backupBtns = document.querySelectorAll('#panel-modal button[aria-label="Export data"], #panel-modal button[aria-label="Import data"]').length;
                                     const chip = document.getElementById('btn-profile');
                                     const chipShown = !chip.hidden && chip.textContent.includes('Default');

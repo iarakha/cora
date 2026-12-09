@@ -5,7 +5,7 @@
 html, body {
   margin: 0;
   height: 100%;
-  background: var(--color-bg-base);
+  background: var(--color-bg-surface);
   color: var(--color-text-primary);
   font-family: var(--font-sans);
   font-size: var(--text-body-size);
@@ -22,25 +22,25 @@ body {
 }
 
 .newtab-shell {
-  width: min(640px, 100%);
+  width: min(560px, 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-xl);
+  gap: 32px;
 }
 
 .hero {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-xs);
+  gap: var(--space-sm);
   text-align: center;
 }
 
 .clock {
-  font-size: var(--text-title-size);
-  line-height: var(--text-title-line);
-  font-weight: var(--text-title-weight);
+  font-size: 96px;
+  line-height: 115px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
   color: var(--color-text-primary);
@@ -58,12 +58,12 @@ body {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
-  height: 44px;
-  padding: 0 var(--space-md);
+  gap: 12px;
+  height: 52px;
+  padding: 0 19px;
   border: 1px solid var(--color-border-control);
-  border-radius: var(--radius-lg);
-  background: var(--color-bg-surface);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-elevated);
 }
 
 .search-form:focus-within {
@@ -73,8 +73,8 @@ body {
 }
 
 .search-icon {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   flex-shrink: 0;
   fill: none;
   stroke: var(--color-text-secondary);
@@ -103,11 +103,11 @@ body {
 .favorites-grid {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 0 2px;
   width: 100%;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-md);
+  grid-template-columns: repeat(6, 76px);
+  justify-content: space-between;
 }
 
 .fav-card {
@@ -115,27 +115,18 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-sm);
-  padding: var(--space-md);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--color-bg-surface);
-}
-
-.fav-card:hover {
-  border-color: var(--color-border-default);
-  background: var(--color-bg-elevated);
+  width: 76px;
 }
 
 .fav-link {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-sm);
+  gap: 10px;
   width: 100%;
   text-decoration: none;
-  border-radius: var(--radius-md);
-  color: var(--color-text-primary);
+  border-radius: var(--radius-lg);
+  color: var(--color-text-secondary);
 }
 
 .fav-link:focus-visible {
@@ -147,16 +138,22 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-md);
+  width: 76px;
+  height: 76px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
   background: var(--color-bg-elevated);
   color: var(--color-text-secondary);
 }
 
+.fav-card:hover .fav-icon-box {
+  border-color: var(--color-border-default);
+  background: var(--color-bg-active);
+}
+
 .fav-icon-box svg {
-  width: 20px;
-  height: 20px;
+  width: 26px;
+  height: 26px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.5;
@@ -169,15 +166,15 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--text-body-size);
-  line-height: var(--text-body-line);
-  font-weight: var(--text-body-medium-weight);
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+  font-weight: var(--text-caption-weight);
 }
 
 .fav-edit-btn {
   position: absolute;
-  top: var(--space-xs);
-  right: var(--space-xs);
+  top: 4px;
+  right: 4px;
   opacity: 0;
   display: inline-flex;
   align-items: center;

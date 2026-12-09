@@ -102,7 +102,7 @@ pub const SLEEP_CHECK_JS: &str = r#"(() => {
   } catch (_) { return 'error'; }
 })()"#;
 
-const CHROME_CSP: &str = "default-src 'none'; script-src lethe://chrome; style-src lethe://chrome; img-src lethe://chrome https: http: data:";
+const CHROME_CSP: &str = "default-src 'none'; script-src lethe://chrome; style-src lethe://chrome; font-src lethe://chrome; img-src lethe://chrome https: http: data:";
 const NEWTAB_CSP: &str = "default-src 'none'; script-src lethe://newtab; style-src lethe://newtab; img-src lethe://newtab https: http: data:";
 
 /// Events sent from platform WebViews to the app event loop.
@@ -398,6 +398,11 @@ fn chrome_asset(path: &str) -> (u16, &'static str, &'static [u8]) {
             200,
             "image/svg+xml",
             include_bytes!("../../../assets/brand/lethe-icon-transparent.svg"),
+        ),
+        "/LetheHand-Regular.woff2" => (
+            200,
+            "font/woff2",
+            include_bytes!("../../../assets/brand/LetheHand-Regular.woff2"),
         ),
         "/lethe-wordmark.svg" => (
             200,

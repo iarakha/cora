@@ -19,6 +19,7 @@
   const state = {
     history: [],
     historyQuery: "",
+    historyRange: "all",
     archived: { items: [], total: 0 },
     archivedQuery: "",
     profiles: { list: [], supported: true },
@@ -36,6 +37,7 @@
     execPrompt: null,
     splitState: { active: false, ratio_pct: 50, focused_pane: 1 },
     onboardingStep: 1,
+    onboardingSource: "chrome",
   };
 
   function el(tag, className, text) {
@@ -124,10 +126,14 @@
       settingsSection = section;
     }
     if (name === "onboarding") state.onboardingStep = 1;
-    if (name === "history") state.historyQuery = "";
+    if (name === "history") {
+      state.historyQuery = "";
+      state.historyRange = "all";
+    }
     if (name === "archived_tabs") state.archivedQuery = "";
     if (name === "bookmarks") state.bookmarksQuery = "";
     modal.className = `panel-modal panel-size-${panelSizeClass(name)}`;
+    overlay.className = `overlay-scrim ${panelLayoutClass(name)}`.trim();
     overlay.hidden = false;
     renderCurrentPanel();
     if (name === "history") sendFn("history_query", { query: "" });
@@ -138,6 +144,16 @@
     if (name === "settings") sendFn("settings_query", {});
     if (name === "settings" && settingsSection === "profiles") sendFn("profiles_query", {});
     if (name === "share") sendFn("share_action", { service: "qr" });
+  }
+
+  // Settings is a full-window page (Figma "Settings / *"); History, Bookmarks and Archived tabs are pages in
+  // the content area next to the sidebar (Figma "History"); everything else stays a modal or popover.
+  function panelLayoutClass(name) {
+    if (name === "settings") return "is-full";
+    if (name === "onboarding") return "is-onb";
+    if (name === "history" || name === "bookmarks" || name === "archived_tabs") return "is-page";
+    if (name === "downloads") return "is-popover-bl";
+    return "";
   }
 
   function panelSizeClass(name) {
@@ -237,64 +253,157 @@
     }, 0);
   }
 
+  // Pages in the content area (Figma "History", "Bookmarks"): one 720 px column with a header, a search field
+  // and grouped rows. The sidebar stays visible next to them.
+  const GLOBE_ICON = [
+    "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z",
+    "M2 12h20",
+    "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20z",
+  ];
+  const HISTORY_RANGES = [
+    ["all", "All time"],
+    ["today", "Today"],
+    ["week", "Last 7 days"],
+    ["month", "Last 30 days"],
+  ];
+
+  function pageShell(titleText, rightNode) {
+    const scroll = el("div", "page-scroll");
+    const col = el("div", "page-column");
+    const head = el("div", "page-header");
+    head.appendChild(el("h2", "settings-title", titleText));
+    if (rightNode) head.appendChild(rightNode);
+    col.appendChild(head);
+    scroll.appendChild(col);
+    const closeBtn = el("button", "icon-btn settings-close", null);
+    closeBtn.type = "button";
+    closeBtn.setAttribute("aria-label", "Close panel");
+    closeBtn.appendChild(svgIcon(["M18 6 6 18M6 6l12 12"]));
+    closeBtn.addEventListener("click", closeAllFn);
+    modal.append(scroll, closeBtn);
+    return col;
+  }
+
+  function pageSearch(placeholder, value, label, onInput) {
+    const wrap = el("label", "page-search");
+    const input = el("input", null);
+    input.type = "text";
+    input.placeholder = placeholder;
+    input.value = value;
+    input.spellcheck = false;
+    input.setAttribute("aria-label", label);
+    input.addEventListener("input", () => onInput(input.value));
+    wrap.append(svgIcon(["m21 21-4.34-4.34", "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16"]), input);
+    return { wrap, input };
+  }
+
+  function hostOf(url) {
+    try {
+      return new URL(url).host;
+    } catch (_err) {
+      return url;
+    }
+  }
+
+  function groupLabel(epochMs) {
+    const d = new Date(epochMs);
+    const rel = formatDayGroup(epochMs);
+    if (rel === "Today" || rel === "Yesterday") {
+      return `${rel} — ${d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}`;
+    }
+    return d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+  }
+
+  function inHistoryRange(epochMs) {
+    const now = new Date();
+    const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    if (state.historyRange === "today") return epochMs >= startToday;
+    if (state.historyRange === "week") return epochMs >= now.getTime() - 7 * 86_400_000;
+    if (state.historyRange === "month") return epochMs >= now.getTime() - 30 * 86_400_000;
+    return true;
+  }
+
   function renderHistoryRows(list) {
     if (!list) return;
     list.replaceChildren();
-    if (state.history.length === 0) {
+    const items = state.history.filter((item) => inHistoryRange(item.visited_at));
+    if (items.length === 0) {
       list.appendChild(el("div", "panel-empty", "No matching history"));
-    } else {
-      let lastGroup = null;
-      for (const item of state.history) {
-        const grp = formatDayGroup(item.visited_at);
-        if (grp !== lastGroup) {
-          lastGroup = grp;
-          list.appendChild(el("div", "panel-group-label", grp));
-        }
-        const row = el("div", "panel-list-row");
-        const main = el("button", "panel-list-main", null);
-        main.type = "button";
-        main.append(
-          el("span", "panel-row-title", item.title || item.url),
-          el("span", "panel-row-sub", item.url),
-        );
-        main.addEventListener("click", () => {
-          sendFn("navigate", { input: item.url });
-          closeAllFn();
-        });
-        const del = el("button", "icon-btn sm", null);
-        del.type = "button";
-        del.setAttribute("aria-label", `Remove ${item.title || item.url} from history`);
-        del.appendChild(svgIcon(["M18 6 6 18M6 6l12 12"]));
-        del.addEventListener("click", () => sendFn("history_delete", { id: item.id }));
-        row.append(main, del);
-        list.appendChild(row);
+      return;
+    }
+    let lastGroup = null;
+    let card = null;
+    for (const item of items) {
+      const grp = formatDayGroup(item.visited_at);
+      if (grp !== lastGroup) {
+        lastGroup = grp;
+        const group = el("div", "page-group");
+        group.appendChild(el("div", "page-group-label", groupLabel(item.visited_at)));
+        card = el("div", "page-card");
+        group.appendChild(card);
+        list.appendChild(group);
       }
+      const row = el("div", "panel-list-row page-row");
+      const main = el("button", "panel-list-main page-row-main", null);
+      main.type = "button";
+      const time = new Date(item.visited_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+      main.append(
+        svgIcon(GLOBE_ICON),
+        el("span", "panel-row-title", item.title || item.url),
+        el("span", "page-row-host", hostOf(item.url)),
+        el("span", "page-row-time", time),
+      );
+      main.addEventListener("click", () => {
+        sendFn("navigate", { input: item.url });
+        closeAllFn();
+      });
+      const del = el("button", "icon-btn sm page-row-action", null);
+      del.type = "button";
+      del.setAttribute("aria-label", `Remove ${item.title || item.url} from history`);
+      del.appendChild(svgIcon(["M18 6 6 18M6 6l12 12"]));
+      del.addEventListener("click", () => sendFn("history_delete", { id: item.id }));
+      row.append(main, del);
+      card.appendChild(row);
     }
   }
 
   function renderHistory() {
-    const clearBtn = el("button", "panel-btn ghost sm", "Clear data...");
+    const clearBtn = el("button", "panel-btn ghost page-action", null);
     clearBtn.type = "button";
+    clearBtn.append(
+      svgIcon(["M3 6h18", "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6", "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"], 14),
+      el("span", null, "Clear browsing data…"),
+    );
     clearBtn.addEventListener("click", () => openPanel("clear_data"));
-    modal.appendChild(headerRow("History", clearBtn));
+    const col = pageShell("History", clearBtn);
 
-    const search = el("input", "panel-input");
-    search.placeholder = "Search history...";
-    search.value = state.historyQuery;
-    search.setAttribute("aria-label", "Search history");
-    search.addEventListener("input", () => {
-      state.historyQuery = search.value;
-      sendFn("history_query", { query: search.value });
+    const { wrap, input } = pageSearch("Search history", state.historyQuery, "Search history", (value) => {
+      state.historyQuery = value;
+      sendFn("history_query", { query: value });
     });
-    const wrap = el("div", "panel-body-col");
-    wrap.appendChild(search);
+    col.appendChild(wrap);
 
-    const list = el("div", "panel-scroll");
+    const chips = el("div", "page-chips");
+    chips.setAttribute("role", "radiogroup");
+    chips.setAttribute("aria-label", "History range");
+    for (const [id, label] of HISTORY_RANGES) {
+      const chip = el("button", `page-chip${state.historyRange === id ? " active" : ""}`, label);
+      chip.type = "button";
+      chip.setAttribute("role", "radio");
+      chip.setAttribute("aria-checked", state.historyRange === id ? "true" : "false");
+      chip.addEventListener("click", () => {
+        state.historyRange = id;
+        renderCurrentPanel();
+      });
+      chips.appendChild(chip);
+    }
+    col.appendChild(chips);
+
+    const list = el("div", "page-groups");
     list.id = "history-rows";
     renderHistoryRows(list);
-    wrap.appendChild(list);
-    modal.appendChild(wrap);
-    setTimeout(() => search.focus(), 0);
+    col.appendChild(list);
+    setTimeout(() => input.focus(), 0);
   }
 
   // ---- Profile chip and switcher in the sidebar footer (T-309) ----
@@ -313,18 +422,6 @@
     a.style.background = profileColor(p);
     a.setAttribute("aria-hidden", "true");
     return a;
-  }
-
-  function svgIcon(paths) {
-    const svg = document.createElementNS(SVG_NS, "svg");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("aria-hidden", "true");
-    for (const d of paths) {
-      const p = document.createElementNS(SVG_NS, "path");
-      p.setAttribute("d", d);
-      svg.appendChild(p);
-    }
-    return svg;
   }
 
   function profilePopoverOpen() {
@@ -450,70 +547,160 @@
     renderProfileChip();
   }
 
+  // Settings follows Figma "Settings / *": a page of a header, uppercase section labels and cards of rows.
+  const NAV_ICONS = {
+    general: [
+      "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z",
+      "M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
+    ],
+    appearance: [
+      "M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z",
+      "M13.5 7.5h.01", "M17.5 10.5h.01", "M8.5 7.5h.01", "M6.5 12.5h.01",
+    ],
+    privacy: ["M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"],
+    search: ["m21 21-4.34-4.34", "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16"],
+    sidebar: ["M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z", "M9 3v18"],
+    performance: ["M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"],
+    shortcuts: ["M10 8h.01", "M12 12h.01", "M14 8h.01", "M16 12h.01", "M18 8h.01", "M6 8h.01", "M7 16h10", "M8 12h.01", "M2 6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"],
+    downloads: ["M12 15V3", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "m7 10 5 5 5-5"],
+    profiles: ["M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2", "M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0"],
+    extensions: [
+      "M3 5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
+      "M14 5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2z",
+      "M3 16a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
+      "M14 16a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2z",
+    ],
+    about: ["M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z", "M12 16v-4", "M12 8h.01"],
+  };
+
+  function settingsHeader(title, sub) {
+    const head = el("div", "settings-header");
+    head.append(el("h2", "settings-title", title));
+    if (sub) head.append(el("div", "settings-sub", sub));
+    return head;
+  }
+
+  // Adds an uppercase label and a card to `col`; returns the card.
+  function addSection(col, label) {
+    const wrap = el("section", "settings-section");
+    if (label) wrap.appendChild(el("div", "panel-group-label", label));
+    const card = el("div", "setting-card");
+    wrap.appendChild(card);
+    col.appendChild(wrap);
+    return card;
+  }
+
+  function mkRow(title, hint, control) {
+    const row = el("div", "setting-row");
+    const text = el("div", "setting-row-text");
+    text.appendChild(el("div", "setting-row-title", title));
+    if (hint) text.appendChild(el("div", "setting-row-hint", hint));
+    row.appendChild(text);
+    if (control) row.appendChild(control);
+    return row;
+  }
+
+  function mkSwitch(checked, onChange, disabled, label) {
+    const inp = document.createElement("input");
+    inp.type = "checkbox";
+    inp.className = "panel-switch";
+    inp.setAttribute("role", "switch");
+    if (label) inp.setAttribute("aria-label", label);
+    inp.checked = Boolean(checked);
+    inp.disabled = Boolean(disabled);
+    inp.addEventListener("change", () => onChange(inp.checked));
+    return inp;
+  }
+
+  function mkSelect(options, value, onChange, label) {
+    const sel = el("select", "panel-input compact setting-select");
+    if (label) sel.setAttribute("aria-label", label);
+    for (const [v, l] of options) {
+      const o = el("option", null, l);
+      o.value = String(v);
+      o.selected = String(v) === String(value);
+      sel.appendChild(o);
+    }
+    sel.addEventListener("change", () => onChange(sel.value));
+    return sel;
+  }
+
+  function mkSegmented(options, value, onChange, label) {
+    const group = el("div", "segmented");
+    group.setAttribute("role", "radiogroup");
+    if (label) group.setAttribute("aria-label", label);
+    for (const [v, l] of options) {
+      const b = el("button", `segmented-item${v === value ? " active" : ""}`, l);
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", v === value ? "true" : "false");
+      b.addEventListener("click", () => {
+        if (v === value) return;
+        onChange(v);
+      });
+      group.appendChild(b);
+    }
+    return group;
+  }
+
+  function mkButton(label, kind, onClick, aria) {
+    const b = el("button", `panel-btn ${kind}`, label);
+    b.type = "button";
+    if (aria) b.setAttribute("aria-label", aria);
+    b.addEventListener("click", onClick);
+    return b;
+  }
+
   function renderProfilesSection(col) {
     const { list, supported } = state.profiles;
-    col.appendChild(el(
-      "div",
-      "panel-row-sub",
-      "Each profile has its own sign-ins, cookies, history and tabs. Switching restarts Lethe.",
-    ));
     if (!supported) {
       col.appendChild(el("div", "panel-warn-box", "Separate profiles need macOS 14 or later."));
     }
+    const card = addSection(col, "Profiles");
     for (const p of list) {
-      const row = el("div", "panel-list-row");
-      const main = el("div", "panel-list-main", null);
-      main.append(
-        el("span", "panel-row-title", p.name),
-        el("span", "panel-row-sub", p.is_active ? "Active profile" : p.is_default ? "Default profile" : "Profile"),
-      );
-      row.appendChild(main);
+      const hint = p.is_active ? (p.is_default ? "Current profile · Default" : "Current profile") : p.is_default ? "Default profile" : "Separate sign-ins and history";
+      const actions = el("div", "setting-actions");
       if (!p.is_active) {
-        const sw = el("button", "panel-btn ghost sm", "Switch");
-        sw.type = "button";
-        sw.setAttribute("aria-label", `Switch to ${p.name}`);
-        sw.addEventListener("click", () => sendFn("profile_switch", { id: p.id }));
-        row.appendChild(sw);
+        actions.appendChild(mkButton("Switch", "ghost", () => sendFn("profile_switch", { id: p.id }), `Switch to ${p.name}`));
         if (!p.is_default) {
-          const del = el("button", "panel-btn danger sm", "Delete");
-          del.type = "button";
-          del.setAttribute("aria-label", `Delete ${p.name}`);
-          del.addEventListener("click", () => {
+          actions.appendChild(mkButton("Delete", "danger", () => {
             state.profileDelete = p.id;
             renderCurrentPanel();
-          });
-          row.appendChild(del);
+          }, `Delete ${p.name}`));
         }
       }
-      col.appendChild(row);
+      card.appendChild(mkRow(p.name, hint, actions));
       if (state.profileDelete === p.id) {
-        const box = el("div", "panel-warn-box");
+        const box = el("div", "setting-editor");
         box.appendChild(el(
           "div",
-          null,
+          "setting-row-hint",
           `Delete "${p.name}"? Its sign-ins, cookies, history, bookmarks and tabs are removed and cannot be recovered.`,
         ));
-        const actions = el("div", "panel-actions");
-        const cancel = el("button", "panel-btn ghost sm", "Cancel");
-        cancel.type = "button";
-        cancel.addEventListener("click", () => {
-          state.profileDelete = null;
-          renderCurrentPanel();
-        });
-        const yes = el("button", "panel-btn danger sm", "Delete profile");
-        yes.type = "button";
-        yes.addEventListener("click", () => {
-          state.profileDelete = null;
-          sendFn("profile_delete", { id: p.id, confirmed: true });
-          renderCurrentPanel();
-        });
-        actions.append(cancel, yes);
-        box.appendChild(actions);
-        col.appendChild(box);
+        const actionsRow = el("div", "panel-actions");
+        actionsRow.append(
+          mkButton("Cancel", "ghost sm", () => {
+            state.profileDelete = null;
+            renderCurrentPanel();
+          }),
+          mkButton("Delete profile", "danger sm", () => {
+            state.profileDelete = null;
+            sendFn("profile_delete", { id: p.id, confirmed: true });
+            renderCurrentPanel();
+          }),
+        );
+        box.appendChild(actionsRow);
+        card.appendChild(box);
       }
     }
+    const addBtn = mkButton("New profile", "primary", () => {
+      state.profileForm = { name: "", copy: false };
+      renderCurrentPanel();
+    });
+    addBtn.disabled = !supported || Boolean(state.profileForm);
+    card.appendChild(mkRow("Add a profile", "Starts empty. Nothing is shared between profiles.", addBtn));
     if (state.profileForm) {
-      const form = el("div", "panel-form-box");
+      const form = el("div", "setting-editor");
       const name = el("input", "panel-input");
       name.placeholder = "Profile name";
       name.maxLength = 40;
@@ -531,51 +718,31 @@
       });
       copyLbl.append(copy, el("span", null, "Copy bookmarks from this profile"));
       const actions = el("div", "panel-actions");
-      const cancel = el("button", "panel-btn ghost sm", "Cancel");
-      cancel.type = "button";
-      cancel.addEventListener("click", () => {
-        state.profileForm = null;
-        renderCurrentPanel();
-      });
-      const create = el("button", "panel-btn primary sm", "Create profile");
-      create.type = "button";
-      create.addEventListener("click", () => {
-        const value = state.profileForm.name.trim();
-        if (!value) return;
-        sendFn("profile_create", { name: value, copy_bookmarks: state.profileForm.copy });
-        state.profileForm = null;
-        renderCurrentPanel();
-      });
-      actions.append(cancel, create);
+      actions.append(
+        mkButton("Cancel", "ghost sm", () => {
+          state.profileForm = null;
+          renderCurrentPanel();
+        }),
+        mkButton("Create profile", "primary sm", () => {
+          const value = state.profileForm.name.trim();
+          if (!value) return;
+          sendFn("profile_create", { name: value, copy_bookmarks: state.profileForm.copy });
+          state.profileForm = null;
+          renderCurrentPanel();
+        }),
+      );
       form.append(name, copyLbl, actions);
-      col.appendChild(form);
+      card.appendChild(form);
       setTimeout(() => name.focus(), 0);
-    } else {
-      const add = el("button", "panel-btn ghost sm", "New profile...");
-      add.type = "button";
-      add.disabled = !supported;
-      add.addEventListener("click", () => {
-        state.profileForm = { name: "", copy: false };
-        renderCurrentPanel();
-      });
-      col.appendChild(add);
     }
+
     // Backup (FR-SET-12): bookmarks as HTML and settings; never passwords or cookies.
-    col.appendChild(el("div", "field-label", "Backup"));
-    const backupRows = [
-      ["Export data", "Bookmarks (HTML) and settings, saved to a folder you choose.", "Export\u2026", "backup_export"],
-      ["Import data", "From a bookmarks HTML file or a settings backup.", "Import\u2026", "backup_import"],
-    ];
-    for (const [title, hint, label, cmd] of backupRows) {
-      const row = el("div", "panel-list-row");
-      const main = el("div", "panel-list-main", null);
-      main.append(el("span", "panel-row-title", title), el("span", "panel-row-sub", hint));
-      const btn = el("button", "panel-btn ghost sm", label);
-      btn.type = "button";
-      btn.setAttribute("aria-label", title);
-      btn.addEventListener("click", () => sendFn(cmd, {}));
-      row.append(main, btn);
-      col.appendChild(row);
+    const backup = addSection(col, "Backup");
+    for (const [title, hint, label, cmd] of [
+      ["Export data", "Bookmarks (HTML) and settings, saved to a folder you choose.", "Export…", "backup_export"],
+      ["Import data", "From a bookmarks HTML file or a settings backup.", "Import…", "backup_import"],
+    ]) {
+      backup.appendChild(mkRow(title, hint, mkButton(label, "ghost", () => sendFn(cmd, {}), title)));
     }
   }
 
@@ -595,12 +762,14 @@
       ));
       return;
     }
+    const card = el("div", "page-card");
     for (const item of items) {
-      const row = el("div", "panel-list-row");
-      const main = el("div", "panel-list-main", null);
+      const row = el("div", "panel-list-row page-row");
+      const main = el("div", "panel-list-main page-row-main", null);
       main.append(
+        svgIcon(GLOBE_ICON),
         el("span", "panel-row-title", item.title || item.url),
-        el("span", "panel-row-sub", `${item.url}  ·  Archived ${formatDayGroup(item.archived_at)}`),
+        el("span", "page-row-host", `${hostOf(item.url)}  ·  Archived ${formatDayGroup(item.archived_at)}`),
       );
       const restore = el("button", "panel-btn ghost sm", "Restore");
       restore.type = "button";
@@ -610,94 +779,107 @@
         closeAllFn();
       });
       row.append(main, restore);
-      list.appendChild(row);
+      card.appendChild(row);
     }
+    list.appendChild(card);
   }
 
   function renderArchivedTabs() {
-    modal.appendChild(headerRow("Archived tabs"));
-    const search = el("input", "panel-input");
-    search.placeholder = "Search archived tabs...";
-    search.value = state.archivedQuery;
-    search.setAttribute("aria-label", "Search archived tabs");
-    search.addEventListener("input", () => {
-      state.archivedQuery = search.value;
-      sendFn("archived_tabs_query", { query: search.value });
+    const col = pageShell("Archived tabs");
+    const { wrap, input } = pageSearch("Search archived tabs", state.archivedQuery, "Search archived tabs", (value) => {
+      state.archivedQuery = value;
+      sendFn("archived_tabs_query", { query: value });
     });
-    const wrap = el("div", "panel-body-col");
-    wrap.appendChild(search);
-    const list = el("div", "panel-scroll");
+    col.appendChild(wrap);
+    const list = el("div", "page-groups");
     list.id = "archived-rows";
     renderArchivedRows(list);
-    wrap.appendChild(list);
-    modal.appendChild(wrap);
-    setTimeout(() => search.focus(), 0);
+    col.appendChild(list);
+    setTimeout(() => input.focus(), 0);
   }
+
+  const FOLDER_ICON = ["M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"];
+  const STAR_ICON = ["M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"];
 
   function renderBookmarksNavAndRows(nav, list) {
     if (nav) {
       nav.replaceChildren();
-      const allBtn = el("button", `panel-nav-item${selectedFolderId === null ? " active" : ""}`, "All Bookmarks");
-      allBtn.type = "button";
-      allBtn.addEventListener("click", () => {
-        selectedFolderId = null;
-        sendFn("bookmarks_query", { folder_id: null, query: state.bookmarksQuery });
-      });
-      nav.appendChild(allBtn);
-
-      for (const f of state.bookmarksData.folders) {
-        const fb = el("button", `panel-nav-item${selectedFolderId === f.id ? " active" : ""}`, `${f.name} (${f.count})`);
-        fb.type = "button";
-        fb.addEventListener("click", () => {
-          selectedFolderId = f.id;
-          sendFn("bookmarks_query", { folder_id: f.id, query: state.bookmarksQuery });
+      nav.appendChild(el("div", "bkm-nav-title", "Bookmarks"));
+      const total = state.bookmarksData.folders.reduce((sum, f) => sum + (f.count || 0), 0);
+      const items = [[null, "All bookmarks", total, STAR_ICON]].concat(
+        state.bookmarksData.folders.map((f) => [f.id, f.name, f.count, FOLDER_ICON]),
+      );
+      for (const [id, name, count, icon] of items) {
+        const b = el("button", `panel-nav-item${selectedFolderId === id ? " active" : ""}`, null);
+        b.type = "button";
+        b.append(svgIcon(icon), el("span", "bkm-nav-name", name), el("span", "bkm-nav-count", String(count ?? "")));
+        b.addEventListener("click", () => {
+          selectedFolderId = id;
+          sendFn("bookmarks_query", { folder_id: id, query: state.bookmarksQuery });
         });
-        nav.appendChild(fb);
+        nav.appendChild(b);
       }
+    }
+    const heading = document.getElementById("bkm-heading");
+    if (heading) {
+      const folder = state.bookmarksData.folders.find((f) => f.id === selectedFolderId);
+      heading.textContent = folder ? folder.name : "All bookmarks";
     }
     if (!list) return;
     list.replaceChildren();
     const bkms = state.bookmarksData.bookmarks;
     if (bkms.length === 0) {
       list.appendChild(el("div", "panel-empty", "No bookmarks in this folder"));
-    } else {
-      for (const b of bkms) {
-        const row = el("div", "panel-list-row");
-        const main = el("button", "panel-list-main", null);
-        main.type = "button";
-        main.append(
-          el("span", "panel-row-title", b.title),
-          el("span", "panel-row-sub", b.url),
-        );
-        main.addEventListener("click", () => {
-          sendFn("navigate", { input: b.url });
-          closeAllFn();
-        });
-        const editBtn = el("button", "icon-btn sm", null);
-        editBtn.type = "button";
-        editBtn.setAttribute("aria-label", `Edit ${b.title}`);
-        editBtn.appendChild(svgIcon(["M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"]));
-        editBtn.addEventListener("click", () => {
-          state.bookmarkStatus = {
-            url: b.url,
-            bookmarked: true,
-            bookmark: b,
-            folders: state.bookmarksData.folders || [],
-          };
-          openPanel("add_bookmark");
-        });
-        const del = el("button", "icon-btn sm", null);
-        del.type = "button";
-        del.setAttribute("aria-label", `Delete ${b.title}`);
-        del.appendChild(svgIcon(["M3 6h18", "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6", "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"]));
-        del.addEventListener("click", () => sendFn("bookmark_remove", { id: b.id, url: b.url }));
-        row.append(main, editBtn, del);
-        list.appendChild(row);
-      }
+      return;
     }
+    const card = el("div", "page-card");
+    for (const b of bkms) {
+      const row = el("div", "panel-list-row page-row");
+      const main = el("button", "panel-list-main page-row-main bkm-row-main", null);
+      main.type = "button";
+      const text = el("span", "bkm-row-text", null);
+      text.append(el("span", "panel-row-title", b.title), el("span", "panel-row-sub", hostOf(b.url)));
+      main.append(svgIcon(GLOBE_ICON), text);
+      main.addEventListener("click", () => {
+        sendFn("navigate", { input: b.url });
+        closeAllFn();
+      });
+      const folder = state.bookmarksData.folders.find((f) => f.id === b.folder_id);
+      const editBtn = el("button", "icon-btn sm page-row-action", null);
+      editBtn.type = "button";
+      editBtn.setAttribute("aria-label", `Edit ${b.title}`);
+      editBtn.appendChild(svgIcon(["M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"]));
+      editBtn.addEventListener("click", () => {
+        state.bookmarkStatus = {
+          url: b.url,
+          bookmarked: true,
+          bookmark: b,
+          folders: state.bookmarksData.folders || [],
+        };
+        openPanel("add_bookmark");
+      });
+      const del = el("button", "icon-btn sm page-row-action", null);
+      del.type = "button";
+      del.setAttribute("aria-label", `Delete ${b.title}`);
+      del.appendChild(svgIcon(["M3 6h18", "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6", "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"]));
+      del.addEventListener("click", () => sendFn("bookmark_remove", { id: b.id, url: b.url }));
+      row.append(main);
+      if (folder) {
+        const chip = el("span", "bkm-folder-chip", null);
+        chip.append(svgIcon(FOLDER_ICON, 12), el("span", null, folder.name));
+        row.append(chip);
+      }
+      row.append(editBtn, del);
+      card.appendChild(row);
+    }
+    list.appendChild(card);
   }
 
   function renderBookmarks() {
+    const layout = el("div", "bkm-layout");
+    const nav = el("nav", "bkm-nav");
+    nav.id = "bkm-folders-nav";
+
     const impRow = el("div", "panel-inline-group");
     for (const src of ["chrome", "arc", "safari"]) {
       const b = el("button", "panel-btn ghost sm", `Import ${src[0].toUpperCase()}${src.slice(1)}`);
@@ -705,33 +887,41 @@
       b.addEventListener("click", () => sendFn("bookmarks_import", { source: src }));
       impRow.appendChild(b);
     }
-    modal.appendChild(headerRow("Bookmarks", impRow));
-
-    const split = el("div", "panel-split");
-    const nav = el("div", "panel-nav");
-    nav.id = "bkm-folders-nav";
-
-    const content = el("div", "panel-body-col");
-    const search = el("input", "panel-input");
-    search.placeholder = "Search bookmarks...";
-    search.value = state.bookmarksQuery;
-    search.setAttribute("aria-label", "Search bookmarks");
-    search.addEventListener("input", () => {
-      state.bookmarksQuery = search.value;
-      sendFn("bookmarks_query", { folder_id: selectedFolderId, query: search.value });
+    const scroll = el("div", "page-scroll");
+    const col = el("div", "page-column");
+    const head = el("div", "page-header");
+    const heading = el("h2", "settings-title", "All bookmarks");
+    heading.id = "bkm-heading";
+    head.append(heading, impRow);
+    col.appendChild(head);
+    const { wrap } = pageSearch("Search bookmarks", state.bookmarksQuery, "Search bookmarks", (value) => {
+      state.bookmarksQuery = value;
+      sendFn("bookmarks_query", { folder_id: selectedFolderId, query: value });
     });
-    content.appendChild(search);
-
-    const list = el("div", "panel-scroll");
+    col.appendChild(wrap);
+    const list = el("div", "page-groups");
     list.id = "bookmarks-rows";
     renderBookmarksNavAndRows(nav, list);
-    content.appendChild(list);
-    split.append(nav, content);
-    modal.appendChild(split);
+    col.appendChild(list);
+    scroll.appendChild(col);
+
+    const closeBtn = el("button", "icon-btn settings-close", null);
+    closeBtn.type = "button";
+    closeBtn.setAttribute("aria-label", "Close panel");
+    closeBtn.appendChild(svgIcon(["M18 6 6 18M6 6l12 12"]));
+    closeBtn.addEventListener("click", closeAllFn);
+    layout.append(nav, scroll);
+    modal.append(layout, closeBtn);
+  }
+
+  // Dialogs (Figma "Dialog / *"): a title, a short note, options and actions, with no close button.
+  function dialogHeader(titleText) {
+    modal.classList.add("panel-dialog");
+    modal.appendChild(el("h2", "dialog-title", titleText));
   }
 
   function renderClearData() {
-    modal.appendChild(headerRow("Clear browsing data"));
+    dialogHeader("Clear browsing data");
     const body = el("div", "panel-form");
     // PRD 13.2: range defaults to 7 days; history, cookies and cache on; saved passwords off.
     let chosenRange = "week";
@@ -812,7 +1002,7 @@
       closeAllFn();
       return;
     }
-    modal.appendChild(headerRow(`Close ${info.count} tabs?`));
+    dialogHeader(`Close ${info.count} tabs?`);
     const body = el("div", "panel-form");
     body.appendChild(el("div", "panel-note", "Pinned tabs stay open. You can reopen closed tabs with \u21e7\u2318T."));
     const row = el("label", "panel-switch-row");
@@ -1111,32 +1301,30 @@
     setTimeout(() => block.focus(), 0);
   }
 
+  const SETTINGS_SECTIONS = [
+    ["general", "General", "Defaults and startup behavior."],
+    ["appearance", "Appearance", "Make Lethe feel like yours."],
+    ["privacy", "Privacy & Security", "Control what sites can see and keep."],
+    ["search", "Search", "Choose how you search from the address bar."],
+    ["sidebar", "Sidebar & Tabs", "How tabs live in the sidebar."],
+    ["performance", "Performance", "Keep many tabs open and stay light."],
+    ["shortcuts", "Shortcuts", "Keyboard shortcuts built into Lethe."],
+    ["downloads", "Downloads", "Where files go and how downloads behave."],
+    ["profiles", "Profiles", "Separate cookies, history and tabs for each context."],
+    ["extensions", "Extensions", "Add-ons for Lethe."],
+    ["about", "About", "Lethe Browser."],
+  ];
+
   function renderSettings() {
-    modal.appendChild(headerRow("Settings"));
     const st = state.settingsState;
-    if (!st) {
-      modal.appendChild(el("div", "panel-empty", "Loading settings..."));
-      return;
-    }
-    const s = st.settings;
-    const split = el("div", "panel-split");
-    const nav = el("div", "panel-nav");
-    const sections = [
-      ["general", "General"],
-      ["appearance", "Appearance"],
-      ["privacy", "Privacy & Security"],
-      ["search", "Search"],
-      ["sidebar", "Sidebar & Tabs"],
-      ["performance", "Performance"],
-      ["shortcuts", "Shortcuts"],
-      ["downloads", "Downloads"],
-      ["profiles", "Profiles"],
-      ["extensions", "Extensions (Soon)"],
-      ["about", "About"],
-    ];
-    for (const [id, label] of sections) {
-      const b = el("button", `panel-nav-item${settingsSection === id ? " active" : ""}`, label);
+    const layout = el("div", "settings-layout");
+    const nav = el("nav", "settings-nav");
+    nav.appendChild(el("div", "settings-nav-title", "Settings"));
+    for (const [id, label] of SETTINGS_SECTIONS) {
+      const b = el("button", `panel-nav-item${settingsSection === id ? " active" : ""}`, null);
       b.type = "button";
+      b.append(svgIcon(NAV_ICONS[id] || NAV_ICONS.general), el("span", null, label));
+      if (id === "extensions") b.appendChild(el("span", "soon-badge", "Soon"));
       b.addEventListener("click", () => {
         settingsSection = id;
         if (id === "profiles") {
@@ -1149,236 +1337,201 @@
       nav.appendChild(b);
     }
 
-    const col = el("div", "panel-scroll panel-form");
+    const inset = el("div", "settings-inset");
+    const content = el("div", "settings-content");
+    const closeBtn = el("button", "icon-btn settings-close", null);
+    closeBtn.type = "button";
+    closeBtn.setAttribute("aria-label", "Close panel");
+    closeBtn.appendChild(svgIcon(["M18 6 6 18M6 6l12 12"]));
+    closeBtn.addEventListener("click", closeAllFn);
+    const col = el("div", "settings-column");
+    content.appendChild(col);
+    inset.append(content, closeBtn);
+    layout.append(nav, inset);
+    modal.appendChild(layout);
+    if (!st) {
+      col.appendChild(el("div", "panel-empty", "Loading settings..."));
+      return;
+    }
+    const s = st.settings;
     const patch = (obj) => sendFn("settings_update", { patch: obj });
+    const meta = SETTINGS_SECTIONS.find(([id]) => id === settingsSection) || SETTINGS_SECTIONS[0];
+    col.appendChild(settingsHeader(meta[1], meta[2]));
     if (st.read_only_schema) {
       col.appendChild(el("div", "panel-warn-box", `Read-only mode: file schema v${st.read_only_schema} is newer than app v1.`));
     }
+
     if (settingsSection === "general") {
-      col.appendChild(el("div", "field-label", "Startup behavior"));
-      const selStart = el("select", "panel-input");
-      for (const [v, lbl] of [["restore", "Restore previous session"], ["newtab", "Open New Tab"], ["home", "Open Home page"]]) {
-        const o = el("option", null, lbl);
-        o.value = v;
-        o.selected = s.general.startup === v;
-        selStart.appendChild(o);
-      }
-      selStart.addEventListener("change", () => patch({ general: { startup: selStart.value } }));
-      col.appendChild(selStart);
-
-      col.appendChild(el("div", "field-label", "Home page"));
-      const homeInp = el("input", "panel-input");
+      const def = addSection(col, "Default browser");
+      def.appendChild(mkRow(
+        st.is_default_browser ? "Lethe is your default browser" : "Lethe is not your default browser",
+        "Open links from other apps in Lethe.",
+        mkButton(st.is_default_browser ? "Default" : "Make default", "primary", () => sendFn("set_default_browser", {})),
+      ));
+      const start = addSection(col, "On startup");
+      start.appendChild(mkRow("When Lethe opens", "Choose what you see first.", mkSelect(
+        [["restore", "Continue where I left off"], ["newtab", "Open New Tab"], ["home", "Open home page"]],
+        s.general.startup,
+        (v) => patch({ general: { startup: v } }),
+        "When Lethe opens",
+      )));
+      const homeInp = el("input", "panel-input compact setting-input");
       homeInp.value = s.general.home_page;
+      homeInp.setAttribute("aria-label", "Home page");
       homeInp.addEventListener("change", () => patch({ general: { home_page: homeInp.value } }));
-      col.appendChild(homeInp);
-
-      const spWrap = el("label", "panel-check");
-      const sp = document.createElement("input");
-      sp.type = "checkbox";
-      sp.checked = Boolean(s.general.spellcheck);
-      sp.addEventListener("change", () => patch({ general: { spellcheck: sp.checked } }));
-      spWrap.append(sp, el("span", null, "Enable spellcheck"));
-      col.appendChild(spWrap);
-
-      const act = el("div", "panel-inline-group");
-      const defBtn = el("button", "panel-btn primary sm", st.is_default_browser ? "Default browser" : "Set as default browser");
-      defBtn.type = "button";
-      defBtn.addEventListener("click", () => sendFn("set_default_browser", {}));
-      const onbBtn = el("button", "panel-btn ghost sm", "Reopen Welcome tour");
-      onbBtn.type = "button";
-      onbBtn.addEventListener("click", () => openPanel("onboarding"));
-      act.append(defBtn, onbBtn);
-      col.appendChild(act);
+      start.appendChild(mkRow("Home page", "Used when you choose to open the home page.", homeInp));
+      const lang = addSection(col, "Language");
+      lang.appendChild(mkRow("Spell checking", "Underline misspelled words while typing.", mkSwitch(
+        s.general.spellcheck,
+        (v) => patch({ general: { spellcheck: v } }),
+        false,
+        "Spell checking",
+      )));
+      const help = addSection(col, "Welcome");
+      help.appendChild(mkRow("Welcome tour", "Walk through the basics again.", mkButton("Open", "ghost", () => openPanel("onboarding"))));
     } else if (settingsSection === "appearance") {
-      col.appendChild(el("div", "panel-row-sub", "Lethe uses a fixed Dark mode palette (Lethe tokens) without light or accent overrides."));
-      col.appendChild(el("div", "field-label", `Sidebar width (${s.appearance.sidebar_width} px)`));
-      const densSel = el("select", "panel-input");
-      for (const [v, l] of [["comfortable", "Comfortable"], ["compact", "Compact"]]) {
-        const o = el("option", null, l);
-        o.value = v;
-        o.selected = s.appearance.density === v;
-        densSel.appendChild(o);
-      }
-      densSel.addEventListener("change", () => patch({ appearance: { density: densSel.value } }));
-      col.append(el("div", "field-label", "Density"), densSel);
-
-      col.appendChild(el("div", "panel-group-label", "Address bar"));
-      const addrCard = el("div", "setting-card");
-      const posSel = el("select", "panel-input compact");
-      for (const [v, l] of [["sidebar", "Sidebar"], ["top", "Top of page"]]) {
-        const o = el("option", null, l);
-        o.value = v;
-        o.selected = (s.appearance.address_bar_position || "sidebar") === v;
-        posSel.appendChild(o);
-      }
-      posSel.addEventListener("change", () => patch({ appearance: { address_bar_position: posSel.value } }));
-      const fullUrl = document.createElement("input");
-      fullUrl.type = "checkbox";
-      fullUrl.className = "panel-switch";
-      fullUrl.setAttribute("role", "switch");
-      fullUrl.checked = s.appearance.show_full_url !== false;
-      fullUrl.addEventListener("change", () => patch({ appearance: { show_full_url: fullUrl.checked } }));
-      const addrRow = (title, hint, control) => {
-        const row = el("div", "setting-row");
-        const text = el("div", "setting-row-text");
-        text.append(el("div", "setting-row-title", title), el("div", "setting-row-hint", hint));
-        row.append(text, control);
-        return row;
-      };
-      addrCard.append(
-        addrRow("Position", "Keep the address bar in the sidebar or show it above the page.", posSel),
-        addrRow("Show full URL", "Show the whole address. Off shows only the site name until you click it.", fullUrl),
-      );
-      col.appendChild(addrCard);
+      const info = el("div", "setting-card");
+      info.appendChild(mkRow("Lethe is dark only", "There is no light theme. Less to configure, easier on the eyes."));
+      col.appendChild(info);
+      const addr = addSection(col, "Address bar");
+      addr.appendChild(mkRow("Address bar position", "In the sidebar, or across the top of the page with navigation buttons.", mkSegmented(
+        [["sidebar", "Sidebar"], ["top", "Top of page"]],
+        s.appearance.address_bar_position || "sidebar",
+        (v) => patch({ appearance: { address_bar_position: v } }),
+        "Address bar position",
+      )));
+      addr.appendChild(mkRow("Show full URL", "Off shows only the site name until you click the address.", mkSwitch(
+        s.appearance.show_full_url !== false,
+        (v) => patch({ appearance: { show_full_url: v } }),
+        false,
+        "Show full URL",
+      )));
+      const lay = addSection(col, "Layout");
+      lay.appendChild(mkRow("Density", "Spacing of tabs and toolbars.", mkSegmented(
+        [["comfortable", "Comfortable"], ["compact", "Compact"]],
+        s.appearance.density,
+        (v) => patch({ appearance: { density: v } }),
+        "Density",
+      )));
     } else if (settingsSection === "privacy") {
-      const blkChk = el("label", "panel-check");
-      const blkI = document.createElement("input");
-      blkI.type = "checkbox";
-      blkI.checked = Boolean(s.privacy.content_blocking);
-      blkI.addEventListener("change", () => patch({ privacy: { content_blocking: blkI.checked } }));
-      blkChk.append(blkI, el("span", null, "Block third-party trackers & ads"));
-      col.appendChild(blkChk);
-
-      const hChk = el("label", "panel-check");
-      const hI = document.createElement("input");
-      hI.type = "checkbox";
-      hI.checked = Boolean(s.privacy.https_first);
-      hI.addEventListener("change", () => patch({ privacy: { https_first: hI.checked } }));
-      hChk.append(hI, el("span", null, "HTTPS-First mode (upgrade HTTP automatically)"));
-      col.appendChild(hChk);
-
-      col.appendChild(el("div", "panel-row-sub", "Saved passwords: macOS Keychain (Soon)"));
-      const clrB = el("button", "panel-btn danger sm", "Clear browsing data...");
-      clrB.type = "button";
-      clrB.addEventListener("click", () => openPanel("clear_data"));
-      col.appendChild(clrB);
+      const prot = addSection(col, "Protection");
+      prot.appendChild(mkRow("Block trackers and ads", "Stop known cross-site trackers and third-party ads.", mkSwitch(
+        s.privacy.content_blocking,
+        (v) => patch({ privacy: { content_blocking: v } }),
+        false,
+        "Block trackers and ads",
+      )));
+      prot.appendChild(mkRow("HTTPS-First mode", "Upgrade HTTP connections to HTTPS automatically.", mkSwitch(
+        s.privacy.https_first,
+        (v) => patch({ privacy: { https_first: v } }),
+        false,
+        "HTTPS-First mode",
+      )));
+      const pw = addSection(col, "Passwords");
+      pw.appendChild(mkRow("Saved passwords", "Stored in the macOS Keychain. Not built yet (Soon)."));
+      const data = addSection(col, "Browsing data");
+      data.appendChild(mkRow("Clear browsing data", "History, cookies and cached files.", mkButton("Clear data…", "ghost", () => openPanel("clear_data"))));
     } else if (settingsSection === "search") {
-      for (const eng of st.search_engines) {
-        const lbl = el("label", "panel-check");
-        const r = document.createElement("input");
-        r.type = "radio";
-        r.name = "lethe-engine";
-        r.checked = eng.is_default;
-        r.addEventListener("change", () => sendFn("search_engine_set_default", { keyword: eng.keyword }));
-        lbl.append(r, el("span", null, `${eng.name} (${eng.url_template})`));
-        col.appendChild(lbl);
+      const eng = addSection(col, "Default search engine");
+      for (const e of st.search_engines) {
+        let host = e.url_template;
+        try {
+          host = new URL(e.url_template.replace("{searchTerms}", "x")).host;
+        } catch (_err) {}
+        const right = e.is_default
+          ? el("span", "setting-value", "Default")
+          : mkButton("Set default", "ghost", () => sendFn("search_engine_set_default", { keyword: e.keyword }), `Set ${e.name} as default`);
+        const row = mkRow(e.name, host, right);
+        row.dataset.engine = e.keyword;
+        eng.appendChild(row);
       }
-      col.appendChild(el("div", "panel-group-label", "Add custom engine"));
+      const add = addSection(col, "Add custom engine");
+      const form = el("div", "setting-editor");
       const nIn = el("input", "panel-input");
       nIn.placeholder = "Engine name";
+      nIn.setAttribute("aria-label", "Engine name");
       const uIn = el("input", "panel-input");
       uIn.placeholder = "https://example.com/search?q={searchTerms}";
-      const addB = el("button", "panel-btn primary sm", "Add engine");
-      addB.type = "button";
-      addB.addEventListener("click", () => {
+      uIn.setAttribute("aria-label", "Search URL");
+      const addB = mkButton("Add engine", "primary sm", () => {
         sendFn("search_engine_add", { name: nIn.value, url_template: uIn.value });
         nIn.value = "";
         uIn.value = "";
       });
-      col.append(nIn, uIn, addB);
+      form.append(nIn, uIn, addB);
+      add.appendChild(form);
     } else if (settingsSection === "sidebar") {
-      const selHide = el("select", "panel-input");
-      for (const [v, l] of [["never", "Never auto-hide"], ["on_hover", "Collapse & peek on hover"], ["always", "Always collapsed"]]) {
-        const o = el("option", null, l);
-        o.value = v;
-        o.selected = s.sidebar.auto_hide === v;
-        selHide.appendChild(o);
-      }
-      selHide.addEventListener("change", () => patch({ sidebar: { auto_hide: selHide.value } }));
-      col.appendChild(el("div", "field-label", "Sidebar auto-hide"), selHide);
-      const confirmLbl = el("label", "panel-check");
-      const confirmBox = document.createElement("input");
-      confirmBox.type = "checkbox";
-      confirmBox.checked = s.sidebar.confirm_close_many_tabs !== false;
-      confirmBox.addEventListener("change", () => patch({ sidebar: { confirm_close_many_tabs: confirmBox.checked } }));
-      confirmLbl.append(confirmBox, el("span", null, "Ask before closing several tabs at once"));
-      col.appendChild(confirmLbl);
+      const side = addSection(col, "Sidebar");
+      side.appendChild(mkRow("Auto-hide sidebar", "Slide away when not in use; reveal on hover at the edge.", mkSelect(
+        [["never", "Never auto-hide"], ["on_hover", "Collapse and peek on hover"], ["always", "Always collapsed"]],
+        s.sidebar.auto_hide,
+        (v) => patch({ sidebar: { auto_hide: v } }),
+        "Auto-hide sidebar",
+      )));
+      const closing = addSection(col, "Closing tabs");
+      closing.appendChild(mkRow("Confirm before closing multiple tabs", "Ask first when Close others or Close below would close several tabs.", mkSwitch(
+        s.sidebar.confirm_close_many_tabs !== false,
+        (v) => patch({ sidebar: { confirm_close_many_tabs: v } }),
+        false,
+        "Confirm before closing multiple tabs",
+      )));
+      closing.appendChild(mkRow("Archived tabs", "Search and restore tabs that were archived. Nothing is deleted automatically.", mkButton("View archive", "ghost", () => openPanel("archived_tabs"))));
     } else if (settingsSection === "performance") {
-      // Figma "Settings / Performance" (83:3696): two cards, each row a title, a hint and one control.
       const perf = s.performance || {};
-      const mkRow = (title, hint, control) => {
-        const row = el("div", "setting-row");
-        const text = el("div", "setting-row-text");
-        text.append(el("div", "setting-row-title", title), el("div", "setting-row-hint", hint));
-        row.append(text, control);
-        return row;
-      };
-      const mkSwitch = (checked, onChange, disabled) => {
-        const inp = document.createElement("input");
-        inp.type = "checkbox";
-        inp.className = "panel-switch";
-        inp.setAttribute("role", "switch");
-        inp.checked = Boolean(checked);
-        inp.disabled = Boolean(disabled);
-        inp.addEventListener("change", () => onChange(inp.checked));
-        return inp;
-      };
-      col.appendChild(el("div", "settings-lead", "Keep many tabs open and stay light."));
-
-      col.appendChild(el("div", "panel-group-label", "Memory saver"));
-      const memCard = el("div", "setting-card");
+      const memCard = addSection(col, "Memory saver");
       memCard.appendChild(mkRow(
         "Sleep inactive tabs",
         "Free memory from tabs you are not using. They reload when opened.",
-        mkSwitch(perf.sleep_enabled, (v) => patch({ performance: { sleep_enabled: v } })),
+        mkSwitch(perf.sleep_enabled, (v) => patch({ performance: { sleep_enabled: v } }), false, "Sleep inactive tabs"),
       ));
-
-      const delaySel = el("select", "panel-input compact");
       const minutes = [5, 15, 30, 60, 120, 240];
       const cur = Number(perf.sleep_after_minutes) || 30;
       if (!minutes.includes(cur)) minutes.push(cur);
       minutes.sort((x, y) => x - y);
-      for (const m of minutes) {
-        const label = m < 60 ? `${m} minutes` : m % 60 === 0 ? `${m / 60} hour${m === 60 ? "" : "s"}` : `${m} minutes`;
-        const o = el("option", null, label);
-        o.value = String(m);
-        o.selected = m === cur;
-        delaySel.appendChild(o);
-      }
+      const delaySel = mkSelect(
+        minutes.map((m) => [m, m < 60 ? `${m} minutes` : m % 60 === 0 ? `${m / 60} hour${m === 60 ? "" : "s"}` : `${m} minutes`]),
+        cur,
+        (v) => patch({ performance: { sleep_after_minutes: Number(v) } }),
+        "Put tabs to sleep after",
+      );
       delaySel.disabled = !perf.sleep_enabled;
-      delaySel.addEventListener("change", () => patch({ performance: { sleep_after_minutes: Number(delaySel.value) } }));
       memCard.appendChild(mkRow("Put tabs to sleep after", "Time without activity.", delaySel));
 
-      const manageBtn = el("button", "panel-btn ghost sm", "Manage");
-      manageBtn.type = "button";
       const editor = el("div", "setting-editor");
       editor.hidden = true;
       const ta = el("textarea", "panel-input");
       ta.rows = 5;
       ta.placeholder = "One site per line, e.g. music.example.com";
       ta.value = (perf.never_sleep || []).join("\n");
-      const saveBtn = el("button", "panel-btn primary sm", "Save");
-      saveBtn.type = "button";
-      saveBtn.addEventListener("click", () => {
+      const saveBtn = mkButton("Save", "primary sm", () => {
         const list = ta.value.split(/[\n,]+/).map((x) => x.trim()).filter(Boolean);
         patch({ performance: { never_sleep: list } });
         editor.hidden = true;
       });
       editor.append(ta, el("div", "setting-row-hint", "A site also covers its subdomains. Invalid entries are dropped."), saveBtn);
-      manageBtn.addEventListener("click", () => {
-        editor.hidden = !editor.hidden;
-      });
-      memCard.appendChild(mkRow("Never sleep these sites", "Dev servers, music, calls and other long-running pages.", manageBtn));
+      memCard.appendChild(mkRow(
+        "Never sleep these sites",
+        "Dev servers, music, calls and other long-running pages.",
+        mkButton("Manage", "ghost", () => {
+          editor.hidden = !editor.hidden;
+        }),
+      ));
       memCard.appendChild(editor);
-      col.appendChild(memCard);
 
-      col.appendChild(el("div", "panel-group-label", "For developers"));
-      const devCard = el("div", "setting-card");
+      const devCard = addSection(col, "For developers");
       devCard.appendChild(mkRow(
         "Keep localhost tabs awake",
         "Local dev servers and hot reload stay connected.",
-        mkSwitch(perf.keep_localhost_awake, (v) => patch({ performance: { keep_localhost_awake: v } })),
+        mkSwitch(perf.keep_localhost_awake, (v) => patch({ performance: { keep_localhost_awake: v } }), false, "Keep localhost tabs awake"),
       ));
       devCard.appendChild(mkRow(
-        "Show memory usage on tab hover (Soon)",
-        "See which tabs are heavy. Needs per-tab memory, which is not built yet.",
-        mkSwitch(false, () => {}, true),
+        "Show memory usage on tab hover",
+        "See which tabs are heavy. Needs per-tab memory, which is not built yet (Soon).",
+        mkSwitch(false, () => {}, true, "Show memory usage on tab hover"),
       ));
-      const tmBtn = el("button", "panel-btn ghost sm", "Open");
-      tmBtn.type = "button";
-      tmBtn.disabled = true;
-      devCard.appendChild(mkRow("Task manager (Soon)", "Memory and CPU per tab. Shortcut ⇧Esc.", tmBtn));
-      col.appendChild(devCard);
+      const tm = mkButton("Open", "ghost", () => {});
+      tm.disabled = true;
+      devCard.appendChild(mkRow("Task manager", "Memory and CPU per tab. Not built yet (Soon).", tm));
     } else if (settingsSection === "shortcuts") {
       const list = [
         ["New Tab", "⌘T"],
@@ -1397,114 +1550,175 @@
         ["Previous / Next Tab", "⌘⇧[ / ⌘⇧]"],
         ["Settings", "⌘,"],
       ];
+      const card = addSection(col, "Keyboard");
       for (const [act, key] of list) {
-        const r = el("div", "panel-list-row");
-        r.append(el("span", "panel-row-title", act), el("span", "palette-shortcut", key));
-        col.appendChild(r);
+        card.appendChild(mkRow(act, null, el("span", "palette-shortcut", key)));
       }
     } else if (settingsSection === "downloads") {
-      const folderRow = el("div", "panel-list-row");
-      const folderText = el("div", "panel-list-main", null);
-      folderText.append(
-        el("span", "panel-row-title", "Download folder"),
-        el("span", "panel-row-sub", s.downloads.directory),
-      );
-      const choose = el("button", "panel-btn ghost sm", "Choose...");
-      choose.type = "button";
-      choose.setAttribute("aria-label", "Choose download folder");
-      choose.addEventListener("click", () => sendFn("downloads_choose_folder", {}));
-      folderRow.append(folderText, choose);
-      col.appendChild(folderRow);
-      const dlToggle = (key, label) => {
-        const chk = el("label", "panel-check");
-        const input = document.createElement("input");
-        input.type = "checkbox";
-        input.checked = Boolean(s.downloads[key]);
-        input.addEventListener("change", () => patch({ downloads: { [key]: input.checked } }));
-        chk.append(input, el("span", null, label));
-        col.appendChild(chk);
-      };
-      dlToggle("ask_each_time", "Ask where to save each file");
-      dlToggle("notify_on_complete", "Show a notification when a download finishes");
-      dlToggle("warn_executables", "Warn before opening executable files");
-      dlToggle("cleanup_list", "Remove finished downloads from the list after 30 days");
-      col.appendChild(el("div", "panel-row-sub", "Cleanup only clears the list. Downloaded files stay where they are."));
+      const where = addSection(col, "Location");
+      where.appendChild(mkRow("Download folder", s.downloads.directory, mkButton("Choose…", "ghost", () => sendFn("downloads_choose_folder", {}), "Choose download folder")));
+      const beh = addSection(col, "Behavior");
+      for (const [key, title, hint] of [
+        ["ask_each_time", "Ask where to save each file", "Show a save panel for every download."],
+        ["notify_on_complete", "Notify when a download finishes", "Show a notification when a file is done."],
+        ["warn_executables", "Warn before opening executable files", "Apps and installers need a second look."],
+        ["cleanup_list", "Clean up the downloads list", "Remove finished downloads from the list after 30 days. Files stay where they are."],
+      ]) {
+        beh.appendChild(mkRow(title, hint, mkSwitch(s.downloads[key], (v) => patch({ downloads: { [key]: v } }), false, title)));
+      }
     } else if (settingsSection === "profiles") {
       renderProfilesSection(col);
     } else if (settingsSection === "about") {
+      const hero = el("div", "about-hero");
       const icon = el("img");
       icon.src = "lethe://chrome/lethe-app-icon.svg";
       icon.width = 96;
       icon.height = 96;
       icon.alt = "";
-      col.append(icon, el("div", "panel-row-title", `Lethe Browser v${st.app_version}`));
-      col.appendChild(el("div", "panel-row-sub", "Quiet macOS browser built on WKWebView. Zero telemetry."));
-      col.appendChild(el("div", "panel-group-label", "Architecture"));
-      col.appendChild(el("div", "panel-row-sub", "Rust · Wry · WebKit (WKWebView) · HTML/CSS interface"));
-      const upChk = el("label", "panel-check");
-      const upI = document.createElement("input");
-      upI.type = "checkbox";
-      upI.checked = Boolean(s.updates.check_enabled);
-      upI.addEventListener("change", () => patch({ updates: { check_enabled: upI.checked } }));
-      upChk.append(upI, el("span", null, "Opt-in manual update checks"));
-      const chkBtn = el("button", "panel-btn primary sm", "Check for update");
-      chkBtn.type = "button";
-      chkBtn.addEventListener("click", () => sendFn("check_for_updates", {}));
-      col.append(upChk, chkBtn);
+      hero.append(icon, el("div", "about-name", `Lethe Browser v${st.app_version}`), el("div", "settings-sub", "Quiet macOS browser built on WKWebView. Zero telemetry."));
+      col.appendChild(hero);
+      const built = addSection(col, "Architecture");
+      built.appendChild(mkRow("Built with", "Rust · Wry · WebKit (WKWebView) · HTML/CSS interface"));
+      const upd = addSection(col, "Updates");
+      upd.appendChild(mkRow("Manual update checks", "Opt in. Nothing runs in the background.", mkSwitch(
+        s.updates.check_enabled,
+        (v) => patch({ updates: { check_enabled: v } }),
+        false,
+        "Manual update checks",
+      )));
+      upd.appendChild(mkRow("Check for update", null, mkButton("Check", "primary", () => sendFn("check_for_updates", {}))));
     } else {
-      col.appendChild(el("div", "panel-empty", "Coming in a future milestone."));
+      const soon = addSection(col, null);
+      soon.appendChild(mkRow("Coming in a future milestone", "Extensions are not part of 1.0.0."));
     }
+  }
 
-    split.append(nav, col);
-    modal.appendChild(split);
+  // Onboarding (Figma "Onboarding / 1..4"): a full-window page of the symbol, a Lethe Hand title, one choice
+  // per step and step dots. No sidebar, no close button; Skip and Start browsing both finish it.
+  const ONBOARDING_STEPS = 4;
+  const ONBOARDING_SOURCES = [
+    ["chrome", "Google Chrome", "Bookmarks"],
+    ["safari", "Safari", "Bookmarks"],
+    ["arc", "Arc", "Bookmarks"],
+  ];
+
+  function finishOnboarding() {
+    sendFn("onboarding_finish", {});
+    closeAllFn();
   }
 
   function renderOnboarding() {
-    modal.appendChild(headerRow(`Welcome to Lethe (${state.onboardingStep} of 3)`));
-    const body = el("div", "panel-form");
-    if (state.onboardingStep === 1) {
-      body.append(
-        el("div", "panel-row-title", "Browser, quietly."),
-        el("div", "panel-row-sub", "Fast, private macOS browsing with calm focus and native WebKit speed."),
+    modal.classList.add("panel-onboarding");
+    const step = state.onboardingStep;
+    const page = el("div", "onb-page");
+    const symbol = el("img", `onb-symbol${step === 1 ? " large" : ""}`);
+    symbol.src = "lethe://chrome/lethe-icon-transparent.svg";
+    symbol.alt = "";
+    page.appendChild(symbol);
+
+    const title = (text, sub) => {
+      const wrap = el("div", "onb-heading");
+      wrap.append(el("h2", "onb-title", text), el("div", "onb-sub", sub));
+      page.appendChild(wrap);
+    };
+    const actions = el("div", "onb-actions");
+    const next = (label, onClick) => {
+      const b = el("button", "panel-btn primary onb-btn", label);
+      b.type = "button";
+      b.addEventListener("click", onClick);
+      return b;
+    };
+    const plain = (label, onClick) => {
+      const b = el("button", "panel-btn onb-plain", label);
+      b.type = "button";
+      b.addEventListener("click", onClick);
+      return b;
+    };
+    const go = (delta) => {
+      state.onboardingStep = Math.max(1, Math.min(ONBOARDING_STEPS, state.onboardingStep + delta));
+      if (state.onboardingStep === 3) sendFn("settings_query", {});
+      renderCurrentPanel();
+    };
+
+    if (step === 1) {
+      title("Welcome to Lethe", "An open-source browser that stays light, even with many tabs.");
+      actions.appendChild(next("Get started", () => go(1)));
+      page.appendChild(actions);
+      page.appendChild(el("div", "onb-note", "Takes about a minute. You can change everything later in Settings."));
+    } else if (step === 2) {
+      title("Bring your stuff along", "Import bookmarks from another browser.");
+      const list = el("div", "onb-list");
+      list.setAttribute("role", "radiogroup");
+      for (const [id, name, hint] of ONBOARDING_SOURCES) {
+        const row = el("button", `onb-option${state.onboardingSource === id ? " active" : ""}`, null);
+        row.type = "button";
+        row.setAttribute("role", "radio");
+        row.setAttribute("aria-checked", state.onboardingSource === id ? "true" : "false");
+        const text = el("span", "onb-option-text", null);
+        text.append(el("span", "setting-row-title", name), el("span", "setting-row-hint", hint));
+        row.append(svgIcon(GLOBE_ICON), text, el("span", "onb-radio", null));
+        row.addEventListener("click", () => {
+          state.onboardingSource = id;
+          renderCurrentPanel();
+        });
+        list.appendChild(row);
+      }
+      page.appendChild(list);
+      actions.append(
+        plain("Skip for now", () => go(1)),
+        next("Import", () => {
+          sendFn("bookmarks_import", { source: state.onboardingSource });
+          go(1);
+        }),
       );
-    } else if (state.onboardingStep === 2) {
-      body.appendChild(el("div", "panel-row-title", "Import bookmarks (optional)"));
-      const g = el("div", "panel-inline-group");
-      for (const src of ["chrome", "arc", "safari"]) {
-        const b = el("button", "panel-btn ghost sm", `Import ${src[0].toUpperCase()}${src.slice(1)}`);
-        b.type = "button";
-        b.addEventListener("click", () => sendFn("bookmarks_import", { source: src }));
-        g.appendChild(b);
+      page.appendChild(actions);
+    } else if (step === 3) {
+      title("Make Lethe yours", "Pick a search engine and set Lethe as your default browser.");
+      const st = state.settingsState;
+      const wrap = el("div", "onb-list");
+      wrap.appendChild(el("div", "panel-group-label", "Default search engine"));
+      const engines = st && st.search_engines ? st.search_engines : [];
+      if (engines.length === 0) wrap.appendChild(el("div", "onb-note", "Loading search engines…"));
+      for (const e of engines) {
+        let host = e.url_template;
+        try {
+          host = new URL(e.url_template.replace("{searchTerms}", "x")).host;
+        } catch (_err) {}
+        const row = el("button", `onb-option${e.is_default ? " active" : ""}`, null);
+        row.type = "button";
+        row.setAttribute("role", "radio");
+        row.setAttribute("aria-checked", e.is_default ? "true" : "false");
+        const text = el("span", "onb-option-text", null);
+        text.append(el("span", "setting-row-title", e.name), el("span", "setting-row-hint", host));
+        row.append(text, el("span", "onb-radio", null));
+        row.addEventListener("click", () => sendFn("search_engine_set_default", { keyword: e.keyword }));
+        wrap.appendChild(row);
       }
-      body.appendChild(g);
+      const def = el("div", "onb-option onb-static", null);
+      const defText = el("span", "onb-option-text", null);
+      defText.append(
+        el("span", "setting-row-title", "Set Lethe as default browser"),
+        el("span", "setting-row-hint", "Open links from other apps in Lethe."),
+      );
+      const defBtn = el("button", "panel-btn ghost sm", st && st.is_default_browser ? "Default" : "Set default");
+      defBtn.type = "button";
+      defBtn.addEventListener("click", () => sendFn("set_default_browser", {}));
+      def.append(defText, defBtn);
+      wrap.appendChild(def);
+      page.appendChild(wrap);
+      actions.append(plain("Back", () => go(-1)), next("Continue", () => go(1)));
+      page.appendChild(actions);
     } else {
-      body.appendChild(el("div", "panel-row-title", "Search engine & Default browser"));
-      const def = el("button", "panel-btn primary sm", "Set Lethe as default browser");
-      def.type = "button";
-      def.addEventListener("click", () => sendFn("set_default_browser", {}));
-      body.appendChild(def);
+      title("Your data stays yours", "Lethe is open source and sends no telemetry.");
+      actions.append(plain("Back", () => go(-1)), next("Start browsing", finishOnboarding));
+      page.appendChild(actions);
     }
-    const actions = el("div", "panel-actions");
-    const skip = el("button", "panel-btn ghost", "Skip");
-    skip.type = "button";
-    skip.addEventListener("click", () => {
-      sendFn("onboarding_finish", {});
-      closeAllFn();
-    });
-    const next = el("button", "panel-btn primary", state.onboardingStep < 3 ? "Continue" : "Finish");
-    next.type = "button";
-    next.addEventListener("click", () => {
-      if (state.onboardingStep < 3) {
-        state.onboardingStep += 1;
-        renderCurrentPanel();
-      } else {
-        sendFn("onboarding_finish", {});
-        closeAllFn();
-      }
-    });
-    actions.append(skip, next);
-    body.appendChild(actions);
-    modal.appendChild(body);
+
+    const dots = el("div", "onb-dots");
+    for (let i = 1; i <= ONBOARDING_STEPS; i++) dots.appendChild(el("span", `onb-dot${i === step ? " active" : ""}`, null));
+    dots.setAttribute("aria-label", `Step ${step} of ${ONBOARDING_STEPS}`);
+    page.appendChild(dots);
+    modal.appendChild(page);
   }
 
   function renderViewSource() {
