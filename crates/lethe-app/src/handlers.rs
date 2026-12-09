@@ -1709,13 +1709,7 @@ fn apply_settings_patch(s: &mut Settings, patch: &serde_json::Value) {
                 Density::Comfortable
             };
         }
-        if let Some(v) = a.get("address_bar_position").and_then(|x| x.as_str()) {
-            s.appearance.address_bar_position = if v == "top" {
-                AddressBarPosition::Top
-            } else {
-                AddressBarPosition::Sidebar
-            };
-        }
+        // The address bar always sits in the header above the page; a patch for its position is ignored.
         if let Some(b) = a.get("show_full_url").and_then(|x| x.as_bool()) {
             s.appearance.show_full_url = b;
         }

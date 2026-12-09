@@ -43,7 +43,8 @@ pub enum Density {
     Compact,
 }
 
-/// Where the address bar lives (FR-SET-14, FR-NAV-09).
+/// Where the address bar lives (FR-SET-14, FR-NAV-09). The address bar and navigation buttons always sit in the
+/// header above the page now; `Sidebar` stays only so an older settings file still parses (it is read as `Top`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AddressBarPosition {
@@ -119,7 +120,7 @@ impl Default for AppearanceSettings {
             sidebar_width: DEFAULT_SIDEBAR_WIDTH,
             sidebar_collapsed: false,
             density: Density::Comfortable,
-            address_bar_position: AddressBarPosition::Sidebar,
+            address_bar_position: AddressBarPosition::Top,
             show_full_url: true,
         }
     }
@@ -634,9 +635,10 @@ fn apply_kv(s: &mut Settings, section: &str, key: &str, val: &str, warnings: &mu
             _ => warnings.push("invalid appearance.density; using default".into()),
         },
         ("appearance", "address_bar_position") => match unquote_toml(val).as_deref() {
-            Some("sidebar") => s.appearance.address_bar_position = AddressBarPosition::Sidebar,
-            Some("top") => s.appearance.address_bar_position = AddressBarPosition::Top,
-            _ => warnings.push("invalid appearance.address_bar_position; using sidebar".into()),
+            Some("sidebar") | Some("top") => {
+                s.appearance.address_bar_position = AddressBarPosition::Top;
+            }
+            _ => warnings.push("invalid appearance.address_bar_position; using top".into()),
         },
         ("appearance", "show_full_url") => {
             if let Some(b) = parse_bool(val) {
@@ -860,10 +862,7 @@ mod tests {
     #[test]
     fn address_bar_defaults_and_invalid_value() {
         let d = Settings::default();
-        assert_eq!(
-            d.appearance.address_bar_position,
-            AddressBarPosition::Sidebar
-        );
+        assert_eq!(d.appearance.address_bar_position, AddressBarPosition::Top);
         assert!(d.appearance.show_full_url);
 
         let path =
@@ -876,9 +875,22 @@ mod tests {
         let loaded = Settings::load(&path).unwrap();
         assert_eq!(
             loaded.settings.appearance.address_bar_position,
-            AddressBarPosition::Sidebar
+            AddressBarPosition::Top
         );
         assert!(!loaded.warnings.is_empty());
+
+        // An older file that still says "sidebar" is read as the header position, without a warning.
+        fs::write(
+            &path,
+            "schema_version = 1\n[appearance]\naddress_bar_position = \"sidebar\"\n",
+        )
+        .unwrap();
+        let legacy = Settings::load(&path).unwrap();
+        assert_eq!(
+            legacy.settings.appearance.address_bar_position,
+            AddressBarPosition::Top
+        );
+        assert!(legacy.warnings.is_empty());
         let _ = fs::remove_file(&path);
     }
 

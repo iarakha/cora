@@ -1501,12 +1501,6 @@
       info.appendChild(mkRow("Lethe is dark only", "There is no light theme. Less to configure, easier on the eyes."));
       col.appendChild(info);
       const addr = addSection(col, "Address bar");
-      addr.appendChild(mkRow("Address bar position", "In the sidebar, or across the top of the page with navigation buttons.", mkSegmented(
-        [["sidebar", "Sidebar"], ["top", "Top of page"]],
-        s.appearance.address_bar_position || "sidebar",
-        (v) => patch({ appearance: { address_bar_position: v } }),
-        "Address bar position",
-      )));
       addr.appendChild(mkRow("Show full URL", "Off shows only the site name until you click the address.", mkSwitch(
         s.appearance.show_full_url !== false,
         (v) => patch({ appearance: { show_full_url: v } }),

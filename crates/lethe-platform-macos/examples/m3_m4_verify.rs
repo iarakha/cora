@@ -461,9 +461,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 && v["archRows"] == 1
                                 && v["archRestore"] == true
                                 && v["archNoMatch"] == true
-                                && v["appearanceRows"] == 4
-                                && v["appearanceSelects"] == 2
-                                && v["appearancePos"] == "sidebar"
+                                && v["appearanceRows"] == 3
+                                && v["appearanceSelects"] == 1
+                                && v["appearancePos"] == "density"
                                 && v["topHidesNav"] == true
                                 && v["sidebarShowsNav"] == true
                                 && v["settingsNav"] == 11
@@ -533,7 +533,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     appNav?.click();
                                     const appearanceRows = document.querySelectorAll('#panel-modal .setting-row').length;
                                     const appearanceSelects = document.querySelectorAll('#panel-modal .segmented').length;
-                                    const appearancePos = document.querySelector('#panel-modal .segmented-item.active')?.textContent === 'Sidebar' ? 'sidebar' : 'other';
+                                    const appearancePos = document.querySelector('#panel-modal .segmented-item.active')?.textContent === 'Comfortable' ? 'density' : 'other';
                                     window.lethe.onEvent({ type: 'address_bar_position', top: true });
                                     const topHidesNav = getComputedStyle(document.querySelector('.nav-row')).display === 'none'
                                         && getComputedStyle(document.querySelector('.address-wrap')).display === 'none';
