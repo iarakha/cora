@@ -439,7 +439,7 @@
     const svg = document.createElementNS(ns, "svg");
     svg.setAttribute("viewBox", "0 0 24 24");
     svg.setAttribute("aria-hidden", "true");
-    securityIcon.className = "security-icon";
+    securityIcon.className = "security-icon security-btn";
     let paths;
     if (state === "secure") {
       securityIcon.classList.add("secure");
