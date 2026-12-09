@@ -1397,7 +1397,9 @@ impl App {
                 }
             }
             Command::SidebarPeek { peeking } => {
-                let next = win.sidebar_collapsed && peeking;
+                // "Always collapsed" turns the hover peek off; only the toggle button and Cmd+S show the sidebar.
+                let peek_allowed = settings_snapshot.sidebar.auto_hide != SidebarAutoHide::Always;
+                let next = win.sidebar_collapsed && peeking && peek_allowed;
                 if win.sidebar_peeking != next {
                     win.sidebar_peeking = next;
                     if let Err(err) = win.apply_peek_layout() {
@@ -2332,7 +2334,9 @@ fn main() -> anyhow::Result<()> {
                 event: WindowEvent::CursorMoved { position, .. },
                 ..
             } => {
+                let peek_allowed = app.settings.sidebar.auto_hide != SidebarAutoHide::Always;
                 if let Some(win) = app.windows.get_mut(&window_id)
+                    && peek_allowed
                     && win.sidebar_collapsed
                     && !win.sidebar_peeking
                 {
