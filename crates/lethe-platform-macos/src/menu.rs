@@ -209,7 +209,7 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<(Menu, MenuHandle), muda::
     let save_page = item(
         MenuAction::SavePage,
         "Save Page As...",
-        Modifiers::META,
+        Modifiers::META | Modifiers::SHIFT,
         Code::KeyS,
     );
 
@@ -301,7 +301,7 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<(Menu, MenuHandle), muda::
             &item(
                 MenuAction::ToggleSidebar,
                 "Toggle Sidebar",
-                Modifiers::META | Modifiers::SHIFT,
+                Modifiers::META,
                 Code::KeyS,
             ),
             &item(

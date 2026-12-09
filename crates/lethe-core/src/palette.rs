@@ -64,7 +64,7 @@ const COMMANDS: &[BuiltinCmd] = &[
         id: "toggle_sidebar",
         title: "Toggle sidebar",
         keywords: "sidebar collapse expand peek",
-        shortcut: "⌘⇧S",
+        shortcut: "⌘S",
     },
     BuiltinCmd {
         id: "new_tab",

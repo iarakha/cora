@@ -605,7 +605,7 @@
 
     const actions = [
       ["Find in page", "⌘F", () => { closeAllFn(); window.LetheChromeOpenFind && window.LetheChromeOpenFind(); }],
-      ["Save page as...", "⌘S", () => { sendFn("page_save", {}); closeAllFn(); }],
+      ["Save page as...", "⌘⇧S", () => { sendFn("page_save", {}); closeAllFn(); }],
       ["Print...", "⌘P", () => { sendFn("page_print", {}); closeAllFn(); }],
       ["View page source", "⌥⌘U", () => sendFn("page_view_source", {})],
       ["Share...", "", () => openPanel("share")],
@@ -854,7 +854,8 @@
         ["New Tab", "⌘T"],
         ["New Private Window", "⌘⇧N"],
         ["Command Palette", "⌘K"],
-        ["Toggle Sidebar", "⌘⇧S"],
+        ["Toggle Sidebar", "⌘S"],
+        ["Save Page As...", "⌘⇧S"],
         ["Tab Overview", "⌘⇧A"],
         ["Toggle Split View", "⌥⌘S"],
         ["Picture-in-Picture", "⌥⌘P"],
