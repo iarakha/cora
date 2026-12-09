@@ -81,6 +81,7 @@ enum Stage {
     VerifyDownloadsAndExecWarn,
     VerifySiteInfoShareToast,
     VerifySettingsPrivateSplitOnboarding,
+    VerifySearchAboutClearOnboarding,
     VerifyCrashDiscardAndState,
     Done,
 }
@@ -146,6 +147,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut chrome_ok = false;
     let mut t1_loaded = false;
     let mut saw_cookie_cb = false;
+    let mut sent: Vec<String> = Vec::new();
     let mut results: Vec<(&'static str, bool, String)> = Vec::new();
     let dom_slot: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
     let pending = Arc::new(AtomicBool::new(false));
@@ -169,6 +171,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             TaoEvent::UserEvent(Ev::ChromeRequest {
                 result: Ok(req), ..
             }) => {
+                sent.push(format!("{:?}", req.cmd));
                 if matches!(req.cmd, Command::ChromeReady { fcp_ms: None }) {
                     chrome_ok = true;
                     let (snap, act) = tabs.snapshot();
@@ -476,7 +479,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 && v["sourcePre"] == true
                                 && v["onbVisible"] == true;
                             results.push(("FR-SET/SEC-06/ADV-01/ONB-01/NAV-08", ok, dom));
-                            stage = Stage::VerifyCrashDiscardAndState;
+                            stage = Stage::VerifySearchAboutClearOnboarding;
                             step_started = Instant::now();
                             dispatched = false;
                             return;
@@ -669,7 +672,90 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             );
                         }
                     }
+                    Stage::VerifySearchAboutClearOnboarding => {
+                        if let Some(dom) = dom_slot.lock().unwrap().take() {
+                            let v = parse_dom(&dom);
+                            for (name, keys) in [
+                                ("FR-SET-04-GOOGLE-DEFAULT", &["googleDefault"][..]),
+                                ("FR-SET-07-ABOUT-ARCH", &["aboutArch", "updateOff"][..]),
+                                ("FR-HIS-03-CLEAR-DIALOG", &["clearRange", "clearSwitches", "clearDisabled"][..]),
+                                ("FR-ONB-01-SKIP-PRIVACY", &["onbSkip", "onbPrivacy", "onbPolicy", "settingsPrivacy"][..]),
+                            ] {
+                                let ok = keys.iter().all(|k| v[*k] == true);
+                                results.push((name, ok, dom.clone()));
+                            }
+                            stage = Stage::VerifyCrashDiscardAndState;
+                            step_started = Instant::now();
+                            return;
+                        }
+                        if step_started.elapsed() > Duration::from_millis(100) {
+                            pending.store(true, Ordering::SeqCst);
+                            let slot = dom_slot.clone();
+                            let flag = pending.clone();
+                            let _ = views.inspect_sidebar_cb(
+                                r#"(() => {
+                                    const modal = () => document.getElementById('panel-modal');
+                                    const button = (label) => Array.from(modal().querySelectorAll('button')).find((b) => b.textContent === label);
+                                    const nav = (label) => Array.from(modal().querySelectorAll('.panel-nav-item')).find((b) => b.textContent === label)?.click();
+                                    const row = (title) => Array.from(modal().querySelectorAll('.setting-row')).find((r) => r.querySelector('.setting-row-title')?.textContent === title);
+                                    window.lethe.onEvent({ type: 'open_panel', panel: 'settings', section: 'search' });
+                                    nav('Search');
+                                    const googleDefault = row('Google')?.textContent.includes('Default') === true
+                                        && !row('Google').querySelector('button');
+                                    nav('About');
+                                    const aboutArch = modal().textContent.includes('Rust · Wry · WebKit (WKWebView) · HTML/CSS interface');
+                                    const updateOff = modal().querySelector('input[aria-label="Manual update checks"]')?.checked === false;
+                                    nav('Privacy & Security');
+                                    const settingsPrivacy = modal().querySelector('input[aria-label="Send crash reports"]')?.checked === false;
+
+                                    window.lethe.onEvent({ type: 'open_panel', panel: 'clear_data' });
+                                    const clearRange = modal().querySelector('.panel-seg-btn.active')?.textContent === '7 days';
+                                    const boxes = Array.from(modal().querySelectorAll('input[type=checkbox]'));
+                                    const clearSwitches = boxes.length === 4 && boxes.slice(0, 3).every((b) => b.checked) && !boxes[3].checked;
+                                    boxes.slice(0, 3).forEach((b) => b.click());
+                                    const clearDisabled = button('Clear data').disabled === true;
+                                    boxes[0].click();
+                                    button('Clear data').click();
+
+                                    window.lethe.onEvent({ type: 'open_panel', panel: 'onboarding' });
+                                    const onbSkip = Boolean(button('Skip')) && Boolean(button('Get started'));
+                                    button('Get started').click();
+                                    button('Skip for now').click();
+                                    button('Continue').click();
+                                    const onbPrivacy = modal().textContent.includes('Crash reports are off unless you turn them on')
+                                        && modal().textContent.includes('By continuing you accept the open-source license and privacy policy.')
+                                        && modal().querySelector('input[aria-label="Send crash reports"]')?.checked === false;
+                                    button('Read privacy policy').click();
+                                    const onbPolicy = modal().querySelector('.privacy-policy')?.textContent.includes('No telemetry') === true;
+                                    modal().querySelector('input[aria-label="Send crash reports"]').click();
+                                    return JSON.stringify({ googleDefault, aboutArch, updateOff, settingsPrivacy, clearRange, clearSwitches, clearDisabled, onbSkip, onbPrivacy, onbPolicy });
+                                })()"#,
+                                move |res| {
+                                    *slot.lock().unwrap() = Some(res);
+                                    flag.store(false, Ordering::SeqCst);
+                                },
+                            );
+                        }
+                    }
                     Stage::VerifyCrashDiscardAndState => {
+                        // Give the commands the dialogs sent time to arrive.
+                        if step_started.elapsed() < Duration::from_millis(200) {
+                            return;
+                        }
+                        let cleared = sent.iter().find(|c| c.starts_with("ClearData")).cloned();
+                        results.push((
+                            "FR-HIS-03-CLEAR-SENDS",
+                            cleared.as_deref().is_some_and(|c| {
+                                c.contains("week")
+                                    && c.contains("history: true")
+                                    && c.contains("cookies: false")
+                            }),
+                            format!("{cleared:?}"),
+                        ));
+                        let opted_in = sent
+                            .iter()
+                            .any(|c| c.starts_with("SettingsUpdate") && c.contains("crash_reports"));
+                        results.push(("FR-ONB-01-OPT-IN-SENDS", opted_in, String::new()));
                         let crash_html = cert_error::render_error_html(
                             ErrorKind::Crashed,
                             &alpha_url,
