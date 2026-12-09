@@ -450,6 +450,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 && v["avatarMenu"] == true
                                 && v["peekCard"] == true
                                 && v["winLights"] == true
+                                && v["fsLights"] == true
+                                && v["winNoLights"] == true
                                 && v["peekLeave"] == true
                                 && v["profUnsupported"] == true
                                 && v["dlChecks"] == 4
@@ -637,13 +639,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         && getComputedStyle(document.getElementById('btn-win-close')).backgroundColor === 'rgb(255, 95, 87)'
                                         && getComputedStyle(document.getElementById('btn-win-zoom')).backgroundColor === 'rgb(40, 200, 64)'
                                         && lightBox.width === 12 && lightBox.height === 12;
+                                    document.body.dataset.sidebar = 'open';
+                                    document.body.dataset.peek = 'false';
+                                    document.body.dataset.fullscreen = 'true';
+                                    const fsBox = document.getElementById('btn-win-close').getBoundingClientRect();
+                                    const fsCs = getComputedStyle(document.getElementById('win-lights'));
+                                    const fsLights = fsCs.display === 'flex' && fsCs.position === 'fixed'
+                                        && fsBox.width === 14 && fsBox.height === 14
+                                        && Math.abs(fsBox.left - 16) <= 1 && Math.abs(fsBox.top + fsBox.height / 2 - 26) <= 1
+                                        && Math.abs(document.getElementById('btn-win-min').getBoundingClientRect().left - fsBox.left - 23) <= 1;
                                     document.body.dataset.fullscreen = 'false';
+                                    const winNoLights = getComputedStyle(document.getElementById('win-lights')).display === 'none';
+                                    document.body.dataset.sidebar = 'collapsed';
+                                    document.body.dataset.peek = 'true';
                                     document.body.dataset.peekLeaving = 'true';
                                     const peekLeave = getComputedStyle(card).animationName.includes('peek-slide-out');
                                     delete document.body.dataset.peekLeaving;
                                     document.body.dataset.sidebar = 'open';
                                     document.body.dataset.peek = 'false';
-                                    return JSON.stringify({ peekRects, peekCard, winLights, peekLeave, avatarMenu, backupBtns, chipShown, chipPopover, closeTabsDialog, profRows, profSwitch, profNoDeleteActive, profConfirm, profUnsupported, dlChecks, dlChoose, archEmpty, archRows, archRestore, archNoMatch, appearanceRows, appearanceSelects, appearancePos, topHidesNav, sidebarShowsNav, settingsNav, perfRows, perfDelay, aboutIconLoaded, privateBanner, splitBar, hoverPill, sourcePre, onbVisible });
+                                    return JSON.stringify({ peekRects, peekCard, winLights, fsLights, winNoLights, peekLeave, avatarMenu, backupBtns, chipShown, chipPopover, closeTabsDialog, profRows, profSwitch, profNoDeleteActive, profConfirm, profUnsupported, dlChecks, dlChoose, archEmpty, archRows, archRestore, archNoMatch, appearanceRows, appearanceSelects, appearancePos, topHidesNav, sidebarShowsNav, settingsNav, perfRows, perfDelay, aboutIconLoaded, privateBanner, splitBar, hoverPill, sourcePre, onbVisible });
                                 })()"#,
                                 move |res| {
                                     *slot.lock().unwrap() = Some(res);

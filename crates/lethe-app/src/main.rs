@@ -329,15 +329,21 @@ impl WindowState {
         }
     }
 
-    /// With the sidebar hidden the native window buttons stay hidden, as in native full screen; the peek card draws
-    /// its own so they slide in together with it. Showing the buttons again makes AppKit lay them out at their default
-    /// spot, so the configured inset is applied after that (never in full screen, where the system owns the title bar).
+    /// The native window buttons only show in a normal window with the sidebar open. With the sidebar hidden, and in
+    /// native full screen, the web chrome draws its own (the peek card, or the sidebar's top row), so the buttons and
+    /// the full-screen reveal strip that carries them stay hidden. Showing the buttons again makes AppKit lay them out
+    /// at their default spot, so the configured inset is applied after that (never in full screen, where the system
+    /// owns the title bar).
     pub(crate) fn apply_window_buttons(&self) {
-        let hide = self.sidebar_collapsed;
+        let fullscreen = self.window.fullscreen().is_some();
+        let hide = self.sidebar_collapsed || fullscreen;
+        if let Err(e) = lethe_platform_macos::set_titlebar_hidden(&self.window, fullscreen) {
+            tracing::warn!(%e, "title bar visibility failed");
+        }
         if let Err(e) = lethe_platform_macos::set_window_buttons_hidden(&self.window, hide) {
             tracing::warn!(%e, "window buttons visibility failed");
         }
-        if !hide && self.window.fullscreen().is_none() {
+        if !hide {
             self.reapply_traffic_light_inset();
         }
     }

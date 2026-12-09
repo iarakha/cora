@@ -846,7 +846,20 @@ body[data-sidebar="collapsed"][data-peek="true"] #btn-sidebar-toggle {
   display: none;
 }
 
+/* Full screen with the sidebar open: the system strip that carries the native buttons is removed, so the sidebar's top
+   row draws them where the native ones sit in a normal window (left 16, centre 26, 14 px, 23 px pitch). */
+body[data-fullscreen="true"]:not([data-sidebar="collapsed"]) .win-lights {
+  --win-light-size: 14px;
+  position: fixed;
+  top: 19px;
+  left: 16px;
+  z-index: 61;
+  display: flex;
+  gap: 9px;
+}
+
 body[data-sidebar="collapsed"][data-peek="true"] .win-lights {
+  --win-light-size: 12px;
   position: fixed;
   top: 17px;
   left: 25px;
@@ -869,8 +882,8 @@ body[data-sidebar="collapsed"][data-peek="true"][data-peek-leaving="true"] .win-
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 12px;
-  height: 12px;
+  width: var(--win-light-size, 12px);
+  height: var(--win-light-size, 12px);
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -879,8 +892,8 @@ body[data-sidebar="collapsed"][data-peek="true"][data-peek-leaving="true"] .win-
 
 .win-light svg {
   display: none;
-  width: 12px;
-  height: 12px;
+  width: 100%;
+  height: 100%;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.3;
@@ -892,8 +905,7 @@ body[data-sidebar="collapsed"][data-peek="true"][data-peek-leaving="true"] .win-
 .win-min { background: var(--color-window-minimize); color: var(--color-window-minimize-glyph); }
 .win-zoom { background: var(--color-window-zoom); color: var(--color-window-zoom-glyph); }
 
-/* The zoom and exit glyphs are filled triangles; the close and minimize glyphs are strokes. */
-.win-zoom svg { fill: currentColor; stroke: none; }
+/* Close, minimize and the full-screen arrows are all strokes, like the system glyphs. */
 
 /* Glyphs appear while the pointer is on the group, like the system buttons. */
 .win-lights:hover .win-close svg,

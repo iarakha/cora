@@ -69,6 +69,33 @@ pub(crate) fn set_window_buttons_hidden(window: &Window, hidden: bool) -> Result
     Ok(())
 }
 
+/// Hide or show the title-bar container that holds the window buttons. In native full screen the system moves it into
+/// its own reveal strip under the menu bar; hiding it removes that strip, because the sidebar draws the buttons itself.
+pub(crate) fn set_titlebar_hidden(window: &Window, hidden: bool) -> Result<(), Error> {
+    MainThreadMarker::new().ok_or(Error::NotMainThread)?;
+    let ns_win = window.ns_window();
+    if ns_win.is_null() {
+        return Ok(());
+    }
+    // SAFETY: `ns_win` is a non-null `NSWindow *` obtained on the main thread from `tao`. The close button's
+    // superview is the title-bar view and its superview is the `NSTitlebarContainerView` (the same chain tao walks
+    // to inset the buttons); every step is nullable and checked.
+    unsafe {
+        let win_obj = &*(ns_win as *const AnyObject);
+        let close: Option<Retained<AnyObject>> = msg_send![win_obj, standardWindowButton: 0_isize];
+        let Some(close) = close else { return Ok(()) };
+        let titlebar: Option<Retained<AnyObject>> = msg_send![&*close, superview];
+        let Some(titlebar) = titlebar else {
+            return Ok(());
+        };
+        let container: Option<Retained<AnyObject>> = msg_send![&*titlebar, superview];
+        if let Some(container) = container {
+            let _: () = msg_send![&*container, setHidden: hidden];
+        }
+    }
+    Ok(())
+}
+
 /// `CACornerMask` values. A `WKWebView` is flipped, so "min Y" is the visual top edge.
 pub(crate) const TOP_CORNERS: u64 = 1 | 2;
 pub(crate) const BOTTOM_CORNERS: u64 = 4 | 8;

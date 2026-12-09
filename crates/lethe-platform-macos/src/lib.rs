@@ -38,6 +38,11 @@ pub fn set_window_buttons_hidden(window: &tao::window::Window, hidden: bool) -> 
     appearance::set_window_buttons_hidden(window, hidden)
 }
 
+/// Hide or show the title-bar container (see `appearance::set_titlebar_hidden`).
+pub fn set_titlebar_hidden(window: &tao::window::Window, hidden: bool) -> Result<(), Error> {
+    appearance::set_titlebar_hidden(window, hidden)
+}
+
 pub use dialogs::{choose_backup_file, choose_export_folder};
 pub use download::{DownloadConfig, DownloadEvent, choose_folder, set_download_config};
 pub use menu::{MenuAction, MenuHandle, install_menu};
