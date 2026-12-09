@@ -438,7 +438,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     Stage::VerifySettingsPrivateSplitOnboarding => {
                         if let Some(dom) = dom_slot.lock().unwrap().take() {
                             let v = parse_dom(&dom);
-                            let ok = v["dlChecks"] == 4
+                            let ok = v["profRows"] == 2
+                                && v["profSwitch"] == true
+                                && v["profNoDeleteActive"] == true
+                                && v["profConfirm"] == true
+                                && v["profUnsupported"] == true
+                                && v["dlChecks"] == 4
                                 && v["dlChoose"] == true
                                 && v["archEmpty"] == true
                                 && v["archRows"] == 1
@@ -526,8 +531,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     perfNav?.click();
                                     const perfRows = document.querySelectorAll('#panel-modal .setting-row').length;
                                     const perfDelay = document.querySelector('#panel-modal select')?.value;
-                                    const dlNav = Array.from(document.querySelectorAll('#panel-modal .panel-nav-item')).find((b) => b.textContent === 'Downloads');
-                                    dlNav?.click();
+                                    const profNav = Array.from(document.querySelectorAll('#panel-modal .panel-nav-item')).find((b) => b.textContent === 'Profiles');
+                                    profNav?.click();
+                                    window.lethe.onEvent({ type: 'profiles', supported: true, profiles: [
+                                        { id: 'default', name: 'Default', is_active: true, is_default: true },
+                                        { id: 'aa'.repeat(16), name: 'Work', is_active: false, is_default: false } ] });
+                                    const profRows = document.querySelectorAll('#panel-modal .panel-list-row').length;
+                                    const profSwitch = Boolean(document.querySelector('#panel-modal button[aria-label="Switch to Work"]'));
+                                    const profNoDeleteActive = !document.querySelector('#panel-modal button[aria-label="Delete Default"]');
+                                    document.querySelector('#panel-modal button[aria-label="Delete Work"]')?.click();
+                                    const profConfirm = document.getElementById('panel-modal').textContent.includes('cannot be recovered');
+                                    window.lethe.onEvent({ type: 'profiles', supported: false, profiles: [] });
+                                    const profUnsupported = document.getElementById('panel-modal').textContent.includes('macOS 14');
+                                    const dlNav2 = Array.from(document.querySelectorAll('#panel-modal .panel-nav-item')).find((b) => b.textContent === 'Downloads');
+                                    dlNav2?.click();
                                     const dlChecks = document.querySelectorAll('#panel-modal input[type=checkbox]').length;
                                     const dlChoose = Boolean(document.querySelector('#panel-modal button[aria-label="Choose download folder"]'));
                                     const privateBanner = !document.getElementById('private-banner').hidden;
@@ -545,7 +562,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     const archNoMatch = document.getElementById('panel-modal').textContent.includes('No matching archived tabs');
                                     window.lethe.onEvent({ type: 'open_panel', panel: 'onboarding' });
                                     const onbVisible = document.getElementById('panel-modal').textContent.includes('Welcome to Lethe');
-                                    return JSON.stringify({ dlChecks, dlChoose, archEmpty, archRows, archRestore, archNoMatch, appearanceRows, appearanceSelects, appearancePos, topHidesNav, sidebarShowsNav, settingsNav, perfRows, perfDelay, aboutIconLoaded, privateBanner, splitBar, hoverPill, sourcePre, onbVisible });
+                                    return JSON.stringify({ profRows, profSwitch, profNoDeleteActive, profConfirm, profUnsupported, dlChecks, dlChoose, archEmpty, archRows, archRestore, archNoMatch, appearanceRows, appearanceSelects, appearancePos, topHidesNav, sidebarShowsNav, settingsNav, perfRows, perfDelay, aboutIconLoaded, privateBanner, splitBar, hoverPill, sourcePre, onbVisible });
                                 })()"#,
                                 move |res| {
                                     *slot.lock().unwrap() = Some(res);

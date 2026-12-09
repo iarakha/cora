@@ -28,10 +28,12 @@ mod download;
 mod find;
 pub mod menu;
 mod navigation;
+pub mod profile;
 pub mod web_ops;
 pub use cert_error::{ErrorAction, ErrorKind};
 pub use download::{DownloadConfig, DownloadEvent, choose_folder, set_download_config};
 pub use menu::{MenuAction, MenuHandle, install_menu};
+pub use profile::{profiles_supported, remove_profile_data_store, set_profile_data_store};
 use wry::WebViewExtMacOS;
 
 pub const SIDEBAR_W: f64 = 260.0;
@@ -475,7 +477,7 @@ fn content_builder(
     let new_win_tx = tx.clone();
     let dl_tx = tx.clone();
     download::with_downloads(
-        WebViewBuilder::new()
+        profile::with_profile_store(WebViewBuilder::new(), incognito)
             .with_incognito(incognito)
             .with_background_color((14, 14, 16, 255))
             .with_back_forward_navigation_gestures(true)

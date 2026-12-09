@@ -309,6 +309,18 @@ impl Store {
         bookmarks::update_bookmark(&self.conn, id, title, url, folder_id)
     }
 
+    /// Copy every bookmark, with its folder, into another store (new profile, FR-SET-10).
+    /// Returns how many bookmarks were copied. The source is not changed.
+    pub fn copy_bookmarks_to(&self, other: &Store) -> Result<usize, Error> {
+        let mut copied = 0;
+        for b in self.list_bookmarks(None, "")? {
+            let folder = other.create_bookmark_folder(&b.folder_name)?;
+            other.save_bookmark(&b.url, &b.title, Some(folder))?;
+            copied += 1;
+        }
+        Ok(copied)
+    }
+
     pub fn remove_bookmark(&self, id: i64) -> Result<(), Error> {
         bookmarks::remove_bookmark(&self.conn, id)
     }
@@ -587,6 +599,26 @@ mod tests {
             .map(|e| e.keyword)
             .collect();
         assert_eq!(defaults, ["google"]);
+    }
+
+    #[test]
+    fn copy_bookmarks_keeps_folders_and_leaves_the_source_alone() {
+        let src = Store::open(":memory:").unwrap();
+        let dst = Store::open(":memory:").unwrap();
+        let work = src.create_bookmark_folder("Work").unwrap();
+        src.save_bookmark("https://a.test/", "A", Some(work))
+            .unwrap();
+        src.save_bookmark("https://b.test/", "B", None).unwrap();
+        assert_eq!(src.copy_bookmarks_to(&dst).unwrap(), 2);
+        let copied = dst.list_bookmarks(None, "").unwrap();
+        assert_eq!(copied.len(), 2);
+        let a = copied.iter().find(|b| b.url == "https://a.test/").unwrap();
+        assert_eq!(a.folder_name, "Work");
+        assert_eq!(src.list_bookmarks(None, "").unwrap().len(), 2);
+        // Nothing but bookmarks moves: history stays behind.
+        src.record_visit("https://a.test/", "A").unwrap();
+        assert_eq!(src.copy_bookmarks_to(&dst).unwrap(), 2);
+        assert!(dst.query_history("", 10).unwrap().is_empty());
     }
 
     #[test]

@@ -164,6 +164,23 @@ pub enum Command {
         id: i64,
     },
     DownloadsClear,
+    ProfilesQuery,
+    /// Create a profile. It does not switch to it.
+    ProfileCreate {
+        name: String,
+        #[serde(default)]
+        copy_bookmarks: bool,
+    },
+    /// Make a profile the active one and restart so every window uses its data.
+    ProfileSwitch {
+        id: String,
+    },
+    /// Delete a profile and all of its data. `confirmed` must be true.
+    ProfileDelete {
+        id: String,
+        #[serde(default)]
+        confirmed: bool,
+    },
     /// Open the native folder picker and store the result as the download folder (FR-SET-11).
     DownloadsChooseFolder,
     // M3: Site info, permissions, blocker, zoom (FR-SEC-01..04, FR-MENU-04)
@@ -249,6 +266,14 @@ pub enum ToastLevel {
     Info,
     Warning,
     Error,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct ProfileView {
+    pub id: String,
+    pub name: String,
+    pub is_active: bool,
+    pub is_default: bool,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -381,6 +406,11 @@ pub enum Event {
     },
     HistoryList {
         entries: Vec<HistoryItemView>,
+    },
+    /// `supported` is false when this macOS cannot keep separate website data per profile.
+    Profiles {
+        profiles: Vec<ProfileView>,
+        supported: bool,
     },
     /// `total` counts the whole archive, `items` only what matches the query.
     ArchivedTabs {

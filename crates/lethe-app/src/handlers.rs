@@ -5,7 +5,7 @@ use lethe_core::{
     DEFAULT_SEARCH_TEMPLATE,
     ipc::{
         ArchivedTabView, BookmarkView, Command, DownloadView, ErrorInfo, Event, FolderView,
-        HistoryItemView, SearchEngineView, SitePermissionView, TabId, ToastLevel,
+        HistoryItemView, ProfileView, SearchEngineView, SitePermissionView, TabId, ToastLevel,
     },
     palette::{BookmarkEntry, HistoryEntry, SessionIndex},
     qr,
@@ -352,6 +352,86 @@ pub fn open_panel(
         section: section.map(str::to_owned),
     });
     Ok(())
+}
+
+pub fn push_profiles(
+    win: &WindowState,
+    app_profiles: &lethe_core::profiles::ProfileList,
+    supported: bool,
+) {
+    let active = app_profiles.active_id().to_owned();
+    let profiles = app_profiles
+        .profiles
+        .iter()
+        .map(|p| ProfileView {
+            id: p.id.clone(),
+            name: p.name.clone(),
+            is_active: p.id == active,
+            is_default: p.id == lethe_core::profiles::DEFAULT_PROFILE_ID,
+        })
+        .collect();
+    win.push_event(&Event::Profiles {
+        profiles,
+        supported,
+    });
+}
+
+fn push_profiles_all(app: &App) {
+    for win in app.windows.values() {
+        push_profiles(win, &app.profiles, app.profiles_supported);
+    }
+}
+
+fn profile_toast(app: &App, level: ToastLevel, message: &str, detail: Option<String>) {
+    for win in app.windows.values() {
+        win.push_event(&Event::Toast {
+            level,
+            message: message.to_owned(),
+            detail: detail.clone(),
+        });
+    }
+}
+
+/// Create a profile: list entry, data folder and, when asked, a copy of the bookmarks.
+fn create_profile(app: &mut App, name: &str, copy_bookmarks: bool) -> Result<(), ErrorInfo> {
+    use lethe_core::profiles::{new_profile_id, profile_dir};
+    if !app.profiles_supported {
+        return Err(err_info(
+            "profiles_unsupported",
+            "Profiles need macOS 14 or later",
+        ));
+    }
+    let now = lethe_core::archive::now_ms();
+    let mut candidate = app.profiles.clone();
+    let profile = candidate
+        .create(name, new_profile_id(), now)
+        .map_err(|e| err_info("profile_create_failed", e))?;
+    let dir = profile_dir(&app.base_dir, &profile.id)
+        .ok_or_else(|| err_info("profile_create_failed", "invalid profile id"))?;
+    std::fs::create_dir_all(&dir).map_err(|e| err_info("profile_create_failed", e))?;
+    let fresh =
+        Store::open(dir.join("lethe.db")).map_err(|e| err_info("profile_create_failed", e))?;
+    if copy_bookmarks
+        && let Some(current) = &app.store
+        && let Err(e) = current.copy_bookmarks_to(&fresh)
+    {
+        tracing::warn!(%e, "copying bookmarks to the new profile failed");
+    }
+    drop(fresh);
+    candidate
+        .save_atomic(&app.profiles_path)
+        .map_err(|e| err_info("profile_create_failed", e))?;
+    app.profiles = candidate;
+    Ok(())
+}
+
+/// Start a fresh copy of this app and report whether it launched.
+fn relaunch_self() -> std::io::Result<()> {
+    let exe = std::env::current_exe()?;
+    std::process::Command::new(exe)
+        .args(std::env::args_os().skip(1))
+        .spawn()
+        .map(|_| ())
 }
 
 pub fn push_archived_tabs(win: &WindowState, store: Option<&Store>, query: &str) {
@@ -880,6 +960,84 @@ pub fn handle_m3_m4_command(
             if let Some(win) = app.windows.get(&wid) {
                 push_downloads(win, app.store.as_ref());
             }
+            return Some(Ok(()));
+        }
+        Command::ProfilesQuery => {
+            let win = app.windows.get(&wid)?;
+            push_profiles(win, &app.profiles, app.profiles_supported);
+            return Some(Ok(()));
+        }
+        Command::ProfileCreate {
+            name,
+            copy_bookmarks,
+        } => {
+            let result = create_profile(app, &name, copy_bookmarks);
+            push_profiles_all(app);
+            if result.is_ok() {
+                profile_toast(app, ToastLevel::Success, "Profile created", Some(name));
+            }
+            return Some(result);
+        }
+        Command::ProfileSwitch { id } => {
+            if id == app.profiles.active_id() {
+                return Some(Ok(()));
+            }
+            if app.profiles.get(&id).is_none() {
+                return Some(Err(err_info("profile_switch_failed", "profile not found")));
+            }
+            if !app.profiles_supported && id != lethe_core::profiles::DEFAULT_PROFILE_ID {
+                return Some(Err(err_info(
+                    "profiles_unsupported",
+                    "Profiles need macOS 14 or later",
+                )));
+            }
+            let previous = app.profiles.clone();
+            if let Err(e) = app.profiles.set_active(&id) {
+                return Some(Err(err_info("profile_switch_failed", e)));
+            }
+            if let Err(e) = app.profiles.save_atomic(&app.profiles_path) {
+                app.profiles = previous;
+                return Some(Err(err_info("profile_switch_failed", e)));
+            }
+            // Save this profile's tabs first, then start the new process; windows only close
+            // once the new one is up so a failed launch leaves the app running.
+            app.flush_session_now();
+            if let Err(e) = relaunch_self() {
+                app.profiles = previous;
+                let _ = app.profiles.save_atomic(&app.profiles_path);
+                return Some(Err(err_info("profile_switch_failed", e)));
+            }
+            app.quit_requested = true;
+            return Some(Ok(()));
+        }
+        Command::ProfileDelete { id, confirmed } => {
+            if !confirmed {
+                return Some(Err(err_info(
+                    "profile_delete_unconfirmed",
+                    "Deleting a profile needs confirmation",
+                )));
+            }
+            let mut candidate = app.profiles.clone();
+            let removed = match candidate.delete(&id) {
+                Ok(p) => p,
+                Err(e) => return Some(Err(err_info("profile_delete_failed", e))),
+            };
+            if let Err(e) = candidate.save_atomic(&app.profiles_path) {
+                return Some(Err(err_info("profile_delete_failed", e)));
+            }
+            app.profiles = candidate;
+            if let Some(dir) = lethe_core::profiles::profile_dir(&app.base_dir, &removed.id)
+                && removed.id != lethe_core::profiles::DEFAULT_PROFILE_ID
+                && let Err(e) = std::fs::remove_dir_all(&dir)
+                && e.kind() != std::io::ErrorKind::NotFound
+            {
+                tracing::warn!(%e, "could not remove profile folder");
+            }
+            if let Some(store_id) = lethe_core::profiles::data_store_identifier(&removed.id) {
+                lethe_platform_macos::remove_profile_data_store(store_id);
+            }
+            push_profiles_all(app);
+            profile_toast(app, ToastLevel::Info, "Profile deleted", Some(removed.name));
             return Some(Ok(()));
         }
         Command::DownloadsChooseFolder => {

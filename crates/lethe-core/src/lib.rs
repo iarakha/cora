@@ -4,6 +4,7 @@
 pub mod archive;
 pub mod ipc;
 pub mod palette;
+pub mod profiles;
 pub mod qr;
 pub mod settings;
 pub mod sleep;

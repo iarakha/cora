@@ -215,7 +215,7 @@ Validation:
 
 ### ADR-005 Tab lifecycle: sleep, archive, task manager
 
-Status: Implemented for FR-TAB-13 and FR-TAB-14 (2026-12-09, T-202, T-203); task manager and archive not built. Kay has not signed off the ADR itself.
+Status: Implemented for FR-TAB-13, FR-TAB-14, FR-TAB-16 and FR-SET-10 (2026-12-09, T-202, T-203, T-301, T-307); task manager not built. Kay has not signed off the ADR itself.
 
 States: active, then sleeping (WebView discarded), then archived (removed from sidebar, row kept).
 

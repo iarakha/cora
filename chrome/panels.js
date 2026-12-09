@@ -21,6 +21,9 @@
     historyQuery: "",
     archived: { items: [], total: 0 },
     archivedQuery: "",
+    profiles: { list: [], supported: true },
+    profileForm: null,
+    profileDelete: null,
     bookmarkStatus: { url: "", bookmarked: false, bookmark: null, folders: [] },
     bookmarksData: { folders: [], bookmarks: [] },
     bookmarksQuery: "",
@@ -285,6 +288,118 @@
     wrap.appendChild(list);
     modal.appendChild(wrap);
     setTimeout(() => search.focus(), 0);
+  }
+
+  function renderProfilesSection(col) {
+    const { list, supported } = state.profiles;
+    col.appendChild(el(
+      "div",
+      "panel-row-sub",
+      "Each profile has its own sign-ins, cookies, history and tabs. Switching restarts Lethe.",
+    ));
+    if (!supported) {
+      col.appendChild(el("div", "panel-warn-box", "Separate profiles need macOS 14 or later."));
+    }
+    for (const p of list) {
+      const row = el("div", "panel-list-row");
+      const main = el("div", "panel-list-main", null);
+      main.append(
+        el("span", "panel-row-title", p.name),
+        el("span", "panel-row-sub", p.is_active ? "Active profile" : p.is_default ? "Default profile" : "Profile"),
+      );
+      row.appendChild(main);
+      if (!p.is_active) {
+        const sw = el("button", "panel-btn ghost sm", "Switch");
+        sw.type = "button";
+        sw.setAttribute("aria-label", `Switch to ${p.name}`);
+        sw.addEventListener("click", () => sendFn("profile_switch", { id: p.id }));
+        row.appendChild(sw);
+        if (!p.is_default) {
+          const del = el("button", "panel-btn danger sm", "Delete");
+          del.type = "button";
+          del.setAttribute("aria-label", `Delete ${p.name}`);
+          del.addEventListener("click", () => {
+            state.profileDelete = p.id;
+            renderCurrentPanel();
+          });
+          row.appendChild(del);
+        }
+      }
+      col.appendChild(row);
+      if (state.profileDelete === p.id) {
+        const box = el("div", "panel-warn-box");
+        box.appendChild(el(
+          "div",
+          null,
+          `Delete "${p.name}"? Its sign-ins, cookies, history, bookmarks and tabs are removed and cannot be recovered.`,
+        ));
+        const actions = el("div", "panel-actions");
+        const cancel = el("button", "panel-btn ghost sm", "Cancel");
+        cancel.type = "button";
+        cancel.addEventListener("click", () => {
+          state.profileDelete = null;
+          renderCurrentPanel();
+        });
+        const yes = el("button", "panel-btn danger sm", "Delete profile");
+        yes.type = "button";
+        yes.addEventListener("click", () => {
+          state.profileDelete = null;
+          sendFn("profile_delete", { id: p.id, confirmed: true });
+          renderCurrentPanel();
+        });
+        actions.append(cancel, yes);
+        box.appendChild(actions);
+        col.appendChild(box);
+      }
+    }
+    if (state.profileForm) {
+      const form = el("div", "panel-form-box");
+      const name = el("input", "panel-input");
+      name.placeholder = "Profile name";
+      name.maxLength = 40;
+      name.value = state.profileForm.name;
+      name.setAttribute("aria-label", "Profile name");
+      name.addEventListener("input", () => {
+        state.profileForm.name = name.value;
+      });
+      const copyLbl = el("label", "panel-check");
+      const copy = document.createElement("input");
+      copy.type = "checkbox";
+      copy.checked = state.profileForm.copy;
+      copy.addEventListener("change", () => {
+        state.profileForm.copy = copy.checked;
+      });
+      copyLbl.append(copy, el("span", null, "Copy bookmarks from this profile"));
+      const actions = el("div", "panel-actions");
+      const cancel = el("button", "panel-btn ghost sm", "Cancel");
+      cancel.type = "button";
+      cancel.addEventListener("click", () => {
+        state.profileForm = null;
+        renderCurrentPanel();
+      });
+      const create = el("button", "panel-btn primary sm", "Create profile");
+      create.type = "button";
+      create.addEventListener("click", () => {
+        const value = state.profileForm.name.trim();
+        if (!value) return;
+        sendFn("profile_create", { name: value, copy_bookmarks: state.profileForm.copy });
+        state.profileForm = null;
+        renderCurrentPanel();
+      });
+      actions.append(cancel, create);
+      form.append(name, copyLbl, actions);
+      col.appendChild(form);
+      setTimeout(() => name.focus(), 0);
+    } else {
+      const add = el("button", "panel-btn ghost sm", "New profile...");
+      add.type = "button";
+      add.disabled = !supported;
+      add.addEventListener("click", () => {
+        state.profileForm = { name: "", copy: false };
+        renderCurrentPanel();
+      });
+      col.appendChild(add);
+    }
   }
 
   function renderArchivedRows(list) {
@@ -800,7 +915,7 @@
       ["performance", "Performance"],
       ["shortcuts", "Shortcuts"],
       ["downloads", "Downloads"],
-      ["profiles", "Profiles (Soon)"],
+      ["profiles", "Profiles"],
       ["extensions", "Extensions (Soon)"],
       ["about", "About"],
     ];
@@ -809,6 +924,11 @@
       b.type = "button";
       b.addEventListener("click", () => {
         settingsSection = id;
+        if (id === "profiles") {
+          state.profileForm = null;
+          state.profileDelete = null;
+          sendFn("profiles_query", {});
+        }
         renderCurrentPanel();
       });
       nav.appendChild(b);
@@ -1087,6 +1207,8 @@
       dlToggle("warn_executables", "Warn before opening executable files");
       dlToggle("cleanup_list", "Remove finished downloads from the list after 30 days");
       col.appendChild(el("div", "panel-row-sub", "Cleanup only clears the list. Downloaded files stay where they are."));
+    } else if (settingsSection === "profiles") {
+      renderProfilesSection(col);
     } else if (settingsSection === "about") {
       const icon = el("img");
       icon.src = "lethe://chrome/lethe-app-icon.svg";
@@ -1228,6 +1350,11 @@
           if (rows) renderHistoryRows(rows);
           else renderCurrentPanel();
         }
+        return true;
+      }
+      if (ev.type === "profiles") {
+        state.profiles = { list: ev.profiles || [], supported: ev.supported !== false };
+        if (currentPanel === "settings" && settingsSection === "profiles") renderCurrentPanel();
         return true;
       }
       if (ev.type === "archived_tabs") {

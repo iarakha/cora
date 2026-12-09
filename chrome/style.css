@@ -1732,3 +1732,10 @@ body[data-region="toolbar"] #btn-share {
 body[data-region="toolbar"] #btn-page-actions {
   order: 6;
 }
+
+.panel-form-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 0;
+}

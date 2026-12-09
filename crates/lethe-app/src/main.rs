@@ -72,6 +72,14 @@ pub(crate) struct App {
     pub(crate) settings: Settings,
     pub(crate) settings_read_only_version: Option<u32>,
     pub(crate) store: Option<Store>,
+    /// Shared folder: settings, profile list, UI prefs. A profile's own data sits below it.
+    pub(crate) base_dir: PathBuf,
+    pub(crate) profiles_path: PathBuf,
+    pub(crate) profiles: lethe_core::profiles::ProfileList,
+    /// This macOS can keep separate website data per profile (macOS 14 or later).
+    pub(crate) profiles_supported: bool,
+    /// Set by a profile switch: save the session and leave the event loop.
+    pub(crate) quit_requested: bool,
     pub(crate) dirty_session_at: Option<Instant>,
     pub(crate) active_downloads: HashMap<String, i64>,
     pub(crate) session_index: SessionIndex,
@@ -1559,7 +1567,23 @@ fn main() -> anyhow::Result<()> {
         tracing::warn!(%w, "settings warning");
     }
     let settings = settings_load.settings;
-    let store = match Store::open(data_dir.join("lethe.db")) {
+    let profiles_path = data_dir.join("profiles.json");
+    let mut profiles = lethe_core::profiles::ProfileList::load(&profiles_path);
+    let profiles_supported = lethe_platform_macos::profiles_supported();
+    if !profiles_supported && profiles.active_id() != lethe_core::profiles::DEFAULT_PROFILE_ID {
+        // Separate website data needs macOS 14; without it a non-default profile would show the
+        // default profile's cookies. Use the default profile and leave the file as it is.
+        tracing::warn!("profiles need macOS 14; using the default profile");
+        profiles.active = lethe_core::profiles::DEFAULT_PROFILE_ID.into();
+    }
+    let active_profile = profiles.active_id().to_owned();
+    lethe_platform_macos::set_profile_data_store(lethe_core::profiles::data_store_identifier(
+        &active_profile,
+    ));
+    let profile_dir = lethe_core::profiles::profile_dir(&data_dir, &active_profile)
+        .unwrap_or_else(|| data_dir.clone());
+    let _ = std::fs::create_dir_all(&profile_dir);
+    let store = match Store::open(profile_dir.join("lethe.db")) {
         Ok(s) => Some(s),
         Err(e) => {
             tracing::error!(%e, "failed to open SQLite store");
@@ -1679,6 +1703,11 @@ fn main() -> anyhow::Result<()> {
         settings,
         settings_read_only_version: settings_load.read_only_future_schema,
         store,
+        base_dir: data_dir,
+        profiles_path,
+        profiles,
+        profiles_supported,
+        quit_requested: false,
         dirty_session_at: None,
         active_downloads: HashMap::new(),
         session_index,
@@ -2164,6 +2193,11 @@ fn main() -> anyhow::Result<()> {
                 }
             }
             _ => {}
+        }
+        if app.quit_requested {
+            // A profile switch: the new process is already starting; leave cleanly.
+            app.flush_session_now();
+            *flow = ControlFlow::Exit;
         }
     });
 }
