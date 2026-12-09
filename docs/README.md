@@ -7,7 +7,7 @@
 | 01 | [BRD](01-BRD.md) | Why: business objectives, scope, stakeholders, risks | Draft |
 | 02 | [PRD](02-PRD.md) | What: functional/non-functional requirements with stable IDs (FR-*, NFR-*) | v1.0.0 |
 | 03 | [Tech Architecture](03-TECH-ARCHITECTURE.md) | How: ADRs, components, data model, security, spikes | Draft |
-| 04 | [Functional Test Plan](04-TEST-PLAN-FUNCTIONAL.md) | 298 test cases per FR/NFR, traceability matrix | Draft |
+| 04 | [Functional Test Plan](04-TEST-PLAN-FUNCTIONAL.md) | 299 test cases per FR/NFR, traceability matrix | Draft |
 | 05 | [UI/UX Test Plan](05-TEST-PLAN-UIUX.md) | Visual, interaction, accessibility, design-system conformance | Draft |
 | 06 | [Progress Tracker](06-PROGRESS-TRACKER.md) | Status of every requirement, milestone, blocker, defect | Live |
 | 07 | [Task Plan](07-TASK-PLAN.md) | Order and breakdown of the remaining work, with dependencies | Proposed |

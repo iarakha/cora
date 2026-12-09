@@ -382,12 +382,13 @@
   function renderClearData() {
     modal.appendChild(headerRow("Clear browsing data"));
     const body = el("div", "panel-form");
-    let chosenRange = "hour";
+    // PRD 13.2: range defaults to 7 days; history, cookies and cache on; saved passwords off.
+    let chosenRange = "week";
     const seg = el("div", "panel-segmented");
     const ranges = [
       ["hour", "Last hour"],
-      ["day", "Last 24 hours"],
-      ["week", "Last 7 days"],
+      ["day", "24 hours"],
+      ["week", "7 days"],
       ["all", "All time"],
     ];
     for (const [val, label] of ranges) {
@@ -401,25 +402,37 @@
       seg.appendChild(btn);
     }
 
-    const mkCheck = (text, checked) => {
-      const lbl = el("label", "panel-check");
+    const mkSwitch = (text, checked, disabled) => {
+      const row = el("label", "panel-switch-row");
       const inp = document.createElement("input");
       inp.type = "checkbox";
+      inp.className = "panel-switch";
+      inp.setAttribute("role", "switch");
       inp.checked = checked;
-      lbl.append(inp, el("span", null, text));
-      return { lbl, inp };
+      inp.disabled = Boolean(disabled);
+      row.append(el("span", null, text), inp);
+      return { row, inp };
     };
-    const cHist = mkCheck("Browsing history", true);
-    const cCache = mkCheck("Cached images and files", true);
-    const cCookies = mkCheck("Cookies and site data", false);
+    const cHist = mkSwitch("Browsing history", true);
+    const cCookies = mkSwitch("Cookies and site data", true);
+    const cCache = mkSwitch("Cached images and files", true);
+    // Applies once the password manager exists (FR-SEC-07); until then it cannot be turned on.
+    const cPasswords = mkSwitch("Saved passwords", false, true);
 
     const actions = el("div", "panel-actions");
     const cancel = el("button", "panel-btn ghost", "Cancel");
     cancel.type = "button";
     cancel.addEventListener("click", closeAllFn);
-    const clear = el("button", "panel-btn danger-fill", "Clear data");
+    const clear = el("button", "panel-btn primary", "Clear data");
     clear.type = "button";
+    const switches = [cHist, cCookies, cCache];
+    const syncClear = () => {
+      clear.disabled = !switches.some((sw) => sw.inp.checked);
+    };
+    for (const sw of switches) sw.inp.addEventListener("change", syncClear);
+    syncClear();
     clear.addEventListener("click", () => {
+      if (clear.disabled) return;
       sendFn("clear_data", {
         range: chosenRange,
         history: cHist.inp.checked,
@@ -429,7 +442,15 @@
       closeAllFn();
     });
     actions.append(cancel, clear);
-    body.append(el("div", "field-label", "Time range"), seg, cHist.lbl, cCache.lbl, cCookies.lbl, actions);
+    body.append(
+      el("div", "panel-note", "Time range. This cannot be undone."),
+      seg,
+      cHist.row,
+      cCookies.row,
+      cCache.row,
+      cPasswords.row,
+      actions,
+    );
     modal.appendChild(body);
   }
 
