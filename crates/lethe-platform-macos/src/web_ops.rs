@@ -38,6 +38,22 @@ pub(crate) fn restore_interaction_state(wv: &WebView, bytes: &[u8]) -> Result<()
     Ok(())
 }
 
+/// True while the page has a camera or microphone capture open, even if it is muted: a call
+/// (`FR-TAB-13` never sleeps those). `WKMediaCaptureState`: 0 none, 1 active, 2 muted.
+pub(crate) fn media_capture_active(wv: &WebView) -> bool {
+    if MainThreadMarker::new().is_none() {
+        return false;
+    }
+    let wk = wv.webview();
+    // SAFETY: Main thread; `cameraCaptureState` and `microphoneCaptureState` are plain WKWebView
+    // getters (macOS 12+) that return an NSInteger.
+    unsafe {
+        let camera: isize = msg_send![&*wk, cameraCaptureState];
+        let microphone: isize = msg_send![&*wk, microphoneCaptureState];
+        camera != 0 || microphone != 0
+    }
+}
+
 /// Set native `WKWebView.pageZoom` (`FR-MENU-04`).
 pub(crate) fn set_page_zoom(wv: &WebView, zoom: f64) -> Result<(), Error> {
     MainThreadMarker::new().ok_or(Error::NotMainThread)?;

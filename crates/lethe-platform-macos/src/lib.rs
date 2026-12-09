@@ -2,6 +2,7 @@
 #![allow(unsafe_code)]
 
 use lethe_core::ipc::{self, Event, IpcError, Request, TabId};
+use lethe_core::sleep::SleepVerdict;
 use objc2::rc::Retained;
 use std::{
     borrow::Cow,
@@ -46,6 +47,57 @@ const CHROME_PANELS_JS: &str = include_str!("../../../chrome/panels.js");
 const NEWTAB_HTML: &str = include_str!("../../../chrome/newtab.html");
 const NEWTAB_CSS: &str = include_str!("../../../chrome/newtab.css");
 const NEWTAB_JS: &str = include_str!("../../../chrome/newtab.js");
+/// Runs in a tab that is due to sleep. Returns "edited" (a form field, checkbox, file input or
+/// editable area differs from what the page loaded with, same-origin frames included), "media"
+/// (an audible audio or video element is playing), "ok", or "error". Cross-origin frames and
+/// Web Audio contexts are not visible to it.
+pub const SLEEP_CHECK_JS: &str = r#"(() => {
+  try {
+    const editedIn = (doc, depth) => {
+      for (const e of doc.querySelectorAll('input,textarea,select')) {
+        const tag = e.tagName;
+        if (tag === 'SELECT') {
+          for (const o of e.options) { if (o.selected !== o.defaultSelected) return true; }
+        } else if (tag === 'TEXTAREA') {
+          if (e.value !== e.defaultValue) return true;
+        } else {
+          const t = (e.type || 'text').toLowerCase();
+          if (t === 'checkbox' || t === 'radio') { if (e.checked !== e.defaultChecked) return true; }
+          else if (t === 'file') { if (e.files && e.files.length > 0) return true; }
+          else if (!['hidden', 'button', 'submit', 'reset', 'image'].includes(t)) {
+            if (e.value !== e.defaultValue) return true;
+          }
+        }
+      }
+      for (const e of doc.querySelectorAll('[contenteditable]')) {
+        const v = (e.getAttribute('contenteditable') || '').toLowerCase();
+        if ((v === '' || v === 'true' || v === 'plaintext-only') && (e.textContent || '').trim().length > 0) return true;
+      }
+      if (doc.designMode === 'on' && doc.body && (doc.body.textContent || '').trim().length > 0) return true;
+      if (depth < 3) {
+        for (const f of doc.querySelectorAll('iframe')) {
+          try { const d = f.contentDocument; if (d && editedIn(d, depth + 1)) return true; } catch (_) {}
+        }
+      }
+      return false;
+    };
+    const mediaIn = (doc, depth) => {
+      for (const e of doc.querySelectorAll('audio,video')) {
+        if (!e.paused && !e.ended && e.readyState > 0 && !e.muted && e.volume > 0) return true;
+      }
+      if (depth < 3) {
+        for (const f of doc.querySelectorAll('iframe')) {
+          try { const d = f.contentDocument; if (d && mediaIn(d, depth + 1)) return true; } catch (_) {}
+        }
+      }
+      return false;
+    };
+    if (editedIn(document, 0)) return 'edited';
+    if (mediaIn(document, 0)) return 'media';
+    return 'ok';
+  } catch (_) { return 'error'; }
+})()"#;
+
 const CHROME_CSP: &str = "default-src 'none'; script-src lethe://chrome; style-src lethe://chrome; img-src lethe://chrome https: http: data:";
 const NEWTAB_CSP: &str = "default-src 'none'; script-src lethe://newtab; style-src lethe://newtab; img-src lethe://newtab https: http: data:";
 
@@ -74,6 +126,11 @@ pub enum Ev {
     AudioState {
         tab: TabId,
         playing: bool,
+    },
+    /// Answer to `Views::check_sleep` (FR-TAB-13).
+    SleepCheck {
+        tab: TabId,
+        verdict: SleepVerdict,
     },
     NavigationFailed {
         tab: TabId,
@@ -763,6 +820,28 @@ impl Views {
             );
             view.evaluate_script(&js)?;
         }
+        Ok(())
+    }
+
+    /// Ask a tab that is due to sleep whether that is safe (FR-TAB-13): a live camera or microphone
+    /// capture (a call) is read natively; edited fields and playing audio come from `SLEEP_CHECK_JS`.
+    /// The answer arrives as `Ev::SleepCheck`; a page that never answers is simply not slept.
+    pub fn check_sleep(&self, tab: TabId) -> Result<(), Error> {
+        let Some(view) = self.tabs.get(&tab) else {
+            return Ok(());
+        };
+        let tx = self.tx.clone();
+        if web_ops::media_capture_active(view) {
+            let _ = tx.send_event(Ev::SleepCheck {
+                tab,
+                verdict: SleepVerdict::InCall,
+            });
+            return Ok(());
+        }
+        view.evaluate_script_with_callback(SLEEP_CHECK_JS, move |raw| {
+            let verdict = SleepVerdict::from_page_reply(&raw);
+            let _ = tx.send_event(Ev::SleepCheck { tab, verdict });
+        })?;
         Ok(())
     }
 

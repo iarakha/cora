@@ -10,8 +10,10 @@ use lethe_core::{
     palette::{BookmarkEntry, HistoryEntry, SessionIndex},
     qr,
     settings::{
-        Density, OpenLinksIn, Settings, SidebarAutoHide, StartupBehavior, TabCloseBehavior,
+        Density, MAX_SLEEP_AFTER_MINUTES, MIN_SLEEP_AFTER_MINUTES, OpenLinksIn, Settings,
+        SidebarAutoHide, StartupBehavior, TabCloseBehavior,
     },
+    sleep::SleepTracker,
     tabs::TabManager,
 };
 use lethe_platform_macos::{DownloadEvent, Ev, Views, blocker, cert_error, web_ops};
@@ -484,6 +486,7 @@ pub fn create_private_window(
         find_case_sensitive: false,
         tab_errors: HashMap::new(),
         pending_https_upgrades: HashMap::new(),
+        sleep: SleepTracker::default(),
     };
     app.windows.insert(wid, state);
     app.focused_window = Some(wid);
@@ -1215,8 +1218,25 @@ fn apply_settings_patch(s: &mut Settings, patch: &serde_json::Value) {
         if let Some(b) = p.get("https_first").and_then(|x| x.as_bool()) {
             s.privacy.https_first = b;
         }
-        if let Some(b) = p.get("tab_discard_idle").and_then(|x| x.as_bool()) {
-            s.privacy.tab_discard_idle = b;
+    }
+    if let Some(p) = patch.get("performance") {
+        if let Some(b) = p.get("sleep_enabled").and_then(|x| x.as_bool()) {
+            s.performance.sleep_enabled = b;
+        }
+        if let Some(m) = p.get("sleep_after_minutes").and_then(|x| x.as_u64()) {
+            s.performance.sleep_after_minutes = u32::try_from(m)
+                .unwrap_or(MAX_SLEEP_AFTER_MINUTES)
+                .clamp(MIN_SLEEP_AFTER_MINUTES, MAX_SLEEP_AFTER_MINUTES);
+        }
+        if let Some(b) = p.get("keep_localhost_awake").and_then(|x| x.as_bool()) {
+            s.performance.keep_localhost_awake = b;
+        }
+        if let Some(list) = p.get("never_sleep").and_then(|x| x.as_array()) {
+            let raw: Vec<String> = list
+                .iter()
+                .filter_map(|v| v.as_str().map(str::to_owned))
+                .collect();
+            s.performance.never_sleep = lethe_core::sleep::normalize_site_list(&raw);
         }
     }
     if let Some(d) = patch.get("downloads")

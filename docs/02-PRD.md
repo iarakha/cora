@@ -184,7 +184,7 @@ AI assistant/features (FR-ADV-02 dropped), Spaces/folders, extensions, sync, lig
 - R3 Scope creep: Figma designs cover post-MVP features (split view, PiP; AI panel dropped, A5).
 - R4 Solo capacity: milestone dates not set until M0 spike done.
 - R5 WKWebView may not expose per-tab memory/CPU (FR-TAB-15, NFR-PERF-04).
-- R6 Sleeping a tab loses unsaved form input (FR-TAB-13).
+- R6 Sleeping a tab loses unsaved form input (FR-TAB-13). Mitigation built 2026-12-09: a page script reports edited fields, selected files, rich-text content and playing media, and such tabs are not slept; a script that cannot run counts as unsafe. Limits are in ADR-005.
 
 ## 11. Acceptance
 MVP accepted when all P0 FRs pass in 04-TEST-PLAN-FUNCTIONAL.md and 05-TEST-PLAN-UIUX.md, NFR-PERF/SEC/A11Y/OSS targets verified, and release build is signed and notarized.

@@ -1,0 +1,476 @@
+//! Time-based tab sleep decisions (FR-TAB-13, FR-TAB-14, docs/03 ADR-005).
+//!
+//! Pure logic: no clock, no WebView. The caller passes `Instant`s, so tests use a fake clock.
+//! The app asks a page whether it is safe to sleep (edited form, audio, call) only for a tab that
+//! is already due, and sleeps it only when the answer is `Safe`.
+
+use crate::{
+    ipc::TabId,
+    settings::{MAX_NEVER_SLEEP_SITES, PerformanceSettings},
+};
+use std::{
+    collections::HashMap,
+    net::IpAddr,
+    time::{Duration, Instant},
+};
+use url::{Host, Url};
+
+/// How long a pending page check blocks a second one (a hung page never answers).
+pub const GUARD_TTL: Duration = Duration::from_secs(60);
+/// How long to wait before asking again about a tab the page said must stay awake.
+pub const RETRY_AFTER_UNSAFE: Duration = Duration::from_secs(120);
+
+/// What the page check found for a tab that is due to sleep.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SleepVerdict {
+    Safe,
+    FormEdited,
+    MediaPlaying,
+    InCall,
+    /// The page did not answer or answered something unexpected: keep it awake.
+    Unknown,
+}
+
+impl SleepVerdict {
+    /// Map the text a page returned from the sleep check script (JSON string, quotes included).
+    pub fn from_page_reply(raw: &str) -> Self {
+        match raw.trim().trim_matches('"') {
+            "ok" => Self::Safe,
+            "edited" => Self::FormEdited,
+            "media" => Self::MediaPlaying,
+            _ => Self::Unknown,
+        }
+    }
+}
+
+/// Host of an `http(s)` style URL, lowercase, as `url` reports it (IPv6 in brackets).
+pub fn host_of(url: &str) -> Option<String> {
+    Url::parse(url)
+        .ok()
+        .and_then(|u| u.host_str().map(str::to_ascii_lowercase))
+}
+
+/// FR-TAB-14: `localhost`, `*.localhost`, `127.0.0.0/8` and `::1` count as local.
+pub fn is_local_url(url: &str) -> bool {
+    let Ok(parsed) = Url::parse(url) else {
+        return false;
+    };
+    match parsed.host() {
+        Some(Host::Domain(d)) => {
+            let d = d.to_ascii_lowercase();
+            d == "localhost" || d.ends_with(".localhost")
+        }
+        Some(Host::Ipv4(ip)) => IpAddr::V4(ip).is_loopback(),
+        Some(Host::Ipv6(ip)) => IpAddr::V6(ip).is_loopback(),
+        None => false,
+    }
+}
+
+/// Turn what the user typed ("Example.com/path", "https://music.example.com") into a host.
+/// A host also covers its subdomains. Returns `None` for anything that is not a plain host.
+pub fn normalize_site(input: &str) -> Option<String> {
+    let trimmed = input.trim();
+    if trimmed.is_empty() || trimmed.len() > 512 || trimmed.chars().any(char::is_whitespace) {
+        return None;
+    }
+    let with_scheme = if trimmed.contains("://") {
+        trimmed.to_owned()
+    } else {
+        format!("http://{trimmed}")
+    };
+    let host = host_of(&with_scheme)?;
+    // "*.example.com" is accepted as a spelling of "example.com" (a site covers its subdomains).
+    let host = host.strip_prefix("*.").unwrap_or(&host).to_owned();
+    (!host.is_empty() && host.len() <= 253 && !host.contains('*')).then_some(host)
+}
+
+/// Normalize, drop invalid entries and duplicates, keep order, cap the length.
+pub fn normalize_site_list(items: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for item in items {
+        if let Some(h) = normalize_site(item)
+            && !out.contains(&h)
+        {
+            out.push(h);
+            if out.len() >= MAX_NEVER_SLEEP_SITES {
+                break;
+            }
+        }
+    }
+    out
+}
+
+/// `entry` is a normalized host; it matches itself and every subdomain.
+pub fn site_matches(host: &str, entry: &str) -> bool {
+    host == entry
+        || host
+            .strip_suffix(entry)
+            .is_some_and(|rest| rest.ends_with('.'))
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SleepPolicy {
+    pub enabled: bool,
+    pub after: Duration,
+    pub never_sleep: Vec<String>,
+    pub keep_localhost: bool,
+}
+
+impl SleepPolicy {
+    pub fn from_settings(p: &PerformanceSettings) -> Self {
+        Self {
+            enabled: p.sleep_enabled,
+            after: Duration::from_secs(u64::from(p.sleep_after_minutes) * 60),
+            never_sleep: normalize_site_list(&p.never_sleep),
+            keep_localhost: p.keep_localhost_awake,
+        }
+    }
+
+    /// FR-TAB-14: this URL must never sleep.
+    pub fn exempt(&self, url: &str) -> bool {
+        if self.keep_localhost && is_local_url(url) {
+            return true;
+        }
+        host_of(url).is_some_and(|h| self.never_sleep.iter().any(|e| site_matches(&h, e)))
+    }
+}
+
+/// One tab as the sleep logic sees it.
+#[derive(Debug, Clone, Copy)]
+pub struct SleepTab<'a> {
+    pub id: TabId,
+    pub url: &'a str,
+    /// The WebView exists (not already asleep).
+    pub awake: bool,
+    /// Active tab or the visible second pane of a split view.
+    pub in_use: bool,
+    /// Last known audio flag; the page check is still the authority.
+    pub audio_playing: bool,
+}
+
+/// Last-active times, the back-off after a page check, and the saved page state of sleeping tabs.
+#[derive(Debug, Default)]
+pub struct SleepTracker {
+    last_active: HashMap<TabId, Instant>,
+    not_before: HashMap<TabId, Instant>,
+    saved_state: HashMap<TabId, Vec<u8>>,
+}
+
+impl SleepTracker {
+    /// The tab was just used or left: restart its idle clock.
+    pub fn touch(&mut self, id: TabId, now: Instant) {
+        self.last_active.insert(id, now);
+        self.not_before.remove(&id);
+    }
+
+    /// Drop the idle clock (the saved page state stays until the tab wakes or closes).
+    pub fn forget(&mut self, id: TabId) {
+        self.last_active.remove(&id);
+        self.not_before.remove(&id);
+    }
+
+    /// The tab is gone: drop everything kept for it.
+    pub fn close(&mut self, id: TabId) {
+        self.forget(id);
+        self.saved_state.remove(&id);
+    }
+
+    /// Keep the page's interaction state (history, scroll) while the tab sleeps.
+    pub fn stash_state(&mut self, id: TabId, state: Vec<u8>) {
+        self.saved_state.insert(id, state);
+    }
+
+    /// Take the saved state when the tab wakes.
+    pub fn take_state(&mut self, id: TabId) -> Option<Vec<u8>> {
+        self.saved_state.remove(&id)
+    }
+
+    /// Tabs idle for at least `policy.after` that no rule keeps awake. In-use tabs restart their
+    /// clock; tabs seen for the first time start theirs now.
+    pub fn due(&mut self, policy: &SleepPolicy, tabs: &[SleepTab<'_>], now: Instant) -> Vec<TabId> {
+        let mut out = Vec::new();
+        for t in tabs {
+            if t.in_use {
+                self.touch(t.id, now);
+                continue;
+            }
+            let last = *self.last_active.entry(t.id).or_insert(now);
+            if !policy.enabled || !t.awake || t.audio_playing || policy.exempt(t.url) {
+                continue;
+            }
+            if self.not_before.get(&t.id).is_some_and(|nb| now < *nb) {
+                continue;
+            }
+            if now.saturating_duration_since(last) >= policy.after {
+                out.push(t.id);
+            }
+        }
+        out
+    }
+
+    /// A page check was sent for this tab; do not ask again until it answers or `GUARD_TTL` passes.
+    pub fn begin_check(&mut self, id: TabId, now: Instant) {
+        self.not_before.insert(id, now + GUARD_TTL);
+    }
+
+    /// The page answered. `true` means go ahead and sleep it; otherwise it is asked again later.
+    pub fn finish_check(&mut self, id: TabId, verdict: SleepVerdict, now: Instant) -> bool {
+        if verdict == SleepVerdict::Safe {
+            self.not_before.remove(&id);
+            true
+        } else {
+            self.not_before.insert(id, now + RETRY_AFTER_UNSAFE);
+            false
+        }
+    }
+
+    /// The tab is asleep: its clock is no longer needed until it wakes and is touched again.
+    pub fn slept(&mut self, id: TabId) {
+        self.forget(id);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn policy() -> SleepPolicy {
+        SleepPolicy::from_settings(&PerformanceSettings::default())
+    }
+
+    fn tab(id: u64, url: &str) -> SleepTab<'_> {
+        SleepTab {
+            id: TabId(id),
+            url,
+            awake: true,
+            in_use: false,
+            audio_playing: false,
+        }
+    }
+
+    #[test]
+    fn local_hosts_are_recognized() {
+        for url in [
+            "http://localhost:3000/",
+            "http://app.localhost/",
+            "http://127.0.0.1:8080/x",
+            "http://127.1.2.3/",
+            "http://[::1]:5173/",
+        ] {
+            assert!(is_local_url(url), "{url}");
+        }
+        for url in [
+            "https://example.com/",
+            "http://notlocalhost.com/",
+            "http://localhost.example.com/",
+            "http://192.168.1.5/",
+            "lethe://newtab/index.html",
+        ] {
+            assert!(!is_local_url(url), "{url}");
+        }
+    }
+
+    #[test]
+    fn site_entries_normalize_and_match_subdomains() {
+        assert_eq!(
+            normalize_site(" Example.COM/path?q=1 ").as_deref(),
+            Some("example.com")
+        );
+        assert_eq!(
+            normalize_site("https://Music.Example.com:8443/x").as_deref(),
+            Some("music.example.com")
+        );
+        assert_eq!(normalize_site("not a host"), None);
+        assert_eq!(normalize_site(""), None);
+        assert_eq!(
+            normalize_site("*.example.com").as_deref(),
+            Some("example.com")
+        );
+        assert_eq!(normalize_site("a*b.com"), None);
+        assert!(site_matches("example.com", "example.com"));
+        assert!(site_matches("www.example.com", "example.com"));
+        assert!(!site_matches("badexample.com", "example.com"));
+        assert!(!site_matches("example.com", "www.example.com"));
+        let list = normalize_site_list(&[
+            "Example.com".into(),
+            "example.com".into(),
+            "junk entry".into(),
+            "a.test".into(),
+        ]);
+        assert_eq!(list, vec!["example.com", "a.test"]);
+    }
+
+    #[test]
+    fn tab_sleeps_only_after_the_delay() {
+        let t0 = Instant::now();
+        let mut tr = SleepTracker::default();
+        let p = policy();
+        let tabs = [tab(1, "https://example.com/")];
+        assert!(
+            tr.due(&p, &tabs, t0).is_empty(),
+            "first sight starts the clock"
+        );
+        assert!(
+            tr.due(&p, &tabs, t0 + Duration::from_secs(29 * 60))
+                .is_empty()
+        );
+        assert_eq!(
+            tr.due(&p, &tabs, t0 + Duration::from_secs(30 * 60)),
+            vec![TabId(1)]
+        );
+    }
+
+    #[test]
+    fn active_tabs_never_sleep_and_leaving_restarts_the_clock() {
+        let t0 = Instant::now();
+        let mut tr = SleepTracker::default();
+        let p = policy();
+        let mut active = tab(1, "https://example.com/");
+        active.in_use = true;
+        assert!(
+            tr.due(&p, &[active], t0 + Duration::from_secs(3 * 3600))
+                .is_empty()
+        );
+        // Left at t0 + 3h: asleep only 30 minutes later.
+        let idle = tab(1, "https://example.com/");
+        let left = t0 + Duration::from_secs(3 * 3600);
+        assert!(
+            tr.due(&p, &[idle], left + Duration::from_secs(29 * 60))
+                .is_empty()
+        );
+        assert_eq!(
+            tr.due(&p, &[idle], left + Duration::from_secs(30 * 60)),
+            vec![TabId(1)]
+        );
+    }
+
+    #[test]
+    fn disabled_policy_and_exceptions_keep_tabs_awake() {
+        let t0 = Instant::now();
+        let late = t0 + Duration::from_secs(10 * 3600);
+        let tabs = [
+            tab(1, "https://example.com/"),
+            tab(2, "http://localhost:3000/"),
+            tab(3, "https://music.example.org/play"),
+        ];
+
+        let off = PerformanceSettings {
+            sleep_enabled: false,
+            ..PerformanceSettings::default()
+        };
+        let mut tr = SleepTracker::default();
+        tr.due(&SleepPolicy::from_settings(&off), &tabs, t0);
+        assert!(
+            tr.due(&SleepPolicy::from_settings(&off), &tabs, late)
+                .is_empty()
+        );
+
+        let mut on = PerformanceSettings {
+            never_sleep: vec!["example.org".into()],
+            ..PerformanceSettings::default()
+        };
+        let p = SleepPolicy::from_settings(&on);
+        let mut tr = SleepTracker::default();
+        tr.due(&p, &tabs, t0);
+        assert_eq!(
+            tr.due(&p, &tabs, late),
+            vec![TabId(1)],
+            "localhost and listed site stay awake"
+        );
+
+        // Removing the exception, or turning localhost off, makes them sleep again.
+        on.never_sleep.clear();
+        on.keep_localhost_awake = false;
+        let p = SleepPolicy::from_settings(&on);
+        assert_eq!(tr.due(&p, &tabs, late), vec![TabId(1), TabId(2), TabId(3)]);
+    }
+
+    #[test]
+    fn asleep_and_audible_tabs_are_skipped() {
+        let t0 = Instant::now();
+        let late = t0 + Duration::from_secs(3600);
+        let mut asleep = tab(1, "https://a.test/");
+        asleep.awake = false;
+        let mut audible = tab(2, "https://b.test/");
+        audible.audio_playing = true;
+        let tabs = [asleep, audible, tab(3, "https://c.test/")];
+        let p = policy();
+        let mut tr = SleepTracker::default();
+        tr.due(&p, &tabs, t0);
+        assert_eq!(tr.due(&p, &tabs, late), vec![TabId(3)]);
+    }
+
+    #[test]
+    fn page_reply_maps_to_verdicts() {
+        assert_eq!(SleepVerdict::from_page_reply("\"ok\""), SleepVerdict::Safe);
+        assert_eq!(
+            SleepVerdict::from_page_reply("\"edited\""),
+            SleepVerdict::FormEdited
+        );
+        assert_eq!(
+            SleepVerdict::from_page_reply("\"media\""),
+            SleepVerdict::MediaPlaying
+        );
+        assert_eq!(
+            SleepVerdict::from_page_reply("\"error\""),
+            SleepVerdict::Unknown
+        );
+        assert_eq!(SleepVerdict::from_page_reply(""), SleepVerdict::Unknown);
+        assert_eq!(SleepVerdict::from_page_reply("null"), SleepVerdict::Unknown);
+    }
+
+    #[test]
+    fn saved_state_survives_sleep_and_goes_on_wake_or_close() {
+        let t0 = Instant::now();
+        let mut tr = SleepTracker::default();
+        tr.stash_state(TabId(1), vec![1, 2, 3]);
+        tr.stash_state(TabId(2), vec![9]);
+        tr.slept(TabId(1));
+        assert_eq!(tr.take_state(TabId(1)), Some(vec![1, 2, 3]));
+        assert_eq!(tr.take_state(TabId(1)), None);
+        tr.touch(TabId(2), t0);
+        tr.close(TabId(2));
+        assert_eq!(tr.take_state(TabId(2)), None);
+    }
+
+    #[test]
+    fn page_check_backs_off_and_unsafe_verdicts_keep_the_tab() {
+        let t0 = Instant::now();
+        let p = policy();
+        let tabs = [tab(1, "https://example.com/")];
+        let mut tr = SleepTracker::default();
+        tr.due(&p, &tabs, t0);
+        let due_at = t0 + Duration::from_secs(30 * 60);
+        assert_eq!(tr.due(&p, &tabs, due_at), vec![TabId(1)]);
+
+        tr.begin_check(TabId(1), due_at);
+        assert!(
+            tr.due(&p, &tabs, due_at + Duration::from_secs(30))
+                .is_empty(),
+            "check pending"
+        );
+        assert_eq!(
+            tr.due(&p, &tabs, due_at + GUARD_TTL),
+            vec![TabId(1)],
+            "a hung page is asked again"
+        );
+
+        for verdict in [
+            SleepVerdict::FormEdited,
+            SleepVerdict::MediaPlaying,
+            SleepVerdict::InCall,
+            SleepVerdict::Unknown,
+        ] {
+            assert!(!tr.finish_check(TabId(1), verdict, due_at));
+            assert!(
+                tr.due(&p, &tabs, due_at + Duration::from_secs(60))
+                    .is_empty()
+            );
+            assert_eq!(
+                tr.due(&p, &tabs, due_at + RETRY_AFTER_UNSAFE),
+                vec![TabId(1)]
+            );
+        }
+        assert!(tr.finish_check(TabId(1), SleepVerdict::Safe, due_at));
+    }
+}

@@ -5,6 +5,7 @@ pub mod ipc;
 pub mod palette;
 pub mod qr;
 pub mod settings;
+pub mod sleep;
 pub mod tabs;
 pub mod ui_prefs;
 

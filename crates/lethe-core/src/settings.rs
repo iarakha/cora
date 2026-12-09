@@ -10,6 +10,10 @@ use std::{
 };
 
 pub const SETTINGS_SCHEMA_VERSION: u32 = 1;
+pub const DEFAULT_SLEEP_AFTER_MINUTES: u32 = 30;
+pub const MIN_SLEEP_AFTER_MINUTES: u32 = 1;
+pub const MAX_SLEEP_AFTER_MINUTES: u32 = 1440;
+pub const MAX_NEVER_SLEEP_SITES: usize = 200;
 pub const MIN_SIDEBAR_WIDTH: u16 = 220;
 pub const MAX_SIDEBAR_WIDTH: u16 = 360;
 pub const DEFAULT_SIDEBAR_WIDTH: u16 = 260;
@@ -126,7 +130,6 @@ impl Default for SidebarSettings {
 pub struct PrivacySettings {
     pub content_blocking: bool,
     pub https_first: bool,
-    pub tab_discard_idle: bool,
 }
 
 impl Default for PrivacySettings {
@@ -134,7 +137,27 @@ impl Default for PrivacySettings {
         Self {
             content_blocking: true,
             https_first: true,
-            tab_discard_idle: false,
+        }
+    }
+}
+
+/// Performance section (FR-SET-09): time-based tab sleep (FR-TAB-13) and its exceptions (FR-TAB-14).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PerformanceSettings {
+    pub sleep_enabled: bool,
+    pub sleep_after_minutes: u32,
+    /// Normalized hosts; a host also covers its subdomains (see `sleep::normalize_site`).
+    pub never_sleep: Vec<String>,
+    pub keep_localhost_awake: bool,
+}
+
+impl Default for PerformanceSettings {
+    fn default() -> Self {
+        Self {
+            sleep_enabled: true,
+            sleep_after_minutes: DEFAULT_SLEEP_AFTER_MINUTES,
+            never_sleep: Vec::new(),
+            keep_localhost_awake: true,
         }
     }
 }
@@ -167,6 +190,7 @@ pub struct Settings {
     pub appearance: AppearanceSettings,
     pub sidebar: SidebarSettings,
     pub privacy: PrivacySettings,
+    pub performance: PerformanceSettings,
     pub downloads: DownloadSettings,
     pub updates: UpdateSettings,
     pub shortcuts: BTreeMap<String, String>,
@@ -181,6 +205,7 @@ impl Default for Settings {
             appearance: AppearanceSettings::default(),
             sidebar: SidebarSettings::default(),
             privacy: PrivacySettings::default(),
+            performance: PerformanceSettings::default(),
             downloads: DownloadSettings::default(),
             updates: UpdateSettings::default(),
             shortcuts: BTreeMap::new(),
@@ -348,10 +373,26 @@ impl Settings {
             "content_blocking = {}\n",
             self.privacy.content_blocking
         ));
-        out.push_str(&format!("https_first = {}\n", self.privacy.https_first));
+        out.push_str(&format!("https_first = {}\n\n", self.privacy.https_first));
+
+        out.push_str("[performance]\n");
         out.push_str(&format!(
-            "tab_discard_idle = {}\n\n",
-            self.privacy.tab_discard_idle
+            "sleep_enabled = {}\n",
+            self.performance.sleep_enabled
+        ));
+        out.push_str(&format!(
+            "sleep_after_minutes = {}\n",
+            self.performance
+                .sleep_after_minutes
+                .clamp(MIN_SLEEP_AFTER_MINUTES, MAX_SLEEP_AFTER_MINUTES)
+        ));
+        out.push_str(&format!(
+            "never_sleep = {}\n",
+            serde_json::to_string(&self.performance.never_sleep).unwrap_or_else(|_| "[]".into())
+        ));
+        out.push_str(&format!(
+            "keep_localhost_awake = {}\n\n",
+            self.performance.keep_localhost_awake
         ));
 
         out.push_str("[downloads]\n");
@@ -537,9 +578,27 @@ fn apply_kv(s: &mut Settings, section: &str, key: &str, val: &str, warnings: &mu
                 s.privacy.https_first = b;
             }
         }
-        ("privacy", "tab_discard_idle") => {
+        ("performance", "sleep_enabled") => {
             if let Some(b) = parse_bool(val) {
-                s.privacy.tab_discard_idle = b;
+                s.performance.sleep_enabled = b;
+            }
+        }
+        ("performance", "sleep_after_minutes") => match val.parse::<u32>() {
+            Ok(m) if (MIN_SLEEP_AFTER_MINUTES..=MAX_SLEEP_AFTER_MINUTES).contains(&m) => {
+                s.performance.sleep_after_minutes = m;
+            }
+            _ => {
+                warnings.push("performance.sleep_after_minutes out of range; using 30".into());
+                s.performance.sleep_after_minutes = DEFAULT_SLEEP_AFTER_MINUTES;
+            }
+        },
+        ("performance", "never_sleep") => match serde_json::from_str::<Vec<String>>(val) {
+            Ok(list) => s.performance.never_sleep = crate::sleep::normalize_site_list(&list),
+            Err(_) => warnings.push("invalid performance.never_sleep; using empty list".into()),
+        },
+        ("performance", "keep_localhost_awake") => {
+            if let Some(b) = parse_bool(val) {
+                s.performance.keep_localhost_awake = b;
             }
         }
         ("downloads", "directory") => {
@@ -590,6 +649,31 @@ mod tests {
         assert!(loaded.warnings.is_empty());
         assert_eq!(loaded.settings, s);
         let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn performance_defaults_roundtrip_and_clamp() {
+        let d = Settings::default();
+        assert!(d.performance.sleep_enabled);
+        assert_eq!(d.performance.sleep_after_minutes, 30);
+        assert!(d.performance.never_sleep.is_empty());
+        assert!(d.performance.keep_localhost_awake);
+
+        let mut s = Settings::default();
+        s.performance.sleep_enabled = false;
+        s.performance.sleep_after_minutes = 5;
+        s.performance.never_sleep = vec!["music.example.com".into(), "meet.example.org".into()];
+        s.performance.keep_localhost_awake = false;
+        let res = Settings::from_toml_str(&s.to_toml_string());
+        assert!(res.warnings.is_empty());
+        assert_eq!(res.settings.performance, s.performance);
+
+        let bad = Settings::from_toml_str(
+            "schema_version = 1\n[performance]\nsleep_after_minutes = 0\nnever_sleep = [\"Example.COM\", \"not a host\", \"example.com\"]\n",
+        );
+        assert_eq!(bad.settings.performance.sleep_after_minutes, 30);
+        assert_eq!(bad.settings.performance.never_sleep, vec!["example.com"]);
+        assert_eq!(bad.warnings.len(), 1);
     }
 
     #[test]

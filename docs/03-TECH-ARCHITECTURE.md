@@ -215,14 +215,14 @@ Validation:
 
 ### ADR-005 Tab lifecycle: sleep, archive, task manager
 
-Status: Proposed (2026-12-08). Not built, except discard under memory pressure (FR-TAB-12).
+Status: Implemented for FR-TAB-13 and FR-TAB-14 (2026-12-09, T-202, T-203); task manager and archive not built. Kay has not signed off the ADR itself.
 
 States: active, then sleeping (WebView discarded), then archived (removed from sidebar, row kept).
 
 | Item | Approach | Open or unverified |
 |---|---|---|
-| Sleep (FR-TAB-13) | Reuse FR-TAB-12: `TabManager::set_discarded` with `capture_interaction_state` / `restore_interaction_state`; add last-active timestamp and timer | Form values are not restored (S4): detect edited fields by injected script and skip those tabs [U] |
-| Exceptions (FR-TAB-14) | Match host against `never_sleep`; treat `localhost`, `127.0.0.1`, `[::1]`, `*.localhost` as local | Audio and call detection relies on a JS media scan [U] |
+| Sleep (FR-TAB-13) | Reuse FR-TAB-12: `TabManager::set_discarded` with `capture_interaction_state` / `restore_interaction_state`; add last-active timestamp and timer | Built: `lethe_core::sleep::SleepTracker` keeps a last-active clock per tab (restarted when a tab is left or used), a scan every 15 s finds tabs idle past the delay, and `SLEEP_CHECK_JS` runs in the page before discarding. Edited fields (value differs from its default, checkbox/option state, chosen files, non-empty `contenteditable`, `designMode`) block sleep; same-origin frames are scanned to depth 3. Back/forward list and scroll come back through `capture_interaction_state` and `open_tab_with_options` (`sleep_verify`). Limits: a field that script pre-filled counts as edited, so that tab stays awake (safe side); cross-origin frames are not scanned; a blocked tab is asked again after 2 minutes. A sleeping tab has no sidebar mark yet |
+| Exceptions (FR-TAB-14) | Match host against `never_sleep`; treat `localhost`, `127.0.0.1`, `[::1]`, `*.localhost` as local | Built: `SleepPolicy::exempt` (hosts are lowercase, an entry covers its subdomains, `*.host` is accepted as `host`; `localhost`, `*.localhost`, `127.0.0.0/8` and `::1` are local). Media: the tab's `audio_playing` flag plus a page scan for `<audio>`/`<video>` that is playing, not muted and with volume; a camera or microphone capture state from WebKit counts as a call. Not detected: audio from Web Audio only, audio in cross-origin frames. Playing media was confirmed live on a generated tone (`sleep_verify`); a real call (camera or microphone) was not tested |
 | Task manager (FR-TAB-15) | Sample footprint per WebContent process | No known public API maps a WKWebView to its process; per-tab figures may be unreachable [U]. Spike first |
 | Archive (FR-TAB-16) | Move tabs unused for 7 days to `archived_tabs`; pinned tabs excluded | Whether to keep interaction state |
 | Profiles (FR-SET-10) | One `WKWebsiteDataStore` and one SQLite file per profile | Identifier-based data store on macOS 14 and Keychain separation [U] |

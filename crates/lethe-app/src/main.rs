@@ -4,7 +4,8 @@ use lethe_core::{
     DEFAULT_HOME_URL,
     ipc::{Command, ErrorInfo, Event, Request, SecurityState, TabId, ToastLevel},
     palette::{self, PaletteAction, SessionIndex},
-    settings::{OpenLinksIn, Settings, SidebarAutoHide, StartupBehavior},
+    settings::{OpenLinksIn, PerformanceSettings, Settings, SidebarAutoHide, StartupBehavior},
+    sleep::{SleepPolicy, SleepTab, SleepTracker, SleepVerdict},
     tabs::{TabManager, TabRecord, security_for_url},
     ui_prefs::{self, DEFAULT_SIDEBAR_WIDTH, UiPrefs},
 };
@@ -28,6 +29,8 @@ use tao::{
 
 const AUDIO_POLL_INTERVAL: Duration = Duration::from_millis(900);
 const SESSION_DEBOUNCE: Duration = Duration::from_millis(500);
+/// How often idle tabs are checked for sleep (FR-TAB-13). A tab can sleep up to this much early.
+const SLEEP_SCAN_INTERVAL: Duration = Duration::from_secs(15);
 
 pub(crate) struct WindowState {
     pub(crate) window: Window,
@@ -47,6 +50,7 @@ pub(crate) struct WindowState {
     pub(crate) find_case_sensitive: bool,
     pub(crate) tab_errors: HashMap<TabId, (ErrorKind, String, Option<String>)>,
     pub(crate) pending_https_upgrades: HashMap<TabId, String>,
+    pub(crate) sleep: SleepTracker,
 }
 
 pub(crate) struct App {
@@ -95,6 +99,77 @@ pub(crate) fn build_browser_window(target: &EventLoopWindowTarget<Ev>) -> anyhow
 }
 
 impl WindowState {
+    /// Ask every tab that has been idle long enough whether it is safe to sleep (FR-TAB-13).
+    /// The page answers later through `Ev::SleepCheck`; nothing is discarded here.
+    pub(crate) fn sleep_scan(&mut self, perf: &PerformanceSettings, now: Instant) {
+        let policy = SleepPolicy::from_settings(perf);
+        let (views, active) = self.tabs.snapshot();
+        let secondary = if self.split_active {
+            self.split_secondary
+        } else {
+            None
+        };
+        let candidates: Vec<SleepTab<'_>> = views
+            .iter()
+            .map(|t| SleepTab {
+                id: t.id,
+                url: &t.url,
+                awake: self.views.has_tab_view(t.id) && !t.loading,
+                in_use: Some(t.id) == active || Some(t.id) == secondary,
+                audio_playing: t.audio_playing,
+            })
+            .collect();
+        let due = self.sleep.due(&policy, &candidates, now);
+        for id in due {
+            self.sleep.begin_check(id, now);
+            let _ = self.views.check_sleep(id);
+        }
+    }
+
+    /// The page answered the sleep check. Returns `true` when the tab was put to sleep.
+    /// Anything that changed while the check was in flight cancels it.
+    pub(crate) fn on_sleep_check(
+        &mut self,
+        tab: TabId,
+        verdict: SleepVerdict,
+        perf: &PerformanceSettings,
+        now: Instant,
+    ) -> bool {
+        if !self.sleep.finish_check(tab, verdict, now) {
+            return false;
+        }
+        let policy = SleepPolicy::from_settings(perf);
+        let secondary = if self.split_active {
+            self.split_secondary
+        } else {
+            None
+        };
+        let Some(rec) = self.tabs.get(tab) else {
+            return false;
+        };
+        if !policy.enabled
+            || rec.audio_playing
+            || policy.exempt(&rec.url)
+            || self.tabs.active_id() == Some(tab)
+            || secondary == Some(tab)
+            || !self.views.has_tab_view(tab)
+        {
+            return false;
+        }
+        // An error page has no real history worth restoring; everything else keeps its
+        // back/forward list and scroll position.
+        if !self.tab_errors.contains_key(&tab)
+            && let Some(state) = self.views.capture_tab_state(tab)
+        {
+            self.sleep.stash_state(tab, state);
+        }
+        self.tabs.set_discarded(tab, true);
+        let _ = self.views.discard_tab(tab);
+        self.sleep.slept(tab);
+        tracing::info!(tab = tab.0, "tab put to sleep");
+        true
+    }
+
     pub(crate) fn target_tab_id(&self) -> Option<TabId> {
         if self.split_active
             && self.split_focused_pane == 2
@@ -296,14 +371,13 @@ impl WindowState {
     fn close_tab(&mut self, tab: TabId, menu: &MenuHandle, focused: bool) -> Result<(), ErrorInfo> {
         self.clear_split_if_affected(tab);
         self.tab_errors.remove(&tab);
+        self.sleep.close(tab);
         let next = self.tabs.close_tab(tab);
         self.views
             .close_tab(tab)
             .map_err(|e| err_info("tab_close_failed", e))?;
         if let Some(next_id) = next {
-            self.views
-                .activate_tab(&self.window, next_id)
-                .map_err(|e| err_info("tab_activate_failed", e))?;
+            self.show_tab(next_id)?;
             self.sync_chrome(menu, focused);
         } else {
             self.open_tab(DEFAULT_HOME_URL.to_owned(), menu, focused)
@@ -321,14 +395,13 @@ impl WindowState {
         for id in closed {
             self.clear_split_if_affected(id);
             self.tab_errors.remove(&id);
+            self.sleep.close(id);
             self.views
                 .close_tab(id)
                 .map_err(|e| err_info("tab_close_failed", e))?;
         }
         if let Some(active) = self.tabs.active_id() {
-            self.views
-                .activate_tab(&self.window, active)
-                .map_err(|e| err_info("tab_activate_failed", e))?;
+            self.show_tab(active)?;
         }
         self.sync_chrome(menu, focused);
         Ok(())
@@ -358,17 +431,30 @@ impl WindowState {
         menu: &MenuHandle,
         focused: bool,
     ) -> Result<(), ErrorInfo> {
+        let previous = self.tabs.active_id();
         if !self.tabs.activate(tab) {
             return Err(ErrorInfo {
                 code: "unknown_tab",
                 message: format!("unknown tab {}", tab.0),
             });
         }
+        if let Some(prev) = previous.filter(|p| *p != tab) {
+            self.sleep.touch(prev, Instant::now());
+        }
+        self.show_tab(tab)?;
+        self.sync_chrome(menu, focused);
+        Ok(())
+    }
+
+    /// Make `tab` the visible one. A sleeping or restored tab has no WebView yet: build it from
+    /// the saved page state (history, scroll) when there is one, else from its URL.
+    fn show_tab(&mut self, tab: TabId) -> Result<(), ErrorInfo> {
         if !self.views.has_tab_view(tab)
             && let Some(rec) = self.tabs.get(tab).cloned()
         {
             self.tabs.set_discarded(tab, false);
             self.tabs.set_loading(tab, true, Some(&rec.url));
+            let saved = self.sleep.take_state(tab);
             self.views
                 .open_tab_with_options(
                     &self.window,
@@ -376,7 +462,7 @@ impl WindowState {
                     &rec.url,
                     self.private,
                     self.content_blocking,
-                    None,
+                    saved.as_deref().filter(|b| !b.is_empty()),
                 )
                 .map_err(|e| err_info("tab_restore_failed", e))?;
         } else {
@@ -384,7 +470,7 @@ impl WindowState {
                 .activate_tab(&self.window, tab)
                 .map_err(|e| err_info("tab_activate_failed", e))?;
         }
-        self.sync_chrome(menu, focused);
+        self.sleep.touch(tab, Instant::now());
         Ok(())
     }
 
@@ -834,6 +920,7 @@ impl App {
             find_case_sensitive: false,
             tab_errors,
             pending_https_upgrades: HashMap::new(),
+            sleep: SleepTracker::default(),
         };
         self.windows.insert(new_wid, state);
         self.focused_window = Some(new_wid);
@@ -1438,6 +1525,7 @@ fn main() -> anyhow::Result<()> {
         find_case_sensitive: false,
         tab_errors: HashMap::new(),
         pending_https_upgrades: HashMap::new(),
+        sleep: SleepTracker::default(),
     };
     let open_initial_tab = |main_state: &mut WindowState,
                             settings: &Settings,
@@ -1525,6 +1613,7 @@ fn main() -> anyhow::Result<()> {
     let mut initial_loads = 0u8;
     let mut steps: Vec<(Instant, f64, f64)> = vec![];
     let mut next_audio_poll = Instant::now() + AUDIO_POLL_INTERVAL;
+    let mut next_sleep_scan = Instant::now() + SLEEP_SCAN_INTERVAL;
     event_loop.run(move |event, target, flow| {
         let next_tick = steps
             .first()
@@ -1533,6 +1622,7 @@ fn main() -> anyhow::Result<()> {
             .chain(exit_at)
             .chain(app.dirty_session_at)
             .chain(std::iter::once(next_audio_poll))
+            .chain(std::iter::once(next_sleep_scan))
             .min();
         *flow = next_tick.map_or(ControlFlow::Wait, ControlFlow::WaitUntil);
 
@@ -1703,6 +1793,17 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
             }
+            TaoEvent::UserEvent(Ev::SleepCheck { tab, verdict }) => {
+                if let Some(wid) = app.window_for_tab(tab) {
+                    let focused = app.focused_window == Some(wid);
+                    let perf = app.settings.performance.clone();
+                    if let Some(win) = app.windows.get_mut(&wid)
+                        && win.on_sleep_check(tab, verdict, &perf, Instant::now())
+                    {
+                        win.sync_chrome(&app.menu, focused);
+                    }
+                }
+            }
             TaoEvent::UserEvent(Ev::FindStepDone {
                 tab,
                 query,
@@ -1854,6 +1955,15 @@ fn main() -> anyhow::Result<()> {
                 }
                 if app.dirty_session_at.is_some_and(|t| now >= t) {
                     app.flush_session_now();
+                }
+                if now >= next_sleep_scan {
+                    next_sleep_scan = now + SLEEP_SCAN_INTERVAL;
+                    if !bench {
+                        let perf = app.settings.performance.clone();
+                        for win in app.windows.values_mut() {
+                            win.sleep_scan(&perf, now);
+                        }
+                    }
                 }
                 if now >= next_audio_poll {
                     next_audio_poll = now + AUDIO_POLL_INTERVAL;

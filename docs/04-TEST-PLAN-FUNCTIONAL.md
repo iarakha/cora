@@ -186,12 +186,12 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-TAB-11-03 | FR-TAB-11 | Esc closes overview and restores focus | Overview open with focus in search | 1) Press Esc | Overview closes; previously active tab focused | Manual | P1 |
 | TC-FR-TAB-12-01 | FR-TAB-12 | Inactive tab discarded under memory pressure | Setting enabled; memory pressure simulated (memory_pressure -S -l warn) | 1) Open 3 tabs<br>2) Let tab 2 become inactive<br>3) Trigger pressure<br>4) Activate tab 2 | Tab 2 discarded; reloads on activation with state restored as far as possible | Manual | P2 |
 | TC-FR-TAB-12-02 | FR-TAB-12 | Setting disabled means no discard | Setting disabled; same pressure steps | 1) Repeat steps with setting off | No discard occurs; tabs stay loaded | Manual | P2 |
-| TC-FR-TAB-13-01 | FR-TAB-13 | Inactive tab sleeps after delay | Shortest test delay | 1) Open 2 tabs<br>2) Leave tab 1 inactive past delay<br>3) Activate tab 1 | Tab 1 was discarded; reloads with URL, history and scroll | Manual | P0 |
-| TC-FR-TAB-13-02 | FR-TAB-13 | Tab with edited form is not slept | Fixture form page | 1) Type in a field<br>2) Switch tab past delay<br>3) Return | Not discarded; typed value still present | Manual | P0 |
-| TC-FR-TAB-13-03 | FR-TAB-13 | Sleep disabled keeps tabs loaded | Sleep off | 1) Wait past delay | No tab discarded | Manual | P0 |
-| TC-FR-TAB-14-01 | FR-TAB-14 | localhost tab stays awake | Local server running | 1) Open localhost tab<br>2) Leave inactive past delay | Not discarded | Manual | P0 |
-| TC-FR-TAB-14-02 | FR-TAB-14 | Listed site stays awake | Host in never-sleep list | 1) Leave inactive past delay | Not discarded | Manual | P0 |
-| TC-FR-TAB-14-03 | FR-TAB-14 | Removed exception sleeps again | Host removed from list | 1) Leave inactive past delay | Discarded | Manual | P0 |
+| TC-FR-TAB-13-01 | FR-TAB-13 | Inactive tab sleeps after delay | Shortest test delay | 1) Open 2 tabs<br>2) Leave tab 1 inactive past delay<br>3) Activate tab 1 | Tab 1 was discarded; reloads with URL, history and scroll | Auto (unit/live) + Manual | P0 |
+| TC-FR-TAB-13-02 | FR-TAB-13 | Tab with edited form is not slept | Fixture form page | 1) Type in a field<br>2) Switch tab past delay<br>3) Return | Not discarded; typed value still present | Auto (unit/live) + Manual | P0 |
+| TC-FR-TAB-13-03 | FR-TAB-13 | Sleep disabled keeps tabs loaded | Sleep off | 1) Wait past delay | No tab discarded | Auto (unit/live) + Manual | P0 |
+| TC-FR-TAB-14-01 | FR-TAB-14 | localhost tab stays awake | Local server running | 1) Open localhost tab<br>2) Leave inactive past delay | Not discarded | Auto (unit/live) + Manual | P0 |
+| TC-FR-TAB-14-02 | FR-TAB-14 | Listed site stays awake | Host in never-sleep list | 1) Leave inactive past delay | Not discarded | Auto (unit/live) + Manual | P0 |
+| TC-FR-TAB-14-03 | FR-TAB-14 | Removed exception sleeps again | Host removed from list | 1) Leave inactive past delay | Discarded | Auto (unit/live) + Manual | P0 |
 | TC-FR-TAB-15-01 | FR-TAB-15 | Task manager lists tabs | 5 tabs open | 1) Press Shift+Esc | Each tab listed with memory and CPU, or a clear note if unavailable | Manual | P1 |
 | TC-FR-TAB-15-02 | FR-TAB-15 | Sleep and Wake all | Task manager open | 1) Sleep one tab<br>2) Wake all | State changes shown; no crash | Manual | P1 |
 | TC-FR-TAB-16-01 | FR-TAB-16 | Unused tab is archived | Clock past 7 days (test hook) | 1) Launch | Tab leaves sidebar and appears in Archived tabs; pinned tabs stay | Manual | P1 |
