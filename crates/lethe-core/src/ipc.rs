@@ -37,7 +37,9 @@ pub struct Request {
 #[serde(rename_all = "snake_case")]
 pub enum WindowAction {
     Close,
-    /// Green button: leaves native full screen.
+    /// Yellow button; not available in native full screen.
+    Minimize,
+    /// Green button: enters or leaves native full screen.
     Zoom,
 }
 

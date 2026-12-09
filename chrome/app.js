@@ -993,6 +993,9 @@
   btnSidebarToggle.addEventListener("click", () => send("sidebar_toggle"));
   // Native full screen hides the system window buttons, so the peek card draws them (Figma 17:12429 Window Controls).
   document.getElementById("btn-win-close").addEventListener("click", () => send("window_control", { action: "close" }));
+  document.getElementById("btn-win-min").addEventListener("click", () => {
+    if (document.body.dataset.fullscreen !== "true") send("window_control", { action: "minimize" });
+  });
   document.getElementById("btn-win-zoom").addEventListener("click", () => send("window_control", { action: "zoom" }));
   btnNewTab.addEventListener("click", () => send("tab_new", { url: null }));
   securityIcon.addEventListener("click", () => send("open_panel", { panel: "site_info" }));

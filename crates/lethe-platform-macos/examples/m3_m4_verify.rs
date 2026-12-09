@@ -438,6 +438,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     Stage::VerifySettingsPrivateSplitOnboarding => {
                         if let Some(dom) = dom_slot.lock().unwrap().take() {
                             let v = parse_dom(&dom);
+                            println!("PEEK_GEOM {}", v["peekRects"]);
                             let ok = v["profRows"] == 5
                                 && v["backupBtns"] == 2
                                 && v["chipShown"] == true
@@ -602,6 +603,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         && !document.getElementById('btn-avatar') && !document.getElementById('btn-avatar-tb');
                                     document.body.dataset.sidebar = 'collapsed';
                                     document.body.dataset.peek = 'true';
+                                    document.body.dataset.fullscreen = 'true';
+                                    document.getAnimations().forEach((a) => { try { a.finish(); } catch (e) {} });
+                                    const rect = (sel) => { const e = document.querySelector(sel); if (!e) return null; const b = e.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map((n) => Math.round(n * 10) / 10); };
+                                    const peekRects = {};
+                                    ['.sidebar-body', '#btn-win-close', '#btn-win-min', '#btn-win-zoom', '#btn-sidebar-toggle', '#btn-back', '#btn-forward', '#btn-reload', '.pinned-section', '.pinned-tile', '.tab-scroll', '#tab-list .tab', '#btn-new-tab', '.sidebar-footer', '#btn-downloads', '#btn-history', '#btn-settings', '#btn-profile'].forEach((k) => { peekRects[k] = rect(k); });
+                                    document.body.dataset.fullscreen = 'false';
                                     const card = document.querySelector('.sidebar-body');
                                     const peekCard = getComputedStyle(card).position === 'fixed'
                                         && !card.querySelector('.address-wrap, .nav-row')
@@ -616,15 +623,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         && getComputedStyle(document.getElementById('btn-downloads-tb')).display !== 'none'
                                         && getComputedStyle(document.getElementById('btn-downloads')).display !== 'none'
                                         && !card.querySelector('#btn-downloads-tb')
-                                        && getComputedStyle(document.getElementById('win-lights')).display === 'none'
+                                        && getComputedStyle(document.getElementById('win-lights')).display === 'flex'
                                         && getComputedStyle(document.querySelector('.traffic-spacer')).display === 'none';
                                     document.body.dataset.fullscreen = 'true';
                                     const lights = document.getElementById('win-lights');
                                     const lightsCs = getComputedStyle(lights);
                                     const lightBox = document.getElementById('btn-win-close').getBoundingClientRect();
                                     const winLights = lightsCs.display === 'flex' && lightsCs.position === 'fixed'
-                                        && lightsCs.left === '19px' && Math.abs(lightBox.top + lightBox.height / 2 - 22) <= 1
-                                        && document.getElementById('btn-win-min').disabled
+                                        && lightsCs.left === '25px' && Math.abs(lightBox.top + lightBox.height / 2 - 23) <= 1
+                                        && getComputedStyle(document.getElementById('btn-win-min')).pointerEvents === 'none'
                                         && lightBox.width === 12 && lightBox.height === 12;
                                     document.body.dataset.fullscreen = 'false';
                                     document.body.dataset.peekLeaving = 'true';
@@ -632,7 +639,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     delete document.body.dataset.peekLeaving;
                                     document.body.dataset.sidebar = 'open';
                                     document.body.dataset.peek = 'false';
-                                    return JSON.stringify({ peekCard, winLights, peekLeave, avatarMenu, backupBtns, chipShown, chipPopover, closeTabsDialog, profRows, profSwitch, profNoDeleteActive, profConfirm, profUnsupported, dlChecks, dlChoose, archEmpty, archRows, archRestore, archNoMatch, appearanceRows, appearanceSelects, appearancePos, topHidesNav, sidebarShowsNav, settingsNav, perfRows, perfDelay, aboutIconLoaded, privateBanner, splitBar, hoverPill, sourcePre, onbVisible });
+                                    return JSON.stringify({ peekRects, peekCard, winLights, peekLeave, avatarMenu, backupBtns, chipShown, chipPopover, closeTabsDialog, profRows, profSwitch, profNoDeleteActive, profConfirm, profUnsupported, dlChecks, dlChoose, archEmpty, archRows, archRestore, archNoMatch, appearanceRows, appearanceSelects, appearancePos, topHidesNav, sidebarShowsNav, settingsNav, perfRows, perfDelay, aboutIconLoaded, privateBanner, splitBar, hoverPill, sourcePre, onbVisible });
                                 })()"#,
                                 move |res| {
                                     *slot.lock().unwrap() = Some(res);

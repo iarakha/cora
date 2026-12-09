@@ -836,19 +836,20 @@ body[data-sidebar="collapsed"][data-peek="true"][data-peek-leaving="true"] .nav-
 
 body[data-sidebar="collapsed"][data-peek="true"] #btn-sidebar-toggle {
   top: 9px;
-  left: 230px;
+  left: 229px;
 }
 
-/* Window buttons: native full screen hides the system ones, so the peek card draws them at the same spot
-   (Figma 17:12429 Window Controls, centre 18 / 22). In a normal window the native buttons sit there. */
+/* Window buttons: the peek card draws them so they slide in with it
+   (Figma 17:12429 Window Controls: left edge 25, centre 23). They replace the native buttons, which stay hidden while the
+   sidebar is hidden, in a normal window and in full screen alike. */
 .win-lights {
   display: none;
 }
 
-body[data-fullscreen="true"][data-sidebar="collapsed"][data-peek="true"] .win-lights {
+body[data-sidebar="collapsed"][data-peek="true"] .win-lights {
   position: fixed;
-  top: 16px;
-  left: 19px;
+  top: 17px;
+  left: 25px;
   z-index: 61;
   display: flex;
   gap: 8px;
@@ -857,7 +858,7 @@ body[data-fullscreen="true"][data-sidebar="collapsed"][data-peek="true"] .win-li
     peek-fade-in 120ms linear both;
 }
 
-body[data-fullscreen="true"][data-sidebar="collapsed"][data-peek="true"][data-peek-leaving="true"] .win-lights {
+body[data-sidebar="collapsed"][data-peek="true"][data-peek-leaving="true"] .win-lights {
   animation:
     peek-slide-out 160ms cubic-bezier(0.4, 0, 1, 1) both,
     peek-fade-out 120ms linear 40ms both;
@@ -873,9 +874,30 @@ body[data-fullscreen="true"][data-sidebar="collapsed"][data-peek="true"][data-pe
   cursor: pointer;
 }
 
+.win-light {
+  position: relative;
+  color: var(--color-bg-base);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 12px;
+  text-align: center;
+}
+
 .win-close { background: var(--color-state-danger); }
-.win-min { background: var(--color-border-default); cursor: default; }
+.win-min { background: var(--color-state-warning); }
 .win-zoom { background: var(--color-state-success); }
+
+/* Glyphs appear while the pointer is on the group, like the system buttons. */
+.win-lights:hover .win-close::before { content: "\00d7"; }
+.win-lights:hover .win-min::before { content: "\2212"; }
+.win-lights:hover .win-zoom::before { content: "+"; }
+
+/* Minimize is unavailable in native full screen, as with the system button. */
+body[data-fullscreen="true"] .win-min {
+  background: var(--color-border-default);
+  pointer-events: none;
+}
+body[data-fullscreen="true"] .win-min::before { content: none !important; }
 .win-light:not(:disabled):hover { filter: brightness(0.85); }
 .win-light:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 
@@ -884,15 +906,15 @@ body[data-sidebar="collapsed"][data-peek="true"] .nav-left > .icon-btn {
 }
 
 body[data-sidebar="collapsed"][data-peek="true"] #btn-back {
-  left: 18px;
+  left: 19px;
 }
 
 body[data-sidebar="collapsed"][data-peek="true"] #btn-forward {
-  left: 50px;
+  left: 51px;
 }
 
 body[data-sidebar="collapsed"][data-peek="true"] #btn-reload {
-  left: 82px;
+  left: 83px;
 }
 
 @keyframes peek-slide-in {

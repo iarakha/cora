@@ -329,10 +329,10 @@ impl WindowState {
         }
     }
 
-    /// With the sidebar hidden the window buttons leave the toolbar (as in native full screen); the peek card shows
-    /// them again.
+    /// With the sidebar hidden the native window buttons stay hidden, as in native full screen; the peek card draws
+    /// its own so they slide in together with it.
     pub(crate) fn apply_window_buttons(&self) {
-        let hide = self.sidebar_collapsed && !self.sidebar_peeking;
+        let hide = self.sidebar_collapsed;
         if let Err(e) = lethe_platform_macos::set_window_buttons_hidden(&self.window, hide) {
             tracing::warn!(%e, "window buttons visibility failed");
         }
@@ -1383,6 +1383,11 @@ impl App {
             Command::WindowControl { action } => match action {
                 lethe_core::ipc::WindowAction::Close => {
                     let _ = self.tx.send_event(Ev::Menu(MenuAction::CloseWindow));
+                }
+                lethe_core::ipc::WindowAction::Minimize => {
+                    if win.window.fullscreen().is_none() {
+                        win.window.set_minimized(true);
+                    }
                 }
                 lethe_core::ipc::WindowAction::Zoom => {
                     if win.window.fullscreen().is_some() {
