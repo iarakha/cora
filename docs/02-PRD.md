@@ -238,7 +238,7 @@ Decided 2026-12-09. Every error page uses one layout:
 - Native full screen has no system buttons, so the web chrome draws them there (sidebar top row, and the peek card) at the native size and pitch (14 px, 23 px pitch, center y 26): fill, 1 px darker rim and glyph colors follow the community file "Mac OS Traffic Light Buttons", the full-screen glyph is the system's two-triangle form, and Minimize is disabled. The native reveal strip is removed.
 - Reserve hit-test clearance and allow dragging on empty areas above the sidebar and toolbar. Double-click follows the system setting. Enter native full screen without manually resizing the window; remove the reserved space while full screen and restore it on exit.
 - Expose Cmd+M (Minimize), Ctrl+Cmd+F (Enter/Exit Full Screen) and Cmd+Shift+W (Close Window) in the native menu. Cmd+W still closes a tab (FR-TAB-01); Cmd+Q quits.
-- Pending Kay's approval: closing the last window keeps Lethe running; clicking its Dock icon reopens a window and restores the session. Do not change last-window behavior before approval.
+- Closing the last window quits Lethe at once (Kay, 2026-12-10, B-17; 01-BRD.md OD-19). This is the built behavior: the session is written on close and restored at the next launch; Lethe does not stay running in the Dock without a window, so there is no Dock reopen.
 
 ### 13.5 Brand assets (NFR-DIST-02)
 - Copy the source SVGs from `Lethe-brand-assets/` to `assets/brand/`; preserve originals and logo colors (`#151412`, `#E6DFD2`). Do not change UI tokens.

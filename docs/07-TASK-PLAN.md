@@ -26,7 +26,7 @@ These unblock later tasks and can run alongside stage 1.
 | Task | Work | Refs | Depends on | Done when |
 |---|---|---|---|---|
 | T-501 | Rename code and assets to Lethe and remove all support for the former name (profile directory, database, scheme, environment variables). Bundle identifier `app.lethebrowser.Lethe`. | NFR-DIST-02, B-10 | Baseline approval | Identity and brand tests in 04/05 pass |
-| T-507 | Native macOS window controls; keep current last-window behavior unless B-17 is approved. Align again with the top address bar when T-303 ships. | FR-MENU-06, B-17 | T-501 phase approval | Native functional/UI tests in 04/05 pass; Dock reopen case runs only if B-17 is approved |
+| T-507 | Native macOS window controls. Closing the last window quits Lethe at once (B-17 decided 2026-12-10: keep the built behavior; no code change, no Dock reopen). Align again with the top address bar when T-303 ships. | FR-MENU-06, B-17 | T-501 phase approval | Native functional/UI tests in 04/05 pass; the Dock reopen case TC-FR-MENU-06-04 is N/A (B-17) |
 
 ## Stage 1. Rework of built features
 

@@ -301,6 +301,7 @@ No usage analytics or telemetry (NFR-SEC-02). All metrics are measured locally b
 | OD-16 | Funding | Donations or sponsors, search partnership, none | Kay | Not urgent | BR-15 |
 | OD-17 | Where opt-in crash reports are sent | Own server, hosted service, or user attaches a local report to an issue | Kay | Before FR-SEC-08 | FR-SEC-08, NFR-SEC-02 |
 | OD-18 | Privacy policy shown in onboarding | Write one, or remove the acceptance sentence | Kay | Before 1.0.0 | FR-ONB-01, NFR-OSS-01 |
+| OD-19 | What closing the last window does (tracker B-17) | RESOLVED 2026-12-10: closing the last window quits Lethe at once, as built; Lethe does not stay running in the Dock and there is no Dock reopen. The session is saved on close and restored on the next launch (FR-SET-05) | Kay | Closed | FR-MENU-06, T-507 |
 
 ---
 

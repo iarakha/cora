@@ -347,7 +347,7 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-MENU-06-01 | FR-MENU-06 | Native controls in every window type | Normal, new, private and Settings windows | 1) Click minimize and restore from Dock<br>2) Open and exit full screen with the green button<br>3) Close the test window | System actions affect only the target window and use standard macOS behavior | Manual | P0 |
 | TC-FR-MENU-06-02 | FR-MENU-06 | Window shortcuts and tab shortcut stay distinct | App with two windows and two tabs in one window | 1) Inspect native menu key equivalents<br>2) Run Cmd+M, Ctrl+Cmd+F and Cmd+Shift+W<br>3) Run Cmd+W on a tab and Cmd+Q from a fresh session | Minimize, full screen, close window, close tab and quit each perform the matching action | Manual | P0 |
 | TC-FR-MENU-06-03 | FR-MENU-06 | Empty drag strip follows macOS | Sidebar open, collapsed and peek; test system title-bar double-click settings | 1) Drag empty strip and check window moves<br>2) Double-click empty strip with each selected system behavior<br>3) Click adjacent toolbar controls | Move and double-click use system behavior; adjacent controls still work | Manual | P0 |
-| TC-FR-MENU-06-04 | FR-MENU-06 | Dock reopen restores last session (pending B-17) | Kay has approved B-17; temporary regular profile with multiple tabs and a pin | 1) Close last window<br>2) Click Lethe in Dock<br>3) Quit with Cmd+Q | App stays running without windows; Dock restores tabs, pin and active tab; Cmd+Q quits | Manual | P0 |
+| TC-FR-MENU-06-04 | FR-MENU-06 | N/A (B-17 decided 2026-12-10: closing the last window quits Lethe, so there is no Dock reopen to test). Not run; not a failure | Kay has approved B-17; temporary regular profile with multiple tabs and a pin | 1) Close last window<br>2) Click Lethe in Dock<br>3) Quit with Cmd+Q | App stays running without windows; Dock restores tabs, pin and active tab; Cmd+Q quits | N/A | P0 |
 
 ### SET
 
@@ -617,7 +617,7 @@ Count summary:
 | P0 / P1 / P2 FRs | 33 / 38 / 10 |
 | NFRs in PRD | 13 |
 | Test cases total | 299 |
-| Auto / Manual / N/A | 25 / 272 / 2 |
+| Auto / Manual / N/A | 25 / 271 / 3 |
 | SMOKE cases | 20 |
 | FRs with zero TCs | 0 |
 | NFRs with zero TCs | 0 |
