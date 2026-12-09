@@ -10,6 +10,7 @@ Legend
 - [V] verified in a source read during this research (URL in Appendix A).
 - [U] unverified: not confirmed; must be checked in the named spike before it is relied on.
 - [I] inference from verified facts.
+- [P] confirmed by the Stage 0 probe run on 2026-12-10 (§9.2, `spikes/stage0-webkit-probe/`), macOS 26.7.1 on Apple Silicon.
 
 ---
 
@@ -223,7 +224,7 @@ States: active, then sleeping (WebView discarded), then archived (removed from s
 |---|---|---|
 | Sleep (FR-TAB-13) | Reuse FR-TAB-12: `TabManager::set_discarded` with `capture_interaction_state` / `restore_interaction_state`; add last-active timestamp and timer | Built: `lethe_core::sleep::SleepTracker` keeps a last-active clock per tab (restarted when a tab is left or used), a scan every 15 s finds tabs idle past the delay, and `SLEEP_CHECK_JS` runs in the page before discarding. Edited fields (value differs from its default, checkbox/option state, chosen files, non-empty `contenteditable`, `designMode`) block sleep; same-origin frames are scanned to depth 3. Back/forward list and scroll come back through `capture_interaction_state` and `open_tab_with_options` (`sleep_verify`). Limits: a field that script pre-filled counts as edited, so that tab stays awake (safe side); cross-origin frames are not scanned; a blocked tab is asked again after 2 minutes. A sleeping tab has no sidebar mark yet |
 | Exceptions (FR-TAB-14) | Match host against `never_sleep`; treat `localhost`, `127.0.0.1`, `[::1]`, `*.localhost` as local | Built: `SleepPolicy::exempt` (hosts are lowercase, an entry covers its subdomains, `*.host` is accepted as `host`; `localhost`, `*.localhost`, `127.0.0.0/8` and `::1` are local). Media: the tab's `audio_playing` flag plus a page scan for `<audio>`/`<video>` that is playing, not muted and with volume; a camera or microphone capture state from WebKit counts as a call. Not detected: audio from Web Audio only, audio in cross-origin frames. Playing media was confirmed live on a generated tone (`sleep_verify`); a real call (camera or microphone) was not tested |
-| Task manager (FR-TAB-15) | Sample footprint per WebContent process | No known public API maps a WKWebView to its process; per-tab figures may be unreachable [U]. Spike first |
+| Task manager (FR-TAB-15) | Sample footprint and CPU time per WebContent process | Feasible (T-006, §9.2): each tab's WKWebView had its own WebContent process; its pid comes from the private `_webProcessIdentifier` property and `proc_pid_rusage` reads footprint and CPU time without extra permissions [P]. Private property, so behind a fallback (show the total only) |
 | Archive (FR-TAB-16) | Move tabs unused for 7 days to `archived_tabs`; pinned tabs excluded | Whether to keep interaction state |
 | Profiles (FR-SET-10) | One `WKWebsiteDataStore` and one SQLite file per profile | Identifier-based data store on macOS 14 and Keychain separation [U] |
 
@@ -556,7 +557,7 @@ One template renders every error page from: title, message, ordered actions, and
 - The page is built by `cert_error::render_error_page(kind, address, code, can_go_back, advanced)`. `Ev::NavigationFailed` carries the code string (`format_error_code`, for example `NSURLErrorDomain −1003`, or `HTTP 404` for a 404 response); without a code the Error row is left out.
 - Page links use the `lethe://err/*` and `lethe://cert-error/*` addresses; the navigation delegate cancels them and sends `Ev::ErrorAction` (Retry, Back, Search instead, Close tab, Advanced, Proceed).
 - Escape the address and any server-supplied text before putting it in the page.
-- [U] Whether the certificate failure reason (issuer, name mismatch) can be read from the trust object, and which network checks are possible without extra permissions: spike before building (tracker B-15).
+- Certificate detail and network checks are feasible (T-007, §9.2, tracker B-15): the failed navigation's `NSError` carries the peer `SecTrust` under `NSURLErrorFailingURLPeerTrustErrorKey`; `SecTrustEvaluateWithError` gives the reason code, and the chain gives subject, issuer and validity dates [P]. Network checks for FR-ERR-04 need no extra permission: path status and interface type (`NWPathMonitor`), proxy settings (`CFNetworkCopySystemProxySettings`) and a DNS lookup of the failed host (`getaddrinfo`) [P]. The Wi-Fi network name is not shown (it needs Location access).
 
 ### 5.6 Content blocking (FR-SEC-04)
 - Bundled JSON rule list in Safari content-blocker syntax, compiled at first launch and cached by `WKContentRuleListStore.default()` [V Apple]. Compiled rule lists are added to content WebView configurations via `WKUserContentController` [V Apple].
@@ -615,7 +616,7 @@ Feasibility: green = standard public API or Cora-owned logic; yellow = works wit
 | FR-TAB-11 | Chrome UI, WebView host | Grid of tab cards; thumbnails via `takeSnapshot` [U] | green | Snapshot API name to confirm |
 | FR-TAB-13 | Tab manager, WebView host | Timer and discard (ADR-005) | yellow | Form input lost unless the tab is skipped |
 | FR-TAB-14 | Tab manager, Settings | Host matching | green | Audio detection [U] |
-| FR-TAB-15 | WebView host, Chrome | Process sampling | yellow | Per-tab attribution [U]; may become red |
+| FR-TAB-15 | WebView host, Chrome | Process sampling (`_webProcessIdentifier` + `proc_pid_rusage`) | yellow | Feasible [P] (§9.2 T-006); depends on a private WebKit property, fallback is the total only |
 | FR-TAB-16 | Tab manager, Store | `archived_tabs` | green | None |
 | FR-TAB-17 | Chrome UI | Confirm dialog | green | None |
 | FR-TAB-12 | Tab manager | Tear down WebView for inactive tabs under memory pressure; keep URL/state | yellow | No discard API; P2 |
@@ -642,7 +643,7 @@ Feasibility: green = standard public API or Cora-owned logic; yellow = works wit
 | FR-SEC-04 | Content blocker | Bundled rule list; `unless-domain` per-site exceptions | green | Rule count limits [U] |
 | FR-SEC-05 | WebView host, error page | Error page on failed navigation; proceed via challenge handler (§5.5) | yellow | Advanced proceed flow [U, S6] |
 | FR-SEC-06 | WebView host, Store | `nonPersistent` store; no DB writes | green | Verify no disk residue in S6 |
-| FR-SEC-07 | Password store behind a small trait; macOS Keychain backend | Own Passwords page and prompts; Security framework for storage [U]; form detection and fill by injected script [U]; confirm identity before reveal or fill [U] | red | WebKit password autofill not exposed [I]; needs a spike. Other OS backends later |
+| FR-SEC-07 | Password store behind a small trait; macOS Keychain backend | Own Passwords page and prompts; Keychain items (`kSecClassInternetPassword`) through the Security framework; form detection and fill by a script in an isolated `WKContentWorld` [P]; confirm identity with LocalAuthentication before reveal or fill | yellow | Feasible (§9.2 T-008). Keychain access prompts likely repeat after each ad-hoc build until Developer ID signing (NFR-DIST-01) [I]. Other OS backends later |
 | FR-SEC-08 | Settings, crash handler | Local report first; send only when enabled | yellow | Destination not decided |
 | FR-MENU-01 | Window menu, WebView host | Menu items: zoom, print (`printOperation(with:)`), save, view source [U] | green | Print supported macOS 11+ [V] |
 | FR-MENU-02 | Chrome popover, AppKit share | `NSSharingServicePicker` for AirDrop/Mail/Messages; QR via Core Image [U] | green | Needs objc2-app-kit call; `unsafe` in platform crate |
@@ -672,7 +673,7 @@ Feasibility: green = standard public API or Cora-owned logic; yellow = works wit
 | FR-ERR-01 | WebView host, error page | Map `NSURLErrorNotConnectedToInternet` to `lethe://error/offline` | green | None |
 | FR-ERR-02 | WebView host, error page | Map host-not-found and HTTP 404 (`decidePolicyForNavigationResponse`, objc2) to error page | green | HTTP status needs objc2 delegate; wry navigation handler lacks it [V wry API] |
 | FR-ERR-03 | WebView host | `webViewWebContentProcessDidTerminate` to crashed page with Reload | green | Delegate method name to confirm [U] |
-| FR-ERR-04 | Platform, Chrome | DNS and reachability checks on click | yellow | Must stay user-initiated (NFR-SEC-02) |
+| FR-ERR-04 | Platform, Chrome | Path, proxy and DNS checks on click (`NWPathMonitor`, `CFNetworkCopySystemProxySettings`, `getaddrinfo`) | green | Feasible [P] (§9.2 T-007); must stay user-initiated (NFR-SEC-02); no Wi-Fi name |
 
 ### 6.2 Non-functional requirements
 
@@ -815,6 +816,16 @@ M0 exit rule is satisfied by confirming `ADR-001` (Wry + WKWebView) and `ADR-002
 - **S6 (cert error UI not wired in spike):** Deferred to M1 (`FR-SEC-05` Go-back interstitial via `cert_error` + custom `WKNavigationDelegate` via `objc2`).
 - **macOS 14 coverage:** Deferred to CI (`macos-14` runner) / M4 pre-release testing; daily development runs natively on macOS 26.7.1 (`arm64`) without a VM.
 
+### 9.2 Stage 0 spikes T-006, T-007, T-008 (2026-12-10)
+
+All three are feasible. Each was checked with one WKWebView probe (`spikes/stage0-webkit-probe/run.sh`: Swift, local HTTP page and a self-signed TLS server; it writes nothing to the Keychain), run on macOS 26.7.1 on Apple Silicon. macOS 14 was not run. Nothing was built in Lethe.
+
+| Spike | Question | Result | Feasible | Limits and next step |
+|---|---|---|---|---|
+| T-006 (B-11) | Can Lethe show memory and CPU per tab? | Three WKWebViews (two on `127.0.0.1`, one on `localhost`) had three different WebContent pids, read from `_webProcessIdentifier`. `proc_pid_rusage(RUSAGE_INFO_V4)` worked on them without extra rights: footprint 25, 18 and 10 MB. A 1.5 s script loop in one tab added 1,524 ms CPU to that pid and 1–2 ms to the others | Yes | `_webProcessIdentifier` is private WebKit API: read it through `respondsToSelector`, and show only the total of all WebContent processes when it is missing. Pages opened with `window.open` may share a process with their opener [I]; mark those rows as shared. A sleeping tab has no process (0 MB). CPU % = CPU time delta over a 2 s sample. Unblocks T-302 together with T-202 |
+| T-007 (B-15) | Which certificate details and network checks can Lethe read? | The failed navigation (`NSURLErrorDomain` −1202) carried the peer `SecTrust` under `NSURLErrorFailingURLPeerTrustErrorKey`. `SecTrustEvaluateWithError` returned −67843 ("certificate is not trusted"); the chain gave subject, issuer and expiry. `NWPathMonitor` gave status `satisfied` and interface type Wi-Fi; `CFNetworkCopySystemProxySettings` gave the proxy flags; `getaddrinfo` resolved `localhost` and failed `nonexistent.invalid` (EAI_NONAME) | Yes | Map reason codes to rows: −67843 not trusted, −67818 expired, −67602 host name mismatch (messages read with `SecCopyErrorMessageString`; only −67843 was produced by a real page). The challenge handler in `navigation.rs` already holds the same `SecTrust` for Proceed. No Wi-Fi network name (needs Location access); show "Wi-Fi connected" instead. Checks run only on click (NFR-SEC-02). Unblocks T-103 and T-403 |
+| T-008 (B-14) | Can Lethe offer to save a password and fill it without exposing a bridge to the page? | A message handler added in a named `WKContentWorld` ("lethe-pw") was invisible to the page (`typeof window.webkit.messageHandlers.lethePw` was `undefined` in the page world). A submit listener in that world posted host, username and password length to the app; a script run in that world filled the fields, and the page read the filled value | Yes | Lethe must add the handler and script to the content view's `WKUserContentController` through `WebViewExtMacOS` (wry does not expose content worlds). Store logins as Keychain internet-password items; ask before saving (Never, Not now, Save); confirm identity with LocalAuthentication before reveal or fill. With ad-hoc builds macOS is expected to ask for Keychain access again after each rebuild, because the item's access list names the code signature [I]; Developer ID signing ends that. The system Passwords app's autofill is not offered to a WKWebView app for arbitrary sites [I], so Lethe keeps its own store. Unblocks T-404 together with T-307 |
+
 ---
 
 ## 10 Performance and memory measurement (NFR-PERF)
@@ -874,7 +885,7 @@ Notes: `ps -o rss` overcounts shared framework pages; prefer `footprint`. Compar
 | T-R13 | Solo capacity; dates unknown until M0 (R4) | High | High | Milestone dates set after S1 to S6; cut P1 items first | PM |
 | T-R14 | Design scope creep (split view, PiP) (R3) | High | Medium | AI panel dropped (A5 closed); split view and PiP stay P1 with cut line in tracker | PM |
 | T-R15 | Chrome UI in HTML is less native for a11y | Medium | Medium | VoiceOver test in M2; ARIA review; keyboard test script | M2 |
-| T-R16 | Per-tab memory/CPU not reachable on WKWebView | Medium | High | Spike before FR-TAB-15 | M5 |
+| T-R16 | Per-tab memory/CPU not reachable on WKWebView | Low (T-006 done 2026-12-10: reachable through a private property) | High | Fallback to the total when `_webProcessIdentifier` is missing; check on each macOS update | M5 |
 | T-R17 | Tab sleep loses form input | High | High | Skip edited tabs; test | M5 |
 | T-R18 | Personal data or secrets published with the repository | Medium | High | Review before going public | M5 |
 
