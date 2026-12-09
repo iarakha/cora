@@ -330,12 +330,25 @@ impl WindowState {
     }
 
     /// With the sidebar hidden the native window buttons stay hidden, as in native full screen; the peek card draws
-    /// its own so they slide in together with it.
+    /// its own so they slide in together with it. Showing the buttons again makes AppKit lay them out at their default
+    /// spot, so the configured inset is applied after that (never in full screen, where the system owns the title bar).
     pub(crate) fn apply_window_buttons(&self) {
         let hide = self.sidebar_collapsed;
         if let Err(e) = lethe_platform_macos::set_window_buttons_hidden(&self.window, hide) {
             tracing::warn!(%e, "window buttons visibility failed");
         }
+        if !hide && self.window.fullscreen().is_none() {
+            self.reapply_traffic_light_inset();
+        }
+    }
+
+    /// tao stores the inset and only applies it on `drawRect:` (which the chrome web views never trigger) and after a
+    /// title change, so re-set the title to apply it now.
+    fn reapply_traffic_light_inset(&self) {
+        self.window
+            .set_traffic_light_inset(traffic_light_inset(self.sidebar_collapsed));
+        let title = self.window.title();
+        self.window.set_title(&title);
     }
 
     /// Peek only changes how far the chrome view reaches. Skipping the traffic-light and title re-apply keeps the
@@ -358,12 +371,9 @@ impl WindowState {
         &mut self,
         prefs_path: Option<&Path>,
     ) -> Result<(), ErrorInfo> {
-        let inset = traffic_light_inset(self.sidebar_collapsed);
-        self.window.set_traffic_light_inset(inset);
-        // tao stores the inset and only applies it on `drawRect:` (which the chrome web
-        // views never trigger) and after a title change, so re-set the title to apply it now.
-        let title = self.window.title();
-        self.window.set_title(&title);
+        // The window buttons (below) apply the inset once they are visible again.
+        self.window
+            .set_traffic_light_inset(traffic_light_inset(self.sidebar_collapsed));
         let overlay = self.modal_overlay || (self.sidebar_collapsed && self.sidebar_peeking);
         self.apply_window_buttons();
         self.views
@@ -1389,6 +1399,11 @@ impl App {
                         win.window.set_minimized(true);
                     }
                 }
+                lethe_core::ipc::WindowAction::Maximize => {
+                    if win.window.fullscreen().is_none() {
+                        win.window.set_maximized(!win.window.is_maximized());
+                    }
+                }
                 lethe_core::ipc::WindowAction::Zoom => {
                     if win.window.fullscreen().is_some() {
                         win.window.set_fullscreen(None);
@@ -1746,6 +1761,7 @@ fn main() -> anyhow::Result<()> {
         pending_https_upgrades: HashMap::new(),
         sleep: SleepTracker::default(),
     };
+    main_state.apply_window_buttons();
     let open_initial_tab = |main_state: &mut WindowState,
                             settings: &Settings,
                             store: &Option<Store>,
@@ -2276,6 +2292,8 @@ fn main() -> anyhow::Result<()> {
             } => {
                 app.focused_window = Some(window_id);
                 if let Some(win) = app.windows.get(&window_id) {
+                    // AppKit may lay the buttons out again when the window becomes key.
+                    win.apply_window_buttons();
                     win.sync_chrome(&app.menu, true);
                     win.push_event(&Event::WindowFocus { active: true });
                 }

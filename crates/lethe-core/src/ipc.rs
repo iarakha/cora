@@ -41,6 +41,8 @@ pub enum WindowAction {
     Minimize,
     /// Green button: enters or leaves native full screen.
     Zoom,
+    /// Option-click on the green button: fills or restores the screen without full screen, as the system button does.
+    Maximize,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
@@ -594,6 +596,15 @@ mod tests {
             req.cmd,
             Command::WindowControl {
                 action: WindowAction::Zoom
+            }
+        );
+        let req =
+            parse_request(r#"{"v":1,"id":10,"cmd":"window_control","args":{"action":"maximize"}}"#)
+                .unwrap();
+        assert_eq!(
+            req.cmd,
+            Command::WindowControl {
+                action: WindowAction::Maximize
             }
         );
         assert!(

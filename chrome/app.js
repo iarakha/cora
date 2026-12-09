@@ -1003,7 +1003,11 @@
   document.getElementById("btn-win-min").addEventListener("click", () => {
     if (document.body.dataset.fullscreen !== "true") send("window_control", { action: "minimize" });
   });
-  document.getElementById("btn-win-zoom").addEventListener("click", () => send("window_control", { action: "zoom" }));
+  // Like the system button: Option-click fills the screen instead of entering full screen.
+  document.getElementById("btn-win-zoom").addEventListener("click", (ev) => {
+    const maximize = ev.altKey && document.body.dataset.fullscreen !== "true";
+    send("window_control", { action: maximize ? "maximize" : "zoom" });
+  });
   btnNewTab.addEventListener("click", () => send("tab_new", { url: null }));
   securityIcon.addEventListener("click", () => send("open_panel", { panel: "site_info" }));
   if (btnBookmark) {
