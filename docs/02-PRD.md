@@ -215,20 +215,19 @@ Decided 2026-12-09. Every error page uses one layout:
 - One left-aligned column, 480 px wide, centred horizontally and set slightly above the vertical centre.
 - Order: title (`Lethe/Display`), one or two sentences of explanation, actions (one primary first), a 1 px divider, then detail rows.
 - A detail row is a label (`text/tertiary`) and a value (`text/secondary`). `state/danger` is used only for a value that reports a failure, and the words must say so without the color.
-- Error codes are the codes WebKit reports (`NSURLErrorDomain`, or `HTTP 404`), never Chromium `ERR_*` names. Show the code actually received.
+- Error codes are the codes WebKit reports (`NSURLErrorDomain`), never Chromium `ERR_*` names. Show the code actually received.
 - A long address wraps inside its value column; it is never clipped without a way to read it.
 
 | Page | Title | Actions | Detail rows |
 |---|---|---|---|
 | No internet | No internet connection | Try again, Diagnose | Network, Wi-Fi, Proxy (what to check), Error |
 | Unreachable site | This site can’t be reached | Retry, Go back, Search instead | Address, Error |
-| Page not found (HTTP 404) | Page not found | Retry, Go back | Address, Error (`HTTP 404`) |
 | Certificate | Your connection isn’t private | Go back, Advanced; after Advanced: Go back, Proceed anyway (unsafe) | Certificate issuer, Certificate name, Error |
 | Crashed tab | This tab crashed | Reload, Close tab | Address, Reason |
 | Network diagnosis | Diagnosis complete | Try again, Run again | Network adapter, Wi-Fi signal, DNS lookup, Next step |
 
 - Certificate and diagnosis rows show only what the app can actually determine. If WebKit does not say why a certificate failed, show one row, "Certificate: Could not be verified" (feasibility not verified; tracker B-15).
-- Figma has no frame for Page not found; it follows this layout.
+- There is no Page not found page: a server's own 404 page is shown as the server sent it (01 OD-15, built 2026-12-10 in T-104).
 - Until FR-ERR-04 ships, the No internet page shows only Try again; the Diagnose button is added with that requirement. The rows Network, Wi-Fi and Proxy are hints about what to check, not test results.
 
 ### 13.4 Native window controls (FR-MENU-06)

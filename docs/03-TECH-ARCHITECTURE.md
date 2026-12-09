@@ -549,12 +549,11 @@ One template renders every error page from: title, message, ordered actions, and
 |---|---|---|
 | Offline | `NSURLErrorDomain` −1009, −1005 | the code received |
 | Unreachable | `NSURLErrorDomain` −1003, −1001, −1004 | the code received |
-| Not found | HTTP status from `decidePolicyForNavigationResponse` | `HTTP 404` |
 | Certificate | `NSURLErrorDomain` −1200 range | the code received |
 | Crashed | `webViewWebContentProcessDidTerminate` | none; reason text |
 
 - Classification is in `cert_error::classify_url_error` (read 2026-12-09): `NSURLErrorDomain` −1009 and −1005 are offline; −1201 to −1204 are certificate errors; −999 (cancelled) and `WebKitErrorDomain` 102 show no page; every other `NSURLErrorDomain` code is unreachable (for example −1003, −1001, −1004).
-- The page is built by `cert_error::render_error_page(kind, address, code, can_go_back, advanced)`. `Ev::NavigationFailed` carries the code string (`format_error_code`, for example `NSURLErrorDomain −1003`, or `HTTP 404` for a 404 response); without a code the Error row is left out.
+- The page is built by `cert_error::render_error_page(kind, address, code, can_go_back, advanced)`. `Ev::NavigationFailed` carries the code string (`format_error_code`, for example `NSURLErrorDomain −1003`; since T-104 (2026-12-10) a server's 404 response is passed to Wry and shown as sent, so there is no `HTTP 404` code; was: `HTTP 404` for a 404 response); without a code the Error row is left out.
 - Page links use the `lethe://err/*` and `lethe://cert-error/*` addresses; the navigation delegate cancels them and sends `Ev::ErrorAction` (Retry, Back, Search instead, Close tab, Advanced, Proceed).
 - Escape the address and any server-supplied text before putting it in the page.
 - Certificate detail and network checks are feasible (T-007, §9.2, tracker B-15): the failed navigation's `NSError` carries the peer `SecTrust` under `NSURLErrorFailingURLPeerTrustErrorKey`; `SecTrustEvaluateWithError` gives the reason code, and the chain gives subject, issuer and validity dates [P]. Network checks for FR-ERR-04 need no extra permission: path status and interface type (`NWPathMonitor`), proxy settings (`CFNetworkCopySystemProxySettings`) and a DNS lookup of the failed host (`getaddrinfo`) [P]. The Wi-Fi network name is not shown (it needs Location access).
@@ -671,7 +670,7 @@ Feasibility: green = standard public API or Cora-owned logic; yellow = works wit
 | FR-ADV-03 | WebView host | Use page PiP API (`requestPictureInPicture`) with WebKit support check | yellow | WKWebView macOS PiP availability [U, S2/M4] |
 | FR-ADV-04 | Chrome UI, Store | New tab page; favorites table (max 6) | green | None |
 | FR-ERR-01 | WebView host, error page | Map `NSURLErrorNotConnectedToInternet` to `lethe://error/offline` | green | None |
-| FR-ERR-02 | WebView host, error page | Map host-not-found and HTTP 404 (`decidePolicyForNavigationResponse`, objc2) to error page | green | HTTP status needs objc2 delegate; wry navigation handler lacks it [V wry API] |
+| FR-ERR-02 | WebView host, error page | Map host-not-found to the error page; HTTP 404 responses are shown as the server sent them (01 OD-15, T-104) | green | None |
 | FR-ERR-03 | WebView host | `webViewWebContentProcessDidTerminate` to crashed page with Reload | green | Delegate method name to confirm [U] |
 | FR-ERR-04 | Platform, Chrome | Path, proxy and DNS checks on click (`NWPathMonitor`, `CFNetworkCopySystemProxySettings`, `getaddrinfo`) | green | Feasible [P] (§9.2 T-007); must stay user-initiated (NFR-SEC-02); no Wi-Fi name |
 
