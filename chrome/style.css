@@ -839,9 +839,11 @@ body[data-sidebar="collapsed"][data-peek="true"][data-peek-leaving="true"] #btn-
   pointer-events: none;
 }
 
+/* Mirrors the window buttons: same centre line (26) and the same 8 px from the card edge on the right as the buttons
+   are on the left. */
 body[data-sidebar="collapsed"][data-peek="true"] #btn-sidebar-toggle {
-  top: 9px;
-  left: 229px;
+  top: 12px;
+  left: 239px;
 }
 
 /* Window buttons: the peek card draws them so they slide in with it, at the same spot and size as the native buttons of
