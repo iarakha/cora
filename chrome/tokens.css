@@ -30,14 +30,19 @@
   --color-state-danger: #FF6B6B;
   --color-state-success: #5BD98A;
   --color-state-warning: #F2B84B;
-  /* macOS window buttons (Human Interface Guidelines): fills, glyphs and the inactive-window grey */
-  --color-window-close: #FF5F57;
-  --color-window-minimize: #FEBC2E;
-  --color-window-zoom: #28C840;
-  --color-window-close-glyph: #4D0000;
-  --color-window-minimize-glyph: #995700;
-  --color-window-zoom-glyph: #006500;
+  /* macOS window buttons, from the Figma community "Mac OS Traffic Light Buttons" reference: fill, 1 px darker rim and
+     glyph colour per button, plus the inactive-window grey */
+  --color-window-close: #FC5753;
+  --color-window-close-rim: #DD4540;
+  --color-window-close-glyph: #820607;
+  --color-window-minimize: #FDBB40;
+  --color-window-minimize-rim: #E29B25;
+  --color-window-minimize-glyph: #9B5A0D;
+  --color-window-zoom: #36C84B;
+  --color-window-zoom-rim: #16B332;
+  --color-window-zoom-glyph: #0B660D;
   --color-window-inactive: #4D4D52;
+  --color-window-inactive-rim: #3A3A3F;
 
   /* Colors: Semantic Tints & Elevation */
   --color-scrim: color-mix(in srgb, #0E0E10 60%, transparent);

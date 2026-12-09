@@ -847,9 +847,10 @@ body[data-sidebar="collapsed"][data-peek="true"] #btn-sidebar-toggle {
   left: 229px;
 }
 
-/* Window buttons: the peek card draws them so they slide in with it, at the size and pitch of the native buttons of
-   the open sidebar (14 px, 23 px pitch), 11 px in from the card edge like the tab rows. They replace the native buttons, which stay hidden while the
-   sidebar is hidden, in a normal window and in full screen alike. */
+/* Window buttons. In a normal window the native buttons are used everywhere: top left of the open sidebar, and over the
+   peek card (the app moves them 11 px in from the card edge like the tab rows), so these drawn ones stay hidden. Native
+   full screen has no native buttons, so the web chrome draws its own, at the size and pitch of the native ones
+   (14 px, 23 px pitch): in the open sidebar's top row, and in the peek card, where they slide in with it. */
 .win-lights {
   display: none;
 }
@@ -866,7 +867,7 @@ body[data-fullscreen="true"]:not([data-sidebar="collapsed"]) .win-lights {
   gap: 9px;
 }
 
-body[data-sidebar="collapsed"][data-peek="true"] .win-lights {
+body[data-fullscreen="true"][data-sidebar="collapsed"][data-peek="true"] .win-lights {
   --win-light-size: 14px;
   position: fixed;
   top: 19px;
@@ -879,7 +880,7 @@ body[data-sidebar="collapsed"][data-peek="true"] .win-lights {
     peek-fade-in 120ms linear both;
 }
 
-body[data-sidebar="collapsed"][data-peek="true"][data-peek-leaving="true"] .win-lights {
+body[data-fullscreen="true"][data-sidebar="collapsed"][data-peek="true"][data-peek-leaving="true"] .win-lights {
   animation:
     peek-slide-out 160ms cubic-bezier(0.4, 0, 1, 1) both,
     peek-fade-out 120ms linear 40ms both;
@@ -904,18 +905,18 @@ body[data-sidebar="collapsed"][data-peek="true"][data-peek-leaving="true"] .win-
   height: 100%;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.7;
-  opacity: 0.7;
-  stroke-linecap: round;
+  stroke-width: 0.85;
+  stroke-linecap: butt;
   stroke-linejoin: round;
 }
 
-.win-close { background: var(--color-window-close); color: var(--color-window-close-glyph); }
-.win-min { background: var(--color-window-minimize); color: var(--color-window-minimize-glyph); }
-.win-zoom { background: var(--color-window-zoom); color: var(--color-window-zoom-glyph); }
+/* Each button has a darker rim about 4% of its diameter wide, as in the reference file. */
+.win-close { background: var(--color-window-close); color: var(--color-window-close-glyph); box-shadow: inset 0 0 0 0.6px var(--color-window-close-rim); }
+.win-min { background: var(--color-window-minimize); color: var(--color-window-minimize-glyph); box-shadow: inset 0 0 0 0.6px var(--color-window-minimize-rim); }
+.win-zoom { background: var(--color-window-zoom); color: var(--color-window-zoom-glyph); box-shadow: inset 0 0 0 0.6px var(--color-window-zoom-rim); }
 
 /* The full-screen glyphs are filled triangles, like the system ones; close and minimize are strokes. */
-.win-zoom svg { fill: currentColor; stroke: none; opacity: 0.7; }
+.win-zoom svg { fill: currentColor; stroke: none; }
 
 /* Glyphs appear while the pointer is on the group, like the system buttons. */
 .win-lights:hover .win-close svg,
@@ -928,13 +929,14 @@ body[data-fullscreen="true"] .win-lights:hover .win-zoom .zoom-exit { display: b
 .win-light:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 
 /* Inactive window: all three turn grey, as the system buttons do. */
-body[data-window-active="false"] .win-light { background: var(--color-window-inactive); }
+body[data-window-active="false"] .win-light { background: var(--color-window-inactive); box-shadow: inset 0 0 0 0.6px var(--color-window-inactive-rim); }
 body[data-window-active="false"] .win-lights:not(:hover) svg { display: none !important; }
 
 /* Minimize is unavailable in native full screen: grey, no glyph, no click. */
 body[data-fullscreen="true"] .win-min {
   background: var(--color-window-inactive);
   pointer-events: none;
+  box-shadow: inset 0 0 0 0.6px var(--color-window-inactive-rim);
 }
 body[data-fullscreen="true"] .win-min svg { display: none !important; }
 

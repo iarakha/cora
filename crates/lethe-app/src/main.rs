@@ -91,9 +91,13 @@ pub(crate) struct App {
 /// (16, 26) with the sidebar open (including the top address bar) and (18, 22) collapsed
 /// (including peek). Measured on the Mac with accessibility frames, tao puts the vertical
 /// center 2 px above the y it is given, so y is PRD y + 2. Re-measure on each tested macOS
-/// version; the system owns button size and spacing.
-fn traffic_light_inset(sidebar_collapsed: bool) -> LogicalPosition<f64> {
-    if sidebar_collapsed {
+/// version; the system owns button size and spacing. While the hidden sidebar peeks in, the native buttons come back
+/// over the peek card, 3 px further right than in the open sidebar so they sit 11 px in from the card edge like the
+/// tab rows (button centre x 26, centre y 26).
+fn traffic_light_inset(sidebar_collapsed: bool, peeking: bool) -> LogicalPosition<f64> {
+    if sidebar_collapsed && peeking {
+        LogicalPosition::new(19.0, 28.0)
+    } else if sidebar_collapsed {
         LogicalPosition::new(18.0, 24.0)
     } else {
         LogicalPosition::new(16.0, 28.0)
@@ -107,7 +111,7 @@ pub(crate) fn build_browser_window(target: &EventLoopWindowTarget<Ev>) -> anyhow
         .with_titlebar_transparent(true)
         .with_title_hidden(true)
         .with_fullsize_content_view(true)
-        .with_traffic_light_inset(traffic_light_inset(false))
+        .with_traffic_light_inset(traffic_light_inset(false, false))
         .with_inner_size(LogicalSize::new(1200.0, 800.0))
         .with_min_inner_size(LogicalSize::new(900.0, 600.0))
         .build(target)?)
@@ -329,14 +333,15 @@ impl WindowState {
         }
     }
 
-    /// The native window buttons only show in a normal window with the sidebar open. With the sidebar hidden, and in
-    /// native full screen, the web chrome draws its own (the peek card, or the sidebar's top row), so the buttons and
-    /// the full-screen reveal strip that carries them stay hidden. Showing the buttons again makes AppKit lay them out
+    /// The native window buttons show in a normal window with the sidebar open, and over the peek card while the hidden
+    /// sidebar peeks in, so they are the same buttons in both. They stay hidden with the sidebar fully hidden. In native
+    /// full screen the system owns the title bar, so the web chrome draws its own (the peek card, or the sidebar's top
+    /// row) and the buttons and the full-screen reveal strip that carries them stay hidden. Showing the buttons again makes AppKit lay them out
     /// at their default spot, so the configured inset is applied after that (never in full screen, where the system
     /// owns the title bar).
     pub(crate) fn apply_window_buttons(&self) {
         let fullscreen = self.window.fullscreen().is_some();
-        let hide = self.sidebar_collapsed || fullscreen;
+        let hide = (self.sidebar_collapsed && !self.sidebar_peeking) || fullscreen;
         if let Err(e) = lethe_platform_macos::set_titlebar_hidden(&self.window, fullscreen) {
             tracing::warn!(%e, "title bar visibility failed");
         }
@@ -351,8 +356,10 @@ impl WindowState {
     /// tao stores the inset and only applies it on `drawRect:` (which the chrome web views never trigger) and after a
     /// title change, so re-set the title to apply it now.
     fn reapply_traffic_light_inset(&self) {
-        self.window
-            .set_traffic_light_inset(traffic_light_inset(self.sidebar_collapsed));
+        self.window.set_traffic_light_inset(traffic_light_inset(
+            self.sidebar_collapsed,
+            self.sidebar_peeking,
+        ));
         let title = self.window.title();
         self.window.set_title(&title);
     }
@@ -378,8 +385,10 @@ impl WindowState {
         prefs_path: Option<&Path>,
     ) -> Result<(), ErrorInfo> {
         // The window buttons (below) apply the inset once they are visible again.
-        self.window
-            .set_traffic_light_inset(traffic_light_inset(self.sidebar_collapsed));
+        self.window.set_traffic_light_inset(traffic_light_inset(
+            self.sidebar_collapsed,
+            self.sidebar_peeking,
+        ));
         let overlay = self.modal_overlay || (self.sidebar_collapsed && self.sidebar_peeking);
         self.apply_window_buttons();
         self.views
@@ -2368,8 +2377,18 @@ mod tests {
 
     #[test]
     fn traffic_light_inset_follows_sidebar_state() {
-        assert_eq!(traffic_light_inset(false), LogicalPosition::new(16.0, 28.0));
-        assert_eq!(traffic_light_inset(true), LogicalPosition::new(18.0, 24.0));
+        assert_eq!(
+            traffic_light_inset(false, false),
+            LogicalPosition::new(16.0, 28.0)
+        );
+        assert_eq!(
+            traffic_light_inset(true, false),
+            LogicalPosition::new(18.0, 24.0)
+        );
+        assert_eq!(
+            traffic_light_inset(true, true),
+            LogicalPosition::new(19.0, 28.0)
+        );
     }
 
     #[test]
