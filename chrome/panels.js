@@ -458,10 +458,8 @@
     const chip = document.getElementById("btn-profile");
     if (!chip) return;
     const active = state.profiles.list.find((p) => p.is_active);
-    const avatarBtns = document.querySelectorAll(".avatar-btn");
     if (!active) {
       chip.hidden = true;
-      avatarBtns.forEach((btn) => { btn.hidden = true; });
       return;
     }
     chip.hidden = false;
@@ -469,14 +467,6 @@
     chip.setAttribute("aria-label", `Profile ${active.name}, switch profile`);
     const chev = svgIcon(["M7 9l5-5 5 5", "M7 15l5 5 5-5"]);
     chip.replaceChildren(profileAvatar(active, false), el("span", "profile-chip-name", active.name), chev);
-    // Collapsed sidebar and peek show only the avatar circle (Figma 17:12429); it opens the switcher as a panel
-    // because the collapsed chrome strip is too short to hold a popover.
-    avatarBtns.forEach((avatar) => {
-      avatar.hidden = false;
-      avatar.title = `Profile: ${active.name}. Click to switch`;
-      avatar.setAttribute("aria-label", `Profile ${active.name}, switch profile`);
-      avatar.replaceChildren(profileAvatar(active, true));
-    });
     if (profilePopoverOpen()) renderProfilePopover();
   }
 
@@ -559,12 +549,6 @@
     chip.addEventListener("click", (ev) => {
       ev.stopPropagation();
       toggleProfilePopover();
-    });
-    document.querySelectorAll(".avatar-btn").forEach((avatarBtn) => {
-      avatarBtn.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        sendFn("open_panel", { panel: "profile_menu" });
-      });
     });
     document.addEventListener("click", (ev) => {
       if (!profilePopoverOpen()) return;

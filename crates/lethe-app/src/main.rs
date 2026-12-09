@@ -1369,6 +1369,19 @@ impl App {
                     }
                 }
             }
+            Command::WindowControl { action } => match action {
+                lethe_core::ipc::WindowAction::Close => {
+                    let _ = self.tx.send_event(Ev::Menu(MenuAction::CloseWindow));
+                }
+                lethe_core::ipc::WindowAction::Zoom => {
+                    if win.window.fullscreen().is_some() {
+                        win.window.set_fullscreen(None);
+                    } else {
+                        win.window
+                            .set_fullscreen(Some(tao::window::Fullscreen::Borderless(None)));
+                    }
+                }
+            },
             Command::PaletteOpen { mode } => {
                 if let Err(err) = win.open_palette_overlay(&mode) {
                     error = Some(err);

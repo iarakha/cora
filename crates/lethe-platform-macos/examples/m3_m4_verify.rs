@@ -448,6 +448,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 && v["profConfirm"] == true
                                 && v["avatarMenu"] == true
                                 && v["peekCard"] == true
+                                && v["winLights"] == true
                                 && v["peekLeave"] == true
                                 && v["profUnsupported"] == true
                                 && v["dlChecks"] == 4
@@ -596,10 +597,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         { id: 'aa'.repeat(16), name: 'Work', is_active: false, is_default: false } ] });
                                     window.lethe.onEvent({ type: 'open_panel', panel: 'profile_menu' });
                                     const pm = document.getElementById('panel-modal');
-                                    const avatarBtn = document.getElementById('btn-avatar');
                                     const avatarMenu = pm.querySelectorAll('.profile-row').length === 2
                                         && document.getElementById('panel-overlay').classList.contains('is-popover-tr')
-                                        && Boolean(avatarBtn) && !avatarBtn.hidden && avatarBtn.textContent.length === 1;
+                                        && !document.getElementById('btn-avatar') && !document.getElementById('btn-avatar-tb');
                                     document.body.dataset.sidebar = 'collapsed';
                                     document.body.dataset.peek = 'true';
                                     const card = document.querySelector('.sidebar-body');
@@ -614,15 +614,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         && getComputedStyle(document.querySelector('.address-wrap')).position === 'fixed'
                                         && Math.abs(card.getBoundingClientRect().top - 8) <= 1
                                         && getComputedStyle(document.getElementById('btn-downloads-tb')).display !== 'none'
-                                        && Boolean(document.getElementById('btn-avatar-tb'))
                                         && getComputedStyle(document.getElementById('btn-downloads')).display !== 'none'
-                                        && !card.querySelector('#btn-downloads-tb, #btn-avatar-tb');
+                                        && !card.querySelector('#btn-downloads-tb')
+                                        && getComputedStyle(document.getElementById('win-lights')).display === 'none';
+                                    document.body.dataset.fullscreen = 'true';
+                                    const lights = document.getElementById('win-lights');
+                                    const lightsCs = getComputedStyle(lights);
+                                    const lightBox = document.getElementById('btn-win-close').getBoundingClientRect();
+                                    const winLights = lightsCs.display === 'flex' && lightsCs.position === 'fixed'
+                                        && lightsCs.left === '19px' && Math.abs(lightBox.top + lightBox.height / 2 - 22) <= 1
+                                        && document.getElementById('btn-win-min').disabled
+                                        && lightBox.width === 12 && lightBox.height === 12;
+                                    document.body.dataset.fullscreen = 'false';
                                     document.body.dataset.peekLeaving = 'true';
                                     const peekLeave = getComputedStyle(card).animationName.includes('peek-slide-out');
                                     delete document.body.dataset.peekLeaving;
                                     document.body.dataset.sidebar = 'open';
                                     document.body.dataset.peek = 'false';
-                                    return JSON.stringify({ peekCard, peekLeave, avatarMenu, backupBtns, chipShown, chipPopover, closeTabsDialog, profRows, profSwitch, profNoDeleteActive, profConfirm, profUnsupported, dlChecks, dlChoose, archEmpty, archRows, archRestore, archNoMatch, appearanceRows, appearanceSelects, appearancePos, topHidesNav, sidebarShowsNav, settingsNav, perfRows, perfDelay, aboutIconLoaded, privateBanner, splitBar, hoverPill, sourcePre, onbVisible });
+                                    return JSON.stringify({ peekCard, winLights, peekLeave, avatarMenu, backupBtns, chipShown, chipPopover, closeTabsDialog, profRows, profSwitch, profNoDeleteActive, profConfirm, profUnsupported, dlChecks, dlChoose, archEmpty, archRows, archRestore, archNoMatch, appearanceRows, appearanceSelects, appearancePos, topHidesNav, sidebarShowsNav, settingsNav, perfRows, perfDelay, aboutIconLoaded, privateBanner, splitBar, hoverPill, sourcePre, onbVisible });
                                 })()"#,
                                 move |res| {
                                     *slot.lock().unwrap() = Some(res);

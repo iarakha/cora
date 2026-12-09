@@ -32,6 +32,15 @@ pub struct Request {
     pub cmd: Command,
 }
 
+/// What a chrome-drawn window button does.
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum WindowAction {
+    Close,
+    /// Green button: leaves native full screen.
+    Zoom,
+}
+
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 #[serde(tag = "cmd", content = "args", rename_all = "snake_case")]
 pub enum Command {
@@ -98,6 +107,10 @@ pub enum Command {
     },
     SidebarPeek {
         peeking: bool,
+    },
+    /// Window buttons drawn by the chrome while native full screen hides the system ones (peek card).
+    WindowControl {
+        action: WindowAction,
     },
     PaletteOpen {
         mode: String,
@@ -556,6 +569,32 @@ pub fn encode_event_js(event: &Event) -> Result<String, IpcError> {
 mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
+
+    #[test]
+    fn window_control_parses_close_and_zoom() {
+        let req =
+            parse_request(r#"{"v":1,"id":7,"cmd":"window_control","args":{"action":"close"}}"#)
+                .unwrap();
+        assert_eq!(
+            req.cmd,
+            Command::WindowControl {
+                action: WindowAction::Close
+            }
+        );
+        let req =
+            parse_request(r#"{"v":1,"id":8,"cmd":"window_control","args":{"action":"zoom"}}"#)
+                .unwrap();
+        assert_eq!(
+            req.cmd,
+            Command::WindowControl {
+                action: WindowAction::Zoom
+            }
+        );
+        assert!(
+            parse_request(r#"{"v":1,"id":9,"cmd":"window_control","args":{"action":"x"}}"#)
+                .is_err()
+        );
+    }
 
     #[test]
     fn unit_commands_accept_an_empty_args_object() {

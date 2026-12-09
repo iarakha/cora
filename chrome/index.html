@@ -16,6 +16,11 @@
   <aside id="sidebar" aria-label="Browser sidebar">
     <div class="window-row">
       <span class="traffic-spacer" aria-hidden="true"></span>
+      <div id="win-lights" class="win-lights" role="group" aria-label="Window controls">
+        <button id="btn-win-close" class="win-light win-close" type="button" title="Close window" aria-label="Close window"></button>
+        <button id="btn-win-min" class="win-light win-min" type="button" title="Minimize (not available in full screen)" aria-label="Minimize" disabled></button>
+        <button id="btn-win-zoom" class="win-light win-zoom" type="button" title="Exit full screen" aria-label="Exit full screen"></button>
+      </div>
       <span class="row-spacer" aria-hidden="true"></span>
       <button id="btn-sidebar-toggle" class="icon-btn" type="button" title="Toggle sidebar (Cmd+S)" aria-label="Toggle sidebar">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>
@@ -51,7 +56,6 @@
         <button id="btn-downloads-tb" class="icon-btn tb-copy" type="button" title="Downloads (Cmd+Shift+J)" aria-label="Downloads">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
         </button>
-        <button id="btn-avatar-tb" class="avatar-btn tb-copy" type="button" aria-haspopup="menu" title="Switch profile" hidden></button>
       </div>
     </div>
 
@@ -127,7 +131,6 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
       </button>
       <button id="btn-profile" class="profile-chip" type="button" aria-haspopup="menu" aria-expanded="false" title="Switch profile" hidden></button>
-      <button id="btn-avatar" class="avatar-btn" type="button" aria-haspopup="menu" title="Switch profile" hidden></button>
     </div>
     </div>
 
