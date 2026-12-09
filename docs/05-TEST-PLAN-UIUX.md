@@ -94,7 +94,7 @@ Conventions:
 | Test ID | Req | State | Expected | Method |
 |---|---|---|---|---|
 | TC-UI-NATIVE-WINDOW-01 | FR-MENU-06 | Sidebar open (both address bar positions), collapsed and peek; active and inactive | Standard controls at PRD §13.4 positions; OS hover, Option-click and inactive visuals; no fake or overlapping clickable controls | Inspect native bounds and record measured sizes on each tested macOS version; check system AX labels and hit-test clearance |
-| TC-UI-NATIVE-WINDOW-02 | FR-MENU-06 | Enter/exit full screen, resize, move to a second display; normal, new, private and Settings windows | No stale reserved gap in full screen; clearance and drag area return on exit; no clipping or overlap across sizes/displays | Native full-screen walkthrough and screenshots; mark unavailable macOS 14 or second-display cases not run |
+| TC-UI-NATIVE-WINDOW-02 | FR-MENU-06 | Enter/exit full screen, resize, move to a second display; normal, new, private and Settings windows | No stale reserved gap in full screen; clearance and drag area return on exit; no clipping or overlap across sizes/displays | Native full-screen walkthrough and screenshots; mark unavailable macOS 14 or second-display cases not run. In full screen the web chrome draws the buttons (PRD §13.4): check their size and pitch against the native ones, the disabled Minimize and the exit glyph |
 | TC-UI-LETHE-BRAND-01 | NFR-DIST-02 | Dock, About and internal pages | Lethe assets per PRD §13.5, with Dock icon sized on the macOS grid and favicon legible at 16 and 32 px | Compare Dock screenshot with grid; inspect source asset, rendered favicon and About |
 
 #### MAIN-SIDEBAR-OPEN (Figma frame: `Main / Sidebar Open`)
