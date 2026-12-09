@@ -44,6 +44,8 @@ pub(crate) struct WindowState {
     pub(crate) chrome_ready: bool,
     pub(crate) private: bool,
     pub(crate) sidebar_collapsed: bool,
+    /// Settings > Auto-hide sidebar is "Never": the sidebar cannot be collapsed (toggle button, shortcut, menu, palette).
+    pub(crate) sidebar_locked: bool,
     /// Address bar sits above the page instead of in the sidebar (FR-NAV-09, FR-SET-14).
     pub(crate) address_top: bool,
     pub(crate) sidebar_peeking: bool,
@@ -376,6 +378,7 @@ impl WindowState {
             collapsed: self.sidebar_collapsed,
             peeking: self.sidebar_peeking,
             width: DEFAULT_SIDEBAR_WIDTH,
+            locked: self.sidebar_locked,
         });
         Ok(())
     }
@@ -401,6 +404,7 @@ impl WindowState {
             collapsed: self.sidebar_collapsed,
             peeking: self.sidebar_peeking,
             width: DEFAULT_SIDEBAR_WIDTH,
+            locked: self.sidebar_locked,
         });
         self.push_event(&Event::AddressBarPosition {
             top: self.address_top,
@@ -987,6 +991,7 @@ impl App {
                     Ok(())
                 }
             }
+            MenuAction::ToggleSidebar if win.sidebar_locked => Ok(()),
             MenuAction::ToggleSidebar => {
                 win.sidebar_collapsed = !win.sidebar_collapsed;
                 win.sidebar_peeking = false;
@@ -1062,6 +1067,7 @@ impl App {
             chrome_ready: false,
             private: is_private,
             sidebar_collapsed: false,
+            sidebar_locked: self.settings.sidebar.auto_hide == SidebarAutoHide::Never,
             address_top: self.settings.appearance.address_bar_position == AddressBarPosition::Top,
             sidebar_peeking: false,
             modal_overlay: false,
@@ -1382,6 +1388,7 @@ impl App {
                     error = Some(err_info("focus_content_failed", e));
                 }
             }
+            Command::SidebarToggle if win.sidebar_locked => {}
             Command::SidebarToggle => {
                 win.sidebar_collapsed = !win.sidebar_collapsed;
                 win.sidebar_peeking = false;
@@ -1389,6 +1396,7 @@ impl App {
                     error = Some(err);
                 }
             }
+            Command::SidebarSet { collapsed: true } if win.sidebar_locked => {}
             Command::SidebarSet { collapsed } => {
                 win.sidebar_collapsed = collapsed;
                 win.sidebar_peeking = false;
@@ -1551,6 +1559,7 @@ impl App {
                 )
             }
             PaletteAction::RunCommand { id } => match id.as_str() {
+                "toggle_sidebar" if win.sidebar_locked => Ok(()),
                 "toggle_sidebar" => {
                     win.sidebar_collapsed = !win.sidebar_collapsed;
                     win.sidebar_peeking = false;
@@ -1748,12 +1757,14 @@ fn main() -> anyhow::Result<()> {
     handlers::cleanup_download_list(store.as_ref(), &settings);
 
     let prefs_path = data_dir.join("ui_prefs.json");
-    let prefs = ui_prefs::load_ui_prefs(&prefs_path);
     let seq = Arc::new(AtomicU64::new(1));
     let mut views = Views::new(&main_window, t0, tx.clone())?;
-    let collapsed = prefs.sidebar_collapsed
-        || settings.appearance.sidebar_collapsed
-        || settings.sidebar.auto_hide != SidebarAutoHide::Never;
+    menu_handle.set_sidebar_toggle_enabled(settings.sidebar.auto_hide != SidebarAutoHide::Never);
+    // "Never" keeps the sidebar open and removes the toggle, so a collapsed state saved earlier must not carry over.
+    let collapsed = match settings.sidebar.auto_hide {
+        SidebarAutoHide::Never => false,
+        SidebarAutoHide::OnHover => true,
+    };
     views.set_chrome_layout(&main_window, collapsed, false)?;
     let mut main_state = WindowState {
         window: main_window,
@@ -1762,6 +1773,7 @@ fn main() -> anyhow::Result<()> {
         chrome_ready: false,
         private: false,
         sidebar_collapsed: collapsed,
+        sidebar_locked: settings.sidebar.auto_hide == SidebarAutoHide::Never,
         address_top: settings.appearance.address_bar_position == AddressBarPosition::Top,
         sidebar_peeking: false,
         modal_overlay: false,
@@ -1931,6 +1943,7 @@ fn main() -> anyhow::Result<()> {
                         collapsed: win.sidebar_collapsed,
                         peeking: win.sidebar_peeking,
                         width: DEFAULT_SIDEBAR_WIDTH,
+                        locked: win.sidebar_locked,
                     });
                     win.push_event(&Event::AddressBarPosition {
                         top: win.address_top,

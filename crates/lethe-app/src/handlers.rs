@@ -469,6 +469,7 @@ fn apply_restored_settings(app: &mut App) {
     let enabled = app.settings.privacy.content_blocking;
     let top = app.settings.appearance.address_bar_position == AddressBarPosition::Top;
     let collapsed = app.settings.sidebar.auto_hide != SidebarAutoHide::Never;
+    app.menu.set_sidebar_toggle_enabled(collapsed);
     for win in app.windows.values_mut() {
         win.content_blocking = enabled;
         if let Some(tab) = win.target_tab_id() {
@@ -476,6 +477,7 @@ fn apply_restored_settings(app: &mut App) {
         }
         win.address_top = top;
         win.sidebar_collapsed = collapsed;
+        win.sidebar_locked = !collapsed;
         win.sidebar_peeking = false;
         let _ = win.apply_sidebar_layout(Some(&app.ui_prefs_path));
     }
@@ -782,6 +784,7 @@ pub fn create_private_window(
         chrome_ready: false,
         private: true,
         sidebar_collapsed: false,
+        sidebar_locked: app.settings.sidebar.auto_hide == SidebarAutoHide::Never,
         address_top: app.settings.appearance.address_bar_position == AddressBarPosition::Top,
         sidebar_peeking: false,
         modal_overlay: false,
@@ -1510,8 +1513,10 @@ pub fn handle_m3_m4_command(
                     .is_some()
                 {
                     let auto_collapsed = app.settings.sidebar.auto_hide != SidebarAutoHide::Never;
+                    app.menu.set_sidebar_toggle_enabled(auto_collapsed);
                     for win in app.windows.values_mut() {
                         win.sidebar_collapsed = auto_collapsed;
+                        win.sidebar_locked = !auto_collapsed;
                         win.sidebar_peeking = false;
                         let _ = win.apply_sidebar_layout(Some(&app.ui_prefs_path));
                     }

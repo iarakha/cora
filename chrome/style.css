@@ -71,6 +71,11 @@ html, body {
   color: var(--color-text-tertiary);
 }
 
+/* Auto-hide "Never": the sidebar always stays open, so there is nothing to toggle. */
+body[data-sidebar-lock="true"] #btn-sidebar-toggle {
+  display: none;
+}
+
 #btn-sidebar-toggle:hover {
   color: var(--color-text-primary);
 }

@@ -192,6 +192,7 @@ pub struct MenuHandle {
     reopen_tab: MenuItem,
     find_next: MenuItem,
     find_prev: MenuItem,
+    toggle_sidebar: MenuItem,
     profiles: Submenu,
 }
 
@@ -202,6 +203,11 @@ impl MenuHandle {
         self.reopen_tab.set_enabled(can_reopen);
         self.find_next.set_enabled(has_find);
         self.find_prev.set_enabled(has_find);
+    }
+
+    /// Settings > Auto-hide sidebar = "Never" keeps the sidebar open, so View > Toggle Sidebar (Cmd+S) is disabled.
+    pub fn set_sidebar_toggle_enabled(&self, enabled: bool) {
+        self.toggle_sidebar.set_enabled(enabled);
     }
 
     /// Rebuild the Profiles menu: one checked row per profile (the active one ticked), then
@@ -358,16 +364,17 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<(Menu, MenuHandle), muda::
         ],
     )?;
 
+    let toggle_sidebar = item(
+        MenuAction::ToggleSidebar,
+        "Toggle Sidebar",
+        Modifiers::META,
+        Code::KeyS,
+    );
     let view_menu = Submenu::with_items(
         "View",
         true,
         &[
-            &item(
-                MenuAction::ToggleSidebar,
-                "Toggle Sidebar",
-                Modifiers::META,
-                Code::KeyS,
-            ),
+            &toggle_sidebar,
             &item(
                 MenuAction::TabOverview,
                 "Show All Tabs",
@@ -595,6 +602,7 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<(Menu, MenuHandle), muda::
             reopen_tab,
             find_next,
             find_prev,
+            toggle_sidebar,
             profiles: profiles_menu,
         },
     ))

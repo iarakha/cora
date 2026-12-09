@@ -396,6 +396,8 @@ pub enum Event {
         collapsed: bool,
         peeking: bool,
         width: u32,
+        /// Auto-hide is "Never": the sidebar stays open, so the toggle button is hidden and the toggle commands do nothing.
+        locked: bool,
     },
     /// Whether the address bar sits above the page (FR-NAV-09); the sidebar then hides its own.
     AddressBarPosition {

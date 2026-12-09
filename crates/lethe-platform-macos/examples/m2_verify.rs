@@ -154,6 +154,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             collapsed,
                             peeking: false,
                             width: 260,
+                            locked: false,
                         });
                     }
                     Command::SidebarPeek { peeking } => {
@@ -162,6 +163,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             collapsed,
                             peeking: collapsed && peeking,
                             width: 260,
+                            locked: false,
                         });
                     }
                     Command::PaletteQuery { query } => {

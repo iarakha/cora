@@ -547,7 +547,7 @@
     send("find_clear");
   }
 
-  function applySidebarState(collapsed, peeking) {
+  function applySidebarState(collapsed, peeking, locked) {
     if (!peeking) {
       cancelPeekLeave();
     }
@@ -555,6 +555,8 @@
     sidebarPeeking = Boolean(collapsed && peeking);
     document.body.dataset.sidebar = sidebarCollapsed ? "collapsed" : "open";
     document.body.dataset.peek = sidebarPeeking ? "true" : "false";
+    document.body.dataset.sidebarLock = locked ? "true" : "false";
+    btnSidebarToggle.hidden = Boolean(locked);
     peekTopStrip.hidden = !sidebarPeeking;
     peekBackdrop.hidden = !sidebarPeeking;
     const isExpanded = !sidebarCollapsed || sidebarPeeking;
@@ -811,7 +813,7 @@
           renderOverviewGrid();
         }
       } else if (ev.type === "sidebar_state") {
-        applySidebarState(ev.collapsed, ev.peeking);
+        applySidebarState(ev.collapsed, ev.peeking, ev.locked);
       } else if (ev.type === "window_fullscreen") {
         document.body.dataset.fullscreen = ev.active ? "true" : "false";
         const zoomBtn = document.getElementById("btn-win-zoom");
