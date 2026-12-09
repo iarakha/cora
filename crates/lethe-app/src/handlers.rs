@@ -1,0 +1,1273 @@
+//! M3 & M4 application feature handlers (persistence, downloads, site info, settings, share, split, private).
+
+use crate::{App, DEFAULT_HOME_URL, WindowState, build_browser_window, err_info};
+use lethe_core::{
+    DEFAULT_SEARCH_TEMPLATE,
+    ipc::{
+        BookmarkView, Command, DownloadView, ErrorInfo, Event, FolderView, HistoryItemView,
+        SearchEngineView, SitePermissionView, ToastLevel,
+    },
+    palette::{BookmarkEntry, HistoryEntry, SessionIndex},
+    qr,
+    settings::{
+        Density, OpenLinksIn, Settings, SidebarAutoHide, StartupBehavior, TabCloseBehavior,
+    },
+    tabs::TabManager,
+};
+use lethe_platform_macos::{DownloadEvent, Ev, Views, blocker, cert_error, web_ops};
+use lethe_store::{
+    ClearRange, DownloadState, PermissionDecision, PermissionKind, SessionTab, Store,
+};
+use std::collections::HashMap;
+use std::path::PathBuf;
+use tao::{event_loop::EventLoopWindowTarget, window::WindowId};
+
+pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+pub fn data_dir() -> PathBuf {
+    // Keep legacy overrides working so existing launchers do not open a different profile.
+    if let Some(dir) = [
+        "LETHE_DATA_DIR",
+        "LETHE_STATE_DIR",
+        "CORA_DATA_DIR",
+        "CORA_STATE_DIR",
+    ]
+    .into_iter()
+    .find_map(std::env::var_os)
+    {
+        return PathBuf::from(dir);
+    }
+    let home = std::env::var_os("HOME").unwrap_or_default();
+    default_profile_path(
+        &PathBuf::from(home)
+            .join("Library")
+            .join("Application Support"),
+    )
+}
+
+fn default_profile_path(support: &std::path::Path) -> PathBuf {
+    let legacy = support.join("Cora");
+    // Keep the existing path even for symlinks or metadata errors; never silently switch profiles.
+    match std::fs::symlink_metadata(&legacy) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => support.join("Lethe"),
+        _ => legacy,
+    }
+}
+
+pub fn load_palette_from_store(store: &Store, index: &mut SessionIndex) {
+    if let Ok(hist) = store.query_history("", 500) {
+        let entries = hist
+            .into_iter()
+            .map(|h| HistoryEntry {
+                url: h.url,
+                title: h.title,
+                visits: u32::try_from(h.visit_count).unwrap_or(1),
+            })
+            .collect();
+        index.replace_history(entries);
+    }
+    if let Ok(bkms) = store.list_bookmarks(None, "") {
+        let entries = bkms
+            .into_iter()
+            .map(|b| BookmarkEntry {
+                url: b.url,
+                title: b.title,
+            })
+            .collect();
+        index.replace_bookmarks(entries);
+    }
+}
+
+pub fn origin_and_host(raw_url: &str) -> (String, String) {
+    let host = cert_error::extract_host(raw_url);
+    let origin = url::Url::parse(raw_url)
+        .ok()
+        .and_then(|u| match u.scheme() {
+            "http" | "https" => Some(u.origin().ascii_serialization()),
+            _ => None,
+        })
+        .unwrap_or_else(|| host.clone());
+    (origin, host)
+}
+
+pub fn maybe_upgrade_https(url: &str, settings: &Settings) -> String {
+    if !settings.privacy.https_first || !url.starts_with("http://") {
+        return url.to_owned();
+    }
+    if let Ok(parsed) = url::Url::parse(url)
+        && let Some(host) = parsed.host_str()
+        && matches!(host, "localhost" | "127.0.0.1" | "::1")
+    {
+        return url.to_owned();
+    }
+    format!("https://{}", &url["http://".len()..])
+}
+
+pub fn search_template(app: &App) -> String {
+    app.store.as_ref().map_or_else(
+        || DEFAULT_SEARCH_TEMPLATE.to_owned(),
+        Store::default_search_template,
+    )
+}
+
+pub fn save_session(win: &WindowState, store: &mut Store) {
+    if win.private {
+        return;
+    }
+    let (views, active) = win.tabs.snapshot();
+    let mut rows = Vec::with_capacity(views.len());
+    for (idx, t) in views.into_iter().enumerate() {
+        let interaction_state = if Some(t.id) == active {
+            win.views.capture_tab_state(t.id)
+        } else {
+            None
+        };
+        rows.push(SessionTab {
+            id: t.id.0 as i64,
+            url: t.url,
+            title: t.title,
+            pinned: t.pinned,
+            position: idx as i64,
+            active: Some(t.id) == active,
+            interaction_state,
+        });
+    }
+    if let Err(e) = store.save_session(&rows) {
+        tracing::warn!(%e, "save_session failed");
+    }
+}
+
+pub fn push_bookmark_status(win: &WindowState, store: Option<&Store>) {
+    let Some(active) = win.target_tab() else {
+        return;
+    };
+    let Some(s) = store else {
+        return;
+    };
+    let folders = s
+        .list_bookmark_folders()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|f| FolderView {
+            id: f.id,
+            name: f.name,
+            count: f.count,
+        })
+        .collect();
+    let found = s.find_bookmark_by_url(&active.url).ok().flatten();
+    let bookmarked = found.is_some();
+    let bookmark = found.map(|b| BookmarkView {
+        id: b.id,
+        folder_id: b.folder_id,
+        folder_name: b.folder_name,
+        title: b.title,
+        url: b.url,
+    });
+    win.push_event(&Event::BookmarkStatus {
+        url: active.url.clone(),
+        bookmarked,
+        bookmark,
+        folders,
+    });
+}
+
+pub fn push_bookmarks_data(
+    win: &WindowState,
+    store: Option<&Store>,
+    folder_id: Option<i64>,
+    query: &str,
+) {
+    let Some(s) = store else {
+        return;
+    };
+    let folders = s
+        .list_bookmark_folders()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|f| FolderView {
+            id: f.id,
+            name: f.name,
+            count: f.count,
+        })
+        .collect();
+    let bookmarks = s
+        .list_bookmarks(folder_id, query)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|b| BookmarkView {
+            id: b.id,
+            folder_id: b.folder_id,
+            folder_name: b.folder_name,
+            title: b.title,
+            url: b.url,
+        })
+        .collect();
+    win.push_event(&Event::BookmarksData { folders, bookmarks });
+}
+
+pub fn push_downloads(win: &WindowState, store: Option<&Store>) {
+    let items = store
+        .and_then(|s| s.list_downloads().ok())
+        .unwrap_or_default()
+        .into_iter()
+        .map(|d| {
+            let state = match d.state {
+                DownloadState::Active => "active",
+                DownloadState::Paused => "paused",
+                DownloadState::Completed => "completed",
+                DownloadState::Failed => "failed",
+                DownloadState::Cancelled => "cancelled",
+            }
+            .to_owned();
+            DownloadView {
+                id: d.id,
+                source_url: d.source_url,
+                target_path: d.target_path,
+                filename: d.filename.clone(),
+                total_bytes: d.total_bytes,
+                received_bytes: d.received_bytes,
+                state,
+                error: d.error,
+                is_executable: blocker::is_executable_filename(&d.filename),
+            }
+        })
+        .collect();
+    win.push_event(&Event::DownloadsList { items });
+}
+
+pub fn push_site_info(
+    win: &WindowState,
+    store: Option<&Store>,
+    settings: &Settings,
+    cookie_count_override: Option<usize>,
+) {
+    let Some(tab) = win.target_tab() else {
+        return;
+    };
+    let (origin, host) = origin_and_host(&tab.url);
+    let mut zoom = 1.0f64;
+    let mut exempt = false;
+    let mut perms = Vec::new();
+    if let Some(s) = store {
+        zoom = s.get_site_zoom(&origin).unwrap_or(1.0);
+        exempt = s.is_blocker_exempt(&host).unwrap_or(false);
+        for p in s.list_permissions(&origin).unwrap_or_default() {
+            perms.push(SitePermissionView {
+                permission: p.permission.as_str().to_owned(),
+                decision: p.decision.as_str().to_owned(),
+            });
+        }
+    }
+    let cert_summary = match tab.security {
+        lethe_core::ipc::SecurityState::Secure => "Verified TLS certificate".into(),
+        lethe_core::ipc::SecurityState::Warning => {
+            if win.views.is_insecure_url(&tab.url) {
+                "Proceeded with invalid certificate override".into()
+            } else {
+                "Unencrypted HTTP connection".into()
+            }
+        }
+        lethe_core::ipc::SecurityState::Neutral => "Internal Lethe page".into(),
+    };
+    if cookie_count_override.is_none() && !host.is_empty() {
+        let _ = win.views.fetch_cookie_count(tab.id, host.clone());
+    }
+    win.push_event(&Event::SiteInfo {
+        origin,
+        host,
+        security: tab.security,
+        cert_summary,
+        cookie_count: cookie_count_override.unwrap_or(0),
+        zoom_pct: (zoom * 100.0).round() as u16,
+        blocker_enabled: settings.privacy.content_blocking && !exempt,
+        blocker_exempt: exempt,
+        permissions: perms,
+    });
+}
+
+pub fn push_settings_state(
+    win: &WindowState,
+    store: Option<&Store>,
+    settings: &Settings,
+    read_only_schema: Option<u32>,
+) {
+    let engines = store
+        .and_then(|s| s.list_search_engines().ok())
+        .unwrap_or_default()
+        .into_iter()
+        .map(|e| SearchEngineView {
+            name: e.name,
+            keyword: e.keyword,
+            url_template: e.url_template,
+            is_default: e.is_default,
+        })
+        .collect();
+    let exceptions = store
+        .and_then(|s| s.list_blocker_exceptions().ok())
+        .unwrap_or_default();
+    let val = serde_json::to_value(settings).unwrap_or(serde_json::Value::Null);
+    win.push_event(&Event::SettingsState {
+        settings: val,
+        search_engines: engines,
+        blocker_exceptions: exceptions,
+        is_default_browser: web_ops::is_default_browser(),
+        read_only_schema,
+        app_version: APP_VERSION.to_owned(),
+        blocked_count: 0,
+    });
+}
+
+pub fn open_panel(
+    win: &mut WindowState,
+    store: Option<&Store>,
+    settings: &Settings,
+    read_only_schema: Option<u32>,
+    panel: &str,
+    section: Option<&str>,
+) -> Result<(), ErrorInfo> {
+    win.modal_overlay = true;
+    win.sidebar_peeking = false;
+    win.apply_sidebar_layout(None)?;
+    let _ = win.views.focus_sidebar();
+    match panel {
+        "add_bookmark" => push_bookmark_status(win, store),
+        "bookmarks" => push_bookmarks_data(win, store, None, ""),
+        "history" => push_history(win, store, ""),
+        "downloads" => push_downloads(win, store),
+        "site_info" | "page_actions" => push_site_info(win, store, settings, None),
+        "settings" => push_settings_state(win, store, settings, read_only_schema),
+        "share" => {
+            if let Some(tab) = win.target_tab() {
+                let mat = qr::encode_url_qr(&tab.url);
+                win.push_event(&Event::ShareQrCode {
+                    url: tab.url.clone(),
+                    title: tab.title.clone(),
+                    size: mat.size,
+                    path_d: mat.path_d,
+                });
+            }
+        }
+        _ => {}
+    }
+    win.push_event(&Event::OpenPanel {
+        panel: panel.to_owned(),
+        section: section.map(str::to_owned),
+    });
+    Ok(())
+}
+
+pub fn push_history(win: &WindowState, store: Option<&Store>, query: &str) {
+    let entries = store
+        .and_then(|s| s.query_history(query, 200).ok())
+        .unwrap_or_default()
+        .into_iter()
+        .map(|h| HistoryItemView {
+            id: h.id,
+            url: h.url,
+            title: h.title,
+            visited_at: h.visited_at,
+            visit_count: h.visit_count,
+        })
+        .collect();
+    win.push_event(&Event::HistoryList { entries });
+}
+
+pub fn step_zoom(
+    win: &mut WindowState,
+    store: Option<&Store>,
+    target_pct: Option<u16>,
+    delta: i16,
+) {
+    let Some(tab) = win.target_tab() else {
+        return;
+    };
+    let (origin, _) = origin_and_host(&tab.url);
+    let cur = store
+        .and_then(|s| s.get_site_zoom(&origin).ok())
+        .unwrap_or(1.0);
+    let cur_pct = (cur * 100.0).round() as i16;
+    let next_pct = target_pct.unwrap_or((cur_pct + delta).clamp(50, 300) as u16);
+    let next_zoom = f64::from(next_pct) / 100.0;
+    if let Some(s) = store {
+        let _ = s.set_site_zoom(&origin, next_zoom);
+    }
+    let _ = win.views.set_tab_zoom(tab.id, next_zoom);
+    win.push_event(&Event::Toast {
+        level: ToastLevel::Info,
+        message: format!("Zoom: {next_pct}%"),
+        detail: None,
+    });
+}
+
+pub fn toggle_split_view(
+    win: &mut WindowState,
+    menu: &lethe_platform_macos::MenuHandle,
+    focused: bool,
+) -> Result<(), ErrorInfo> {
+    if win.split_active {
+        win.split_active = false;
+        win.split_secondary = None;
+        win.views
+            .set_split_state(&win.window, false, None, win.split_ratio_pct)
+            .map_err(|e| err_info("split_failed", e))?;
+        win.push_event(&Event::SplitState {
+            active: false,
+            ratio_pct: win.split_ratio_pct,
+            focused_pane: 1,
+            secondary_url: None,
+            secondary_title: None,
+        });
+        return Ok(());
+    }
+    let Some(active) = win.target_tab_id() else {
+        return Ok(());
+    };
+    let (tabs, _) = win.tabs.snapshot();
+    let other = tabs.iter().find(|t| t.id != active).map(|t| t.id);
+    let sec_id = if let Some(oid) = other {
+        oid
+    } else {
+        win.open_tab(DEFAULT_HOME_URL.to_owned(), menu, focused)
+            .map_err(|e| err_info("split_open_failed", e))?
+    };
+    if let Some(sec_tab) = win.tabs.get(sec_id).cloned() {
+        if !win.views.has_tab_view(sec_id) {
+            win.views
+                .open_tab_with_options(
+                    &win.window,
+                    sec_id,
+                    &sec_tab.url,
+                    win.private,
+                    win.content_blocking,
+                    None,
+                )
+                .map_err(|e| err_info("split_open_failed", e))?;
+        }
+        let _ = win.tabs.activate(active);
+        let _ = win.views.activate_tab(&win.window, active);
+        win.split_active = true;
+        win.split_secondary = Some(sec_id);
+        win.split_focused_pane = 1;
+        win.views
+            .set_split_state(&win.window, true, Some(sec_id), win.split_ratio_pct)
+            .map_err(|e| err_info("split_failed", e))?;
+        win.push_event(&Event::SplitState {
+            active: true,
+            ratio_pct: win.split_ratio_pct,
+            focused_pane: 1,
+            secondary_url: Some(sec_tab.url.clone()),
+            secondary_title: Some(sec_tab.title.clone()),
+        });
+    }
+    Ok(())
+}
+
+pub fn create_private_window(
+    app: &mut App,
+    target: &EventLoopWindowTarget<Ev>,
+) -> Result<(), ErrorInfo> {
+    let win = build_browser_window(target).map_err(|e| err_info("private_window_failed", e))?;
+    let wid = win.id();
+    let mut views = Views::new(&win, app.t0, app.tx.clone())
+        .map_err(|e| err_info("private_views_failed", e))?;
+    let mut tabs = TabManager::with_shared_seq(app.seq.clone());
+    let t1 = tabs.open_tab(DEFAULT_HOME_URL.to_owned());
+    views
+        .open_tab_with_options(
+            &win,
+            t1,
+            DEFAULT_HOME_URL,
+            true,
+            app.settings.privacy.content_blocking,
+            None,
+        )
+        .map_err(|e| err_info("private_tab_failed", e))?;
+    let state = WindowState {
+        window: win,
+        tabs,
+        views,
+        chrome_ready: false,
+        private: true,
+        sidebar_collapsed: false,
+        sidebar_peeking: false,
+        modal_overlay: false,
+        split_active: false,
+        split_secondary: None,
+        split_ratio_pct: 50,
+        split_focused_pane: 1,
+        content_blocking: app.settings.privacy.content_blocking,
+        find_query: String::new(),
+        find_case_sensitive: false,
+        tab_errors: HashMap::new(),
+        pending_https_upgrades: HashMap::new(),
+    };
+    app.windows.insert(wid, state);
+    app.focused_window = Some(wid);
+    Ok(())
+}
+
+pub fn handle_download_event(app: &mut App, event: DownloadEvent) {
+    let Some(store) = &app.store else {
+        return;
+    };
+    match event {
+        DownloadEvent::Started { url, path } => {
+            let fname = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("download")
+                .to_owned();
+            if let Ok(id) =
+                store.record_download_started(&url, path.to_string_lossy().as_ref(), &fname)
+            {
+                app.active_downloads.insert(url, id);
+            }
+            for win in app.windows.values() {
+                push_downloads(win, app.store.as_ref());
+            }
+        }
+        DownloadEvent::Rejected { url, reason } => {
+            let _ = store.record_download_rejected(&url, "download", &reason);
+            for win in app.windows.values() {
+                push_downloads(win, app.store.as_ref());
+                win.push_event(&Event::Toast {
+                    level: ToastLevel::Error,
+                    message: "Download failed".into(),
+                    detail: Some(reason.clone()),
+                });
+            }
+        }
+        DownloadEvent::Completed { url, path, success } => {
+            let state = if success {
+                DownloadState::Completed
+            } else {
+                DownloadState::Failed
+            };
+            let path_str = path.as_ref().map(|p| p.to_string_lossy().into_owned());
+            if let Some(id) = app.active_downloads.remove(&url) {
+                let _ = store.finish_download(
+                    id,
+                    state,
+                    path_str.as_deref(),
+                    (!success).then_some("Download failed"),
+                );
+            }
+            for win in app.windows.values() {
+                push_downloads(win, app.store.as_ref());
+                win.push_event(&Event::Toast {
+                    level: if success {
+                        ToastLevel::Success
+                    } else {
+                        ToastLevel::Error
+                    },
+                    message: if success {
+                        "Download complete".into()
+                    } else {
+                        "Download failed".into()
+                    },
+                    detail: path_str.clone(),
+                });
+            }
+        }
+    }
+}
+
+pub fn handle_m3_m4_command(
+    app: &mut App,
+    wid: WindowId,
+    cmd: Command,
+    target: &EventLoopWindowTarget<Ev>,
+) -> Option<Result<(), ErrorInfo>> {
+    let focused = app.focused_window == Some(wid);
+    match cmd {
+        Command::PrivateWindowNew => {
+            return Some(create_private_window(app, target));
+        }
+        Command::OpenPanel { panel } => {
+            let store = app.store.as_ref();
+            let settings = &app.settings;
+            let ro = app.settings_read_only_version;
+            let win = app.windows.get_mut(&wid)?;
+            return Some(open_panel(win, store, settings, ro, &panel, None));
+        }
+        Command::BookmarkPopoverOpen => {
+            let store = app.store.as_ref();
+            let settings = &app.settings;
+            let ro = app.settings_read_only_version;
+            let win = app.windows.get_mut(&wid)?;
+            return Some(open_panel(win, store, settings, ro, "add_bookmark", None));
+        }
+        Command::HistoryQuery { query } => {
+            let win = app.windows.get(&wid)?;
+            push_history(win, app.store.as_ref(), &query);
+            return Some(Ok(()));
+        }
+        Command::HistoryDelete { id } => {
+            if let Some(s) = &app.store {
+                let _ = s.delete_history_entry(id);
+                load_palette_from_store(s, &mut app.session_index);
+            }
+            if let Some(win) = app.windows.get(&wid) {
+                push_history(win, app.store.as_ref(), "");
+            }
+            return Some(Ok(()));
+        }
+        Command::ClearData {
+            range,
+            history,
+            cache,
+            cookies,
+        } => {
+            let r = match range.as_str() {
+                "hour" => ClearRange::Hour,
+                "day" => ClearRange::Day,
+                "week" => ClearRange::Week,
+                _ => ClearRange::All,
+            };
+            if history && let Some(s) = &app.store {
+                let _ = s.clear_history(r);
+                load_palette_from_store(s, &mut app.session_index);
+            }
+            if (cache || cookies)
+                && let Some(win) = app.windows.get(&wid)
+            {
+                let since = r
+                    .cutoff_ms(lethe_store::now_epoch_ms())
+                    .map_or(0.0, |ms| (ms as f64) / 1000.0);
+                let _ = win.views.clear_website_data(since, cache, cookies);
+            }
+            if let Some(win) = app.windows.get(&wid) {
+                push_history(win, app.store.as_ref(), "");
+                push_site_info(win, app.store.as_ref(), &app.settings, None);
+                win.push_event(&Event::Toast {
+                    level: ToastLevel::Success,
+                    message: "Browsing data cleared".into(),
+                    detail: None,
+                });
+            }
+            return Some(Ok(()));
+        }
+        Command::BookmarkSave {
+            title,
+            url,
+            folder_id,
+            new_folder,
+        } => {
+            if let Some(s) = &app.store {
+                let fid = new_folder
+                    .as_deref()
+                    .and_then(|n| s.create_bookmark_folder(n).ok())
+                    .or(folder_id);
+                let _ = s.save_bookmark(&url, &title, fid);
+                load_palette_from_store(s, &mut app.session_index);
+            }
+            if let Some(win) = app.windows.get(&wid) {
+                push_bookmark_status(win, app.store.as_ref());
+                push_bookmarks_data(win, app.store.as_ref(), None, "");
+                win.push_event(&Event::Toast {
+                    level: ToastLevel::Success,
+                    message: "Bookmark saved".into(),
+                    detail: Some(title),
+                });
+            }
+            return Some(Ok(()));
+        }
+        Command::BookmarkRemove { id, url } => {
+            if let Some(s) = &app.store {
+                if let Some(bid) = id {
+                    let _ = s.remove_bookmark(bid);
+                } else if let Some(u) = url {
+                    let _ = s.remove_bookmark_by_url(&u);
+                }
+                load_palette_from_store(s, &mut app.session_index);
+            }
+            if let Some(win) = app.windows.get(&wid) {
+                push_bookmark_status(win, app.store.as_ref());
+                push_bookmarks_data(win, app.store.as_ref(), None, "");
+            }
+            return Some(Ok(()));
+        }
+        Command::BookmarksQuery { folder_id, query } => {
+            if let Some(win) = app.windows.get(&wid) {
+                push_bookmarks_data(win, app.store.as_ref(), folder_id, &query);
+            }
+            return Some(Ok(()));
+        }
+        Command::BookmarksImport { source } => {
+            let res = web_ops::import_bookmarks(&source);
+            match res {
+                Ok(items) => {
+                    let imported = items.len();
+                    if let Some(s) = &app.store {
+                        for (folder, title, url) in items {
+                            let fid = s.create_bookmark_folder(&folder).ok();
+                            let _ = s.save_bookmark(&url, &title, fid);
+                        }
+                        load_palette_from_store(s, &mut app.session_index);
+                    }
+                    if let Some(win) = app.windows.get(&wid) {
+                        push_bookmarks_data(win, app.store.as_ref(), None, "");
+                        win.push_event(&Event::Toast {
+                            level: ToastLevel::Success,
+                            message: format!("Imported {imported} bookmarks"),
+                            detail: None,
+                        });
+                    }
+                }
+                Err(msg) => {
+                    if let Some(win) = app.windows.get(&wid) {
+                        win.push_event(&Event::Toast {
+                            level: ToastLevel::Warning,
+                            message: "Import unavailable".into(),
+                            detail: Some(msg),
+                        });
+                    }
+                }
+            }
+            return Some(Ok(()));
+        }
+        Command::DownloadsQuery => {
+            if let Some(win) = app.windows.get(&wid) {
+                push_downloads(win, app.store.as_ref());
+            }
+            return Some(Ok(()));
+        }
+        Command::DownloadShowInFinder { id } => {
+            if let Some(dl) = app
+                .store
+                .as_ref()
+                .and_then(|s| s.list_downloads().ok())
+                .and_then(|v| v.into_iter().find(|d| d.id == id))
+            {
+                let _ = web_ops::show_in_finder(&dl.target_path);
+            }
+            return Some(Ok(()));
+        }
+        Command::DownloadOpen {
+            id,
+            confirmed_executable,
+        } => {
+            if let Some(dl) = app
+                .store
+                .as_ref()
+                .and_then(|s| s.list_downloads().ok())
+                .and_then(|v| v.into_iter().find(|d| d.id == id))
+            {
+                if app.settings.downloads.warn_executables
+                    && !confirmed_executable
+                    && blocker::is_executable_filename(&dl.filename)
+                {
+                    if let Some(win) = app.windows.get(&wid) {
+                        win.push_event(&Event::ExecutableDownloadPrompt {
+                            id: dl.id,
+                            filename: dl.filename,
+                            path: dl.target_path,
+                        });
+                    }
+                } else {
+                    let _ = web_ops::open_downloaded_file(&dl.target_path);
+                }
+            }
+            return Some(Ok(()));
+        }
+        Command::DownloadRetry { id } => {
+            if let Some(dl) = app
+                .store
+                .as_ref()
+                .and_then(|s| s.list_downloads().ok())
+                .and_then(|v| v.into_iter().find(|d| d.id == id))
+                && let Some(win) = app.windows.get(&wid)
+                && let Some(active) = win.tabs.active_id()
+            {
+                let _ = win.views.navigate_tab(active, &dl.source_url);
+            }
+            return Some(Ok(()));
+        }
+        Command::DownloadCancel { id } => {
+            if let Some(s) = &app.store {
+                let _ = s.finish_download(id, DownloadState::Cancelled, None, Some("Cancelled"));
+            }
+            if let Some(win) = app.windows.get(&wid) {
+                push_downloads(win, app.store.as_ref());
+            }
+            return Some(Ok(()));
+        }
+        Command::DownloadsClear => {
+            if let Some(s) = &app.store {
+                let _ = s.clear_completed_downloads();
+            }
+            if let Some(win) = app.windows.get(&wid) {
+                push_downloads(win, app.store.as_ref());
+            }
+            return Some(Ok(()));
+        }
+        Command::SiteInfoQuery => {
+            if let Some(win) = app.windows.get(&wid) {
+                push_site_info(win, app.store.as_ref(), &app.settings, None);
+            }
+            return Some(Ok(()));
+        }
+        Command::SitePermissionSet {
+            origin,
+            permission,
+            decision,
+        } => {
+            if let (Some(s), Some(kind)) = (&app.store, PermissionKind::parse(&permission)) {
+                let dec = PermissionDecision::parse(&decision);
+                let _ = s.set_permission(&origin, kind, dec);
+            }
+            if let Some(win) = app.windows.get(&wid) {
+                push_site_info(win, app.store.as_ref(), &app.settings, None);
+            }
+            return Some(Ok(()));
+        }
+        Command::SiteBlockerToggle { host, enabled } => {
+            if let Some(s) = &app.store {
+                let _ = s.set_blocker_exempt(&host, !enabled);
+            }
+            if let Some(win) = app.windows.get(&wid) {
+                if let Some(tab) = win.target_tab_id() {
+                    let _ = win
+                        .views
+                        .sync_tab_blocker(tab, app.settings.privacy.content_blocking && enabled);
+                    let _ = win.views.reload_tab(tab);
+                }
+                push_site_info(win, app.store.as_ref(), &app.settings, None);
+            }
+            return Some(Ok(()));
+        }
+        Command::SiteZoomStep { delta_pct } => {
+            let store = app.store.as_ref();
+            let settings = &app.settings;
+            if let Some(win) = app.windows.get_mut(&wid) {
+                step_zoom(win, store, None, delta_pct);
+                push_site_info(win, store, settings, None);
+            }
+            return Some(Ok(()));
+        }
+        Command::SiteZoomReset => {
+            let store = app.store.as_ref();
+            let settings = &app.settings;
+            if let Some(win) = app.windows.get_mut(&wid) {
+                step_zoom(win, store, Some(100), 0);
+                push_site_info(win, store, settings, None);
+            }
+            return Some(Ok(()));
+        }
+        Command::PermissionPromptRespond {
+            decision, remember, ..
+        } => {
+            if let Some(win) = app.windows.get(&wid)
+                && let Some(tab) = win.target_tab()
+            {
+                let (origin, _) = origin_and_host(&tab.url);
+                if remember && let Some(s) = &app.store {
+                    let dec = PermissionDecision::parse(&decision);
+                    let _ = s.set_permission(&origin, PermissionKind::Camera, dec);
+                }
+                win.push_event(&Event::Toast {
+                    level: ToastLevel::Info,
+                    message: format!("Permission set to {decision}"),
+                    detail: Some(origin),
+                });
+            }
+            return Some(Ok(()));
+        }
+        Command::PagePrint => {
+            if let Some(win) = app.windows.get(&wid)
+                && let Some(active) = win.target_tab_id()
+            {
+                let _ = win.views.print_tab(active);
+            }
+            return Some(Ok(()));
+        }
+        Command::PageSave => {
+            if let Some(win) = app.windows.get(&wid)
+                && let Some(active) = win.target_tab_id()
+            {
+                let _ = win.views.capture_tab_html(active);
+            }
+            return Some(Ok(()));
+        }
+        Command::PageViewSource => {
+            if let Some(win) = app.windows.get(&wid)
+                && let Some(tab) = win.target_tab()
+            {
+                let _ = win.views.capture_tab_source(tab.id, tab.url.clone());
+            }
+            return Some(Ok(()));
+        }
+        Command::CopyText { text } => {
+            if let Some(win) = app.windows.get(&wid) {
+                match web_ops::copy_to_clipboard(&text) {
+                    Ok(()) => win.push_event(&Event::Toast {
+                        level: ToastLevel::Success,
+                        message: "Link copied".into(),
+                        detail: None,
+                    }),
+                    Err(e) => win.push_event(&Event::Toast {
+                        level: ToastLevel::Error,
+                        message: "Copy failed".into(),
+                        detail: Some(e),
+                    }),
+                }
+            }
+            return Some(Ok(()));
+        }
+        Command::ShareAction { service } => {
+            if let Some(win) = app.windows.get(&wid)
+                && let Some(tab) = win.target_tab()
+            {
+                match service.as_str() {
+                    "copy_link" => match web_ops::copy_to_clipboard(&tab.url) {
+                        Ok(()) => win.push_event(&Event::Toast {
+                            level: ToastLevel::Success,
+                            message: "Link copied".into(),
+                            detail: None,
+                        }),
+                        Err(e) => win.push_event(&Event::Toast {
+                            level: ToastLevel::Error,
+                            message: "Copy failed".into(),
+                            detail: Some(e),
+                        }),
+                    },
+                    "copy_markdown" => {
+                        let md = format!("[{}]({})", tab.title, tab.url);
+                        match web_ops::copy_to_clipboard(&md) {
+                            Ok(()) => win.push_event(&Event::Toast {
+                                level: ToastLevel::Success,
+                                message: "Markdown link copied".into(),
+                                detail: None,
+                            }),
+                            Err(e) => win.push_event(&Event::Toast {
+                                level: ToastLevel::Error,
+                                message: "Copy failed".into(),
+                                detail: Some(e),
+                            }),
+                        }
+                    }
+                    "mail" => {
+                        let subj = web_ops::percent_encode(&tab.title);
+                        let body = web_ops::percent_encode(&tab.url);
+                        let _ =
+                            web_ops::open_os_target(&format!("mailto:?subject={subj}&body={body}"));
+                    }
+                    "messages" => {
+                        let body = web_ops::percent_encode(&tab.url);
+                        let _ = web_ops::open_os_target(&format!("sms:&body={body}"));
+                    }
+                    "airdrop" => {
+                        if let Err(err) =
+                            web_ops::share_via_macos("com.apple.share.AirDrop.send", &tab.url)
+                        {
+                            win.push_event(&Event::Toast {
+                                level: ToastLevel::Warning,
+                                message: "AirDrop unavailable".into(),
+                                detail: Some(err),
+                            });
+                        }
+                    }
+                    "qr" => {
+                        let mat = qr::encode_url_qr(&tab.url);
+                        win.push_event(&Event::ShareQrCode {
+                            url: tab.url.clone(),
+                            title: tab.title.clone(),
+                            size: mat.size,
+                            path_d: mat.path_d,
+                        });
+                    }
+                    _ => {}
+                }
+            }
+            return Some(Ok(()));
+        }
+        Command::SettingsQuery => {
+            if let Some(win) = app.windows.get(&wid) {
+                push_settings_state(
+                    win,
+                    app.store.as_ref(),
+                    &app.settings,
+                    app.settings_read_only_version,
+                );
+            }
+            return Some(Ok(()));
+        }
+        Command::SettingsUpdate { patch } => {
+            if app.settings_read_only_version.is_none() {
+                apply_settings_patch(&mut app.settings, &patch);
+                let _ = app.settings.save_atomic(&app.settings_path);
+                if let Some(g) = patch.get("privacy").and_then(|p| p.get("content_blocking"))
+                    && g.is_boolean()
+                {
+                    let enabled = app.settings.privacy.content_blocking;
+                    for win in app.windows.values_mut() {
+                        win.content_blocking = enabled;
+                        if let Some(tab) = win.target_tab_id() {
+                            let _ = win.views.sync_tab_blocker(tab, enabled);
+                        }
+                    }
+                }
+                if patch
+                    .get("sidebar")
+                    .and_then(|s| s.get("auto_hide"))
+                    .is_some()
+                {
+                    let auto_collapsed = app.settings.sidebar.auto_hide != SidebarAutoHide::Never;
+                    for win in app.windows.values_mut() {
+                        win.sidebar_collapsed = auto_collapsed;
+                        win.sidebar_peeking = false;
+                        let _ = win.apply_sidebar_layout(Some(&app.ui_prefs_path));
+                    }
+                }
+            }
+            if let Some(win) = app.windows.get(&wid) {
+                push_settings_state(
+                    win,
+                    app.store.as_ref(),
+                    &app.settings,
+                    app.settings_read_only_version,
+                );
+            }
+            return Some(Ok(()));
+        }
+        Command::SearchEngineAdd { name, url_template } => {
+            if let Some(s) = &app.store {
+                match s.add_custom_search_engine(&name, &url_template) {
+                    Ok(_) => {
+                        if let Some(win) = app.windows.get(&wid) {
+                            win.push_event(&Event::Toast {
+                                level: ToastLevel::Success,
+                                message: "Search engine added".into(),
+                                detail: Some(name),
+                            });
+                        }
+                    }
+                    Err(e) => {
+                        if let Some(win) = app.windows.get(&wid) {
+                            win.push_event(&Event::Toast {
+                                level: ToastLevel::Error,
+                                message: "Invalid search engine".into(),
+                                detail: Some(e.to_string()),
+                            });
+                        }
+                    }
+                }
+            }
+            if let Some(win) = app.windows.get(&wid) {
+                push_settings_state(
+                    win,
+                    app.store.as_ref(),
+                    &app.settings,
+                    app.settings_read_only_version,
+                );
+            }
+            return Some(Ok(()));
+        }
+        Command::SearchEngineSetDefault { keyword } => {
+            if let Some(s) = &app.store {
+                let _ = s.set_default_search_engine(&keyword);
+            }
+            app.settings.search.default_engine = keyword;
+            if app.settings_read_only_version.is_none() {
+                let _ = app.settings.save_atomic(&app.settings_path);
+            }
+            if let Some(win) = app.windows.get(&wid) {
+                push_settings_state(
+                    win,
+                    app.store.as_ref(),
+                    &app.settings,
+                    app.settings_read_only_version,
+                );
+            }
+            return Some(Ok(()));
+        }
+        Command::CheckForUpdates => {
+            if let Some(win) = app.windows.get(&wid) {
+                if app.settings.updates.check_enabled {
+                    win.push_event(&Event::Toast {
+                        level: ToastLevel::Info,
+                        message: format!("Lethe v{APP_VERSION} is up to date"),
+                        detail: Some("No automatic background updates are scheduled.".into()),
+                    });
+                } else {
+                    win.push_event(&Event::Toast {
+                        level: ToastLevel::Warning,
+                        message: "Update check is opt-in (disabled)".into(),
+                        detail: Some(
+                            "Enable opt-in update checks in About to allow network checks.".into(),
+                        ),
+                    });
+                }
+            }
+            return Some(Ok(()));
+        }
+        Command::SetDefaultBrowser => {
+            let _ = web_ops::open_os_target(
+                "x-apple.systempreferences:com.apple.Desktop-Settings.extension",
+            );
+            if let Some(win) = app.windows.get(&wid) {
+                win.push_event(&Event::Toast {
+                    level: ToastLevel::Info,
+                    message: "Select Lethe in macOS System Settings".into(),
+                    detail: None,
+                });
+            }
+            return Some(Ok(()));
+        }
+        Command::SplitToggle => {
+            if let Some(win) = app.windows.get_mut(&wid) {
+                return Some(toggle_split_view(win, &app.menu, focused));
+            }
+            return Some(Ok(()));
+        }
+        Command::SplitFocusPane { pane } => {
+            if let Some(win) = app.windows.get_mut(&wid)
+                && win.split_active
+            {
+                win.split_focused_pane = if pane == 2 { 2 } else { 1 };
+                if let Some(target_id) = win.target_tab_id() {
+                    let _ = win.views.focus_tab(target_id);
+                }
+                win.push_split_state();
+                win.sync_chrome(&app.menu, focused);
+            }
+            return Some(Ok(()));
+        }
+        Command::SplitRatioSet { ratio_pct } => {
+            if let Some(win) = app.windows.get_mut(&wid) {
+                win.split_ratio_pct = ratio_pct.clamp(25, 75);
+                let _ = win.views.set_split_state(
+                    &win.window,
+                    win.split_active,
+                    win.split_secondary,
+                    win.split_ratio_pct,
+                );
+                win.push_split_state();
+            }
+            return Some(Ok(()));
+        }
+        Command::PipToggle => {
+            if let Some(win) = app.windows.get(&wid)
+                && let Some(active) = win.target_tab_id()
+            {
+                let _ = win.views.request_pip(active);
+            }
+            return Some(Ok(()));
+        }
+        Command::OnboardingFinish => {
+            app.settings.general.onboarding_done = true;
+            if app.settings_read_only_version.is_none() {
+                let _ = app.settings.save_atomic(&app.settings_path);
+            }
+            return Some(Ok(()));
+        }
+        Command::TabDiscard { tab } => {
+            if let Some(win) = app.windows.get_mut(&wid)
+                && win.tabs.active_id() != Some(tab)
+            {
+                win.tabs.set_discarded(tab, true);
+                let _ = win.views.discard_tab(tab);
+                win.sync_chrome(&app.menu, focused);
+            }
+            return Some(Ok(()));
+        }
+        _ => {}
+    }
+    None
+}
+
+fn apply_settings_patch(s: &mut Settings, patch: &serde_json::Value) {
+    if let Some(g) = patch.get("general") {
+        if let Some(v) = g.get("startup").and_then(|x| x.as_str()) {
+            s.general.startup = match v {
+                "newtab" => StartupBehavior::Newtab,
+                "home" => StartupBehavior::Home,
+                _ => StartupBehavior::Restore,
+            };
+        }
+        if let Some(v) = g.get("home_page").and_then(|x| x.as_str()) {
+            s.general.home_page = v.to_owned();
+        }
+        if let Some(v) = g.get("open_links_in").and_then(|x| x.as_str()) {
+            s.general.open_links_in = if v == "current_tab" {
+                OpenLinksIn::CurrentTab
+            } else {
+                OpenLinksIn::NewTab
+            };
+        }
+        if let Some(b) = g.get("spellcheck").and_then(|x| x.as_bool()) {
+            s.general.spellcheck = b;
+        }
+    }
+    if let Some(a) = patch.get("appearance")
+        && let Some(v) = a.get("density").and_then(|x| x.as_str())
+    {
+        s.appearance.density = if v == "compact" {
+            Density::Compact
+        } else {
+            Density::Comfortable
+        };
+    }
+    if let Some(sb) = patch.get("sidebar") {
+        if let Some(v) = sb.get("auto_hide").and_then(|x| x.as_str()) {
+            s.sidebar.auto_hide = match v {
+                "on_hover" => SidebarAutoHide::OnHover,
+                "always" => SidebarAutoHide::Always,
+                _ => SidebarAutoHide::Never,
+            };
+        }
+        if let Some(v) = sb.get("close_behavior").and_then(|x| x.as_str()) {
+            s.sidebar.close_behavior = match v {
+                "previous" => TabCloseBehavior::Previous,
+                "none" => TabCloseBehavior::None,
+                _ => TabCloseBehavior::Next,
+            };
+        }
+    }
+    if let Some(p) = patch.get("privacy") {
+        if let Some(b) = p.get("content_blocking").and_then(|x| x.as_bool()) {
+            s.privacy.content_blocking = b;
+        }
+        if let Some(b) = p.get("https_first").and_then(|x| x.as_bool()) {
+            s.privacy.https_first = b;
+        }
+        if let Some(b) = p.get("tab_discard_idle").and_then(|x| x.as_bool()) {
+            s.privacy.tab_discard_idle = b;
+        }
+    }
+    if let Some(d) = patch.get("downloads")
+        && let Some(b) = d.get("warn_executables").and_then(|x| x.as_bool())
+    {
+        s.downloads.warn_executables = b;
+    }
+    if let Some(u) = patch.get("updates")
+        && let Some(b) = u.get("check_enabled").and_then(|x| x.as_bool())
+    {
+        s.updates.check_enabled = b;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn profile_selection_prefers_existing_cora_path() -> std::io::Result<()> {
+        let support = std::env::temp_dir().join(format!("lethe-profile-{}", std::process::id()));
+        std::fs::create_dir(&support)?;
+        let result = (|| {
+            let legacy = support.join("Cora");
+            let fresh = support.join("Lethe");
+            assert_eq!(default_profile_path(&support), fresh);
+            std::fs::create_dir(&fresh)?;
+            std::fs::create_dir(&legacy)?;
+            std::fs::write(legacy.join("cora.db"), b"fixture")?;
+            assert_eq!(default_profile_path(&support), legacy);
+            assert_eq!(std::fs::read(legacy.join("cora.db"))?, b"fixture");
+            assert!(!fresh.join("cora.db").exists());
+            Ok(())
+        })();
+        std::fs::remove_dir_all(support)?;
+        result
+    }
+}

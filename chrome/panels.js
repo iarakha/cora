@@ -604,7 +604,7 @@
     body.appendChild(zRow);
 
     const actions = [
-      ["Find in page", "⌘F", () => { closeAllFn(); window.CoraChromeOpenFind && window.CoraChromeOpenFind(); }],
+      ["Find in page", "⌘F", () => { closeAllFn(); window.LetheChromeOpenFind && window.LetheChromeOpenFind(); }],
       ["Save page as...", "⌘S", () => { sendFn("page_save", {}); closeAllFn(); }],
       ["Print...", "⌘P", () => { sendFn("page_print", {}); closeAllFn(); }],
       ["View page source", "⌥⌘U", () => sendFn("page_view_source", {})],
@@ -774,7 +774,7 @@
       act.append(defBtn, onbBtn);
       col.appendChild(act);
     } else if (settingsSection === "appearance") {
-      col.appendChild(el("div", "panel-row-sub", "Cora uses a fixed Dark mode palette (Cora tokens) without light or accent overrides."));
+      col.appendChild(el("div", "panel-row-sub", "Lethe uses a fixed Dark mode palette (Lethe tokens) without light or accent overrides."));
       col.appendChild(el("div", "field-label", `Sidebar width (${s.appearance.sidebar_width} px)`));
       const densSel = el("select", "panel-input");
       for (const [v, l] of [["comfortable", "Comfortable"], ["compact", "Compact"]]) {
@@ -820,7 +820,7 @@
         const lbl = el("label", "panel-check");
         const r = document.createElement("input");
         r.type = "radio";
-        r.name = "cora-engine";
+        r.name = "lethe-engine";
         r.checked = eng.is_default;
         r.addEventListener("change", () => sendFn("search_engine_set_default", { keyword: eng.keyword }));
         lbl.append(r, el("span", null, `${eng.name} (${eng.url_template})`));
@@ -881,7 +881,12 @@
       wChk.append(wI, el("span", null, "Warn before opening executable files"));
       col.appendChild(wChk);
     } else if (settingsSection === "about") {
-      col.appendChild(el("div", "panel-row-title", `Cora Browser v${st.app_version}`));
+      const icon = el("img");
+      icon.src = "lethe://chrome/lethe-app-icon.svg";
+      icon.width = 96;
+      icon.height = 96;
+      icon.alt = "";
+      col.append(icon, el("div", "panel-row-title", `Lethe Browser v${st.app_version}`));
       col.appendChild(el("div", "panel-row-sub", "Quiet macOS browser built on WKWebView. Zero telemetry."));
       const upChk = el("label", "panel-check");
       const upI = document.createElement("input");
@@ -902,7 +907,7 @@
   }
 
   function renderOnboarding() {
-    modal.appendChild(headerRow(`Welcome to Cora (${state.onboardingStep} of 3)`));
+    modal.appendChild(headerRow(`Welcome to Lethe (${state.onboardingStep} of 3)`));
     const body = el("div", "panel-form");
     if (state.onboardingStep === 1) {
       body.append(
@@ -921,7 +926,7 @@
       body.appendChild(g);
     } else {
       body.appendChild(el("div", "panel-row-title", "Search engine & Default browser"));
-      const def = el("button", "panel-btn primary sm", "Set Cora as default browser");
+      const def = el("button", "panel-btn primary sm", "Set Lethe as default browser");
       def.type = "button";
       def.addEventListener("click", () => sendFn("set_default_browser", {}));
       body.appendChild(def);
@@ -995,7 +1000,7 @@
     });
   }
 
-  window.CoraPanels = {
+  window.LethePanels = {
     init(cfg) {
       sendFn = cfg.send;
       getActiveUrl = cfg.getActiveUrl;
@@ -1106,7 +1111,7 @@
         return true;
       }
       if (ev.type === "page_source") {
-        window.CoraPanels.showSource(ev.url || "", ev.source || "");
+        window.LethePanels.showSource(ev.url || "", ev.source || "");
         return true;
       }
       return false;

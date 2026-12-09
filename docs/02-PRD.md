@@ -1,6 +1,6 @@
 # Lethe Browser — Product Requirements Document (PRD)
 
-> **Naming (2026-12-08):** the product is **Lethe** (formerly Cora). Code identifiers are not renamed yet: crates `cora-*`, `cora://`, `Cora.app`, `CORA_*`, data folder `Cora/`, Figma variable collection `Cora`.
+> **Naming:** the product is **Lethe** (formerly Cora): `lethe-*` crates, `lethe://`, `Lethe.app` and `LETHE_*`. New profiles use `Lethe/`; existing profiles keep `Cora/`. The bundle identifier `app.corabrowser.Cora` and Figma variable collection `Cora` are retained.
 
 Version: 1.0.0 | Date: 2026-12-09 | Owner: Kay | Status: Draft for approval
 Related: 01-BRD.md, 03-TECH-ARCHITECTURE.md, 04-TEST-PLAN-FUNCTIONAL.md, 05-TEST-PLAN-UIUX.md, 06-PROGRESS-TRACKER.md
@@ -30,7 +30,7 @@ Non-goals (MVP)
 - A3 macOS 14+ on Apple Silicon is the minimum target. CONFIRMED by Kay 2026-12-03 (recommendation accepted).
 - A4 CLOSED (2026-12-04): Rust toolchain installed (tracker B-01).
 - A5 CLOSED (Kay, 2026-12-03): AI assistant panel dropped. No AI features in product. FR-ADV-02 kept as DROPPED for ID traceability.
-- A6 SUPERSEDED (2026-12-08): brand is Lethe with the ripple logo (Figma `Brand/Symbol`, `Brand/Logo`, `Brand/AppIcon`). App code still ships the `cora-crescent` assets until the rename work (tracker B-10).
+- A6 Brand is Lethe. `Lethe-brand-assets/` supersedes Figma `Brand/*` for logos. App assets follow §13.5 (NFR-DIST-02, tracker B-10).
 - A7 Open source (Kay, 2026-12-08). License not chosen yet.
 - A8 macOS first; Windows and Linux later (Kay, 2026-12-08).
 
@@ -121,6 +121,7 @@ Format: ID | Requirement | Priority | Figma frame.
 - FR-MENU-03 | Toasts (success, info, warning, error) and update banner; auto-dismiss rules | P1 | Toasts
 - FR-MENU-04 | Page zoom (Cmd +/-/0) persisted per site | P1 | Page actions
 - FR-MENU-05 | Native macOS menu bar with all shortcuts | P0 | n/a
+- FR-MENU-06 | Native macOS window controls, title-bar interactions and window shortcuts; see section 13.4 | P0 | Main / Sidebar Open, Main / Sidebar Collapsed + Peek, Main / Address Bar on Top, Settings
 
 ### 6.10 Settings (FR-SET)
 - FR-SET-01 | Settings window with nav: General, Appearance, Privacy & Security, Search, Sidebar & Tabs, Performance (FR-SET-09), Shortcuts, Profiles, Downloads, Extensions (Soon), About | P0 | Settings / *
@@ -165,6 +166,7 @@ Format: ID | Requirement | Priority | Figma frame.
 - NFR-REL-01 Session restore after force-quit; no data loss of bookmarks/history on crash (atomic writes).
 - NFR-PLAT-01 macOS (Apple Silicon); universal binary P2.
 - NFR-DIST-01 Signed and notarized .app/.dmg for release.
+- NFR-DIST-02 Ship as Lethe without breaking existing profiles. Rename `cora-*` crates, `cora://`, `CORA_*`, `Cora.app`, `Cora.icns`, menus, UI, CSP, scripts and current documentation. Keep Figma variable collection `Cora` and historical records unchanged. Do not delete `cora-crescent/` without approval. Changing the bundle identifier or data directory requires separate approval; propose a copy-only migration and verify the old profile's open tabs, pins, history, bookmarks and settings, plus WebKit cookies/logins and any Keychain access affected by the change. See section 13.5.
 - NFR-PERF-04 Memory with many tabs: footprint with 40 tabs (sleep on) measured on a fixed fixture set; target set after baseline.
 - NFR-OSS-01 Public repository has a license, README, contributing guide, and no secrets or personal data.
 
@@ -227,3 +229,15 @@ Decided 2026-12-09. Every error page uses one layout:
 
 - Certificate and diagnosis rows show only what the app can actually determine. If WebKit does not say why a certificate failed, show one row, "Certificate: Could not be verified" (feasibility not verified; tracker B-15).
 - Figma has no frame for Page not found; it follows this layout.
+
+### 13.4 Native window controls (FR-MENU-06)
+- Use the standard macOS close, minimize and zoom/full-screen controls in normal, new, private and Settings windows. The OS owns spacing, sizing, hover, inactive appearance, Option-click and accessibility. Figma circles indicate position only.
+- Position the left edge and vertical center of Close at (16, 26) with the sidebar open, including the top address bar, and (18, 22) with the sidebar collapsed, including peek. Measure system button size on each tested macOS version; older mock coordinates are not the target.
+- Reserve hit-test clearance and allow dragging on empty areas above the sidebar and toolbar. Double-click follows the system setting. Enter native full screen without manually resizing the window; remove the reserved space while full screen and restore it on exit.
+- Expose Cmd+M (Minimize), Ctrl+Cmd+F (Enter/Exit Full Screen) and Cmd+Shift+W (Close Window) in the native menu. Cmd+W still closes a tab (FR-TAB-01); Cmd+Q quits.
+- Pending Kay's approval: closing the last window keeps Lethe running; clicking its Dock icon reopens a window and restores the session. Do not change last-window behavior before approval.
+
+### 13.5 Brand assets (NFR-DIST-02)
+- Copy the source SVGs from `Lethe-brand-assets/` to `assets/brand/`; preserve originals and logo colors (`#151412`, `#E6DFD2`). Do not change UI tokens.
+- Use `lethe-app-icon.svg` for the app icon, Dock, DMG and About; `lethe-favicon-16.svg` at 16 px and `lethe-favicon.svg` at 32 px and for internal pages. Check legibility at both sizes. Compare the icon in the Dock against Apple's macOS icon grid (about 824 px of icon body on a 1024 px canvas).
+- Use `lethe-icon-transparent.svg` for the in-app symbol and `lethe-wordmark-dark.svg` without its background rectangle on UI surfaces. Use the dark stacked logo, pattern and wave only where Figma calls for them. Use dark/light horizontal logos for the README; other light variants are for material outside the dark-only app.

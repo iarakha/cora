@@ -3,7 +3,7 @@
 set -u
 N=${1:-20}
 D=$(mktemp -d "${TMPDIR:-/tmp}/s4.XXXXXX")
-cargo build -q -p cora-store --release --example s4_kill || exit 1
+cargo build -q -p lethe-store --release --example s4_kill || exit 1
 B="${CARGO_TARGET_DIR:-target}/release/examples/s4_kill"
 pass=0
 i=1

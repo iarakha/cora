@@ -1,0 +1,610 @@
+//! Schema-versioned user settings (`settings.toml`, schema v1, docs/03 §4.2).
+//! Persisted atomically via temp file + rename so crashes never corrupt user config.
+
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::BTreeMap,
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+};
+
+pub const SETTINGS_SCHEMA_VERSION: u32 = 1;
+pub const MIN_SIDEBAR_WIDTH: u16 = 220;
+pub const MAX_SIDEBAR_WIDTH: u16 = 360;
+pub const DEFAULT_SIDEBAR_WIDTH: u16 = 260;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StartupBehavior {
+    Restore,
+    Newtab,
+    Home,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OpenLinksIn {
+    NewTab,
+    CurrentTab,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Density {
+    Comfortable,
+    Compact,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SidebarAutoHide {
+    Never,
+    OnHover,
+    Always,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TabCloseBehavior {
+    Next,
+    Previous,
+    None,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GeneralSettings {
+    pub startup: StartupBehavior,
+    pub home_page: String,
+    pub open_links_in: OpenLinksIn,
+    pub spellcheck: bool,
+    pub language: String,
+    pub onboarding_done: bool,
+}
+
+impl Default for GeneralSettings {
+    fn default() -> Self {
+        Self {
+            startup: StartupBehavior::Restore,
+            home_page: crate::DEFAULT_HOME_URL.into(),
+            open_links_in: OpenLinksIn::NewTab,
+            spellcheck: true,
+            language: "system".into(),
+            onboarding_done: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SearchSettings {
+    pub default_engine: String,
+    pub suggestions: bool,
+}
+
+impl Default for SearchSettings {
+    fn default() -> Self {
+        Self {
+            default_engine: "duckduckgo".into(),
+            suggestions: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppearanceSettings {
+    pub sidebar_width: u16,
+    pub sidebar_collapsed: bool,
+    pub density: Density,
+}
+
+impl Default for AppearanceSettings {
+    fn default() -> Self {
+        Self {
+            sidebar_width: DEFAULT_SIDEBAR_WIDTH,
+            sidebar_collapsed: false,
+            density: Density::Comfortable,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SidebarSettings {
+    pub auto_hide: SidebarAutoHide,
+    pub close_behavior: TabCloseBehavior,
+}
+
+impl Default for SidebarSettings {
+    fn default() -> Self {
+        Self {
+            auto_hide: SidebarAutoHide::Never,
+            close_behavior: TabCloseBehavior::Next,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PrivacySettings {
+    pub content_blocking: bool,
+    pub https_first: bool,
+    pub tab_discard_idle: bool,
+}
+
+impl Default for PrivacySettings {
+    fn default() -> Self {
+        Self {
+            content_blocking: true,
+            https_first: true,
+            tab_discard_idle: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DownloadSettings {
+    pub directory: String,
+    pub warn_executables: bool,
+}
+
+impl Default for DownloadSettings {
+    fn default() -> Self {
+        Self {
+            directory: "~/Downloads".into(),
+            warn_executables: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct UpdateSettings {
+    pub check_enabled: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Settings {
+    pub schema_version: u32,
+    pub general: GeneralSettings,
+    pub search: SearchSettings,
+    pub appearance: AppearanceSettings,
+    pub sidebar: SidebarSettings,
+    pub privacy: PrivacySettings,
+    pub downloads: DownloadSettings,
+    pub updates: UpdateSettings,
+    pub shortcuts: BTreeMap<String, String>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            schema_version: SETTINGS_SCHEMA_VERSION,
+            general: GeneralSettings::default(),
+            search: SearchSettings::default(),
+            appearance: AppearanceSettings::default(),
+            sidebar: SidebarSettings::default(),
+            privacy: PrivacySettings::default(),
+            downloads: DownloadSettings::default(),
+            updates: UpdateSettings::default(),
+            shortcuts: BTreeMap::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoadResult {
+    pub settings: Settings,
+    pub warnings: Vec<String>,
+    pub read_only_future_schema: Option<u32>,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum SettingsError {
+    #[error("settings io error: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("settings file uses newer schema version {0}; opened read-only")]
+    UnsupportedSchemaVersion(u32),
+}
+
+impl Settings {
+    /// Load `settings.toml` with migration/clamping rules from docs/03 §4.2.
+    pub fn load(path: &Path) -> Result<LoadResult, SettingsError> {
+        let Ok(raw) = fs::read_to_string(path) else {
+            return Ok(LoadResult {
+                settings: Self::default(),
+                warnings: Vec::new(),
+                read_only_future_schema: None,
+            });
+        };
+        Ok(Self::from_toml_str(&raw))
+    }
+
+    pub fn from_toml_str(raw: &str) -> LoadResult {
+        let mut settings = Self::default();
+        let mut warnings = Vec::new();
+        let mut section = String::new();
+        let mut found_schema_version = None;
+
+        for (line_no, raw_line) in raw.lines().enumerate() {
+            let line = strip_comment(raw_line).trim();
+            if line.is_empty() {
+                continue;
+            }
+            if line.starts_with('[') && line.ends_with(']') {
+                section = line[1..line.len() - 1].trim().to_owned();
+                continue;
+            }
+            let Some((k, v)) = line.split_once('=') else {
+                warnings.push(format!("line {}: ignored malformed entry", line_no + 1));
+                continue;
+            };
+            let key = k.trim();
+            let val = v.trim();
+            if section.is_empty() && key == "schema_version" {
+                match val.parse::<u32>() {
+                    Ok(v) => found_schema_version = Some(v),
+                    Err(_) => warnings.push("invalid schema_version; using 1".into()),
+                }
+                continue;
+            }
+            apply_kv(&mut settings, &section, key, val, &mut warnings);
+        }
+
+        if let Some(v) = found_schema_version
+            && v > SETTINGS_SCHEMA_VERSION
+        {
+            return LoadResult {
+                settings: Self::default(),
+                warnings: vec![format!(
+                    "unsupported schema_version {v}; read-only defaults"
+                )],
+                read_only_future_schema: Some(v),
+            };
+        }
+
+        LoadResult {
+            settings,
+            warnings,
+            read_only_future_schema: None,
+        }
+    }
+
+    /// Serialize to canonical `settings.toml`.
+    pub fn to_toml_string(&self) -> String {
+        let mut out = format!("schema_version = {}\n\n", SETTINGS_SCHEMA_VERSION);
+        out.push_str("[general]\n");
+        out.push_str(&format!(
+            "startup = \"{}\"\n",
+            match self.general.startup {
+                StartupBehavior::Restore => "restore",
+                StartupBehavior::Newtab => "newtab",
+                StartupBehavior::Home => "home",
+            }
+        ));
+        out.push_str(&format!(
+            "home_page = {}\n",
+            quote_toml(&self.general.home_page)
+        ));
+        out.push_str(&format!(
+            "open_links_in = \"{}\"\n",
+            match self.general.open_links_in {
+                OpenLinksIn::NewTab => "new_tab",
+                OpenLinksIn::CurrentTab => "current_tab",
+            }
+        ));
+        out.push_str(&format!("spellcheck = {}\n", self.general.spellcheck));
+        out.push_str(&format!(
+            "language = {}\n",
+            quote_toml(&self.general.language)
+        ));
+        out.push_str(&format!(
+            "onboarding_done = {}\n\n",
+            self.general.onboarding_done
+        ));
+
+        out.push_str("[search]\n");
+        out.push_str(&format!(
+            "default_engine = {}\n",
+            quote_toml(&self.search.default_engine)
+        ));
+        out.push_str(&format!("suggestions = {}\n\n", self.search.suggestions));
+
+        out.push_str("[appearance]\n");
+        out.push_str(&format!(
+            "sidebar_width = {}\n",
+            self.appearance
+                .sidebar_width
+                .clamp(MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH)
+        ));
+        out.push_str(&format!(
+            "sidebar_collapsed = {}\n",
+            self.appearance.sidebar_collapsed
+        ));
+        out.push_str(&format!(
+            "density = \"{}\"\n\n",
+            match self.appearance.density {
+                Density::Comfortable => "comfortable",
+                Density::Compact => "compact",
+            }
+        ));
+
+        out.push_str("[sidebar]\n");
+        out.push_str(&format!(
+            "auto_hide = \"{}\"\n",
+            match self.sidebar.auto_hide {
+                SidebarAutoHide::Never => "never",
+                SidebarAutoHide::OnHover => "on_hover",
+                SidebarAutoHide::Always => "always",
+            }
+        ));
+        out.push_str(&format!(
+            "close_behavior = \"{}\"\n\n",
+            match self.sidebar.close_behavior {
+                TabCloseBehavior::Next => "next",
+                TabCloseBehavior::Previous => "previous",
+                TabCloseBehavior::None => "none",
+            }
+        ));
+
+        out.push_str("[privacy]\n");
+        out.push_str(&format!(
+            "content_blocking = {}\n",
+            self.privacy.content_blocking
+        ));
+        out.push_str(&format!("https_first = {}\n", self.privacy.https_first));
+        out.push_str(&format!(
+            "tab_discard_idle = {}\n\n",
+            self.privacy.tab_discard_idle
+        ));
+
+        out.push_str("[downloads]\n");
+        out.push_str(&format!(
+            "directory = {}\n",
+            quote_toml(&self.downloads.directory)
+        ));
+        out.push_str(&format!(
+            "warn_executables = {}\n\n",
+            self.downloads.warn_executables
+        ));
+
+        out.push_str("[updates]\n");
+        out.push_str(&format!("check_enabled = {}\n", self.updates.check_enabled));
+
+        if !self.shortcuts.is_empty() {
+            out.push_str("\n[shortcuts]\n");
+            for (k, v) in &self.shortcuts {
+                if is_safe_key(k) {
+                    out.push_str(&format!("{k} = {}\n", quote_toml(v)));
+                }
+            }
+        }
+        out
+    }
+
+    /// Atomic write (temp file in same directory + sync + rename).
+    pub fn save_atomic(&self, path: &Path) -> Result<(), SettingsError> {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let tmp = temp_sibling(path);
+        let body = self.to_toml_string();
+        let mut f = fs::File::create(&tmp)?;
+        f.write_all(body.as_bytes())?;
+        f.sync_all()?;
+        fs::rename(&tmp, path)?;
+        Ok(())
+    }
+}
+
+fn temp_sibling(path: &Path) -> PathBuf {
+    let name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("settings.toml");
+    path.with_file_name(format!(".{name}.{}.tmp", std::process::id()))
+}
+
+fn strip_comment(line: &str) -> &str {
+    let mut in_quotes = false;
+    let mut escaped = false;
+    for (idx, ch) in line.char_indices() {
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        if ch == '\\' && in_quotes {
+            escaped = true;
+        } else if ch == '"' {
+            in_quotes = !in_quotes;
+        } else if ch == '#' && !in_quotes {
+            return &line[..idx];
+        }
+    }
+    line
+}
+
+fn unquote_toml(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.starts_with('"') && trimmed.ends_with('"') && trimmed.len() >= 2 {
+        serde_json::from_str::<String>(trimmed).ok()
+    } else {
+        None
+    }
+}
+
+fn quote_toml(raw: &str) -> String {
+    serde_json::to_string(raw).unwrap_or_else(|_| "\"\"".into())
+}
+
+fn parse_bool(raw: &str) -> Option<bool> {
+    match raw.trim() {
+        "true" => Some(true),
+        "false" => Some(false),
+        _ => None,
+    }
+}
+
+fn is_safe_key(k: &str) -> bool {
+    !k.is_empty()
+        && k.len() <= 64
+        && k.chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'))
+}
+
+fn apply_kv(s: &mut Settings, section: &str, key: &str, val: &str, warnings: &mut Vec<String>) {
+    match (section, key) {
+        ("general", "startup") => match unquote_toml(val).as_deref() {
+            Some("restore") => s.general.startup = StartupBehavior::Restore,
+            Some("newtab") => s.general.startup = StartupBehavior::Newtab,
+            Some("home") => s.general.startup = StartupBehavior::Home,
+            _ => warnings.push("invalid general.startup; using default".into()),
+        },
+        ("general", "home_page") => {
+            if let Some(v) = unquote_toml(val).filter(|v| !v.trim().is_empty() && v.len() <= 2048) {
+                s.general.home_page = v;
+            } else {
+                warnings.push("invalid general.home_page; using default".into());
+            }
+        }
+        ("general", "open_links_in") => match unquote_toml(val).as_deref() {
+            Some("new_tab") => s.general.open_links_in = OpenLinksIn::NewTab,
+            Some("current_tab") => s.general.open_links_in = OpenLinksIn::CurrentTab,
+            _ => warnings.push("invalid general.open_links_in; using default".into()),
+        },
+        ("general", "spellcheck") => match parse_bool(val) {
+            Some(b) => s.general.spellcheck = b,
+            None => warnings.push("invalid general.spellcheck; using default".into()),
+        },
+        ("general", "language") => {
+            if let Some(v) = unquote_toml(val).filter(|v| !v.is_empty() && v.len() <= 32) {
+                s.general.language = v;
+            }
+        }
+        ("general", "onboarding_done") => {
+            if let Some(b) = parse_bool(val) {
+                s.general.onboarding_done = b;
+            }
+        }
+        ("search", "default_engine") => {
+            if let Some(v) = unquote_toml(val).filter(|v| !v.is_empty() && v.len() <= 64) {
+                s.search.default_engine = v;
+            }
+        }
+        ("search", "suggestions") => {
+            if let Some(b) = parse_bool(val) {
+                s.search.suggestions = b;
+            }
+        }
+        ("appearance", "sidebar_width") => match val.parse::<u16>() {
+            Ok(w) if (MIN_SIDEBAR_WIDTH..=MAX_SIDEBAR_WIDTH).contains(&w) => {
+                s.appearance.sidebar_width = w;
+            }
+            _ => {
+                warnings.push("appearance.sidebar_width out of range; using 260".into());
+                s.appearance.sidebar_width = DEFAULT_SIDEBAR_WIDTH;
+            }
+        },
+        ("appearance", "sidebar_collapsed") => {
+            if let Some(b) = parse_bool(val) {
+                s.appearance.sidebar_collapsed = b;
+            }
+        }
+        ("appearance", "density") => match unquote_toml(val).as_deref() {
+            Some("comfortable") => s.appearance.density = Density::Comfortable,
+            Some("compact") => s.appearance.density = Density::Compact,
+            _ => warnings.push("invalid appearance.density; using default".into()),
+        },
+        ("sidebar", "auto_hide") => match unquote_toml(val).as_deref() {
+            Some("never") => s.sidebar.auto_hide = SidebarAutoHide::Never,
+            Some("on_hover") => s.sidebar.auto_hide = SidebarAutoHide::OnHover,
+            Some("always") => s.sidebar.auto_hide = SidebarAutoHide::Always,
+            _ => match parse_bool(val) {
+                Some(false) => s.sidebar.auto_hide = SidebarAutoHide::Never,
+                Some(true) => s.sidebar.auto_hide = SidebarAutoHide::OnHover,
+                None => warnings.push("invalid sidebar.auto_hide; using default".into()),
+            },
+        },
+        ("sidebar", "close_behavior") => match unquote_toml(val).as_deref() {
+            Some("next") => s.sidebar.close_behavior = TabCloseBehavior::Next,
+            Some("previous") => s.sidebar.close_behavior = TabCloseBehavior::Previous,
+            Some("none") => s.sidebar.close_behavior = TabCloseBehavior::None,
+            _ => warnings.push("invalid sidebar.close_behavior; using default".into()),
+        },
+        ("privacy", "content_blocking") => {
+            if let Some(b) = parse_bool(val) {
+                s.privacy.content_blocking = b;
+            }
+        }
+        ("privacy", "https_first") => {
+            if let Some(b) = parse_bool(val) {
+                s.privacy.https_first = b;
+            }
+        }
+        ("privacy", "tab_discard_idle") => {
+            if let Some(b) = parse_bool(val) {
+                s.privacy.tab_discard_idle = b;
+            }
+        }
+        ("downloads", "directory") => {
+            if let Some(v) = unquote_toml(val).filter(|v| !v.is_empty() && v.len() <= 512) {
+                s.downloads.directory = v;
+            }
+        }
+        ("downloads", "warn_executables") => {
+            if let Some(b) = parse_bool(val) {
+                s.downloads.warn_executables = b;
+            }
+        }
+        ("updates", "check_enabled") => {
+            if let Some(b) = parse_bool(val) {
+                s.updates.check_enabled = b;
+            }
+        }
+        ("shortcuts", k) if is_safe_key(k) => {
+            if let Some(v) = unquote_toml(val).filter(|v| v.len() <= 64) {
+                s.shortcuts.insert(k.to_owned(), v);
+            }
+        }
+        _ => warnings.push(format!("unknown setting [{section}] {key}")),
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roundtrip_and_atomic_save() {
+        let mut s = Settings::default();
+        s.general.startup = StartupBehavior::Home;
+        s.general.onboarding_done = true;
+        s.appearance.sidebar_width = 300;
+        s.appearance.density = Density::Compact;
+        s.sidebar.auto_hide = SidebarAutoHide::OnHover;
+        s.privacy.https_first = false;
+        s.shortcuts.insert("new_tab".into(), "Cmd+T".into());
+
+        let path =
+            std::env::temp_dir().join(format!("lethe-settings-test-{}.toml", std::process::id()));
+        let _ = fs::remove_file(&path);
+        s.save_atomic(&path).unwrap();
+        let loaded = Settings::load(&path).unwrap();
+        assert!(loaded.warnings.is_empty());
+        assert_eq!(loaded.settings, s);
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn future_schema_opens_read_only_defaults() {
+        let res = Settings::from_toml_str("schema_version = 99\n[general]\nspellcheck = false\n");
+        assert_eq!(res.read_only_future_schema, Some(99));
+        assert_eq!(res.settings, Settings::default());
+    }
+
+    #[test]
+    fn unknown_keys_and_out_of_range_fall_back_safely() {
+        let res = Settings::from_toml_str(
+            "schema_version = 1\n[appearance]\nsidebar_width = 999\nfoo = \"bar\"\n",
+        );
+        assert_eq!(res.settings.appearance.sidebar_width, DEFAULT_SIDEBAR_WIDTH);
+        assert_eq!(res.warnings.len(), 2);
+    }
+}

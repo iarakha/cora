@@ -1,4 +1,4 @@
-/* Cora Design System Tokens — synced from Figma collection "Cora" + W-15 */
+/* Lethe Design System Tokens — synced from Figma collection "Cora" + W-15 */
 :root {
   /* Colors: Background */
   --color-bg-base: #0E0E10;
@@ -75,7 +75,7 @@
   --text-caption-weight: 500;
 }
 
-/* Increased Contrast promotion per Cora color/hc tokens (TC-A11Y-CONTRAST-01) */
+/* Increased Contrast promotion per Lethe color/hc tokens (TC-A11Y-CONTRAST-01) */
 @media (prefers-contrast: more) {
   :root {
     --color-border-subtle: #34343A;

@@ -76,15 +76,11 @@ html, body {
   width: 18px;
   height: 18px;
   flex-shrink: 0;
-  color: var(--color-text-primary);
 }
 
 .brand-name {
-  font-size: var(--text-heading-size);
-  line-height: var(--text-heading-line);
-  font-weight: var(--text-heading-weight);
-  letter-spacing: -0.01em;
-  color: var(--color-text-primary);
+  height: 24px;
+  width: auto;
 }
 
 .nav-row {
@@ -364,10 +360,10 @@ html, body {
   border-radius: var(--radius-full);
   border: 1.5px solid var(--color-border-control);
   border-top-color: var(--color-text-secondary);
-  animation: cora-spin 0.7s linear infinite;
+  animation: lethe-spin 0.7s linear infinite;
 }
 
-@keyframes cora-spin {
+@keyframes lethe-spin {
   to {
     transform: rotate(360deg);
   }

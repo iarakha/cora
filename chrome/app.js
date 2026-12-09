@@ -593,7 +593,7 @@
 
   function openOverview() {
     closeContextMenu();
-    if (window.CoraPanels) window.CoraPanels.closePanel();
+    if (window.LethePanels) window.LethePanels.closePanel();
     paletteOverlay.hidden = true;
     overviewOverlay.hidden = false;
     overviewSearch.value = "";
@@ -603,7 +603,7 @@
 
   function openPalette(mode) {
     closeContextMenu();
-    if (window.CoraPanels) window.CoraPanels.closePanel();
+    if (window.LethePanels) window.LethePanels.closePanel();
     overviewOverlay.hidden = true;
     paletteOverlay.hidden = false;
     paletteInput.value = "";
@@ -630,7 +630,7 @@
       overviewGrid.replaceChildren();
       closed = true;
     }
-    if (window.CoraPanels && window.CoraPanels.closePanel()) {
+    if (window.LethePanels && window.LethePanels.closePanel()) {
       closed = true;
     }
     if (closed) {
@@ -751,7 +751,7 @@
     addressInput.setSelectionRange(cur.length, cur.length + suggestion.suffix.length);
   }
 
-  window.cora = {
+  window.lethe = {
     onEvent(ev) {
       if (!ev || typeof ev !== "object") {
         return;
@@ -789,7 +789,7 @@
             findBar.classList.toggle("no-matches", ev.total_matches === 0);
           }
         }
-      } else if (window.CoraPanels && window.CoraPanels.handleEvent(ev)) {
+      } else if (window.LethePanels && window.LethePanels.handleEvent(ev)) {
         if (ev.type === "open_panel") {
           paletteOverlay.hidden = true;
           overviewOverlay.hidden = true;
@@ -948,9 +948,9 @@
   if (btnSettings) {
     btnSettings.addEventListener("click", () => send("open_panel", { panel: "settings" }));
   }
-  window.CoraChromeOpenFind = openFindBar;
-  if (window.CoraPanels) {
-    window.CoraPanels.init({
+  window.LetheChromeOpenFind = openFindBar;
+  if (window.LethePanels) {
+    window.LethePanels.init({
       send,
       getActiveUrl: () => activeTabUrl,
       getActiveTitle: () => activeTabTitle,
@@ -1021,7 +1021,7 @@
   });
   window.addEventListener("blur", closeContextMenu);
   document.addEventListener("keydown", (ev) => {
-    if (ev.key === "Escape" && window.CoraPanels && window.CoraPanels.isOpen()) {
+    if (ev.key === "Escape" && window.LethePanels && window.LethePanels.isOpen()) {
       ev.preventDefault();
       closeOverlays();
       return;

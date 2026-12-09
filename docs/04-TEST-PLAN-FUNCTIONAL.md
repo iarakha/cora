@@ -1,6 +1,6 @@
 # Lethe Browser — Functional Test Plan
 
-> **Naming (2026-12-08):** the product is **Lethe** (formerly Cora). Code identifiers are not renamed yet: crates `cora-*`, `cora://`, `Cora.app`, `CORA_*`, data folder `Cora/`, Figma variable collection `Cora`.
+> **Naming:** the product is **Lethe** (formerly Cora): `lethe-*` crates, `lethe://`, `Lethe.app` and `LETHE_*`. New profiles use `Lethe/`; existing profiles keep `Cora/`. The bundle identifier `app.corabrowser.Cora` and Figma variable collection `Cora` are retained.
 
 Version: 1.0.0 | Date: 2026-12-09 | Owner: Kay | Status: Draft for approval
 Source of truth: 02-PRD.md (FR/NFR IDs and priorities). Related: 05-TEST-PLAN-UIUX.md, 06-PROGRESS-TRACKER.md
@@ -342,6 +342,10 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-MENU-05-01 | FR-MENU-05 | Menu bar contains all shortcuts from spec | App running | 1) Open each top-level menu<br>2) compare against Settings > Shortcuts list (FR-SET-06) | All listed shortcuts present with matching key equivalents | Manual | P0 |
 | TC-FR-MENU-05-02 | FR-MENU-05 | Menu items enabled state follows context | No history entries; no tab selection | 1) Open History menu | Items enable and disable correctly per state; no grey-out errors | Manual | P0 |
 | TC-FR-MENU-05-03 | FR-MENU-05 | Keyboard-only access to menu bar | App running | 1) Press Ctrl+F2 (macOS menu focus)<br>2) Arrow through menus<br>3) Enter | Each menu reachable by keyboard; actions run | Manual | P0 |
+| TC-FR-MENU-06-01 | FR-MENU-06 | Native controls in every window type | Normal, new, private and Settings windows | 1) Click minimize and restore from Dock<br>2) Open and exit full screen with the green button<br>3) Close the test window | System actions affect only the target window and use standard macOS behavior | Manual | P0 |
+| TC-FR-MENU-06-02 | FR-MENU-06 | Window shortcuts and tab shortcut stay distinct | App with two windows and two tabs in one window | 1) Inspect native menu key equivalents<br>2) Run Cmd+M, Ctrl+Cmd+F and Cmd+Shift+W<br>3) Run Cmd+W on a tab and Cmd+Q from a fresh session | Minimize, full screen, close window, close tab and quit each perform the matching action | Manual | P0 |
+| TC-FR-MENU-06-03 | FR-MENU-06 | Empty drag strip follows macOS | Sidebar open, collapsed and peek; test system title-bar double-click settings | 1) Drag empty strip and check window moves<br>2) Double-click empty strip with each selected system behavior<br>3) Click adjacent toolbar controls | Move and double-click use system behavior; adjacent controls still work | Manual | P0 |
+| TC-FR-MENU-06-04 | FR-MENU-06 | Dock reopen restores last session (pending B-17) | Kay has approved B-17; temporary regular profile with multiple tabs and a pin | 1) Close last window<br>2) Click Lethe in Dock<br>3) Quit with Cmd+Q | App stays running without windows; Dock restores tabs, pin and active tab; Cmd+Q quits | Manual | P0 |
 
 ### SET
 
@@ -443,8 +447,10 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-NFR-A11Y-01-01 | NFR-A11Y-01 | Full keyboard operation of core flows | Lethe running | 1) Using keyboard only: open tab, navigate, find, bookmark, close tab | All flows completed without pointer | Manual | NFR |
 | TC-NFR-A11Y-01-02 | NFR-A11Y-01 | VoiceOver labels on icon-only controls | VoiceOver on | 1) Navigate sidebar controls with VO<br>2) Listen | Every icon-only control has a non-empty label | Manual | NFR |
 | TC-NFR-A11Y-01-03 | NFR-A11Y-01 | Text contrast 4.5:1 and UI 3:1 | Design tokens | 1) Compute contrast of text/bg and UI element pairs with script over Lethe token values | Text >= 4.5:1; UI components >= 3:1 | Auto | NFR |
-| TC-NFR-DIST-01-01 | NFR-DIST-01 | Release .app signed and notarized | Release build | 1) Run codesign --verify --deep --strict Cora.app<br>2) spctl -a -vvv Cora.app<br>3) Staple check xcrun stapler validate Lethe.dmg | All checks pass | Auto | NFR |
+| TC-NFR-DIST-01-01 | NFR-DIST-01 | Release .app signed and notarized | Release build | 1) Run codesign --verify --deep --strict Lethe.app<br>2) spctl -a -vvv Lethe.app<br>3) Staple check xcrun stapler validate Lethe.dmg | All checks pass | Auto | NFR |
 | TC-NFR-DIST-01-02 | NFR-DIST-01 | DMG opens and installs | Release DMG downloaded to clean user | 1) Mount dmg<br>2) Drag to Applications<br>3) Launch from Applications | App launches without Gatekeeper block | Manual | NFR |
+| TC-NFR-DIST-02-01 | NFR-DIST-02 | Lethe identifiers and internal pages | Local .app build with a temporary profile | 1) Check crate, executable, bundle, icon, environment, menu and UI names<br>2) Open new tab and a local error fixture<br>3) Check `lethe://` and CSP | Lethe naming and internal routes work; approved compatibility identifiers are retained; CSP boundaries remain intact | Manual | NFR |
+| TC-NFR-DIST-02-02 | NFR-DIST-02 | Existing profile remains intact | Temporary Cora profile seeded with tabs, pins, history, bookmarks, settings and local site login; synthetic Keychain item only if relevant | 1) Verify data after upgrade; use a copy-only migration if separately approved<br>2) Reopen the original fixture with the old build | Tabs, pins, history, bookmarks, settings and site login remain usable; old New Tab favorites are copied only if absent; any affected Keychain access is verified; original data remains usable | Manual | NFR |
 | TC-NFR-PERF-01-01 | NFR-PERF-01 | Cold start to interactive window <= 1.0 s | Apple Silicon Mac, Lethe not running, no session restore data, caches cleared (purge) | 1) Run measurement script (to be created in M1) (N=10, time from exec to first window interactive event via os_signpost)<br>2) Report p50 and max | p50 <= 1.0 s; pass threshold: all 10 runs <= 1.0 s (report p95) | Auto | NFR |
 | TC-NFR-PERF-01-02 | NFR-PERF-01 | Warm start to interactive window <= 0.5 s | Lethe run once before; not force quit | 1) Run measurement script (to be created in M1) N=10 | p50 <= 0.5 s | Auto | NFR |
 | TC-NFR-PERF-01-03 | NFR-PERF-01 | Cold start with 500-tab session still within budget (edge) | Session file with 500 tabs present | 1) Run cold start with 500 tabs<br>2) Measure interactive time | Interactive within 1.0 s; tabs may lazy-load | Manual | NFR |
@@ -554,6 +560,7 @@ Generated by script from 02-PRD.md (FR/NFR IDs) and the test case table above. C
 | FR-MENU-03 | P1 | 3 | TC-FR-MENU-03-01, TC-FR-MENU-03-02, TC-FR-MENU-03-03 |
 | FR-MENU-04 | P1 | 4 | TC-FR-MENU-04-01, TC-FR-MENU-04-02, TC-FR-MENU-04-03, TC-FR-MENU-04-04 |
 | FR-MENU-05 | P0 | 3 | TC-FR-MENU-05-01, TC-FR-MENU-05-02, TC-FR-MENU-05-03 |
+| FR-MENU-06 | P0 | 4 | TC-FR-MENU-06-01, TC-FR-MENU-06-02, TC-FR-MENU-06-03, TC-FR-MENU-06-04 |
 | FR-SET-01 | P0 | 3 | TC-FR-SET-01-01, TC-FR-SET-01-02, TC-FR-SET-01-03 |
 | FR-SET-02 | P0 | 4 | TC-FR-SET-02-01, TC-FR-SET-02-02, TC-FR-SET-02-03, TC-FR-SET-02-04 |
 | FR-SET-03 | P1 | 2 | TC-FR-SET-03-01, TC-FR-SET-03-02 |
@@ -580,6 +587,7 @@ Generated by script from 02-PRD.md (FR/NFR IDs) and the test case table above. C
 | NFR-REL-01 | NFR | 3 | TC-NFR-REL-01-01, TC-NFR-REL-01-02, TC-NFR-REL-01-03 |
 | NFR-PLAT-01 | NFR | 2 | TC-NFR-PLAT-01-01, TC-NFR-PLAT-01-02 |
 | NFR-DIST-01 | NFR | 2 | TC-NFR-DIST-01-01, TC-NFR-DIST-01-02 |
+| NFR-DIST-02 | NFR | 2 | TC-NFR-DIST-02-01, TC-NFR-DIST-02-02 |
 | FR-TAB-13 | P0 | 3 | TC-FR-TAB-13-01, TC-FR-TAB-13-02, TC-FR-TAB-13-03 |
 | FR-TAB-14 | P0 | 3 | TC-FR-TAB-14-01, TC-FR-TAB-14-02, TC-FR-TAB-14-03 |
 | FR-TAB-15 | P1 | 2 | TC-FR-TAB-15-01, TC-FR-TAB-15-02 |
@@ -602,11 +610,11 @@ Count summary:
 
 | Metric | Value |
 |---|---|
-| FRs in PRD | 80 |
-| P0 / P1 / P2 FRs | 32 / 38 / 10 |
-| NFRs in PRD | 12 |
-| Test cases total | 291 |
-| Auto / Manual | 25 / 266 |
+| FRs in PRD | 81 |
+| P0 / P1 / P2 FRs | 33 / 38 / 10 |
+| NFRs in PRD | 13 |
+| Test cases total | 297 |
+| Auto / Manual / N/A | 25 / 270 / 2 |
 | SMOKE cases | 20 |
 | FRs with zero TCs | 0 |
 | NFRs with zero TCs | 0 |

@@ -1,6 +1,6 @@
 # Lethe Browser: Technical Requirements and Architecture Decisions (TRD)
 
-> **Naming (2026-12-08):** the product is **Lethe** (formerly Cora). Code identifiers are not renamed yet: crates `cora-*`, `cora://`, `Cora.app`, `CORA_*`, data folder `Cora/`, Figma variable collection `Cora`.
+> **Naming:** the product is **Lethe** (formerly Cora): `lethe-*` crates, `lethe://`, `Lethe.app` and `LETHE_*`. New profiles use `Lethe/`; existing profiles keep `Cora/`. The bundle identifier `app.corabrowser.Cora` and Figma variable collection `Cora` are retained.
 
 Version: 1.0.0 | Date: 2026-12-09 | Owner: Kay | Status: Draft for approval
 Source of truth for requirements: `02-PRD.md` (v1.0.0). Every FR/NFR ID cited here exists in that file. Research below is dated 2026-12-03 and was not repeated for this update.
@@ -36,7 +36,7 @@ Legend
 | Signed + notarized .app/.dmg | NFR-DIST-01 | Hardened runtime; Developer ID; no Mac App Store (§7.4) |
 
 ### 1.3 Non-goals (architecture)
-- No extension host, no sync server, no accounts. Windows/Linux are planned after 1.0.0: no abstraction layer or `cfg` shims yet; keep platform code in `cora-platform-macos`.
+- No extension host, no sync server, no accounts. Windows/Linux are planned after 1.0.0: no abstraction layer or `cfg` shims yet; keep platform code in `lethe-platform-macos`.
 
 ---
 
@@ -62,7 +62,7 @@ Decision: Wry (tauri-apps) on WKWebView for MVP. CEF and Servo rejected for MVP.
 Consequences of choosing Wry + WKWebView:
 - Engine updates arrive with macOS; Lethe does not carry a Chromium update treadmill [I].
 - Parity gaps must be handled by workarounds or deferred (2.1.1).
-- Engine swap later is possible only behind a `WebViewHost` trait in `cora-core` if the boundary is kept thin. Do not build the trait now (YAGNI); keep wry calls inside `cora-platform-macos`.
+- Engine swap later is possible only behind a `WebViewHost` trait in `lethe-core` if the boundary is kept thin. Do not build the trait now (YAGNI); keep wry calls inside `lethe-platform-macos`.
 
 #### 2.1 Research contradicts the recommendation?
 No. Evidence supports Wry + WKWebView for MVP. Three findings to watch:
@@ -128,7 +128,7 @@ Fallback: if S3 fails on latency or overlay hit-testing, build the sidebar nativ
 Decision:
 - SQLite via `rusqlite` 0.43.0 with `bundled` feature (bundles SQLite 3.54.1) [V crates.io, rusqlite 0.43.0 Nov 15 2026]. Used for history, bookmarks, downloads, permissions, zoom, session, favorites, search engines.
 - Settings: TOML file (`settings.toml`), with `schema_version` integer, validated on load (FR-SET-08). TOML chosen over JSON for hand-editable config; crate `toml` version [U].
-- Paths: `~/Library/Application Support/Cora/` for `cora.sqlite` and `settings.toml`; default downloads `~/Downloads` (FR-DL-01). Path resolution via `directories` crate [U version] or `dirs`-equivalent stdlib-free code (3 lines using `$HOME`); prefer the latter (lazy).
+- Paths: `~/Library/Application Support/Lethe/` for fresh profiles, or `~/Library/Application Support/Cora/` when that legacy path exists. The profile holds `cora.db`, `settings.toml` and `ui_prefs.json`. `LETHE_DATA_DIR` / `LETHE_STATE_DIR` override the path; `CORA_DATA_DIR` / `CORA_STATE_DIR` remain fallback aliases. Default downloads: `~/Downloads` (FR-DL-01).
 
 Rules:
 - SQLite: `PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;` Single writer thread owns the write connection (ADR-004). Schema migrations in numbered SQL strings; `PRAGMA user_version` tracks version.
@@ -160,7 +160,7 @@ Transport:
 - Core to chrome: `WebView::evaluate_script(js)`; payload is `serde_json::to_string(&event)` embedded as a JSON literal. Never build JS by string concatenation of user data.
 - Only the chrome WebView gets the IPC handler. S3 found `window.ipc` and `window.webkit.messageHandlers.ipc` undefined in its content WebView without a handler. Its URI guard accepted `cora://chrome/index.html` and rejected the loopback HTTP fixture; this is not a general proof of sender isolation.
 
-Schema (sketch, Rust serde types in `cora-core::ipc`):
+Schema (sketch, Rust serde types in `lethe-core::ipc`):
 
 ```rust
 // Chrome -> core. Max body 64 KiB; larger is rejected.
@@ -194,7 +194,7 @@ enum Command {
     DownloadAction { id: i64, action: DownloadOp }, // pause, resume, cancel, retry, show, clear
 }
 
-// Core -> chrome (evaluate_script): window.cora.onEvent(<json>)
+// Core -> chrome (evaluate_script): window.lethe.onEvent(<json>)
 #[derive(Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum Event {
@@ -411,7 +411,7 @@ schema_version = 1
 
 [general]
 startup        = "restore"        # restore | newtab | home   (FR-TAB-10, FR-SET-02)
-home_page      = "cora://newtab"  # https URL or cora://newtab
+home_page      = "lethe://newtab"  # https URL or lethe://newtab
 open_links_in = "new_tab"          # new_tab | current_tab
 spellcheck     = true
 language       = "system"          # BCP 47 tag or "system"
@@ -495,14 +495,14 @@ confirm_close_many   = true
 
 ### 5.2 Chrome WebView
 
-- Loads only from the app's custom scheme (`cora://chrome/...`) [U API name, verify in S3: wry custom protocol]. No remote content, ever.
+- Loads only from the app's custom scheme (`lethe://chrome/...`) [U API name, verify in S3: wry custom protocol]. No remote content, ever.
 - Content-Security-Policy meta tag (also sent as response header from the custom protocol handler):
 
 ```
 default-src 'none';
 script-src 'self';
 style-src 'self';
-img-src 'self' data: cora:;
+img-src 'self' data: lethe:;
 font-src 'self';
 connect-src 'none';
 frame-src 'none';
@@ -511,9 +511,9 @@ base-uri 'none';
 form-action 'none';
 ```
 
-- `navigation_handler` for chrome allows only `cora:` URLs; everything else is cancelled.
+- `navigation_handler` for chrome allows only `lethe:` URLs; everything else is cancelled.
 - `new_window_req_handler` denies all (chrome never opens windows).
-- IPC accepts only messages whose origin is `cora://chrome`; the `Request` URL is checked (S3). Messages over 64 KiB rejected. Schema validation per §2.4.1.
+- IPC accepts only messages whose origin is `lethe://chrome`; the `Request` URL is checked (S3). Messages over 64 KiB rejected. Schema validation per §2.4.1.
 - No `eval`, no `innerHTML` with data from IPC (use `textContent`), to keep XSS risk at zero even if a bug leaks web data into chrome. Titles and URLs from web pages are untrusted text.
 
 ### 5.3 URL and navigation sanitization
@@ -521,8 +521,8 @@ form-action 'none';
 | Input | Rule |
 |---|---|
 | Address bar text (FR-NAV-01) | Trim; reject > 2048 chars; if it parses as absolute URL with allowed scheme, navigate; if it looks like a host (contains a dot, no spaces), add `https://`; else search with default engine (percent-encoded) |
-| Top-level scheme allow-list | `https`, `http` (upgraded to https when `https_first`), `about:blank`, `cora` (internal pages only) |
-| Blocked from web content | `javascript:` and `data:` top-level navigations, `file:`, `cora:` (chrome only) |
+| Top-level scheme allow-list | `https`, `http` (upgraded to https when `https_first`), `about:blank`, `lethe` (internal pages only) |
+| Blocked from web content | `javascript:` and `data:` top-level navigations, `file:`, `lethe:` (chrome only) |
 | External schemes (`mailto:`, `tel:`, others) | Ask via chrome prompt, then `NSWorkspace.open`; never auto-launch |
 | Link targets with `target=_blank` / `window.open` (wry `new_window_req_handler`) | Open as new tab (FR-TAB-01), deny popups without user gesture [U exact WebKit behavior] |
 | Downloads | Filename sanitized: strip `/`, control chars, leading dots; max 255 bytes; collision suffix `name (2).ext` (FR-DL-03) |
@@ -568,8 +568,8 @@ One template renders every error page from: title, message, ordered actions, and
 - Downloads from private windows are saved to the chosen folder as user files; the banner states this (FR-SEC-06 wording to confirm with PRD owner).
 
 ### 5.8 Unsafe Rust (NFR-SEC-01)
-- `cora-core` and `cora-app`: `#![forbid(unsafe_code)]`.
-- `cora-platform-macos`: `#![deny(unsafe_code)]` at crate root; each `unsafe` block carries `// SAFETY:` and `#[allow(unsafe_code)]` on that block. Many objc2 WebKit/AppKit methods are `unsafe fn` [V objc2-web-kit docs], so this crate will have real unsafe code. Keep it small (target < 300 lines).
+- `lethe-core` and `lethe-app`: `#![forbid(unsafe_code)]`.
+- `lethe-platform-macos`: `#![deny(unsafe_code)]` at crate root; each `unsafe` block carries `// SAFETY:` and `#[allow(unsafe_code)]` on that block. Many objc2 WebKit/AppKit methods are `unsafe fn` [V objc2-web-kit docs], so this crate will have real unsafe code. Keep it small (target < 300 lines).
 - Dependencies may contain unsafe; `cargo audit` covers advisories, not unsafe usage.
 
 ### 5.9 Supply chain
@@ -630,7 +630,7 @@ Feasibility: green = standard public API or Cora-owned logic; yellow = works wit
 | FR-HIS-01 | WebView host, Store | Record on `didFinish` (title, URL, time), skip private | green | None |
 | FR-HIS-02 | Chrome UI, Store | Search, day grouping in SQL, delete row | green | None |
 | FR-HIS-03 | Store, WebView host | Delete rows by range; `WKWebsiteDataStore` removal by types and date [U exact call] | green | Data-removal API class verified, method name to confirm [U] |
-| FR-HIS-04 | Window accelerator | Cmd+Y opens `cora://history` | green | None |
+| FR-HIS-04 | Window accelerator | Cmd+Y opens `lethe://history` | green | None |
 | FR-BKM-01 | Chrome popover, Store | Save/Cancel/Remove; folder select | green | None |
 | FR-BKM-02 | Chrome UI, Store | Folder list with counts; edit/delete | green | None |
 | FR-BKM-03 | Import service (P2) | Chrome `Bookmarks` JSON read (Arc/Chrome family) [U]; Safari plist requires Full Disk Access [I] | yellow | Safari import permission prompt; P2 |
@@ -647,7 +647,7 @@ Feasibility: green = standard public API or Cora-owned logic; yellow = works wit
 | FR-MENU-03 | Chrome toast | Toast events; auto-dismiss in chrome | green | None |
 | FR-MENU-04 | WebView host, Store | `pageZoom` per origin in `site_zoom` | green | None |
 | FR-MENU-05 | Window (AppKit menu) | Native `NSMenu` via objc2-app-kit or `muda` crate [U] | yellow | Menu wiring is manual; `muda` unverified |
-| FR-SET-01 | Chrome UI | Settings as `cora://settings/*` pages in chrome WebView, or separate window | green | None |
+| FR-SET-01 | Chrome UI | Settings as `lethe://settings/*` pages in chrome WebView, or separate window | green | None |
 | FR-SET-02 | Settings store, Platform | Default browser via `NSWorkspace.setDefaultApplication` [U, macOS 12+ API name]; spellcheck via WebKit flag [U] | yellow | Translate not available (ADR-001 gaps) |
 | FR-SET-03 | Chrome UI, Settings store | Appearance page; dark-only note | green | None |
 | FR-SET-04 | Settings store, Store | `search_engines` CRUD; suggestions toggle | green | None |
@@ -667,7 +667,7 @@ Feasibility: green = standard public API or Cora-owned logic; yellow = works wit
 | FR-ADV-02 | DROPPED 2026-12-03 (no AI features) | none | n/a | Not built (A5 closed) |
 | FR-ADV-03 | WebView host | Use page PiP API (`requestPictureInPicture`) with WebKit support check | yellow | WKWebView macOS PiP availability [U, S2/M4] |
 | FR-ADV-04 | Chrome UI, Store | New tab page; favorites table (max 6) | green | None |
-| FR-ERR-01 | WebView host, error page | Map `NSURLErrorNotConnectedToInternet` to `cora://error/offline` | green | None |
+| FR-ERR-01 | WebView host, error page | Map `NSURLErrorNotConnectedToInternet` to `lethe://error/offline` | green | None |
 | FR-ERR-02 | WebView host, error page | Map host-not-found and HTTP 404 (`decidePolicyForNavigationResponse`, objc2) to error page | green | HTTP status needs objc2 delegate; wry navigation handler lacks it [V wry API] |
 | FR-ERR-03 | WebView host | `webViewWebContentProcessDidTerminate` to crashed page with Reload | green | Delegate method name to confirm [U] |
 | FR-ERR-04 | Platform, Chrome | DNS and reachability checks on click | yellow | Must stay user-initiated (NFR-SEC-02) |
@@ -698,17 +698,17 @@ Coverage check: 65 FR rows and 10 NFR rows, one row per PRD ID.
 ### 7.1 Cargo workspace layout (start small; split only when boundaries prove useful)
 
 ```
-cora-browser/
+lethe-browser/
 ├── Cargo.toml            # [workspace] members, shared [workspace.dependencies] pins
 ├── Cargo.lock            # committed
 ├── rust-toolchain.toml   # channel = "stable", components = ["rustfmt", "clippy"]
 ├── crates/
-│   ├── cora-app/         # bin: main(), tao event loop wiring, menu, window layout
-│   ├── cora-core/        # lib: tab manager, nav policy, URL sanitize, palette logic,
+│   ├── lethe-app/         # bin: main(), tao event loop wiring, menu, window layout
+│   ├── lethe-core/        # lib: tab manager, nav policy, URL sanitize, palette logic,
 │   │                     #      IPC schema (serde), settings model, permissions logic
 │   │                     #      (#![forbid(unsafe_code)], no wry/objc2 deps)
-│   ├── cora-store/       # lib: rusqlite schema + migrations, store thread, TOML settings
-│   └── cora-platform-macos/  # lib: wry WebView host, WKDownload, WKContentRuleList,
+│   ├── lethe-store/       # lib: rusqlite schema + migrations, store thread, TOML settings
+│   └── lethe-platform-macos/  # lib: wry WebView host, WKDownload, WKContentRuleList,
 │                             #      WKWebsiteDataStore, find, print, objc2 glue
 │                             #      (#![deny(unsafe_code)], SAFETY notes)
 ├── chrome/               # HTML/CSS/JS assets (no bundler in MVP); tokens.css from Figma
@@ -719,18 +719,18 @@ cora-browser/
 ```
 
 Rationale:
-- Four crates from M0 enforce the `unsafe` boundary and keep `cora-core` testable without a display.
+- Four crates from M0 enforce the `unsafe` boundary and keep `lethe-core` testable without a display.
 - If M0 finds a crate adds no boundary value, merge it. Do not add crates for future features.
 - Chrome assets are plain files: no npm, no bundler. Add one only if CSS/JS size makes it necessary [I].
 
 ### 7.2 Coding standards
 - `rustfmt` default settings; `cargo fmt --check` in CI.
 - `cargo clippy --workspace --all-targets -- -D warnings`.
-- Errors: `thiserror` enums in library crates; `anyhow` only in `cora-app` (NFR-SEC-01 and minimal deps).
+- Errors: `thiserror` enums in library crates; `anyhow` only in `lethe-app` (NFR-SEC-01 and minimal deps).
 - No `unwrap()`/`expect()` outside tests and `main` startup; user input and I/O always return `Result`.
-- `unsafe` only in `cora-platform-macos`, each block with `// SAFETY:` (NFR-SEC-01).
+- `unsafe` only in `lethe-platform-macos`, each block with `// SAFETY:` (NFR-SEC-01).
 - New dependency requires a one-line justification in the PR and a check that std/platform cannot do it.
-- Every public function in `cora-core` with non-trivial logic has an assert-based or unit test.
+- Every public function in `lethe-core` with non-trivial logic has an assert-based or unit test.
 - Logging via `tracing` macros; no `println!` in shipped code.
 - Commit message style: imperative, scope prefix (e.g. `store: add session table`).
 
@@ -745,7 +745,7 @@ Workflow outline (`.github/workflows/ci.yml`, to be written in M0; not created i
 | Lint | `cargo clippy --workspace --all-targets -- -D warnings` | Fail on any warning |
 | Test | `cargo test --workspace` | Fail on failure |
 | Audit | `cargo install cargo-audit --locked` (0.23.0 [V]) then `cargo audit` | Fail on advisory (NFR-SEC-01) |
-| Build | `cargo build --release -p cora-app` | Artifact upload |
+| Build | `cargo build --release -p lethe-app` | Artifact upload |
 
 Local equivalent: `scripts/check.sh` runs the same commands. A pre-push hook is optional.
 
@@ -753,14 +753,14 @@ macOS GUI tests (S1 to S6) cannot run headless in CI with reliable WebKit behavi
 
 ### 7.4 Build, sign, notarize, DMG (described, not executed)
 
-1. Build: `cargo build --release --target aarch64-apple-darwin -p cora-app`.
-2. Assemble bundle: `Cora.app/Contents/MacOS/cora`, `Contents/Info.plist` (`LSMinimumSystemVersion` 14.0 per A3, `CFBundleURLTypes` for http/https for default-browser support, `NSHighResolutionCapable` true), `Contents/Resources/AppIcon.icns`, `chrome/` assets embedded in the binary or copied to Resources.
+1. Build: `cargo build --release --target aarch64-apple-darwin -p lethe-app`.
+2. Assemble bundle: `Lethe.app/Contents/MacOS/lethe-app`, `Contents/Info.plist` (`LSMinimumSystemVersion` 14.0 per A3, `CFBundleURLTypes` for http/https for default-browser support, `NSHighResolutionCapable` true), `Contents/Resources/Lethe.icns`, `chrome/` assets embedded in the binary or copied to Resources.
 3. Sign inside-out (no nested code in MVP):
-   `codesign --force --options runtime --timestamp --entitlements assets/entitlements.plist --sign "Developer ID Application: <Name> (<TEAMID>)" Cora.app`
-4. Verify: `codesign --verify --deep --strict --verbose=2 Cora.app` and `spctl --assess --type execute -vv Cora.app`.
-5. DMG: stage `Cora.app` and an `/Applications` symlink, then `hdiutil create -volname Cora -srcfolder staging -ov -format UDZO Cora.dmg`; sign the DMG with the same identity.
-6. Notarize: store credentials once with `xcrun notarytool store-credentials cora-notary ...`, then `xcrun notarytool submit Cora.dmg --keychain-profile cora-notary --wait`.
-7. Staple and check: `xcrun stapler staple Cora.dmg`; `spctl --assess --type open --context context:primary-signature -vv Cora.dmg`.
+   `codesign --force --options runtime --timestamp --entitlements assets/entitlements.plist --sign "Developer ID Application: <Name> (<TEAMID>)" Lethe.app`
+4. Verify: `codesign --verify --deep --strict --verbose=2 Lethe.app` and `spctl --assess --type execute -vv Lethe.app`.
+5. DMG: stage `Lethe.app` and an `/Applications` symlink, then `hdiutil create -volname Lethe -srcfolder staging -ov -format UDZO Lethe.dmg`; sign the DMG with the same identity.
+6. Notarize: store credentials once with `xcrun notarytool store-credentials lethe-notary ...`, then `xcrun notarytool submit Lethe.dmg --keychain-profile lethe-notary --wait`.
+7. Staple and check: `xcrun stapler staple Lethe.dmg`; `spctl --assess --type open --context context:primary-signature -vv Lethe.dmg`.
 8. Release gate: NFR-DIST-01 satisfied only when step 6 returns Accepted and step 7 passes on a clean macOS user account.
 
 Universal binary (NFR-PLAT-01 P2): `lipo -create` of x86_64 and arm64 builds. Not in MVP.
@@ -820,9 +820,9 @@ M0 exit rule is satisfied by confirming `ADR-001` (Wry + WKWebView) and `ADR-002
 Principles: measure on a release build, on Apple Silicon, with the machine plugged in, Low Power Mode off, no other heavy apps, five runs, report median and p95.
 
 ### 10.1 NFR-PERF-01: cold and warm start
-- Cold: before each run, quit Lethe and run `sudo purge` (clears file cache) [I]. Start `cora` with env `CORA_BENCH=1`; the app logs monotonic timestamps: process start (`main` entry), window created, chrome `ready` IPC received, first paint callback. Cold start = main entry to chrome ready. Pass: <= 1.0 s.
+- Cold: before each run, quit Lethe and run `sudo purge` (clears file cache) [I]. Start `lethe-app` with env `LETHE_BENCH=1`; the app logs monotonic timestamps: process start (`main` entry), window created, chrome `ready` IPC received, first paint callback. Cold start = main entry to chrome ready. Pass: <= 1.0 s.
 - Warm: second and third launch without purge. Pass: <= 0.5 s.
-- Cross-check with external timing: `hyperfine` [U] on `open -W Cora.app` is coarse; use it only as sanity check.
+- Cross-check with external timing: `hyperfine` [U] on `open -W Lethe.app` is coarse; use it only as sanity check.
 - Frame-accurate check (optional): screen recording at 120 fps; count frames from launch click to window content visible.
 
 ### 10.2 NFR-PERF-02: interaction latency and animation
@@ -861,7 +861,7 @@ Notes: `ps -o rss` overcounts shared framework pages; prefer `footprint`. Compar
 | T-R2 | Overlay hit-testing and layering between two WKWebViews misbehaves | Medium | High | Resize-based overlay (§2.2.1); fallback native sidebar (ADR-002) | S3 |
 | T-R3 | IPC or animation misses NFR-PERF-02 | Medium | Medium | Keep payloads small; CSS transforms; measure before M2 | S3 |
 | T-R4 | wry/tao pre-1.0 breaking changes | High | Medium | Pin versions; read changelog before bump; keep wry calls in one crate | S1 |
-| T-R5 | Need for `unsafe` exceeds NFR-SEC-01 comfort | Medium | Medium | Confine to `cora-platform-macos`; SAFETY notes; review in each PR | S1, S5 |
+| T-R5 | Need for `unsafe` exceeds NFR-SEC-01 comfort | Medium | Medium | Confine to `lethe-platform-macos`; SAFETY notes; review in each PR | S1, S5 |
 | T-R6 | Multi-WebView memory cost pushes NFR-PERF-03 over 250 MB | Medium | High | Measure after M1; discard inactive tabs (FR-TAB-12 to P1); remove unneeded handlers | S2 |
 | T-R7 | Private window leaves disk residue | Low | High | nonPersistent store; S6 residue test; document download exception | S6 |
 | T-R8 | CEF path rejected but Servo/CEF needed later | Low | High | Keep wry calls in one crate; no shared abstraction until needed | ADR-001 review |

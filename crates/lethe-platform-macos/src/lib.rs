@@ -1,0 +1,1139 @@
+//! wry/WKWebView host. The only crate allowed to use unsafe (docs/03 7.1), with SAFETY notes.
+#![allow(unsafe_code)]
+
+use lethe_core::ipc::{self, Event, IpcError, Request, TabId};
+use objc2::rc::Retained;
+use std::{
+    borrow::Cow,
+    cell::RefCell,
+    collections::{HashMap, HashSet},
+    rc::Rc,
+    time::Instant,
+};
+use tao::{
+    dpi::{LogicalPosition, LogicalSize},
+    event_loop::EventLoopProxy,
+    window::{Window, WindowId},
+};
+use wry::{
+    NewWindowResponse, PageLoadEvent, Rect, WebView, WebViewBuilder,
+    http::{Response, Uri, header::CONTENT_TYPE},
+};
+
+mod appearance;
+pub mod blocker;
+pub mod cert_error;
+mod download;
+mod find;
+pub mod menu;
+mod navigation;
+pub mod newtab_favorites;
+pub mod web_ops;
+pub use cert_error::{ErrorAction, ErrorKind};
+pub use download::DownloadEvent;
+pub use menu::{MenuAction, MenuHandle, install_menu};
+use wry::WebViewExtMacOS;
+
+pub const SIDEBAR_W: f64 = 260.0;
+pub const TOPBAR_H: f64 = 48.0;
+pub const CARD_INSET: f64 = 8.0;
+pub const CARD_RADIUS: f64 = 12.0;
+
+const CHROME_HTML: &str = include_str!("../../../chrome/index.html");
+const CHROME_TOKENS_CSS: &str = include_str!("../../../chrome/tokens.css");
+const CHROME_CSS: &str = include_str!("../../../chrome/style.css");
+const CHROME_JS: &str = include_str!("../../../chrome/app.js");
+const CHROME_PANELS_JS: &str = include_str!("../../../chrome/panels.js");
+const NEWTAB_HTML: &str = include_str!("../../../chrome/newtab.html");
+const NEWTAB_CSS: &str = include_str!("../../../chrome/newtab.css");
+const NEWTAB_JS: &str = include_str!("../../../chrome/newtab.js");
+const CHROME_CSP: &str = "default-src 'none'; script-src lethe://chrome; style-src lethe://chrome; img-src lethe://chrome https: http: data:";
+const NEWTAB_CSP: &str = "default-src 'none'; script-src lethe://newtab; style-src lethe://newtab; img-src lethe://newtab https: http: data:";
+
+/// Events sent from platform WebViews to the app event loop.
+#[derive(Debug, Clone)]
+pub enum Ev {
+    ChromeRequest {
+        window: WindowId,
+        result: Result<Request, IpcError>,
+    },
+    Menu(MenuAction),
+    SidebarFinished(WindowId),
+    FavoritesMigration(newtab_favorites::Step),
+    PageLoad {
+        tab: TabId,
+        started: bool,
+        url: String,
+    },
+    TitleChanged {
+        tab: TabId,
+        title: String,
+    },
+    FaviconChanged {
+        tab: TabId,
+        favicon: Option<String>,
+    },
+    AudioState {
+        tab: TabId,
+        playing: bool,
+    },
+    NavigationFailed {
+        tab: TabId,
+        kind: ErrorKind,
+        url: String,
+    },
+    ErrorAction {
+        tab: TabId,
+        action: ErrorAction,
+    },
+    FindStepDone {
+        tab: TabId,
+        query: String,
+        case_sensitive: bool,
+        found: bool,
+    },
+    FindMatch {
+        tab: TabId,
+        query: String,
+        active_match: usize,
+        total_matches: usize,
+    },
+    Download(DownloadEvent),
+    WebProcessTerminated {
+        tab: TabId,
+    },
+    CookieCount {
+        tab: TabId,
+        count: usize,
+    },
+    WebsiteDataCleared,
+    PageHtmlCaptured {
+        tab: TabId,
+        title: String,
+        html: String,
+    },
+    PageSourceCaptured {
+        tab: TabId,
+        url: String,
+        source: String,
+    },
+    PipResult {
+        tab: TabId,
+        ok: bool,
+    },
+    HoverUrlChanged {
+        tab: TabId,
+        url: Option<String>,
+    },
+    NewWindowRequested {
+        source_tab: TabId,
+        url: String,
+    },
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("webview: {0}")]
+    Wry(#[from] wry::Error),
+    #[error("ipc encode: {0}")]
+    IpcEncode(#[from] IpcError),
+    #[error("json: {0}")]
+    Json(#[from] serde_json::Error),
+    #[error("menu: {0}")]
+    Menu(#[from] muda::Error),
+    #[error("not on main thread")]
+    NotMainThread,
+}
+
+pub struct DetachedTab {
+    view: WebView,
+    delegate: Retained<navigation::LetheNavigationDelegate>,
+}
+
+pub struct Views {
+    sidebar: WebView,
+    tabs: HashMap<TabId, WebView>,
+    delegates: HashMap<TabId, Retained<navigation::LetheNavigationDelegate>>,
+    allowed_insecure_hosts: Rc<RefCell<HashSet<String>>>,
+    blocker: blocker::BlockerHandle,
+    active: Option<TabId>,
+    secondary: Option<TabId>,
+    split_active: bool,
+    split_ratio_pct: u16,
+    sidebar_collapsed: bool,
+    overlay_open: bool,
+    t0: Instant,
+    tx: EventLoopProxy<Ev>,
+}
+
+/// Bench-only stderr marker; same format as app `mark`.
+fn bench_mark(t0: Instant, ev: &str) {
+    if std::env::var_os("LETHE_BENCH").is_some_and(|v| v == "1") {
+        eprintln!(
+            "LETHE_BENCH event={ev} ms={:.1}",
+            t0.elapsed().as_secs_f64() * 1e3
+        );
+    }
+}
+
+fn rect(x: f64, y: f64, w: f64, h: f64) -> Rect {
+    Rect {
+        position: LogicalPosition::new(x, y).into(),
+        size: LogicalSize::new(w, h).into(),
+    }
+}
+
+fn chrome_rect(window: &Window, collapsed: bool, overlay: bool) -> Rect {
+    let s = window.inner_size().to_logical::<f64>(window.scale_factor());
+    if overlay {
+        rect(0.0, 0.0, s.width, s.height)
+    } else if collapsed {
+        rect(0.0, 0.0, s.width, TOPBAR_H)
+    } else {
+        rect(0.0, 0.0, SIDEBAR_W, s.height)
+    }
+}
+
+fn content_rect_for(window: &Window, collapsed: bool) -> Rect {
+    let s = window.inner_size().to_logical::<f64>(window.scale_factor());
+    if collapsed {
+        let x = CARD_INSET;
+        let y = TOPBAR_H;
+        let w = (s.width - CARD_INSET * 2.0).max(0.0);
+        let h = (s.height - TOPBAR_H - CARD_INSET).max(0.0);
+        rect(x, y, w, h)
+    } else {
+        let x = SIDEBAR_W + CARD_INSET;
+        let y = CARD_INSET;
+        let w = (s.width - SIDEBAR_W - CARD_INSET * 2.0).max(0.0);
+        let h = (s.height - CARD_INSET * 2.0).max(0.0);
+        rect(x, y, w, h)
+    }
+}
+
+fn content_rects_for_split(
+    window: &Window,
+    collapsed: bool,
+    split_active: bool,
+    ratio_pct: u16,
+) -> (Rect, Option<Rect>) {
+    let base = content_rect_for(window, collapsed);
+    if !split_active {
+        return (base, None);
+    }
+    let s = window.inner_size().to_logical::<f64>(window.scale_factor());
+    let origin_x = if collapsed {
+        CARD_INSET
+    } else {
+        SIDEBAR_W + CARD_INSET
+    };
+    let origin_y = if collapsed { TOPBAR_H } else { CARD_INSET };
+    let total_w = (s.width - origin_x - CARD_INSET).max(0.0);
+    let total_h = (s.height - origin_y - CARD_INSET).max(0.0);
+    let gap = CARD_INSET;
+    if total_w < 640.0 + gap {
+        return (base, None);
+    }
+    let ratio = f64::from(ratio_pct.clamp(25, 75)) / 100.0;
+    let w1 = ((total_w - gap) * ratio).round();
+    let w2 = (total_w - gap - w1).max(0.0);
+    (
+        rect(origin_x, origin_y, w1, total_h),
+        Some(rect(origin_x + w1 + gap, origin_y, w2, total_h)),
+    )
+}
+
+fn is_chrome_origin(uri: &Uri) -> bool {
+    uri.scheme_str() == Some("lethe") && uri.host() == Some("chrome")
+}
+
+fn is_newtab_origin(uri: &Uri) -> bool {
+    uri.scheme_str() == Some("lethe") && uri.host() == Some("newtab")
+}
+
+fn is_allowed_content_url(url: &str) -> bool {
+    url == "about:blank"
+        || url.starts_with("lethe://newtab/")
+        || url.starts_with("https://")
+        || url.starts_with("http://")
+}
+
+fn sanitize_favicon_url(raw: &str) -> Option<String> {
+    let s = raw.trim();
+    if s.is_empty() || s.len() > 2048 {
+        return None;
+    }
+    if s.starts_with("https://") || s.starts_with("http://") || s.starts_with("data:image/") {
+        Some(s.to_owned())
+    } else {
+        None
+    }
+}
+
+fn favicon_asset(path: &str) -> (u16, &'static str, &'static [u8]) {
+    let svg: &[u8] = match path {
+        "/lethe-favicon-16.svg" => include_bytes!("../../../assets/brand/lethe-favicon-16.svg"),
+        "/lethe-favicon.svg" => include_bytes!("../../../assets/brand/lethe-favicon.svg"),
+        _ => return (404, "text/plain; charset=utf-8", b"not found"),
+    };
+    (200, "image/svg+xml", svg)
+}
+
+fn newtab_asset(path: &str) -> (u16, &'static str, &'static [u8]) {
+    match path {
+        "/index.html" | "/" => (200, "text/html; charset=utf-8", NEWTAB_HTML.as_bytes()),
+        "/tokens.css" => (200, "text/css; charset=utf-8", CHROME_TOKENS_CSS.as_bytes()),
+        "/newtab.css" => (200, "text/css; charset=utf-8", NEWTAB_CSS.as_bytes()),
+        "/newtab.js" => (200, "text/javascript; charset=utf-8", NEWTAB_JS.as_bytes()),
+        _ => favicon_asset(path),
+    }
+}
+
+fn chrome_asset(path: &str) -> (u16, &'static str, &'static [u8]) {
+    match path {
+        "/index.html" => (200, "text/html; charset=utf-8", CHROME_HTML.as_bytes()),
+        "/tokens.css" => (200, "text/css; charset=utf-8", CHROME_TOKENS_CSS.as_bytes()),
+        "/style.css" => (200, "text/css; charset=utf-8", CHROME_CSS.as_bytes()),
+        "/app.js" => (200, "text/javascript; charset=utf-8", CHROME_JS.as_bytes()),
+        "/panels.js" => (
+            200,
+            "text/javascript; charset=utf-8",
+            CHROME_PANELS_JS.as_bytes(),
+        ),
+        "/lethe-app-icon.svg" => (
+            200,
+            "image/svg+xml",
+            include_bytes!("../../../assets/brand/lethe-app-icon.svg"),
+        ),
+        "/lethe-icon-transparent.svg" => (
+            200,
+            "image/svg+xml",
+            include_bytes!("../../../assets/brand/lethe-icon-transparent.svg"),
+        ),
+        "/lethe-wordmark.svg" => (
+            200,
+            "image/svg+xml",
+            include_bytes!("../../../assets/brand/lethe-wordmark.svg"),
+        ),
+        _ => favicon_asset(path),
+    }
+}
+
+fn sidebar_builder(
+    window_id: WindowId,
+    t0: Instant,
+    tx: EventLoopProxy<Ev>,
+) -> WebViewBuilder<'static> {
+    let ipc_tx = tx.clone();
+    let load_tx = tx;
+    WebViewBuilder::new()
+        .with_transparent(true)
+        .with_background_color((0, 0, 0, 0))
+        .with_custom_protocol("lethe".into(), move |_id, req| {
+            tracing::info!(uri = %req.uri(), "lethe protocol request");
+            bench_mark(t0, "sidebar_protocol_entry");
+            let (status, mime, body) = if is_chrome_origin(req.uri()) {
+                chrome_asset(req.uri().path())
+            } else {
+                (404, "text/plain; charset=utf-8", b"not found".as_slice())
+            };
+            let resp = Response::builder()
+                .status(status)
+                .header(CONTENT_TYPE, mime)
+                .header("Content-Security-Policy", CHROME_CSP)
+                .body(Cow::Borrowed(body))
+                .unwrap_or_default();
+            bench_mark(t0, "sidebar_protocol_response_built");
+            resp
+        })
+        .with_navigation_handler(|url| url.starts_with("lethe://chrome/"))
+        .with_new_window_req_handler(|_, _| NewWindowResponse::Deny)
+        .with_ipc_handler(move |req| {
+            if !is_chrome_origin(req.uri()) {
+                tracing::warn!(uri = %req.uri(), "rejected ipc from non-chrome origin");
+                return;
+            }
+            bench_mark(t0, "sidebar_ipc_received");
+            let parsed = ipc::parse_request(req.body());
+            let _ = ipc_tx.send_event(Ev::ChromeRequest {
+                window: window_id,
+                result: parsed,
+            });
+        })
+        .with_on_page_load_handler(move |ev, url| {
+            let ms = t0.elapsed().as_millis() as u64;
+            match ev {
+                PageLoadEvent::Started => {
+                    bench_mark(t0, "sidebar_load_start");
+                    tracing::info!(pane = "sidebar", ms, %url, "page load Started");
+                }
+                PageLoadEvent::Finished => {
+                    tracing::info!(pane = "sidebar", ms, %url, "page load Finished");
+                    let _ = load_tx.send_event(Ev::SidebarFinished(window_id));
+                }
+            }
+        })
+}
+
+fn content_builder(
+    tab: TabId,
+    incognito: bool,
+    t0: Instant,
+    tx: EventLoopProxy<Ev>,
+) -> WebViewBuilder<'static> {
+    let title_tx = tx.clone();
+    let new_win_tx = tx.clone();
+    let dl_tx = tx.clone();
+    download::with_downloads(
+        WebViewBuilder::new()
+            .with_incognito(incognito)
+            .with_background_color((14, 14, 16, 255))
+            .with_back_forward_navigation_gestures(true)
+            .with_custom_protocol("lethe".into(), move |_id, req| {
+                let (status, mime, body) = if is_newtab_origin(req.uri()) {
+                    newtab_asset(req.uri().path())
+                } else {
+                    (404, "text/plain; charset=utf-8", b"not found".as_slice())
+                };
+                Response::builder()
+                    .status(status)
+                    .header(CONTENT_TYPE, mime)
+                    .header("Content-Security-Policy", NEWTAB_CSP)
+                    .body(Cow::Borrowed(body))
+                    .unwrap_or_default()
+            })
+            .with_navigation_handler(|url| is_allowed_content_url(&url))
+            .with_new_window_req_handler(move |url, _features| {
+                if is_allowed_content_url(&url) {
+                    let _ = new_win_tx.send_event(Ev::NewWindowRequested {
+                        source_tab: tab,
+                        url,
+                    });
+                }
+                NewWindowResponse::Deny
+            })
+            .with_document_title_changed_handler(move |title| {
+                let _ = title_tx.send_event(Ev::TitleChanged { tab, title });
+            })
+            .with_on_page_load_handler(move |ev, url| {
+                let ms = t0.elapsed().as_millis() as u64;
+                let started = matches!(ev, PageLoadEvent::Started);
+                tracing::info!(tab = tab.0, ms, started, %url, "content page load");
+                let _ = tx.send_event(Ev::PageLoad { tab, started, url });
+            }),
+        move |event| {
+            let _ = dl_tx.send_event(Ev::Download(event));
+        },
+    )
+}
+
+impl Views {
+    pub fn new(window: &Window, t0: Instant, tx: EventLoopProxy<Ev>) -> Result<Self, Error> {
+        appearance::apply_window_appearance(window)?;
+        let s = window.inner_size().to_logical::<f64>(window.scale_factor());
+        let sidebar = sidebar_builder(window.id(), t0, tx.clone())
+            .with_bounds(rect(0.0, 0.0, SIDEBAR_W, s.height))
+            .with_url("lethe://chrome/index.html")
+            .build_as_child(window)?;
+        bench_mark(t0, "sidebar_webview_built");
+        let blocker = blocker::BlockerHandle::default();
+        blocker.ensure_compiled();
+        Ok(Self {
+            sidebar,
+            tabs: HashMap::new(),
+            delegates: HashMap::new(),
+            allowed_insecure_hosts: Rc::new(RefCell::new(HashSet::new())),
+            blocker,
+            active: None,
+            secondary: None,
+            split_active: false,
+            split_ratio_pct: 50,
+            sidebar_collapsed: false,
+            overlay_open: false,
+            t0,
+            tx,
+        })
+    }
+
+    pub fn set_chrome_layout(
+        &mut self,
+        window: &Window,
+        collapsed: bool,
+        overlay: bool,
+    ) -> Result<(), Error> {
+        let collapsed_changed = self.sidebar_collapsed != collapsed;
+        self.sidebar_collapsed = collapsed;
+        self.overlay_open = overlay;
+        self.sidebar
+            .set_bounds(chrome_rect(window, collapsed, overlay))?;
+        if overlay {
+            navigation::bring_webview_to_front(&self.sidebar, window)?;
+        }
+        if collapsed_changed {
+            self.apply_content_bounds(window)?;
+        }
+        Ok(())
+    }
+
+    fn apply_content_bounds(&self, window: &Window) -> Result<(), Error> {
+        let (r1, r2) = content_rects_for_split(
+            window,
+            self.sidebar_collapsed,
+            self.split_active && self.secondary.is_some(),
+            self.split_ratio_pct,
+        );
+        if let Some(view) = self.active.and_then(|id| self.tabs.get(&id)) {
+            view.set_bounds(r1)?;
+        }
+        if let (Some(sec_id), Some(bounds2)) = (self.secondary, r2)
+            && let Some(view2) = self.tabs.get(&sec_id)
+        {
+            view2.set_bounds(bounds2)?;
+            view2.set_visible(true)?;
+        }
+        Ok(())
+    }
+
+    pub fn open_tab(&mut self, window: &Window, tab: TabId, url: &str) -> Result<(), Error> {
+        self.open_tab_with_options(window, tab, url, false, true, None)
+    }
+
+    pub fn open_tab_with_options(
+        &mut self,
+        window: &Window,
+        tab: TabId,
+        url: &str,
+        incognito: bool,
+        block_trackers: bool,
+        restored_state: Option<&[u8]>,
+    ) -> Result<(), Error> {
+        if let Some(prev) = self.active.and_then(|id| self.tabs.get(&id))
+            && !self.split_active
+        {
+            prev.set_visible(false)?;
+        }
+        let (r1, _) = content_rects_for_split(
+            window,
+            self.sidebar_collapsed,
+            self.split_active && self.secondary.is_some(),
+            self.split_ratio_pct,
+        );
+        let mut builder = content_builder(tab, incognito, self.t0, self.tx.clone()).with_bounds(r1);
+        if restored_state.is_none() {
+            builder = builder.with_url(url);
+        }
+        let view = builder.build_as_child(window)?;
+        appearance::apply_content_card_style(&view)?;
+        navigation::bring_webview_to_front(&self.sidebar, window)?;
+        let delegate = navigation::attach_delegate(
+            &view,
+            tab,
+            self.tx.clone(),
+            self.allowed_insecure_hosts.clone(),
+        )?;
+        let _ = self.blocker.sync_webview(&view.webview(), block_trackers);
+        if let Some(bytes) = restored_state {
+            let _ = web_ops::restore_interaction_state(&view, bytes);
+        }
+        self.delegates.insert(tab, delegate);
+        self.tabs.insert(tab, view);
+        self.active = Some(tab);
+        self.apply_content_bounds(window)?;
+        bench_mark(self.t0, "content_webview_built");
+        Ok(())
+    }
+
+    pub fn has_tab_view(&self, tab: TabId) -> bool {
+        self.tabs.contains_key(&tab)
+    }
+
+    pub fn activate_tab(&mut self, window: &Window, tab: TabId) -> Result<(), Error> {
+        if self.active == Some(tab) {
+            return Ok(());
+        }
+        if let Some(prev) = self.active.and_then(|id| self.tabs.get(&id))
+            && self.secondary != self.active
+        {
+            prev.set_visible(false)?;
+        }
+        if let Some(next) = self.tabs.get(&tab) {
+            self.active = Some(tab);
+            self.apply_content_bounds(window)?;
+            next.set_visible(true)?;
+        }
+        Ok(())
+    }
+
+    pub fn set_split_state(
+        &mut self,
+        window: &Window,
+        active: bool,
+        secondary: Option<TabId>,
+        ratio_pct: u16,
+    ) -> Result<(), Error> {
+        if let Some(old_sec) = self.secondary
+            && (!active || secondary != Some(old_sec))
+            && self.active != Some(old_sec)
+            && let Some(v) = self.tabs.get(&old_sec)
+        {
+            let _ = v.set_visible(false);
+        }
+        self.split_active = active && secondary.is_some();
+        self.secondary = if self.split_active { secondary } else { None };
+        self.split_ratio_pct = ratio_pct.clamp(25, 75);
+        self.apply_content_bounds(window)
+    }
+
+    pub fn discard_tab(&mut self, tab: TabId) -> Result<(), Error> {
+        if self.active == Some(tab) || self.secondary == Some(tab) {
+            return Ok(());
+        }
+        self.delegates.remove(&tab);
+        if let Some(view) = self.tabs.remove(&tab) {
+            let _ = view.set_visible(false);
+        }
+        Ok(())
+    }
+
+    pub fn capture_tab_state(&self, tab: TabId) -> Option<Vec<u8>> {
+        self.tabs
+            .get(&tab)
+            .and_then(web_ops::capture_interaction_state)
+    }
+
+    pub fn set_tab_zoom(&self, tab: TabId, zoom: f64) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            web_ops::set_page_zoom(view, zoom)?;
+        }
+        Ok(())
+    }
+
+    pub fn sync_tab_blocker(&self, tab: TabId, enable: bool) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            self.blocker.sync_webview(&view.webview(), enable)?;
+        }
+        Ok(())
+    }
+
+    pub fn fetch_cookie_count(&self, tab: TabId, host: String) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            web_ops::fetch_cookie_count(view, host, tab, self.tx.clone())?;
+        }
+        Ok(())
+    }
+
+    pub fn clear_website_data(
+        &self,
+        since_unix_secs: f64,
+        cache: bool,
+        cookies: bool,
+    ) -> Result<(), Error> {
+        web_ops::clear_website_data(since_unix_secs, cache, cookies, self.tx.clone())
+    }
+
+    pub fn print_tab(&self, tab: TabId) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            view.evaluate_script("window.print()")?;
+        }
+        Ok(())
+    }
+
+    pub fn request_pip(&self, tab: TabId) -> Result<(), Error> {
+        let Some(view) = self.tabs.get(&tab) else {
+            return Ok(());
+        };
+        let tx = self.tx.clone();
+        let js = r#"(() => { const v = document.querySelector('video'); if (!v || !v.requestPictureInPicture) return 'false'; if (document.pictureInPictureElement) { document.exitPictureInPicture().catch(()=>{}); return 'true'; } v.requestPictureInPicture().catch(()=>{}); return 'true'; })()"#;
+        view.evaluate_script_with_callback(js, move |res| {
+            let ok = res.contains("true");
+            let _ = tx.send_event(Ev::PipResult { tab, ok });
+        })?;
+        Ok(())
+    }
+
+    pub fn capture_tab_html(&self, tab: TabId) -> Result<(), Error> {
+        let Some(view) = self.tabs.get(&tab) else {
+            return Ok(());
+        };
+        let tx = self.tx.clone();
+        let js = r#"JSON.stringify({title: document.title || 'page', html: document.documentElement ? document.documentElement.outerHTML : ''})"#;
+        view.evaluate_script_with_callback(js, move |raw| {
+            let parsed = serde_json::from_str::<String>(&raw)
+                .ok()
+                .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+                .or_else(|| serde_json::from_str::<serde_json::Value>(&raw).ok());
+            if let Some(val) = parsed {
+                let title = val["title"].as_str().unwrap_or("page").to_owned();
+                let html = val["html"].as_str().unwrap_or("").to_owned();
+                let _ = tx.send_event(Ev::PageHtmlCaptured { tab, title, html });
+            }
+        })?;
+        Ok(())
+    }
+
+    pub fn capture_tab_source(&self, tab: TabId, url: String) -> Result<(), Error> {
+        let Some(view) = self.tabs.get(&tab) else {
+            return Ok(());
+        };
+        let tx = self.tx.clone();
+        let js = r#"document.documentElement ? document.documentElement.outerHTML : ''"#;
+        view.evaluate_script_with_callback(js, move |raw| {
+            let decoded = serde_json::from_str::<String>(&raw).unwrap_or(raw);
+            let _ = tx.send_event(Ev::PageSourceCaptured {
+                tab,
+                url: url.clone(),
+                source: decoded,
+            });
+        })?;
+        Ok(())
+    }
+
+    pub fn poll_hover_url(&self, tab: TabId) -> Result<(), Error> {
+        let Some(view) = self.tabs.get(&tab) else {
+            return Ok(());
+        };
+        let tx = self.tx.clone();
+        let js = r#"(() => { const a = document.querySelector('a:hover'); return a && a.href ? a.href : ''; })()"#;
+        view.evaluate_script_with_callback(js, move |raw| {
+            let decoded = serde_json::from_str::<String>(&raw).unwrap_or(raw);
+            let cleaned = decoded.trim();
+            let url = if cleaned.is_empty() {
+                None
+            } else {
+                Some(cleaned.chars().take(512).collect())
+            };
+            let _ = tx.send_event(Ev::HoverUrlChanged { tab, url });
+        })?;
+        Ok(())
+    }
+
+    pub fn close_tab(&mut self, tab: TabId) -> Result<(), Error> {
+        self.delegates.remove(&tab);
+        if let Some(view) = self.tabs.remove(&tab) {
+            let _ = view.set_visible(false);
+        }
+        if self.active == Some(tab) {
+            self.active = None;
+        }
+        if self.secondary == Some(tab) {
+            self.secondary = None;
+            self.split_active = false;
+        }
+        Ok(())
+    }
+
+    pub fn detach_tab_for_window(&mut self, tab: TabId) -> Option<DetachedTab> {
+        let delegate = self.delegates.remove(&tab)?;
+        let view = self.tabs.remove(&tab)?;
+        if self.active == Some(tab) {
+            self.active = None;
+        }
+        if self.secondary == Some(tab) {
+            self.secondary = None;
+            self.split_active = false;
+        }
+        Some(DetachedTab { view, delegate })
+    }
+
+    pub fn adopt_detached_tab(
+        &mut self,
+        window: &Window,
+        tab: TabId,
+        detached: DetachedTab,
+    ) -> Result<(), Error> {
+        let DetachedTab { view, delegate } = detached;
+        if let Some(prev) = self.active.and_then(|id| self.tabs.get(&id)) {
+            prev.set_visible(false)?;
+        }
+        navigation::reparent_webview(&view, window)?;
+        appearance::apply_content_card_style(&view)?;
+        navigation::bring_webview_to_front(&self.sidebar, window)?;
+        view.set_bounds(content_rect_for(window, self.sidebar_collapsed))?;
+        view.set_visible(true)?;
+        self.delegates.insert(tab, delegate);
+        self.tabs.insert(tab, view);
+        self.active = Some(tab);
+        Ok(())
+    }
+
+    pub fn set_tab_muted(&self, tab: TabId, muted: bool) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            let js = format!(
+                "(() => {{ window.__letheMuted = {muted}; for (const el of document.querySelectorAll('audio,video')) {{ el.muted = {muted}; }} }})()"
+            );
+            view.evaluate_script(&js)?;
+        }
+        Ok(())
+    }
+
+    pub fn poll_audio_state(&self, tab: TabId) -> Result<(), Error> {
+        let Some(view) = self.tabs.get(&tab) else {
+            return Ok(());
+        };
+        let tx = self.tx.clone();
+        let js = r#"String(Array.from(document.querySelectorAll('audio,video')).some(e => !e.paused && !e.ended && e.readyState > 0))"#;
+        view.evaluate_script_with_callback(js, move |raw| {
+            let playing = raw.contains("true");
+            let _ = tx.send_event(Ev::AudioState { tab, playing });
+        })?;
+        Ok(())
+    }
+
+    pub fn navigate_tab(&self, tab: TabId, url: &str) -> Result<(), Error> {
+        if let Some(delegate) = self.delegates.get(&tab) {
+            delegate.set_showing_error(false);
+        }
+        if let Some(view) = self.tabs.get(&tab) {
+            view.load_url(url)?;
+        }
+        Ok(())
+    }
+
+    pub fn show_error_page(&self, tab: TabId, html: &str) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            navigation::load_error_html(
+                view,
+                self.delegates.get(&tab).map(Retained::as_ref),
+                html,
+            )?;
+        }
+        Ok(())
+    }
+
+    pub fn allow_insecure_host(&self, host: &str) {
+        if !host.is_empty() {
+            self.allowed_insecure_hosts
+                .borrow_mut()
+                .insert(host.to_owned());
+        }
+    }
+
+    pub fn is_insecure_url(&self, raw_url: &str) -> bool {
+        let host = cert_error::extract_host(raw_url);
+        self.allowed_insecure_hosts.borrow().contains(&host)
+    }
+
+    pub fn has_error_back_target(&self, tab: TabId) -> bool {
+        self.tabs.get(&tab).is_some_and(navigation::has_back_target)
+    }
+
+    pub fn go_back(&self, tab: TabId) -> Result<(), Error> {
+        let delegate = self.delegates.get(&tab).map(Retained::as_ref);
+        let showing_err =
+            delegate.is_some_and(navigation::LetheNavigationDelegate::is_showing_error);
+        if let Some(view) = self.tabs.get(&tab) {
+            if showing_err {
+                navigation::go_back_skipping_errors(view, delegate)?;
+            } else {
+                if let Some(d) = delegate {
+                    d.set_showing_error(false);
+                }
+                view.go_back()?;
+            }
+        }
+        Ok(())
+    }
+
+    pub fn go_forward(&self, tab: TabId) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            view.go_forward()?;
+        }
+        Ok(())
+    }
+
+    pub fn reload_tab(&self, tab: TabId) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            view.reload()?;
+        }
+        Ok(())
+    }
+
+    pub fn stop_tab(&self, tab: TabId) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            find::stop_loading(view)?;
+        }
+        Ok(())
+    }
+
+    pub fn fetch_favicon(&self, tab: TabId) -> Result<(), Error> {
+        let Some(view) = self.tabs.get(&tab) else {
+            return Ok(());
+        };
+        let tx = self.tx.clone();
+        let script = r#"(() => {
+  const icon = document.querySelector('link[rel~="icon"], link[rel="shortcut icon"]');
+  if (icon && icon.href) return icon.href;
+  return (location.protocol === 'http:' || location.protocol === 'https:')
+    ? location.origin + '/favicon.ico'
+    : '';
+})()"#;
+        view.evaluate_script_with_callback(script, move |raw| {
+            let decoded = serde_json::from_str::<String>(&raw).ok();
+            let favicon = decoded
+                .as_deref()
+                .or(Some(raw.as_str()))
+                .and_then(sanitize_favicon_url);
+            let _ = tx.send_event(Ev::FaviconChanged { tab, favicon });
+        })?;
+        Ok(())
+    }
+
+    pub fn nav_capabilities(&self, tab: TabId) -> (bool, bool) {
+        self.tabs.get(&tab).map_or((false, false), |view| {
+            (
+                view.can_go_back().unwrap_or(false),
+                view.can_go_forward().unwrap_or(false),
+            )
+        })
+    }
+
+    pub fn push_chrome_event(&self, event: &Event) -> Result<(), Error> {
+        let js = ipc::encode_event_js(event)?;
+        self.sidebar.evaluate_script(&js)?;
+        Ok(())
+    }
+
+    pub fn focus_sidebar(&self) -> Result<(), Error> {
+        self.sidebar.focus()?;
+        Ok(())
+    }
+
+    pub fn focus_active_tab(&self) -> Result<(), Error> {
+        if let Some(view) = self.active.and_then(|id| self.tabs.get(&id)) {
+            view.focus()?;
+        }
+        Ok(())
+    }
+
+    pub fn focus_tab(&self, tab: TabId) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            view.focus()?;
+        }
+        Ok(())
+    }
+
+    pub fn find_in_tab(
+        &self,
+        tab: TabId,
+        query: &str,
+        case_sensitive: bool,
+        backwards: bool,
+    ) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            find::find_in_webview(view, tab, query, case_sensitive, backwards, self.tx.clone())?;
+        }
+        Ok(())
+    }
+
+    pub fn count_find_matches(
+        &self,
+        tab: TabId,
+        query: &str,
+        case_sensitive: bool,
+    ) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            find::count_matches(view, tab, query, case_sensitive, self.tx.clone())?;
+        }
+        Ok(())
+    }
+
+    pub fn clear_find(&self, tab: TabId) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            find::clear_find(view)?;
+        }
+        Ok(())
+    }
+
+    pub fn inspect_sidebar(&self, script: &str) -> Result<(), Error> {
+        self.sidebar.evaluate_script(script)?;
+        Ok(())
+    }
+
+    pub fn inspect_sidebar_cb(
+        &self,
+        script: &str,
+        cb: impl Fn(String) + Send + 'static,
+    ) -> Result<(), Error> {
+        self.sidebar.evaluate_script_with_callback(script, cb)?;
+        Ok(())
+    }
+
+    pub fn inspect_tab(
+        &self,
+        tab: TabId,
+        script: &str,
+        cb: impl Fn(String) + Send + 'static,
+    ) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            view.evaluate_script_with_callback(script, cb)?;
+        }
+        Ok(())
+    }
+
+    pub fn probe_tab(&self, tab: TabId) -> Result<(), Error> {
+        self.inspect_tab(
+            tab,
+            r#"JSON.stringify({title:document.title,href:location.href,ipc:typeof window.ipc})"#,
+            move |res| tracing::info!(tab = tab.0, result = %res, "content probe"),
+        )
+    }
+
+    pub fn resize(&self, window: &Window) -> Result<(), Error> {
+        let s = window.inner_size().to_logical::<f64>(window.scale_factor());
+        tracing::info!(
+            win_w = s.width,
+            win_h = s.height,
+            collapsed = self.sidebar_collapsed,
+            "resize: new bounds"
+        );
+        self.sidebar.set_bounds(chrome_rect(
+            window,
+            self.sidebar_collapsed,
+            self.overlay_open,
+        ))?;
+        self.apply_content_bounds(window)?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+
+    #[test]
+    fn chrome_origin_matches_only_lethe_chrome() {
+        assert!(is_chrome_origin(&Uri::from_static(
+            "lethe://chrome/index.html"
+        )));
+        assert!(is_chrome_origin(&Uri::from_static("lethe://chrome/")));
+        assert!(!is_chrome_origin(&Uri::from_static("cora://chrome/")));
+        assert!(!is_chrome_origin(&Uri::from_static("lethe://newtab/")));
+        assert!(!is_chrome_origin(&Uri::from_static(
+            "lethe://other/index.html"
+        )));
+        assert!(!is_chrome_origin(&Uri::from_static("https://example.com/")));
+        assert!(!is_chrome_origin(&Uri::from_static("http://chrome/")));
+    }
+
+    #[test]
+    fn content_navigation_allows_web_newtab_and_blank_only() {
+        assert!(is_allowed_content_url("https://example.com/"));
+        assert!(is_allowed_content_url("http://127.0.0.1:8080/"));
+        assert!(is_allowed_content_url("lethe://newtab/index.html"));
+        assert!(is_allowed_content_url("about:blank"));
+        assert!(!is_allowed_content_url("cora://newtab/index.html"));
+        assert!(!is_allowed_content_url("lethe://chrome/index.html"));
+        assert!(!is_allowed_content_url("lethe://cert-error/back"));
+        assert!(!is_allowed_content_url("file:///etc/passwd"));
+        assert!(!is_allowed_content_url("javascript:alert(1)"));
+        assert!(!is_allowed_content_url("data:text/html,hi"));
+    }
+
+    #[test]
+    fn chrome_assets_serve_expected_mime_and_404() {
+        let (code, mime, body) = chrome_asset("/index.html");
+        assert_eq!(code, 200);
+        assert!(mime.contains("text/html"));
+        assert!(!body.is_empty());
+
+        let (code, mime, body) = chrome_asset("/tokens.css");
+        assert_eq!(code, 200);
+        assert!(mime.contains("text/css"));
+        assert!(!body.is_empty());
+
+        let (code, mime, body) = newtab_asset("/index.html");
+        assert_eq!(code, 200);
+        assert!(mime.contains("text/html"));
+        assert!(!body.is_empty());
+
+        let (code, _, _) = chrome_asset("/missing.txt");
+        assert_eq!(code, 404);
+    }
+
+    fn contains_hex_color(src: &str) -> bool {
+        let bytes = src.as_bytes();
+        for (i, &b) in bytes.iter().enumerate() {
+            if b == b'#' {
+                let mut len = 0usize;
+                while i + 1 + len < bytes.len() && bytes[i + 1 + len].is_ascii_hexdigit() {
+                    len += 1;
+                }
+                let boundary =
+                    i + 1 + len >= bytes.len() || !bytes[i + 1 + len].is_ascii_alphanumeric();
+                if boundary && matches!(len, 3 | 4 | 6 | 8) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    #[test]
+    fn ds_tokens_and_css_conform() {
+        assert_eq!(SIDEBAR_W, 260.0);
+        assert_eq!(CARD_INSET, 8.0);
+        assert_eq!(CARD_RADIUS, 12.0);
+        for hex in [
+            "#0E0E10", "#141416", "#1A1A1D", "#222226", "#242428", "#34343A", "#6C6C70", "#F4F4F5",
+            "#A1A1AA", "#96969F", "#FF6B6B", "#5BD98A", "#F2B84B",
+        ] {
+            assert!(
+                CHROME_TOKENS_CSS.contains(hex),
+                "tokens.css missing Figma token hex {hex}"
+            );
+        }
+        assert!(!contains_hex_color(CHROME_CSS), "hex color in style.css");
+        assert!(!CHROME_CSS.contains("rgb("), "rgb() literal in style.css");
+        assert!(!CHROME_CSS.contains("rgba("), "rgba() literal in style.css");
+        assert!(!CHROME_CSS.contains("hsl("), "hsl() literal in style.css");
+        assert!(!contains_hex_color(CHROME_HTML), "hex color in index.html");
+        assert!(!contains_hex_color(NEWTAB_CSS), "hex color in newtab.css");
+        assert!(!NEWTAB_CSS.contains("rgb("), "rgb() literal in newtab.css");
+        assert!(
+            !NEWTAB_CSS.contains("rgba("),
+            "rgba() literal in newtab.css"
+        );
+        assert!(!contains_hex_color(NEWTAB_HTML), "hex color in newtab.html");
+        assert!(
+            CHROME_TOKENS_CSS.contains("--shadow-popover"),
+            "tokens.css missing --shadow-popover"
+        );
+        assert!(
+            CHROME_TOKENS_CSS.contains("prefers-contrast: more"),
+            "tokens.css missing prefers-contrast: more"
+        );
+        assert!(
+            CHROME_CSS.contains("prefers-reduced-motion: reduce"),
+            "style.css missing prefers-reduced-motion"
+        );
+        assert!(CHROME_HTML.contains("lethe://chrome/tokens.css"));
+        assert!(CHROME_HTML.contains("lethe://chrome/lethe-icon-transparent.svg"));
+        assert!(CHROME_HTML.contains("lethe://chrome/lethe-wordmark.svg"));
+        assert!(NEWTAB_HTML.contains("lethe://newtab/lethe-favicon.svg"));
+        for path in ["/lethe-favicon-16.svg", "/lethe-favicon.svg"] {
+            for (status, mime, body) in [chrome_asset(path), newtab_asset(path)] {
+                assert_eq!(status, 200);
+                assert_eq!(mime, "image/svg+xml");
+                assert!(body.starts_with(b"<svg "));
+            }
+        }
+        assert_eq!(newtab_asset("/lethe-icon-transparent.svg").0, 404);
+        assert_eq!(newtab_asset("/lethe-wordmark.svg").0, 404);
+    }
+
+    #[test]
+    fn favicon_sanitizer_allows_http_https_and_image_data_only() {
+        assert_eq!(
+            sanitize_favicon_url("https://example.com/favicon.ico").as_deref(),
+            Some("https://example.com/favicon.ico")
+        );
+        assert_eq!(
+            sanitize_favicon_url("data:image/png;base64,AAA").as_deref(),
+            Some("data:image/png;base64,AAA")
+        );
+        assert_eq!(sanitize_favicon_url("javascript:alert(1)"), None);
+        assert_eq!(sanitize_favicon_url("data:text/html,<script>"), None);
+        assert_eq!(sanitize_favicon_url(""), None);
+    }
+}

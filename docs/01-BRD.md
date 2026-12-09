@@ -1,6 +1,6 @@
 # Lethe Browser — Business Requirements Document (BRD)
 
-> **Naming (2026-12-08):** the product is **Lethe** (formerly Cora). Code identifiers are not renamed yet: crates `cora-*`, `cora://`, `Cora.app`, `CORA_*`, data folder `Cora/`, Figma variable collection `Cora`.
+> **Naming:** the product is **Lethe** (formerly Cora): `lethe-*` crates, `lethe://`, `Lethe.app` and `LETHE_*`. New profiles use `Lethe/`; existing profiles keep `Cora/`. The bundle identifier `app.corabrowser.Cora` and Figma variable collection `Cora` are retained.
 
 Version: 1.0.0 | Date: 2026-12-09 | Owner: Kay | Status: Draft for approval
 Related: 02-PRD.md (scope, FR/NFR IDs), 03-TECH-ARCHITECTURE.md, 04-TEST-PLAN-FUNCTIONAL.md, 05-TEST-PLAN-UIUX.md, 06-PROGRESS-TRACKER.md
@@ -213,7 +213,7 @@ Every FR and NFR in 02-PRD.md must map to at least one BR, or be recorded as a d
 | A3 | macOS 14+ on Apple Silicon is the minimum target | PRD A3 | Confirmed 2026-12-03 (Kay accepted recommendation) |
 | A4 | Rust toolchain installed on dev machine | PRD A4 | Not yet done (M0 blocker) |
 | A5 | AI assistant panel dropped: no AI features in product | PRD A5 | Closed 2026-12-03 (Kay) |
-| A6 | Brand is Lethe with the ripple logo; replaces `cora-crescent` | PRD A6 | Changed 2026-12-08; code assets not yet replaced |
+| A6 | Brand is Lethe with the ripple logo; replaces `cora-crescent` | PRD A6 | Changed 2026-12-08; rebrand tracked in NFR-DIST-02 |
 
 ### 8.2 Dependencies
 

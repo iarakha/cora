@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """NFR-PERF-01 start-time runner (docs/03 10.1). Bounded: N<=20, per-run timeout.
 
-Cold = main_entry -> chrome_ready_ipc ms from CORA_BENCH=1 stderr.
+Cold = main_entry -> chrome_ready_ipc ms from LETHE_BENCH=1 stderr.
 Cold label is NEVER automatic: operator must run `sudo purge` themselves before each run
 and confirm at the prompt (needs a TTY). Without --cold, runs are labelled "warm".
 Usage:
   scripts/s1_cold_start.py [--bin PATH] [--runs 5] [--timeout 15] [--cold] [--phases]
-  scripts/s1_cold_start.py --ab [--content-wait 10]  # interleaved A=eager / B=CORA_BENCH_DEFER_CONTENT=1
+  scripts/s1_cold_start.py --ab [--content-wait 10]  # interleaved A=eager / B=LETHE_BENCH_DEFER_CONTENT=1
   scripts/s1_cold_start.py --parse LOGFILE   # parse saved stderr, no launch
   scripts/s1_cold_start.py --selftest        # non-GUI check
 """
@@ -20,7 +20,7 @@ def parse(text):
     """Return chrome-ready ms (since main entry) or None. Needs main_entry and chrome_ready_ipc."""
     ev = {}
     for ln in text.splitlines():
-        if not ln.startswith("CORA_BENCH event="):
+        if not ln.startswith("LETHE_BENCH event="):
             continue
         try:
             name = ln.split("event=", 1)[1].split()[0]
@@ -33,10 +33,10 @@ def parse(text):
 
 
 def events(text):
-    """All complete CORA_BENCH events in order: [(name, ms)]."""
+    """All complete LETHE_BENCH events in order: [(name, ms)]."""
     out = []
     for ln in text.splitlines():
-        if ln.startswith("CORA_BENCH event="):
+        if ln.startswith("LETHE_BENCH event="):
             try:
                 out.append((ln.split("event=", 1)[1].split()[0], float(ln.rsplit("ms=", 1)[1])))
             except (IndexError, ValueError):
@@ -46,7 +46,7 @@ def events(text):
 
 def content_ms(text):
     """Content-pane page_finished ms, else None. Sidebar page_finished is NOT content."""
-    m = re.search(r"^CORA_BENCH event=page_finished pane=Content ms=([0-9.]+)$", text, re.M)
+    m = re.search(r"^LETHE_BENCH event=page_finished pane=Content ms=([0-9.]+)$", text, re.M)
     return float(m.group(1)) if m else None
 
 
@@ -90,7 +90,7 @@ def collect(p, timeout, phases=None, content=None, content_wait=10.0):
     fd, buf, t_end = p.stderr.fileno(), b"", time.monotonic() + timeout
     done = re.compile(rb"event=chrome_ready_ipc[^\n]*\n")  # need full line: partial ms= would mis-parse
     c_set = False
-    cdone = re.compile(rb"^CORA_BENCH event=page_finished pane=Content ms=[0-9.]+\n", re.M)
+    cdone = re.compile(rb"^LETHE_BENCH event=page_finished pane=Content ms=[0-9.]+\n", re.M)
     while True:
         if done.search(buf):
             if content is None or cdone.search(buf):
@@ -113,9 +113,9 @@ def collect(p, timeout, phases=None, content=None, content_wait=10.0):
 
 
 def run_once(binp, timeout, argv=None, phases=None, defer=False, content=None, content_wait=10.0):
-    env = dict(os.environ, CORA_BENCH="1")
+    env = dict(os.environ, LETHE_BENCH="1")
     if defer:
-        env["CORA_BENCH_DEFER_CONTENT"] = "1"
+        env["LETHE_BENCH_DEFER_CONTENT"] = "1"
     p = subprocess.Popen(argv or [binp], env=env, stderr=subprocess.PIPE, stdout=subprocess.DEVNULL)
     try:
         return collect(p, timeout, phases, content, content_wait)
@@ -125,7 +125,7 @@ def run_once(binp, timeout, argv=None, phases=None, defer=False, content=None, c
 
 def selftest():
     # silent child must hit timeout, not hang, and be reaped (test-owned subprocess)
-    env = dict(os.environ, CORA_BENCH="1")
+    env = dict(os.environ, LETHE_BENCH="1")
     p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], env=env,
                          stderr=subprocess.PIPE, stdout=subprocess.DEVNULL)
     try:
@@ -135,30 +135,30 @@ def selftest():
         reap(p)
     assert p.poll() is not None, "child not reaped"
     # partial output then silence: still times out
-    code = ("import sys,time; sys.stderr.write('CORA_BENCH event=main_entry pid=1 ms=0.0\\n');"
+    code = ("import sys,time; sys.stderr.write('LETHE_BENCH event=main_entry pid=1 ms=0.0\\n');"
             "sys.stderr.flush(); time.sleep(60)")
     assert run_once(None, 1, [sys.executable, "-c", code]) is None
-    code = ("import sys; sys.stderr.write('CORA_BENCH event=main_entry pid=1 ms=0.0\\n"
-            "CORA_BENCH event=chrome_ready_ipc ms=5.5\\n')")
+    code = ("import sys; sys.stderr.write('LETHE_BENCH event=main_entry pid=1 ms=0.0\\n"
+            "LETHE_BENCH event=chrome_ready_ipc ms=5.5\\n')")
     assert run_once(None, 5, [sys.executable, "-c", code]) == 5.5
     # child splits number across writes: must not accept "ms=5" early
-    code = ("import sys,time; w=sys.stderr; w.write('CORA_BENCH event=main_entry pid=1 ms=0.0\\n"
-            "CORA_BENCH event=chrome_ready_ipc ms=5'); w.flush(); time.sleep(0.5); w.write('00.5\\n')")
+    code = ("import sys,time; w=sys.stderr; w.write('LETHE_BENCH event=main_entry pid=1 ms=0.0\\n"
+            "LETHE_BENCH event=chrome_ready_ipc ms=5'); w.flush(); time.sleep(0.5); w.write('00.5\\n')")
     assert run_once(None, 5, [sys.executable, "-c", code]) == 500.5
     # unterminated line then EOF: rejected
-    code = ("import sys; sys.stderr.write('CORA_BENCH event=main_entry pid=1 ms=0.0\\n"
-            "CORA_BENCH event=chrome_ready_ipc ms=5')")
+    code = ("import sys; sys.stderr.write('LETHE_BENCH event=main_entry pid=1 ms=0.0\\n"
+            "LETHE_BENCH event=chrome_ready_ipc ms=5')")
     assert run_once(None, 5, [sys.executable, "-c", code]) is None
     # phases opt-in: ordered, complete lines only, return value unchanged
     ph = []
-    code = ("import sys; sys.stderr.write('CORA_BENCH event=main_entry pid=1 ms=0.0\\nnoise\\n"
-            "CORA_BENCH event=x ms=2.0\\nCORA_BENCH event=chrome_ready_ipc ms=5.5\\n')")
+    code = ("import sys; sys.stderr.write('LETHE_BENCH event=main_entry pid=1 ms=0.0\\nnoise\\n"
+            "LETHE_BENCH event=x ms=2.0\\nLETHE_BENCH event=chrome_ready_ipc ms=5.5\\n')")
     assert run_once(None, 5, [sys.executable, "-c", code], ph) == 5.5
     assert ph == [("main_entry", 0.0), ("x", 2.0), ("chrome_ready_ipc", 5.5)], ph
     # content milestone: Sidebar page_finished ignored; late Content captured; missing stays independent
-    base = "CORA_BENCH event=main_entry pid=1 ms=0.0\nCORA_BENCH event=chrome_ready_ipc ms=5.5\n"
-    sb = "CORA_BENCH event=page_finished pane=Sidebar ms=6.0\n"
-    ct = "CORA_BENCH event=page_finished pane=Content ms=9.5\n"
+    base = "LETHE_BENCH event=main_entry pid=1 ms=0.0\nLETHE_BENCH event=chrome_ready_ipc ms=5.5\n"
+    sb = "LETHE_BENCH event=page_finished pane=Sidebar ms=6.0\n"
+    ct = "LETHE_BENCH event=page_finished pane=Content ms=9.5\n"
     def child(tail, delay=0):
         return [sys.executable, "-c", f"import sys,time; w=sys.stderr; w.write({base + sb!r}); w.flush(); "
                 f"time.sleep({delay}); w.write({tail!r}); w.flush(); time.sleep(0.2)"]
@@ -171,9 +171,9 @@ def selftest():
     c = []  # default (content=None) unchanged: returns at chrome gate
     assert run_once(None, 5, child(ct)) == 5.5
     assert content_ms(base + sb) is None and content_ms(base + sb + ct) == 9.5
-    log = "CORA_BENCH event=main_entry pid=1 ms=0.0\nnoise\nCORA_BENCH event=chrome_ready_ipc ms=812.5\n"
+    log = "LETHE_BENCH event=main_entry pid=1 ms=0.0\nnoise\nLETHE_BENCH event=chrome_ready_ipc ms=812.5\n"
     assert parse(log) == 812.5
-    assert parse("CORA_BENCH event=main_entry pid=1 ms=0.0\n") is None
+    assert parse("LETHE_BENCH event=main_entry pid=1 ms=0.0\n") is None
     assert parse("") is None
     assert p95([1, 2, 3, 4, 5]) == 5 and p95([7]) == 7
     assert report("cold", [900.0, 1000.0], 2) == 0
@@ -184,11 +184,11 @@ def selftest():
 
 def main():
     a = argparse.ArgumentParser()
-    a.add_argument("--bin", default=os.environ.get("CARGO_TARGET_DIR", "target") + "/release/cora-app")
+    a.add_argument("--bin", default=os.environ.get("CARGO_TARGET_DIR", "target") + "/release/lethe-app")
     a.add_argument("--runs", type=int, default=5)
     a.add_argument("--timeout", type=float, default=15)
     a.add_argument("--cold", action="store_true")
-    a.add_argument("--phases", action="store_true", help="print all CORA_BENCH events per run")
+    a.add_argument("--phases", action="store_true", help="print all LETHE_BENCH events per run")
     a.add_argument("--ab", action="store_true", help="interleave A=eager/B=deferred content; also record content page_finished")
     a.add_argument("--content-wait", type=float, default=10, help="--ab: extra s to wait for content page_finished")
     a.add_argument("--parse")
@@ -203,19 +203,19 @@ def main():
     if not 1 <= a.runs <= MAX_RUNS:
         sys.exit(f"--runs must be 1..{MAX_RUNS}")
     if not os.access(a.bin, os.X_OK):
-        sys.exit(f"missing {a.bin}: cargo build --release -p cora-app")
+        sys.exit(f"missing {a.bin}: cargo build --release -p lethe-app")
     if a.cold and not (sys.stdin.isatty() and sys.stdout.isatty()):
         sys.exit("--cold needs an interactive operator (TTY) to confirm `sudo purge`")
     label, vals = ("cold" if a.cold else "warm"), []
     arms = {"A": ([], []), "B": ([], [])}  # arm -> (chrome ms, content ms), independent
     for i in range(1, a.runs + 1):
         arm = "AB"[(i - 1) % 2] if a.ab else None
-        if subprocess.run(["pgrep", "-x", "cora-app"], capture_output=True).returncode == 0:
-            sys.exit("cora-app already running; quit it first")
+        if subprocess.run(["pgrep", "-x", "lethe-app"], capture_output=True).returncode == 0:
+            sys.exit("lethe-app already running; quit it first")
         if a.cold:
-            input(f"run {i}/{a.runs}: Cora quit; in another shell run `sudo purge`, then press Enter ")
-            if subprocess.run(["pgrep", "-x", "cora-app"], capture_output=True).returncode == 0:
-                sys.exit("cora-app started during prompt; quit it first")
+            input(f"run {i}/{a.runs}: Lethe quit; in another shell run `sudo purge`, then press Enter ")
+            if subprocess.run(["pgrep", "-x", "lethe-app"], capture_output=True).returncode == 0:
+                sys.exit("lethe-app started during prompt; quit it first")
         ph = [] if a.phases else None
         c = [] if a.ab else None
         v = run_once(a.bin, a.timeout, phases=ph, defer=arm == "B", content=c, content_wait=a.content_wait)

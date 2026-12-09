@@ -1,8 +1,8 @@
 # Lethe Browser — Progress Tracker
 
-> **Naming (2026-12-08):** the product is **Lethe** (formerly Cora). Code identifiers are not renamed yet: crates `cora-*`, `cora://`, `Cora.app`, `CORA_*`, data folder `Cora/`, Figma variable collection `Cora`.
+> **Naming:** the product is **Lethe** (formerly Cora): `lethe-*` crates, `lethe://`, `Lethe.app` and `LETHE_*`. New profiles use `Lethe/`; existing profiles keep `Cora/`. The bundle identifier `app.corabrowser.Cora` and Figma variable collection `Cora` are retained.
 
-Last updated: 2026-12-09 (decisions and design update; code not changed or re-verified)
+Last updated: 2026-12-09 (Lethe rebrand verified in part; native window work not started)
 Related: 02-PRD.md (scope, IDs), 04-TEST-PLAN-FUNCTIONAL.md, 05-TEST-PLAN-UIUX.md, 03-TECH-ARCHITECTURE.md, 07-TASK-PLAN.md
 
 Status legend: `TODO` not started | `DOING` in progress | `BLOCKED` waiting (state why) | `DONE` implemented and its P0 TCs pass | `DROPPED` removed from scope (state why)
@@ -15,11 +15,11 @@ Counts are produced by `docs/tools/tracker_stats.py` (run it; do not edit by han
 
 | Metric | Value |
 |---|---|
-| Overall phase | M5 version 1.0.0 scope update: TODO. M0–M4 DONE (auto/E2E) as recorded 2026-12-06; manual QA and signing pending |
+| Overall phase | M5 version 1.0.0 scope update: TODO. M0–M4 baseline suites re-verified on 2026-12-09; manual QA and signing pending |
 | Active milestone | M5 (new requirements, rename to Lethe, open-source readiness) |
-| FR rows | 80 (P0 32, P1 38, P2 10); 1 DROPPED (FR-ADV-02), 79 active |
-| NFR rows | 12 |
-| FR DONE | 54; TODO 25 (`FR-SEC-07`, 15 added 2026-12-08/09, 9 reopened for rework: FR-TAB-08, FR-ERR-01, -02, -03, FR-SEC-05, FR-ONB-01, FR-HIS-03, FR-SET-04, FR-SET-07) |
+| FR rows | 81 (P0 33, P1 38, P2 10); 1 DROPPED (FR-ADV-02), 80 active |
+| NFR rows | 13 |
+| FR DONE | 54; TODO 26 (`FR-SEC-07`, 16 added 2026-12-08/09, 9 reopened for rework: FR-TAB-08, FR-ERR-01, -02, -03, FR-SEC-05, FR-ONB-01, FR-HIS-03, FR-SET-04, FR-SET-07) |
 | Spikes (M0) | Closed 2026-12-05 with ADR fallbacks in 03 §9.1 |
 | Open blockers and decisions | Unsigned dry-run `.app` bundle ready (`scripts/package_release.sh`); Developer ID signing/notarization (`NFR-DIST-01`), Apple Silicon perf/RAM/macOS 14 hardware matrix, VoiceOver/manual UI QA, and P2 `FR-SEC-07` Keychain form autofill remain open. |
 
@@ -32,7 +32,7 @@ Counts are produced by `docs/tools/tracker_stats.py` (run it; do not edit by han
 | M2 | Sidebar + palette | Pinned, context menu, collapse/peek, command palette, new tab page | 2026-12-05 | DONE (auto/E2E) | All 14 M2 FRs + DS-01..16 implemented (`0a93ae1`..`1f23cc0`); 38/38 unit + 11/11 `m2_verify` E2E pass; manual UI walkthrough pending |
 | M3 | Data + privacy | History, bookmarks, downloads, site info, permissions, settings, session restore | 2026-12-06 | DONE (auto/E2E) | All 28 M3 FRs implemented (`2782f30`, `ca9b71a`); `cora-store`/settings/blocker/menu unit tests + `m3_m4_verify` E2E pass; manual QA pending |
 | M4 | Polish + release | Onboarding, private window, split view, tab overview, PiP, a11y, signing/notarization | 2026-12-06 | DONE (auto/E2E) | 9/10 active M4 FRs (`ca9b71a`, `b36a411`) + unsigned `Cora.app` release bundle pass; `FR-SEC-07` P2 autofill, Developer ID signing/notarization, and hardware/VoiceOver QA pending |
-| M5 | 1.0.0 scope update | FR-TAB-13..17, FR-SET-09..13, FR-ONB-02, FR-ERR-04, FR-NAV-09, FR-SET-14, FR-SEC-07, FR-SEC-08, rework of 9 FRs (order in 07-TASK-PLAN.md), NFR-PERF-04, NFR-OSS-01, rename | not set | TODO | New P0 FRs pass; memory baseline recorded; GAP-15..26 closed |
+| M5 | 1.0.0 scope update | FR-TAB-13..17, FR-SET-09..13, FR-ONB-02, FR-ERR-04, FR-NAV-09, FR-SET-14, FR-SEC-07, FR-SEC-08, rework of 9 FRs (order in 07-TASK-PLAN.md), NFR-PERF-04, NFR-OSS-01, NFR-DIST-02, FR-MENU-06 | not set | TODO | New P0 FRs pass; memory baseline recorded; GAP-15..26 closed |
 
 Dates stay "not set" until M0 spikes finish; do not guess dates.
 
@@ -180,13 +180,14 @@ Figma work (W-01..W-08, W-12, W-15) lives in the Figma file, not in git.
 | B-07 | Decision | REVISED 2026-12-09: sidebar Cmd+S, Save page Cmd+Shift+S. Earlier decision: palette Cmd+K, sidebar toggle Cmd+Shift+S, Cmd+T new tab, Cmd+S Save page | Kay | FR-TAB-08, FR-CMD-01, tests 04/05 | CLOSED 2026-12-03 (confirmed) |
 | B-08 | Blocker | Cora Figma file must be open with Desktop Bridge plugin to continue Figma work. Blocks FR-ERR-03 frame, GAP-12 tokens, DD-09 | Kay (open Cora file, run bridge) | Design work | CLOSED 2026-12-04 (Cora file connected) |
 | B-09 | Decision | License and public repository (01 OD-11, OD-12) | Kay | Blocks open-source release and FR-SET-13 | OPEN |
-| B-10 | Task | Rename code and assets from Cora to Lethe (crates, `cora://`, bundle, data folder with migration, logo) | Kay | User data must survive the folder rename | OPEN |
+| B-10 | Task | Lethe rebrand (NFR-DIST-02, T-501; moved before Stage 1) | Kay | Bundle identifier and data directory changes require separate approval | OPEN |
 | B-11 | Spike | Per-tab memory/CPU on WKWebView (03 ADR-005) | Kay | Blocks FR-TAB-15 design | OPEN |
 | B-12 | Decision | Brand message and 404 behaviour (01 OD-13, OD-15); default search engine RESOLVED as Google | Kay | Copy and behaviour | OPEN |
 | B-13 | Decision | Crash report destination (01 OD-17) | Kay | Blocks FR-SEC-08 | OPEN |
 | B-14 | Spike | Password save and autofill inside WKWebView | Kay | Blocks FR-SEC-07 design | OPEN |
 | B-15 | Spike | What certificate failure detail and network checks the app can read (03 §5.5a) | Kay | Blocks the detail rows of FR-SEC-05 and FR-ERR-04 | OPEN |
 | B-16 | Decision | Privacy policy named in onboarding does not exist (01 OD-18); license also open (B-09) | Kay | Blocks release of FR-ONB-01 copy | OPEN |
+| B-17 | Decision | Keep the app open after closing the last window and restore the session on Dock reopen? | Kay | FR-MENU-06 last-window behavior only | OPEN |
 
 ## 5. Design audit defects (must close before design sign-off)
 
@@ -274,6 +275,7 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 | FR-MENU-03 | Toasts (success, info, warning, error) and update banner; auto-dismiss rules | P1 | M3 | DRAFT | DONE | PART | `ca9b71a`, `b36a411`: `#toast-stack` Info/Success/Warning/Error levels + 4s non-error auto-dismiss (`m3_m4_verify` PASS) |
 | FR-MENU-04 | Page zoom (Cmd +/-/0) persisted per site | P1 | M3 | DRAFT | DONE | PART | `2782f30`, `ca9b71a`, `b36a411`: `Cmd +/-/0` + UI controls persisted in SQLite `site_zoom` (`cora-store` + `m3_m4_verify` PASS) |
 | FR-MENU-05 | Native macOS menu bar with all shortcuts | P0 | M1 | NONE | DONE | PART | `bd05472`, `ca9b71a`: `muda` menu bar synced across M1-M4 commands (`menu` unit tests + `m1_verify` PASS) |
+| FR-MENU-06 | Native window controls and shortcuts | P0 | M5 | DRAFT | TODO | - | T-507; baseline has native buttons with a static Tao inset. PRD §13.4 overrides older Figma marker positions. Last-window behavior pending B-17. |
 | FR-SET-01 | Settings window with nav: General, Appearance, Privacy & Security, Search, Sidebar & Ta... | P0 | M3 | DRAFT | DONE | PART | `ca9b71a`, `b36a411`: `#settings-modal` 10-section Settings view (`m3_m4_verify` `settingsNav: 10` PASS) |
 | FR-SET-02 | General: default browser, startup behavior, home page, open links in, language, spellch... | P0 | M3 | DRAFT | DONE | PART | `2782f30`, `ca9b71a`: General settings UI + TOML persistence (startup, homepage, links, language, spellcheck, default browser check) |
 | FR-SET-03 | Appearance: dark-only note, sidebar width/position, density; accent not selectable | P1 | M3 | DRAFT | DONE | PART | `ca9b71a`: Appearance section w/ dark-only note, sidebar width, density, fixed accent |
@@ -319,6 +321,7 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 | NFR-PLAT-01 | macOS (Apple Silicon); universal binary P2. | see 04/05 test plans | PART | PART | Verified on macOS dev host (`26.7.1`); macOS 14+ hardware matrix pending |
 | NFR-DIST-01 | Signed and notarized .app/.dmg for release. | see 04/05 test plans | PART | PART | `scripts/package_release.sh` builds ad-hoc signed `Cora.app` + `Cora.icns` + `http/https` schemes (`CORA_BUILD_DMG=1` for ad-hoc DMG); Developer ID `codesign` + `notarytool` require Apple credentials |
 | NFR-PERF-04 | Memory with 40 tabs measured; target set after baseline. | see 04 test plan | TODO | - | |
+| NFR-DIST-02 | Lethe rebrand and profile continuity | TC-NFR-DIST-02-01..02; TC-UI-LETHE-BRAND-01 | PART | PART | T-501/B-10: fresh profiles use `Lethe/`; existing profiles keep `Cora/` and `cora.db`. Bundle ID retained. Synthetic profile and New Tab favorites continuity passed. Actual bundle ID and Keychain not exercised; manual Dock/About comparison pending. |
 | NFR-OSS-01 | License, README, contributing guide; no secrets or personal data. | see 04 test plan | TODO | - | Review commit email and local paths in docs |
 
 ## 8. Test execution summary
@@ -334,6 +337,10 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 | 2026-12-05 | `4437281` | `scripts/check.sh` + `m2_verify` + `m1_ui_verify` + `m1_verify` + `cora-app` smoke | 75 | 75 | 0 | 0 | 38/38 unit (`ds_tokens_and_css_conform` w/ `--shadow-popover`, `prefers-contrast`, `prefers-reduced-motion`, `cert_error` token tests) + 11/11 `m2_verify` (incl. `peekShadow`) + 8/8 `m1_ui_verify` + 17/17 `m1_verify` + 1/1 `cora-app` (`2500 ms`) |
 | 2026-12-06 | `b36a411` | `scripts/check.sh` + `m3_m4_verify` + `m2_verify` + `m1_ui_verify` + `m1_verify` + `cora-app` smoke + `package_release.sh` (unsigned dry-run) | 89 | 89 | 0 | 0 | 45/45 unit (`cora-core` 21, `cora-platform-macos` 17, `cora-store` 7) + 6/6 `m3_m4_verify` + 11/11 `m2_verify` + 8/8 `m1_ui_verify` + 17/17 `m1_verify` + 1/1 `cora-app` (`2500 ms`) + 1/1 unsigned `Cora.app` bundle; 0 DOM XSS sinks in `chrome/` |
 | 2026-12-06 | HEAD (audit fixes) | `scripts/check.sh` + `m3_m4_verify` + `m2_verify` + `m1_ui_verify` + `m1_verify` + `cora-app` smoke + `package_release.sh` (ad-hoc + `Cora.icns`) | 89 | 89 | 0 | 0 | Post-build `Cora.app` audit: `target=_blank` handler, native `NSPasteboard` clipboard & AirDrop share, live History/Bookmarks search fix, Bookmark Edit, Split View Pane 2 focus/navigation + ratio controls, Private Duplicate/Home URL/auto-hide/density fixes, `Cora.icns` + `CFBundleURLTypes` + ad-hoc `codesign`; 89/89 PASS, 0 XSS sinks |
+
+| 2026-12-09 | `aaed9e4` | `scripts/check.sh` + `m1_verify` + `m1_ui_verify` + `m2_verify` + `m3_m4_verify` | 87 | 87 | 0 | 0 | macOS 26.7.1: 45 workspace tests + 17 + 8 + 11 + 6 WKWebView checks. No manual QA, app packaging, signing, macOS 14, or M5 acceptance tests in this run. |
+
+| 2026-12-09 | T-501 working tree | `scripts/check.sh` + `m1_verify` + `m1_ui_verify` + `m2_verify` + `m3_m4_verify` | 90 | 90 | 0 | 0 | 48 workspace tests + 42 WKWebView checks; four synthetic favorites scenarios, package structure and strict ad-hoc signature checked separately. |
 
 ## 9. Defect log
 
@@ -377,3 +384,5 @@ Append one line per working session: date, what moved, what is next.
 - 2026-12-08: docs 01–06 updated for Lethe 1.0.0; no code was read or run. Next: confirm new priorities, close DD-10..16 in Figma, spike B-11, choose license (B-09).
 - 2026-12-09: Figma updated (DD-10..16 fixed) and docs updated; no code changed. Next: rework 5 FRs, build M5, decide OD-13, OD-15, OD-17, resolve DD-17.
 - 2026-12-09 (later): error pages redrawn in Figma; all docs updated; task plan added; no code read or changed. Next: follow 07-TASK-PLAN.md stage 0.
+- 2026-12-09 (implementation baseline): `aaed9e4` passed the 87 automated checks in §8. Recorded NFR-DIST-02 and FR-MENU-06. Live Figma confirmed DD-17 and DD-21 still open. No product code changed. Next: Kay approval before T-501; identifier/data migration and last-window behavior remain separate decisions.
+- 2026-12-09 (T-501): renamed the app and code to Lethe. Temporary app-data copy preserved tabs, active pin, history, bookmarks and settings; a loopback login persisted with the same synthetic WebKit bundle ID. Original fixture reopened in Cora. No real profile, real bundle ID or Keychain test. Main window shows the new wordmark and symbol (not in Figma 17:12247); 16 px favicon ripples are hard to distinguish, 32 px partly distinguishable. The generated 1024 px ICNS has an 823 × 822 px opaque body; live Dock comparison is pending. Settings → About loads the 96 px icon in `m3_m4_verify`; the full layout and native About panel were not visually compared. New Tab favorites are copied from `cora://newtab` to `lethe://newtab` only if absent. Four synthetic bundle tests passed: copy with old value unchanged, retain existing Lethe value, reject malformed legacy payload, and leave empty profiles unchanged. T-507 not started.

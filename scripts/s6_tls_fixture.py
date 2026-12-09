@@ -16,7 +16,7 @@ Usage: s6_tls_fixture.py [--hold SECS]   (hold: keep server up and print URL for
 """
 import argparse, http.client, json, os, socket, ssl, subprocess, sys, tempfile, threading, time
 
-MARKER = "CORA_S6_FIXTURE_MARKER"
+MARKER = "LETHE_S6_FIXTURE_MARKER"
 TIMEOUT = 5.0
 
 

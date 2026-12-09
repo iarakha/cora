@@ -206,76 +206,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "cora-app"
-version = "0.0.1"
-dependencies = [
- "anyhow",
- "cora-core",
- "cora-platform-macos",
- "cora-store",
- "serde_json",
- "tao",
- "tracing",
- "tracing-subscriber",
- "url",
-]
-
-[[package]]
-name = "cora-core"
-version = "0.0.1"
-dependencies = [
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "url",
-]
-
-[[package]]
-name = "cora-platform-macos"
-version = "0.0.1"
-dependencies = [
- "block2",
- "cora-core",
- "cora-store",
- "muda",
- "objc2",
- "objc2-foundation",
- "objc2-web-kit",
- "serde",
- "serde_json",
- "tao",
- "thiserror 2.0.21",
- "tracing",
- "url",
- "wry",
-]
-
-[[package]]
-name = "cora-spikes"
-version = "0.0.1"
-dependencies = [
- "anyhow",
- "block2",
- "cora-store",
- "objc2",
- "objc2-foundation",
- "objc2-web-kit",
- "tao",
- "tracing",
- "tracing-subscriber",
- "wry",
-]
-
-[[package]]
-name = "cora-store"
-version = "0.0.1"
-dependencies = [
- "rusqlite",
- "serde",
- "thiserror 2.0.21",
-]
-
-[[package]]
 name = "core-foundation"
 version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1212,6 +1142,76 @@ name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
+
+[[package]]
+name = "lethe-app"
+version = "0.0.1"
+dependencies = [
+ "anyhow",
+ "lethe-core",
+ "lethe-platform-macos",
+ "lethe-store",
+ "serde_json",
+ "tao",
+ "tracing",
+ "tracing-subscriber",
+ "url",
+]
+
+[[package]]
+name = "lethe-core"
+version = "0.0.1"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "url",
+]
+
+[[package]]
+name = "lethe-platform-macos"
+version = "0.0.1"
+dependencies = [
+ "block2",
+ "lethe-core",
+ "lethe-store",
+ "muda",
+ "objc2",
+ "objc2-foundation",
+ "objc2-web-kit",
+ "serde",
+ "serde_json",
+ "tao",
+ "thiserror 2.0.21",
+ "tracing",
+ "url",
+ "wry",
+]
+
+[[package]]
+name = "lethe-spikes"
+version = "0.0.1"
+dependencies = [
+ "anyhow",
+ "block2",
+ "lethe-store",
+ "objc2",
+ "objc2-foundation",
+ "objc2-web-kit",
+ "tao",
+ "tracing",
+ "tracing-subscriber",
+ "wry",
+]
+
+[[package]]
+name = "lethe-store"
+version = "0.0.1"
+dependencies = [
+ "rusqlite",
+ "serde",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "libc"

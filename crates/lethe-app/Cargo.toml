@@ -1,0 +1,21 @@
+[package]
+name = "lethe-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# ponytail: add lethe-core/lethe-store/lethe-platform-macos as path deps when spike S1 uses them.
+[dependencies]
+anyhow.workspace = true
+serde_json.workspace = true
+tao.workspace = true
+tracing.workspace = true
+tracing-subscriber = { workspace = true, features = ["env-filter"] }
+url.workspace = true
+lethe-core.workspace = true
+lethe-store.workspace = true
+lethe-platform-macos.workspace = true

@@ -1,6 +1,6 @@
 # Lethe Browser — UI/UX Test Plan
 
-> **Naming (2026-12-08):** the product is **Lethe** (formerly Cora). Code identifiers are not renamed yet: crates `cora-*`, `cora://`, `Cora.app`, `CORA_*`, data folder `Cora/`, Figma variable collection `Cora`.
+> **Naming:** the product is **Lethe** (formerly Cora): `lethe-*` crates, `lethe://`, `Lethe.app` and `LETHE_*`. New profiles use `Lethe/`; existing profiles keep `Cora/`. The bundle identifier `app.corabrowser.Cora` and Figma variable collection `Cora` are retained.
 
 Version: 1.0.0 | Date: 2026-12-09 | Owner: Kay | Status: Draft for review
 Related: 02-PRD.md (source of truth), 04-TEST-PLAN-FUNCTIONAL.md, 06-PROGRESS-TRACKER.md
@@ -74,7 +74,7 @@ Each DS item is checked once per build candidate (M2 onward) by an automated tok
 | DS-13 | Accent use | Accent `#F4F4F5` is used only for primary button fill, focus ring, active indicator; no other accent colors | Token usage report | P1 |
 | DS-14 | Semantic colors | danger/success/warning used only for their semantic meaning (errors, success toasts, warnings) | Code review checklist; visual check on Toasts and Downloads | P1 |
 | DS-15 | Shadows and elevation | Elevation expressed by bg/elevated and border/subtle; no drop shadows beyond the single popover shadow defined in Figma (if any); token must exist | Token audit | P1 |
-| DS-16 | Logo asset | App uses only the Lethe ripple logo assets from Figma (symbol, wordmark, app icon, favicon); no `cora-crescent` left | Asset check against exported Lethe files | P2 (blocked until assets are exported, tracker B-10) |
+| DS-16 | Logo asset | App uses the Lethe ripple logo assets from `Lethe-brand-assets/` (symbol, wordmark, app icon, favicon); no active UI uses `cora-crescent` | Asset check against exported Lethe files | P2 (blocked until assets are exported, tracker B-10) |
 
 ---
 
@@ -88,6 +88,14 @@ Conventions:
 - Figma frame names match PRD frame column. One mismatch is logged as GAP-05.
 
 ### 3.1 Main window
+
+#### Native window chrome and brand
+
+| Test ID | Req | State | Expected | Method |
+|---|---|---|---|---|
+| TC-UI-NATIVE-WINDOW-01 | FR-MENU-06 | Sidebar open (both address bar positions), collapsed and peek; active and inactive | Standard controls at PRD §13.4 positions; OS hover, Option-click and inactive visuals; no fake or overlapping clickable controls | Inspect native bounds and record measured sizes on each tested macOS version; check system AX labels and hit-test clearance |
+| TC-UI-NATIVE-WINDOW-02 | FR-MENU-06 | Enter/exit full screen, resize, move to a second display; normal, new, private and Settings windows | No stale reserved gap in full screen; clearance and drag area return on exit; no clipping or overlap across sizes/displays | Native full-screen walkthrough and screenshots; mark unavailable macOS 14 or second-display cases not run |
+| TC-UI-LETHE-BRAND-01 | NFR-DIST-02 | Dock, About and internal pages | Lethe assets per PRD §13.5, with Dock icon sized on the macOS grid and favicon legible at 16 and 32 px | Compare Dock screenshot with grid; inspect source asset, rendered favicon and About |
 
 #### MAIN-SIDEBAR-OPEN (Figma frame: `Main / Sidebar Open`)
 
@@ -297,7 +305,7 @@ Common checks for all Settings frames (applied to every case below):
 
 | TC ID | PRD FR ID | Figma frame | Check | Expected | Tolerance |
 |---|---|---|---|---|---|
-| TC-UI-SETTINGS-ABOUT-01 | FR-SET-07 | Settings / About | Logo and version (D) | Brand/AppIcon instance from `cora-crescent` (GAP-08 closed); version in URL style or Body | TOL-POS, visual |
+| TC-UI-SETTINGS-ABOUT-01 | FR-SET-07 | Settings / About | Logo and version (D) | Lethe icon from `Lethe-brand-assets/` after NFR-DIST-02; version in URL style or Body | TOL-POS, visual |
 | TC-UI-SETTINGS-ABOUT-02 | FR-SET-07 | Settings / About | Check for update button (D, L, E) | Loading spinner; error text in danger ("Could not reach update server"); network call only on click (NFR-SEC-02) | TOL-COLOR |
 | TC-UI-SETTINGS-ABOUT-03 | FR-SET-07 | Settings / About | Short-content layout | No large dead space below content (GAP-04) | Visual |
 
@@ -932,6 +940,8 @@ Usability session log (fill per participant, after sessions):
 | FR-MENU-03 | §3.4 TOASTS 01..04 |
 | FR-MENU-04 | TC-UI-PAGE-ACTIONS-02 |
 | FR-MENU-05 | §1.4 (verified in functional plan); GAP-13 |
+| FR-MENU-06 | TC-UI-NATIVE-WINDOW-01..02 |
+| NFR-DIST-02 | TC-UI-LETHE-BRAND-01 |
 | FR-SET-01 | §3.5 (all Settings cases) |
 | FR-SET-02 | TC-UI-SETTINGS-GENERAL-01, -02, -04 |
 | FR-SET-03 | TC-UI-SETTINGS-APPEARANCE-01, -03, -04 |
