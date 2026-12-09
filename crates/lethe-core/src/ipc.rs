@@ -65,9 +65,14 @@ pub enum Command {
     },
     TabCloseOthers {
         keep: TabId,
+        /// Set once the user has agreed in the confirmation dialog.
+        #[serde(default)]
+        confirmed: bool,
     },
     TabCloseBelow {
         tab: TabId,
+        #[serde(default)]
+        confirmed: bool,
     },
     TabMoveToNewWindow {
         tab: TabId,
@@ -164,6 +169,10 @@ pub enum Command {
         id: i64,
     },
     DownloadsClear,
+    /// Write bookmarks (HTML) and settings into a folder the person picks.
+    BackupExport,
+    /// Restore bookmarks or settings from a file the person picks.
+    BackupImport,
     ProfilesQuery,
     /// Create a profile. It does not switch to it.
     ProfileCreate {
@@ -242,6 +251,9 @@ pub enum Command {
     },
     OpenPanel {
         panel: String,
+        /// Settings section to show (`profiles`, or `profiles_new` with the New profile form).
+        #[serde(default)]
+        section: Option<String>,
     },
 }
 
@@ -445,6 +457,12 @@ pub enum Event {
     OpenPanel {
         panel: String,
         section: Option<String>,
+    },
+    /// Closing this many tabs needs a yes first; `action` is `others` or `below`.
+    CloseTabsConfirm {
+        action: String,
+        tab: TabId,
+        count: usize,
     },
     PermissionPrompt {
         request_id: u64,

@@ -24,6 +24,7 @@ use wry::{
 mod appearance;
 pub mod blocker;
 pub mod cert_error;
+mod dialogs;
 mod download;
 mod find;
 pub mod menu;
@@ -31,6 +32,7 @@ mod navigation;
 pub mod profile;
 pub mod web_ops;
 pub use cert_error::{ErrorAction, ErrorKind};
+pub use dialogs::{choose_backup_file, choose_export_folder};
 pub use download::{DownloadConfig, DownloadEvent, choose_folder, set_download_config};
 pub use menu::{MenuAction, MenuHandle, install_menu};
 pub use profile::{profiles_supported, remove_profile_data_store, set_profile_data_store};

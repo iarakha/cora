@@ -23,6 +23,7 @@
     archivedQuery: "",
     profiles: { list: [], supported: true },
     profileForm: null,
+    closeTabs: null,
     profileDelete: null,
     bookmarkStatus: { url: "", bookmarked: false, bookmark: null, folders: [] },
     bookmarksData: { folders: [], bookmarks: [] },
@@ -116,7 +117,12 @@
 
   function openPanel(name, section) {
     currentPanel = name;
-    if (section) settingsSection = section;
+    if (section === "profiles_new") {
+      settingsSection = "profiles";
+      state.profileForm = { name: "", copy: false };
+    } else if (section) {
+      settingsSection = section;
+    }
     if (name === "onboarding") state.onboardingStep = 1;
     if (name === "history") state.historyQuery = "";
     if (name === "archived_tabs") state.archivedQuery = "";
@@ -130,6 +136,7 @@
     if (name === "downloads") sendFn("downloads_query", {});
     if (name === "site_info") sendFn("site_info_query", {});
     if (name === "settings") sendFn("settings_query", {});
+    if (name === "settings" && settingsSection === "profiles") sendFn("profiles_query", {});
     if (name === "share") sendFn("share_action", { service: "qr" });
   }
 
@@ -290,6 +297,159 @@
     setTimeout(() => search.focus(), 0);
   }
 
+  // ---- Profile chip and switcher in the sidebar footer (T-309) ----
+  const PROFILE_COLORS = ["#f4f4f5", "#9aa8ff", "#e7c58a", "#8fd3b6", "#e59ab5", "#a3d2f0"];
+  const SVG_NS = "http://www.w3.org/2000/svg";
+
+  function profileColor(p) {
+    if (p.is_default) return PROFILE_COLORS[0];
+    let h = 0;
+    for (const c of p.id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    return PROFILE_COLORS[1 + (h % (PROFILE_COLORS.length - 1))];
+  }
+
+  function profileAvatar(p, large) {
+    const a = el("span", `profile-avatar${large ? " large" : ""}`, (p.name.trim()[0] || "?").toUpperCase());
+    a.style.background = profileColor(p);
+    a.setAttribute("aria-hidden", "true");
+    return a;
+  }
+
+  function svgIcon(paths) {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    for (const d of paths) {
+      const p = document.createElementNS(SVG_NS, "path");
+      p.setAttribute("d", d);
+      svg.appendChild(p);
+    }
+    return svg;
+  }
+
+  function profilePopoverOpen() {
+    const pop = document.getElementById("profile-popover");
+    return Boolean(pop) && !pop.hidden;
+  }
+
+  function closeProfilePopover(restoreFocus) {
+    const pop = document.getElementById("profile-popover");
+    const chip = document.getElementById("btn-profile");
+    if (!pop || pop.hidden) return;
+    pop.hidden = true;
+    if (chip) {
+      chip.setAttribute("aria-expanded", "false");
+      if (restoreFocus) chip.focus();
+    }
+  }
+
+  function renderProfileChip() {
+    const chip = document.getElementById("btn-profile");
+    if (!chip) return;
+    const active = state.profiles.list.find((p) => p.is_active);
+    if (!active) {
+      chip.hidden = true;
+      return;
+    }
+    chip.hidden = false;
+    chip.title = `Profile: ${active.name}. Click to switch`;
+    chip.setAttribute("aria-label", `Profile ${active.name}, switch profile`);
+    const chev = svgIcon(["M7 9l5-5 5 5", "M7 15l5 5 5-5"]);
+    chip.replaceChildren(profileAvatar(active, false), el("span", "profile-chip-name", active.name), chev);
+    if (profilePopoverOpen()) renderProfilePopover();
+  }
+
+  function renderProfilePopover() {
+    const pop = document.getElementById("profile-popover");
+    if (!pop) return;
+    const { list, supported } = state.profiles;
+    const rows = [el("div", "profile-popover-head", "Profiles")];
+    for (const p of list) {
+      const row = el("button", `profile-item profile-row${p.is_active ? " active" : ""}`);
+      row.type = "button";
+      row.setAttribute("role", "menuitemradio");
+      row.setAttribute("aria-checked", p.is_active ? "true" : "false");
+      row.append(profileAvatar(p, true), el("span", "profile-item-name", p.name));
+      if (p.is_active) row.appendChild(svgIcon(["M20 6 9 17l-5-5"]));
+      if (!supported && !p.is_default) {
+        row.disabled = true;
+        row.title = "Separate profiles need macOS 14 or later";
+      }
+      row.addEventListener("click", () => {
+        closeProfilePopover(false);
+        if (!p.is_active) sendFn("profile_switch", { id: p.id });
+      });
+      rows.push(row);
+    }
+    rows.push(el("div", "profile-popover-sep"));
+    const actions = [
+      ["New profile\u2026", ["M12 5v14", "M5 12h14"], "profiles_new", supported],
+      ["Manage profiles\u2026", ["M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", "M4 12h2M18 12h2M12 4v2M12 18v2"], "profiles", true],
+    ];
+    for (const [label, icon, section, enabled] of actions) {
+      const b = el("button", "profile-item");
+      b.type = "button";
+      b.setAttribute("role", "menuitem");
+      b.append(svgIcon(icon), el("span", "profile-item-name", label));
+      b.disabled = !enabled;
+      b.addEventListener("click", () => {
+        closeProfilePopover(false);
+        sendFn("open_panel", { panel: "settings", section });
+      });
+      rows.push(b);
+    }
+    rows.push(el("div", "profile-popover-sep"));
+    rows.push(el("div", "profile-popover-note", "Switching restarts Lethe and reopens that profile\u2019s tabs."));
+    pop.replaceChildren(...rows);
+  }
+
+  function toggleProfilePopover() {
+    const pop = document.getElementById("profile-popover");
+    const chip = document.getElementById("btn-profile");
+    if (!pop || !chip) return;
+    if (!pop.hidden) {
+      closeProfilePopover(true);
+      return;
+    }
+    renderProfilePopover();
+    pop.hidden = false;
+    chip.setAttribute("aria-expanded", "true");
+    sendFn("profiles_query", {});
+    const first = pop.querySelector(".profile-item:not(:disabled)");
+    if (first) first.focus();
+  }
+
+  function initProfileChip() {
+    const chip = document.getElementById("btn-profile");
+    if (!chip) return;
+    chip.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      toggleProfilePopover();
+    });
+    document.addEventListener("click", (ev) => {
+      if (!profilePopoverOpen()) return;
+      const pop = document.getElementById("profile-popover");
+      if (!pop.contains(ev.target) && !chip.contains(ev.target)) closeProfilePopover(false);
+    });
+    document.addEventListener("keydown", (ev) => {
+      if (!profilePopoverOpen()) return;
+      const pop = document.getElementById("profile-popover");
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        closeProfilePopover(true);
+      } else if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+        const items = [...pop.querySelectorAll(".profile-item:not(:disabled)")];
+        if (!items.length) return;
+        ev.preventDefault();
+        const at = items.indexOf(document.activeElement);
+        const next = ev.key === "ArrowDown" ? (at + 1) % items.length : (at <= 0 ? items.length - 1 : at - 1);
+        items[next].focus();
+      }
+    });
+    window.addEventListener("blur", () => closeProfilePopover(false));
+    renderProfileChip();
+  }
+
   function renderProfilesSection(col) {
     const { list, supported } = state.profiles;
     col.appendChild(el(
@@ -399,6 +559,23 @@
         renderCurrentPanel();
       });
       col.appendChild(add);
+    }
+    // Backup (FR-SET-12): bookmarks as HTML and settings; never passwords or cookies.
+    col.appendChild(el("div", "field-label", "Backup"));
+    const backupRows = [
+      ["Export data", "Bookmarks (HTML) and settings, saved to a folder you choose.", "Export\u2026", "backup_export"],
+      ["Import data", "From a bookmarks HTML file or a settings backup.", "Import\u2026", "backup_import"],
+    ];
+    for (const [title, hint, label, cmd] of backupRows) {
+      const row = el("div", "panel-list-row");
+      const main = el("div", "panel-list-main", null);
+      main.append(el("span", "panel-row-title", title), el("span", "panel-row-sub", hint));
+      const btn = el("button", "panel-btn ghost sm", label);
+      btn.type = "button";
+      btn.setAttribute("aria-label", title);
+      btn.addEventListener("click", () => sendFn(cmd, {}));
+      row.append(main, btn);
+      col.appendChild(row);
     }
   }
 
@@ -626,6 +803,44 @@
       actions,
     );
     modal.appendChild(body);
+  }
+
+  // Confirm before closing several tabs (FR-TAB-17); Figma "Dialog / Close multiple tabs".
+  function renderCloseTabs() {
+    const info = state.closeTabs;
+    if (!info) {
+      closeAllFn();
+      return;
+    }
+    modal.appendChild(headerRow(`Close ${info.count} tabs?`));
+    const body = el("div", "panel-form");
+    body.appendChild(el("div", "panel-note", "Pinned tabs stay open. You can reopen closed tabs with \u21e7\u2318T."));
+    const row = el("label", "panel-switch-row");
+    const dont = document.createElement("input");
+    dont.type = "checkbox";
+    dont.className = "panel-switch";
+    dont.setAttribute("role", "switch");
+    row.append(el("span", null, "Don\u2019t ask again"), dont);
+    const actions = el("div", "panel-actions");
+    const cancel = el("button", "panel-btn ghost", "Cancel");
+    cancel.type = "button";
+    cancel.addEventListener("click", () => {
+      state.closeTabs = null;
+      closeAllFn();
+    });
+    const ok = el("button", "panel-btn primary", "Close tabs");
+    ok.type = "button";
+    ok.addEventListener("click", () => {
+      if (dont.checked) sendFn("settings_update", { patch: { sidebar: { confirm_close_many_tabs: false } } });
+      if (info.action === "below") sendFn("tab_close_below", { tab: info.tab, confirmed: true });
+      else sendFn("tab_close_others", { keep: info.tab, confirmed: true });
+      state.closeTabs = null;
+      closeAllFn();
+    });
+    actions.append(cancel, ok);
+    body.append(row, actions);
+    modal.appendChild(body);
+    setTimeout(() => cancel.focus(), 0);
   }
 
   function renderDownloads() {
@@ -1071,6 +1286,13 @@
       }
       selHide.addEventListener("change", () => patch({ sidebar: { auto_hide: selHide.value } }));
       col.appendChild(el("div", "field-label", "Sidebar auto-hide"), selHide);
+      const confirmLbl = el("label", "panel-check");
+      const confirmBox = document.createElement("input");
+      confirmBox.type = "checkbox";
+      confirmBox.checked = s.sidebar.confirm_close_many_tabs !== false;
+      confirmBox.addEventListener("change", () => patch({ sidebar: { confirm_close_many_tabs: confirmBox.checked } }));
+      confirmLbl.append(confirmBox, el("span", null, "Ask before closing several tabs at once"));
+      col.appendChild(confirmLbl);
     } else if (settingsSection === "performance") {
       // Figma "Settings / Performance" (83:3696): two cards, each row a title, a hint and one control.
       const perf = s.performance || {};
@@ -1300,6 +1522,7 @@
     else if (currentPanel === "archived_tabs") renderArchivedTabs();
     else if (currentPanel === "bookmarks") renderBookmarks();
     else if (currentPanel === "clear_data") renderClearData();
+    else if (currentPanel === "close_tabs") renderCloseTabs();
     else if (currentPanel === "downloads") renderDownloads();
     else if (currentPanel === "site_info") renderSiteInfo();
     else if (currentPanel === "page_actions") renderPageActions();
@@ -1335,6 +1558,7 @@
   window.LethePanels = {
     init(cfg) {
       sendFn = cfg.send;
+      initProfileChip();
       getActiveUrl = cfg.getActiveUrl;
       getActiveTitle = cfg.getActiveTitle;
       closeAllFn = cfg.closeAll;
@@ -1352,8 +1576,13 @@
         }
         return true;
       }
+      if (ev.type === "close_tabs_confirm") {
+        state.closeTabs = { action: ev.action, tab: ev.tab, count: ev.count };
+        return true;
+      }
       if (ev.type === "profiles") {
         state.profiles = { list: ev.profiles || [], supported: ev.supported !== false };
+        renderProfileChip();
         if (currentPanel === "settings" && settingsSection === "profiles") renderCurrentPanel();
         return true;
       }

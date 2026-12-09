@@ -132,6 +132,8 @@ pub struct SidebarSettings {
     pub close_behavior: TabCloseBehavior,
     /// Unpinned tabs unused for this many days move to Archived tabs (FR-TAB-16).
     pub archive_after_days: u32,
+    /// Ask before closing several tabs at once (FR-TAB-17).
+    pub confirm_close_many_tabs: bool,
 }
 
 impl Default for SidebarSettings {
@@ -140,6 +142,7 @@ impl Default for SidebarSettings {
             auto_hide: SidebarAutoHide::Never,
             close_behavior: TabCloseBehavior::Next,
             archive_after_days: DEFAULT_ARCHIVE_AFTER_DAYS,
+            confirm_close_many_tabs: true,
         }
     }
 }
@@ -426,10 +429,14 @@ impl Settings {
             }
         ));
         out.push_str(&format!(
-            "archive_after_days = {}\n\n",
+            "archive_after_days = {}\n",
             self.sidebar
                 .archive_after_days
                 .clamp(MIN_ARCHIVE_AFTER_DAYS, MAX_ARCHIVE_AFTER_DAYS)
+        ));
+        out.push_str(&format!(
+            "confirm_close_many_tabs = {}\n\n",
+            self.sidebar.confirm_close_many_tabs
         ));
 
         out.push_str("[privacy]\n");
@@ -654,6 +661,11 @@ fn apply_kv(s: &mut Settings, section: &str, key: &str, val: &str, warnings: &mu
             Some("none") => s.sidebar.close_behavior = TabCloseBehavior::None,
             _ => warnings.push("invalid sidebar.close_behavior; using default".into()),
         },
+        ("sidebar", "confirm_close_many_tabs") => {
+            if let Some(b) = parse_bool(val) {
+                s.sidebar.confirm_close_many_tabs = b;
+            }
+        }
         ("sidebar", "archive_after_days") => match val.parse::<u32>() {
             Ok(d) if (MIN_ARCHIVE_AFTER_DAYS..=MAX_ARCHIVE_AFTER_DAYS).contains(&d) => {
                 s.sidebar.archive_after_days = d;
@@ -790,6 +802,27 @@ mod tests {
             d.resolve_directory(home),
             Some(std::path::PathBuf::from("/tmp/x"))
         );
+    }
+
+    #[test]
+    fn confirm_close_many_tabs_defaults_on_and_roundtrips() {
+        assert!(Settings::default().sidebar.confirm_close_many_tabs);
+        let mut s = Settings::default();
+        s.sidebar.confirm_close_many_tabs = false;
+        let path =
+            std::env::temp_dir().join(format!("lethe-confirm-test-{}.toml", std::process::id()));
+        s.save_atomic(&path).unwrap();
+        assert!(
+            !Settings::load(&path)
+                .unwrap()
+                .settings
+                .sidebar
+                .confirm_close_many_tabs
+        );
+        // An older file without the key keeps the default.
+        let old = Settings::from_toml_str("[sidebar]\nauto_hide = \"never\"\n");
+        assert!(old.settings.sidebar.confirm_close_many_tabs);
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]

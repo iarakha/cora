@@ -23,7 +23,7 @@ use lethe_store::{
     ClearRange, DownloadState, PermissionDecision, PermissionKind, SessionTab, Store,
 };
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tao::{event_loop::EventLoopWindowTarget, window::WindowId};
 
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -376,7 +376,175 @@ pub fn push_profiles(
     });
 }
 
+fn backup_toast(app: &App, level: ToastLevel, message: &str, detail: Option<String>) {
+    for win in app.windows.values() {
+        win.push_event(&Event::Toast {
+            level,
+            message: message.to_owned(),
+            detail: detail.clone(),
+        });
+    }
+}
+
+/// Write `lethe-bookmarks.html` and `lethe-settings.toml` into a new `lethe-backup` folder inside
+/// `base` (a numbered one when that name is taken, so nothing is overwritten).
+fn export_backup(app: &App, base: &Path) -> Result<(PathBuf, usize), String> {
+    let mut dir = base.join("lethe-backup");
+    let mut n = 2;
+    while dir.exists() {
+        dir = base.join(format!("lethe-backup-{n}"));
+        n += 1;
+    }
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let items: Vec<lethe_core::backup::BackupItem> = match &app.store {
+        Some(store) => store
+            .list_bookmarks(None, "")
+            .map_err(|e| e.to_string())?
+            .into_iter()
+            .map(|b| lethe_core::backup::BackupItem {
+                folder: b.folder_name,
+                title: b.title,
+                url: b.url,
+            })
+            .collect(),
+        None => Vec::new(),
+    };
+    std::fs::write(
+        dir.join("lethe-bookmarks.html"),
+        lethe_core::backup::bookmarks_to_html(&items),
+    )
+    .map_err(|e| e.to_string())?;
+    app.settings
+        .save_atomic(&dir.join("lethe-settings.toml"))
+        .map_err(|e| e.to_string())?;
+    Ok((dir, items.len()))
+}
+
+/// Restore from a bookmarks `.html` or a settings `.toml` file; returns the toast message.
+fn import_backup_file(app: &mut App, path: &Path) -> Result<String, String> {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase)
+        .unwrap_or_default();
+    let raw = std::fs::read_to_string(path).map_err(|e| format!("Could not read the file: {e}"))?;
+    match ext.as_str() {
+        "html" | "htm" => {
+            let items = lethe_core::backup::parse_bookmarks_html(&raw);
+            if items.is_empty() {
+                return Err("No bookmarks found in that file".into());
+            }
+            let store = app.store.as_ref().ok_or("No profile database is open")?;
+            for item in &items {
+                let folder = store.create_bookmark_folder(&item.folder).ok();
+                let _ = store.save_bookmark(&item.url, &item.title, folder);
+            }
+            load_palette_from_store(store, &mut app.session_index);
+            Ok(format!("Imported {} bookmarks", items.len()))
+        }
+        "toml" => {
+            if app.settings_read_only_version.is_some() {
+                return Err(
+                    "Settings are read-only because the file is from a newer version".into(),
+                );
+            }
+            let loaded = Settings::from_toml_str(&raw);
+            if loaded.read_only_future_schema.is_some() {
+                return Err("That settings file is from a newer version of Lethe".into());
+            }
+            app.settings = loaded.settings;
+            app.settings
+                .save_atomic(&app.settings_path)
+                .map_err(|e| e.to_string())?;
+            apply_restored_settings(app);
+            Ok("Settings restored".into())
+        }
+        _ => Err("Choose a bookmarks .html file or a settings .toml file".into()),
+    }
+}
+
+/// Apply restored settings to the running windows and tell the chrome.
+fn apply_restored_settings(app: &mut App) {
+    apply_download_config(&app.settings);
+    let enabled = app.settings.privacy.content_blocking;
+    let top = app.settings.appearance.address_bar_position == AddressBarPosition::Top;
+    let collapsed = app.settings.sidebar.auto_hide != SidebarAutoHide::Never;
+    for win in app.windows.values_mut() {
+        win.content_blocking = enabled;
+        if let Some(tab) = win.target_tab_id() {
+            let _ = win.views.sync_tab_blocker(tab, enabled);
+        }
+        win.address_top = top;
+        win.sidebar_collapsed = collapsed;
+        win.sidebar_peeking = false;
+        let _ = win.apply_sidebar_layout(Some(&app.ui_prefs_path));
+    }
+    for win in app.windows.values() {
+        push_settings_state(
+            win,
+            app.store.as_ref(),
+            &app.settings,
+            app.settings_read_only_version,
+        );
+    }
+}
+
+/// Switch to another profile: save this one's tabs, start a new copy of the app on the other
+/// profile and ask the event loop to exit. A failed launch reverts the choice and keeps running.
+pub fn switch_profile(app: &mut App, id: &str) -> Result<(), ErrorInfo> {
+    if id == app.profiles.active_id() {
+        return Ok(());
+    }
+    if app.profiles.get(id).is_none() {
+        return Err(err_info("profile_switch_failed", "profile not found"));
+    }
+    if !app.profiles_supported && id != lethe_core::profiles::DEFAULT_PROFILE_ID {
+        return Err(err_info(
+            "profiles_unsupported",
+            "Profiles need macOS 14 or later",
+        ));
+    }
+    let previous = app.profiles.clone();
+    if let Err(e) = app.profiles.set_active(id) {
+        return Err(err_info("profile_switch_failed", e));
+    }
+    if let Err(e) = app.profiles.save_atomic(&app.profiles_path) {
+        app.profiles = previous;
+        return Err(err_info("profile_switch_failed", e));
+    }
+    // Save this profile's tabs first, then start the new process; windows only close
+    // once the new one is up so a failed launch leaves the app running.
+    app.flush_session_now();
+    if let Err(e) = relaunch_self() {
+        app.profiles = previous;
+        let _ = app.profiles.save_atomic(&app.profiles_path);
+        return Err(err_info("profile_switch_failed", e));
+    }
+    app.quit_requested = true;
+    Ok(())
+}
+
+/// Menu bar entry point for switching: errors become a toast because there is no reply channel.
+pub fn switch_profile_from_menu(app: &mut App, id: &str) {
+    if let Err(e) = switch_profile(app, id) {
+        profile_toast(app, ToastLevel::Error, &e.message, None);
+    }
+}
+
+/// Keep the native Profiles menu in step with the profile list.
+pub fn sync_profile_menu(app: &App) {
+    let active = app.profiles.active_id();
+    let rows: Vec<(String, bool)> = app
+        .profiles
+        .profiles
+        .iter()
+        .map(|p| (p.name.clone(), p.id == active))
+        .collect();
+    app.menu.set_profiles(&rows);
+}
+
 fn push_profiles_all(app: &App) {
+    sync_profile_menu(app);
     for win in app.windows.values() {
         push_profiles(win, &app.profiles, app.profiles_supported);
     }
@@ -749,12 +917,19 @@ pub fn handle_m3_m4_command(
         Command::PrivateWindowNew => {
             return Some(create_private_window(app, target));
         }
-        Command::OpenPanel { panel } => {
+        Command::OpenPanel { panel, section } => {
             let store = app.store.as_ref();
             let settings = &app.settings;
             let ro = app.settings_read_only_version;
             let win = app.windows.get_mut(&wid)?;
-            return Some(open_panel(win, store, settings, ro, &panel, None));
+            return Some(open_panel(
+                win,
+                store,
+                settings,
+                ro,
+                &panel,
+                section.as_deref(),
+            ));
         }
         Command::BookmarkPopoverOpen => {
             let store = app.store.as_ref();
@@ -987,6 +1162,39 @@ pub fn handle_m3_m4_command(
             }
             return Some(Ok(()));
         }
+        Command::BackupExport => {
+            let Some(base) = lethe_platform_macos::choose_export_folder() else {
+                return Some(Ok(()));
+            };
+            match export_backup(app, &base) {
+                Ok((dir, count)) => backup_toast(
+                    app,
+                    ToastLevel::Success,
+                    "Backup saved",
+                    Some(format!(
+                        "{count} bookmarks and settings in {}",
+                        dir.display()
+                    )),
+                ),
+                Err(msg) => backup_toast(app, ToastLevel::Error, "Export failed", Some(msg)),
+            }
+            return Some(Ok(()));
+        }
+        Command::BackupImport => {
+            let Some(path) = lethe_platform_macos::choose_backup_file() else {
+                return Some(Ok(()));
+            };
+            match import_backup_file(app, &path) {
+                Ok(message) => {
+                    for win in app.windows.values() {
+                        push_bookmarks_data(win, app.store.as_ref(), None, "");
+                    }
+                    backup_toast(app, ToastLevel::Success, &message, None);
+                }
+                Err(msg) => backup_toast(app, ToastLevel::Error, "Import failed", Some(msg)),
+            }
+            return Some(Ok(()));
+        }
         Command::ProfilesQuery => {
             let win = app.windows.get(&wid)?;
             push_profiles(win, &app.profiles, app.profiles_supported);
@@ -1004,36 +1212,7 @@ pub fn handle_m3_m4_command(
             return Some(result);
         }
         Command::ProfileSwitch { id } => {
-            if id == app.profiles.active_id() {
-                return Some(Ok(()));
-            }
-            if app.profiles.get(&id).is_none() {
-                return Some(Err(err_info("profile_switch_failed", "profile not found")));
-            }
-            if !app.profiles_supported && id != lethe_core::profiles::DEFAULT_PROFILE_ID {
-                return Some(Err(err_info(
-                    "profiles_unsupported",
-                    "Profiles need macOS 14 or later",
-                )));
-            }
-            let previous = app.profiles.clone();
-            if let Err(e) = app.profiles.set_active(&id) {
-                return Some(Err(err_info("profile_switch_failed", e)));
-            }
-            if let Err(e) = app.profiles.save_atomic(&app.profiles_path) {
-                app.profiles = previous;
-                return Some(Err(err_info("profile_switch_failed", e)));
-            }
-            // Save this profile's tabs first, then start the new process; windows only close
-            // once the new one is up so a failed launch leaves the app running.
-            app.flush_session_now();
-            if let Err(e) = relaunch_self() {
-                app.profiles = previous;
-                let _ = app.profiles.save_atomic(&app.profiles_path);
-                return Some(Err(err_info("profile_switch_failed", e)));
-            }
-            app.quit_requested = true;
-            return Some(Ok(()));
+            return Some(switch_profile(app, &id));
         }
         Command::ProfileDelete { id, confirmed } => {
             if !confirmed {
@@ -1543,6 +1722,9 @@ fn apply_settings_patch(s: &mut Settings, patch: &serde_json::Value) {
                 "always" => SidebarAutoHide::Always,
                 _ => SidebarAutoHide::Never,
             };
+        }
+        if let Some(b) = sb.get("confirm_close_many_tabs").and_then(|x| x.as_bool()) {
+            s.sidebar.confirm_close_many_tabs = b;
         }
         if let Some(v) = sb.get("close_behavior").and_then(|x| x.as_str()) {
             s.sidebar.close_behavior = match v {

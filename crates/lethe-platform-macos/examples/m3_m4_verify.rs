@@ -438,7 +438,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     Stage::VerifySettingsPrivateSplitOnboarding => {
                         if let Some(dom) = dom_slot.lock().unwrap().take() {
                             let v = parse_dom(&dom);
-                            let ok = v["profRows"] == 2
+                            let ok = v["profRows"] == 4
+                                && v["backupBtns"] == 2
+                                && v["chipShown"] == true
+                                && v["chipPopover"] == true
+                                && v["closeTabsDialog"] == true
                                 && v["profSwitch"] == true
                                 && v["profNoDeleteActive"] == true
                                 && v["profConfirm"] == true
@@ -537,6 +541,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         { id: 'default', name: 'Default', is_active: true, is_default: true },
                                         { id: 'aa'.repeat(16), name: 'Work', is_active: false, is_default: false } ] });
                                     const profRows = document.querySelectorAll('#panel-modal .panel-list-row').length;
+                                    const backupBtns = document.querySelectorAll('#panel-modal button[aria-label="Export data"], #panel-modal button[aria-label="Import data"]').length;
+                                    const chip = document.getElementById('btn-profile');
+                                    const chipShown = !chip.hidden && chip.textContent.includes('Default');
+                                    chip.click();
+                                    const pop = document.getElementById('profile-popover');
+                                    const chipPopover = !pop.hidden
+                                        && pop.querySelectorAll('.profile-row').length === 2
+                                        && Boolean(pop.querySelector('.profile-row.active'))
+                                        && pop.textContent.includes('New profile')
+                                        && pop.textContent.includes('Manage profiles')
+                                        && pop.textContent.includes('restarts Lethe');
+                                    chip.click();
                                     const profSwitch = Boolean(document.querySelector('#panel-modal button[aria-label="Switch to Work"]'));
                                     const profNoDeleteActive = !document.querySelector('#panel-modal button[aria-label="Delete Default"]');
                                     document.querySelector('#panel-modal button[aria-label="Delete Work"]')?.click();
@@ -562,7 +578,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     const archNoMatch = document.getElementById('panel-modal').textContent.includes('No matching archived tabs');
                                     window.lethe.onEvent({ type: 'open_panel', panel: 'onboarding' });
                                     const onbVisible = document.getElementById('panel-modal').textContent.includes('Welcome to Lethe');
-                                    return JSON.stringify({ profRows, profSwitch, profNoDeleteActive, profConfirm, profUnsupported, dlChecks, dlChoose, archEmpty, archRows, archRestore, archNoMatch, appearanceRows, appearanceSelects, appearancePos, topHidesNav, sidebarShowsNav, settingsNav, perfRows, perfDelay, aboutIconLoaded, privateBanner, splitBar, hoverPill, sourcePre, onbVisible });
+                                    window.lethe.onEvent({ type: 'close_tabs_confirm', action: 'others', tab: 1, count: 5 });
+                                    window.lethe.onEvent({ type: 'open_panel', panel: 'close_tabs' });
+                                    const ct = document.getElementById('panel-modal');
+                                    const closeTabsDialog = ct.textContent.includes('Close 5 tabs?')
+                                        && ct.textContent.includes('Pinned tabs stay open')
+                                        && ct.textContent.includes('ask again')
+                                        && Array.from(ct.querySelectorAll('button')).some((b) => b.textContent === 'Close tabs')
+                                        && Array.from(ct.querySelectorAll('button')).some((b) => b.textContent === 'Cancel');
+                                    return JSON.stringify({ backupBtns, chipShown, chipPopover, closeTabsDialog, profRows, profSwitch, profNoDeleteActive, profConfirm, profUnsupported, dlChecks, dlChoose, archEmpty, archRows, archRestore, archNoMatch, appearanceRows, appearanceSelects, appearancePos, topHidesNav, sidebarShowsNav, settingsNav, perfRows, perfDelay, aboutIconLoaded, privateBanner, splitBar, hoverPill, sourcePre, onbVisible });
                                 })()"#,
                                 move |res| {
                                     *slot.lock().unwrap() = Some(res);

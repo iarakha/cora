@@ -8,6 +8,14 @@ use std::sync::{
 
 pub const MAX_CLOSED_HISTORY: usize = 50;
 
+/// Closing at least this many tabs at once asks for confirmation first (FR-TAB-17).
+pub const CONFIRM_CLOSE_MIN_TABS: usize = 3;
+
+/// True when closing `count` tabs should show the confirmation dialog.
+pub fn needs_close_confirm(enabled: bool, confirmed: bool, count: usize) -> bool {
+    enabled && !confirmed && count >= CONFIRM_CLOSE_MIN_TABS
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClosedTab {
     pub index: usize,
@@ -342,6 +350,29 @@ impl TabManager {
         Some(tab.muted)
     }
 
+    /// How many tabs `close_others(keep)` would close.
+    pub fn others_count(&self, keep: TabId) -> usize {
+        let Some(target) = self.tabs.iter().find(|t| t.id == keep) else {
+            return 0;
+        };
+        self.tabs
+            .iter()
+            .filter(|t| t.id != keep && t.pinned == target.pinned)
+            .count()
+    }
+
+    /// How many tabs `close_below(tab)` would close.
+    pub fn below_count(&self, tab: TabId) -> usize {
+        let Some(pos) = self.tabs.iter().position(|t| t.id == tab) else {
+            return 0;
+        };
+        let pinned = self.tabs[pos].pinned;
+        self.tabs[pos + 1..]
+            .iter()
+            .take_while(|t| t.pinned == pinned)
+            .count()
+    }
+
     /// Close all other tabs in the same section (or all unpinned tabs except `keep`).
     pub fn close_others(&mut self, keep: TabId) -> Vec<TabId> {
         let Some(target) = self.tabs.iter().find(|t| t.id == keep) else {
@@ -534,6 +565,37 @@ impl TabManager {
 mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
+
+    #[test]
+    fn counts_match_what_close_others_and_below_close() {
+        let mut mgr = TabManager::new();
+        let pinned = mgr.open_tab("https://pinned.test/");
+        let a = mgr.open_tab("https://a.test/");
+        let b = mgr.open_tab("https://b.test/");
+        let c = mgr.open_tab("https://c.test/");
+        let d = mgr.open_tab("https://d.test/");
+        assert!(mgr.set_pinned(pinned, true));
+        // Pinned tabs are a separate section, so they are never counted for a normal tab.
+        assert_eq!(mgr.others_count(b), 3);
+        assert_eq!(mgr.below_count(a), 3);
+        assert_eq!(mgr.below_count(d), 0);
+        assert_eq!(mgr.others_count(pinned), 0);
+        assert_eq!(mgr.others_count(TabId(9_999)), 0);
+        assert_eq!(mgr.below_count(c), 1);
+        assert_eq!(mgr.close_others(b).len(), 3);
+    }
+
+    #[test]
+    fn close_confirmation_rule() {
+        assert!(needs_close_confirm(true, false, CONFIRM_CLOSE_MIN_TABS));
+        assert!(!needs_close_confirm(
+            true,
+            false,
+            CONFIRM_CLOSE_MIN_TABS - 1
+        ));
+        assert!(!needs_close_confirm(false, false, 20));
+        assert!(!needs_close_confirm(true, true, 20));
+    }
 
     #[test]
     fn archive_candidates_follow_activity_pin_and_use() {

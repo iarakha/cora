@@ -3,7 +3,7 @@
 
 use crate::Ev;
 use muda::{
-    AboutMetadata, Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu,
+    AboutMetadata, CheckMenuItem, Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu,
     accelerator::{Accelerator, Code, Modifiers},
 };
 use std::sync::Arc;
@@ -44,7 +44,31 @@ pub enum MenuAction {
     ZoomReset,
     ToggleSplit,
     TogglePip,
+    /// Index into the profile list (0 based, at most `PROFILE_ITEM_IDS.len()`).
+    ProfileSwitch(u8),
+    ProfileNew,
+    ProfileManage,
 }
+
+/// Menu ids for the dynamic Profiles submenu, one per profile slot.
+const PROFILE_ITEM_IDS: [&str; 16] = [
+    "lethe.profile_0",
+    "lethe.profile_1",
+    "lethe.profile_2",
+    "lethe.profile_3",
+    "lethe.profile_4",
+    "lethe.profile_5",
+    "lethe.profile_6",
+    "lethe.profile_7",
+    "lethe.profile_8",
+    "lethe.profile_9",
+    "lethe.profile_10",
+    "lethe.profile_11",
+    "lethe.profile_12",
+    "lethe.profile_13",
+    "lethe.profile_14",
+    "lethe.profile_15",
+];
 
 impl MenuAction {
     fn id_str(self) -> &'static str {
@@ -90,6 +114,11 @@ impl MenuAction {
             Self::ZoomReset => "lethe.zoom_reset",
             Self::ToggleSplit => "lethe.toggle_split",
             Self::TogglePip => "lethe.toggle_pip",
+            Self::ProfileSwitch(n) => {
+                PROFILE_ITEM_IDS[usize::from(n).min(PROFILE_ITEM_IDS.len() - 1)]
+            }
+            Self::ProfileNew => "lethe.profile_new",
+            Self::ProfileManage => "lethe.profile_manage",
         }
     }
 
@@ -136,7 +165,13 @@ impl MenuAction {
             "lethe.zoom_reset" => Some(Self::ZoomReset),
             "lethe.toggle_split" => Some(Self::ToggleSplit),
             "lethe.toggle_pip" => Some(Self::TogglePip),
-            _ => None,
+            "lethe.profile_new" => Some(Self::ProfileNew),
+            "lethe.profile_manage" => Some(Self::ProfileManage),
+            other => other
+                .strip_prefix("lethe.profile_")
+                .and_then(|n| n.parse::<u8>().ok())
+                .filter(|n| usize::from(*n) < PROFILE_ITEM_IDS.len())
+                .map(Self::ProfileSwitch),
         }
     }
 }
@@ -157,6 +192,7 @@ pub struct MenuHandle {
     reopen_tab: MenuItem,
     find_next: MenuItem,
     find_prev: MenuItem,
+    profiles: Submenu,
 }
 
 impl MenuHandle {
@@ -166,6 +202,31 @@ impl MenuHandle {
         self.reopen_tab.set_enabled(can_reopen);
         self.find_next.set_enabled(has_find);
         self.find_prev.set_enabled(has_find);
+    }
+
+    /// Rebuild the Profiles menu: one checked row per profile (the active one ticked), then
+    /// New Profile and Manage Profiles. `profiles` holds `(name, is_active)` in list order.
+    pub fn set_profiles(&self, profiles: &[(String, bool)]) {
+        while self.profiles.remove_at(0).is_some() {}
+        for (i, (name, active)) in profiles.iter().take(PROFILE_ITEM_IDS.len()).enumerate() {
+            let row = CheckMenuItem::with_id(PROFILE_ITEM_IDS[i], name, true, *active, None);
+            let _ = self.profiles.append(&row);
+        }
+        if !profiles.is_empty() {
+            let _ = self.profiles.append(&PredefinedMenuItem::separator());
+        }
+        let _ = self.profiles.append(&MenuItem::with_id(
+            MenuAction::ProfileNew.id_str(),
+            "New Profile\u{2026}",
+            true,
+            None,
+        ));
+        let _ = self.profiles.append(&MenuItem::with_id(
+            MenuAction::ProfileManage.id_str(),
+            "Manage Profiles\u{2026}",
+            true,
+            None,
+        ));
     }
 }
 
@@ -467,6 +528,8 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<(Menu, MenuHandle), muda::
         Code::Digit9,
     );
 
+    let profiles_menu = Submenu::new("Profiles", true);
+
     let window_menu = Submenu::with_items(
         "Window",
         true,
@@ -514,6 +577,7 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<(Menu, MenuHandle), muda::
         &view_menu,
         &history_menu,
         &bookmarks_menu,
+        &profiles_menu,
         &window_menu,
     ])?;
 
@@ -531,6 +595,7 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<(Menu, MenuHandle), muda::
             reopen_tab,
             find_next,
             find_prev,
+            profiles: profiles_menu,
         },
     ))
 }
@@ -576,6 +641,10 @@ mod tests {
             MenuAction::ZoomReset,
             MenuAction::ToggleSplit,
             MenuAction::TogglePip,
+            MenuAction::ProfileSwitch(0),
+            MenuAction::ProfileSwitch(15),
+            MenuAction::ProfileNew,
+            MenuAction::ProfileManage,
         ] {
             assert_eq!(
                 MenuAction::from_menu_id(&MenuId::new(action.id_str())),

@@ -775,6 +775,36 @@ impl App {
                 }
                 return;
             }
+            MenuAction::ProfileSwitch(idx) => {
+                let id = self
+                    .profiles
+                    .profiles
+                    .get(usize::from(idx))
+                    .map(|p| p.id.clone());
+                if let Some(id) = id {
+                    handlers::switch_profile_from_menu(self, &id);
+                }
+                return;
+            }
+            MenuAction::ProfileNew | MenuAction::ProfileManage => {
+                // "profiles_new" opens Settings > Profiles with the New profile form showing.
+                let section = if matches!(action, MenuAction::ProfileNew) {
+                    "profiles_new"
+                } else {
+                    "profiles"
+                };
+                let (store, settings, ro) = (
+                    self.store.as_ref(),
+                    &self.settings,
+                    self.settings_read_only_version,
+                );
+                if let Some(win) = self.windows.get_mut(&wid) {
+                    let _ =
+                        handlers::open_panel(win, store, settings, ro, "settings", Some(section));
+                    handlers::push_profiles(win, &self.profiles, self.profiles_supported);
+                }
+                return;
+            }
             MenuAction::OpenSettings => {
                 let (store, settings, ro) = (
                     self.store.as_ref(),
@@ -1061,6 +1091,7 @@ impl App {
                     });
                     win.sync_chrome(&self.menu, focused);
                     handlers::push_bookmark_status(win, self.store.as_ref());
+                    handlers::push_profiles(win, &self.profiles, self.profiles_supported);
                     handlers::push_settings_state(
                         win,
                         self.store.as_ref(),
@@ -1151,16 +1182,58 @@ impl App {
                     error = Some(unknown_tab(tab));
                 }
             }
-            Command::TabCloseOthers { keep } => {
-                let closed = win.tabs.close_others(keep);
-                if let Err(err) = win.close_tab_list(closed, &self.menu, focused) {
-                    error = Some(err);
+            Command::TabCloseOthers { keep, confirmed } => {
+                let count = win.tabs.others_count(keep);
+                if lethe_core::tabs::needs_close_confirm(
+                    settings_snapshot.sidebar.confirm_close_many_tabs,
+                    confirmed,
+                    count,
+                ) {
+                    win.push_event(&Event::CloseTabsConfirm {
+                        action: "others".into(),
+                        tab: keep,
+                        count,
+                    });
+                    let _ = handlers::open_panel(
+                        win,
+                        self.store.as_ref(),
+                        &settings_snapshot,
+                        ro_ver,
+                        "close_tabs",
+                        None,
+                    );
+                } else {
+                    let closed = win.tabs.close_others(keep);
+                    if let Err(err) = win.close_tab_list(closed, &self.menu, focused) {
+                        error = Some(err);
+                    }
                 }
             }
-            Command::TabCloseBelow { tab } => {
-                let closed = win.tabs.close_below(tab);
-                if let Err(err) = win.close_tab_list(closed, &self.menu, focused) {
-                    error = Some(err);
+            Command::TabCloseBelow { tab, confirmed } => {
+                let count = win.tabs.below_count(tab);
+                if lethe_core::tabs::needs_close_confirm(
+                    settings_snapshot.sidebar.confirm_close_many_tabs,
+                    confirmed,
+                    count,
+                ) {
+                    win.push_event(&Event::CloseTabsConfirm {
+                        action: "below".into(),
+                        tab,
+                        count,
+                    });
+                    let _ = handlers::open_panel(
+                        win,
+                        self.store.as_ref(),
+                        &settings_snapshot,
+                        ro_ver,
+                        "close_tabs",
+                        None,
+                    );
+                } else {
+                    let closed = win.tabs.close_below(tab);
+                    if let Err(err) = win.close_tab_list(closed, &self.menu, focused) {
+                        error = Some(err);
+                    }
                 }
             }
             Command::TabMoveToNewWindow { .. } => unreachable!(),
@@ -1302,23 +1375,29 @@ impl App {
                     let mapped = match id.as_str() {
                         "open_settings" => Some(Command::OpenPanel {
                             panel: "settings".into(),
+                            section: None,
                         }),
                         "clear_data" => Some(Command::OpenPanel {
                             panel: "clear_data".into(),
+                            section: None,
                         }),
                         "new_private_window" => Some(Command::PrivateWindowNew),
                         "open_history" => Some(Command::OpenPanel {
                             panel: "history".into(),
+                            section: None,
                         }),
                         "open_archived_tabs" => Some(Command::OpenPanel {
                             panel: "archived_tabs".into(),
+                            section: None,
                         }),
                         "open_bookmarks" => Some(Command::OpenPanel {
                             panel: "bookmarks".into(),
+                            section: None,
                         }),
                         "add_bookmark" => Some(Command::BookmarkPopoverOpen),
                         "open_downloads" => Some(Command::OpenPanel {
                             panel: "downloads".into(),
+                            section: None,
                         }),
                         "toggle_split" => Some(Command::SplitToggle),
                         "toggle_pip" => Some(Command::PipToggle),
@@ -1720,6 +1799,7 @@ fn main() -> anyhow::Result<()> {
         "window+webviews created"
     );
 
+    handlers::sync_profile_menu(&app);
     let mut initial_loads = 0u8;
     let mut steps: Vec<(Instant, f64, f64)> = vec![];
     let mut next_audio_poll = Instant::now() + AUDIO_POLL_INTERVAL;
