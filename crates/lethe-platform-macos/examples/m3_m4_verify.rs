@@ -610,6 +610,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         && getComputedStyle(document.getElementById('btn-history')).display !== 'none'
                                         && getComputedStyle(card).animationName.includes('peek-slide-in')
                                         && Math.abs(card.getBoundingClientRect().bottom - (window.innerHeight - 8)) <= 2
+                                        && getComputedStyle(document.getElementById('btn-sidebar-toggle')).position === 'fixed'
+                                        && getComputedStyle(document.querySelector('.address-wrap')).position === 'fixed'
+                                        && Math.abs(card.getBoundingClientRect().top - 8) <= 1
                                         && getComputedStyle(document.getElementById('btn-downloads-tb')).display !== 'none'
                                         && Boolean(document.getElementById('btn-avatar-tb'))
                                         && getComputedStyle(document.getElementById('btn-downloads')).display !== 'none'
