@@ -30,6 +30,9 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use tao::{event_loop::EventLoopWindowTarget, window::WindowId};
 
+/// "owner/name" of the repository whose releases are checked, set when a release is built.
+/// Unset until the public repository is named: no request is made then.
+const RELEASE_REPO: Option<&str> = option_env!("LETHE_RELEASE_REPO");
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Where crash report drafts are addressed. Not decided yet (01 OD-17): the draft opens with an
@@ -842,6 +845,48 @@ pub fn create_private_window(
 }
 
 /// Push the folder and "ask each time" choice to the download handler (FR-SET-11).
+/// What the release answer means, as (is there something newer, message).
+fn release_outcome(status: u16, body: &str, current: &str) -> (Option<String>, String) {
+    let tag = serde_json::from_str::<serde_json::Value>(body)
+        .ok()
+        .and_then(|v| v.get("tag_name")?.as_str().map(str::to_owned));
+    match (status, tag) {
+        (200, Some(tag)) => match lethe_core::update::is_newer(&tag, current) {
+            Some(true) => {
+                let message = format!("Lethe {tag} is available");
+                (Some(tag), message)
+            }
+            Some(false) => (None, format!("Lethe v{current} is up to date")),
+            None => (None, "Could not read the latest version".into()),
+        },
+        (404, _) => (None, "No releases are published yet".into()),
+        _ => (None, "Could not reach the update server".into()),
+    }
+}
+
+pub fn on_latest_release(app: &mut App, status: u16, body: &str) {
+    let (newer, message) = release_outcome(status, body, APP_VERSION);
+    let level = if status == 200 || status == 404 {
+        ToastLevel::Info
+    } else {
+        ToastLevel::Error
+    };
+    if let Some(win) = app.focused_window.and_then(|id| app.windows.get(&id)) {
+        win.push_event(&Event::Toast {
+            level,
+            message,
+            detail: newer
+                .is_some()
+                .then(|| "The release page opened in a new tab.".to_owned()),
+        });
+    }
+    if newer.is_some()
+        && let Some(repo) = RELEASE_REPO
+    {
+        app.open_external_link(&format!("https://github.com/{repo}/releases/latest"));
+    }
+}
+
 pub fn apply_download_config(settings: &Settings) {
     let home = std::env::var_os("HOME").map(PathBuf::from);
     let directory = home
@@ -1639,20 +1684,33 @@ pub fn handle_m3_m4_command(
         }
         Command::CheckForUpdates => {
             if let Some(win) = app.windows.get(&wid) {
-                if app.settings.updates.check_enabled {
-                    win.push_event(&Event::Toast {
+                let current = format!("You have Lethe v{APP_VERSION}.");
+                match RELEASE_REPO {
+                    None => win.push_event(&Event::Toast {
                         level: ToastLevel::Info,
-                        message: format!("Lethe v{APP_VERSION} is up to date"),
-                        detail: Some("No automatic background updates are scheduled.".into()),
-                    });
-                } else {
-                    win.push_event(&Event::Toast {
-                        level: ToastLevel::Warning,
-                        message: "Update check is opt-in (disabled)".into(),
-                        detail: Some(
-                            "Enable opt-in update checks in About to allow network checks.".into(),
-                        ),
-                    });
+                        message: "Update checks aren't available in this build".into(),
+                        detail: Some(current),
+                    }),
+                    Some(_) if !app.settings.updates.check_enabled => {
+                        win.push_event(&Event::Toast {
+                            level: ToastLevel::Warning,
+                            message: "Update check is opt-in (disabled)".into(),
+                            detail: Some(
+                                "Enable opt-in update checks in About to allow network checks."
+                                    .into(),
+                            ),
+                        });
+                    }
+                    Some(repo) => {
+                        win.views.fetch_latest_release(&format!(
+                            "https://api.github.com/repos/{repo}/releases/latest"
+                        ));
+                        win.push_event(&Event::Toast {
+                            level: ToastLevel::Info,
+                            message: "Checking for updates…".into(),
+                            detail: None,
+                        });
+                    }
                 }
             }
             return Some(Ok(()));
@@ -1933,5 +1991,34 @@ mod relaunch_tests {
         );
         assert_eq!(bundle_of(Path::new("/repo/target/debug/lethe-app")), None);
         assert_eq!(bundle_of(Path::new("/lethe-app")), None);
+    }
+}
+
+#[cfg(test)]
+mod release_tests {
+    use super::release_outcome;
+
+    #[test]
+    fn only_a_readable_newer_tag_offers_an_update() {
+        let body = r#"{"tag_name":"v9.0.0"}"#;
+        assert_eq!(
+            release_outcome(200, body, "0.0.1").0.as_deref(),
+            Some("v9.0.0")
+        );
+        assert_eq!(
+            release_outcome(200, body, "9.0.0").1,
+            "Lethe v9.0.0 is up to date"
+        );
+        assert_eq!(
+            release_outcome(404, "", "0.0.1").1,
+            "No releases are published yet"
+        );
+        for (status, body) in [(0, ""), (500, body), (200, "<html>")] {
+            let (newer, message) = release_outcome(status, body, "0.0.1");
+            assert!(
+                newer.is_none() && !message.contains("up to date"),
+                "{status} {message}"
+            );
+        }
     }
 }

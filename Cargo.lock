@@ -1195,6 +1195,7 @@ dependencies = [
  "libc",
  "muda",
  "objc2",
+ "objc2-app-kit",
  "objc2-core-foundation",
  "objc2-core-location",
  "objc2-foundation",

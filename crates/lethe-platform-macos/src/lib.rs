@@ -38,6 +38,7 @@ mod permissions;
 mod print;
 pub mod process_stats;
 pub mod profile;
+mod update;
 pub mod web_ops;
 pub use cert_error::{ErrorAction, ErrorKind};
 
@@ -161,6 +162,11 @@ pub enum Ev {
     /// The site was allowed, but macOS refuses Lethe itself (System Settings > Privacy).
     SystemPermissionBlocked {
         what: &'static str,
+    },
+    /// The answer to a manual update check; status 0 when the server could not be reached.
+    LatestRelease {
+        status: u16,
+        body: String,
     },
     /// A login field got focus on a page whose origin may hold passwords.
     LoginFieldFocused {
@@ -1027,6 +1033,11 @@ impl Views {
         self.tabs
             .get(&tab)
             .is_some_and(|view| print::run(view, Some(path)))
+    }
+
+    /// Read the latest release from `url` (manual update check); answers `Ev::LatestRelease`.
+    pub fn fetch_latest_release(&self, url: &str) -> bool {
+        update::fetch(url, self.tx.clone())
     }
 
     pub fn request_pip(&self, tab: TabId) -> Result<(), Error> {

@@ -901,7 +901,7 @@ impl App {
 
     /// Open a web address that came from outside Lethe, where "Open links in" says (FR-SET-02).
     /// A private window is used only when there is no other.
-    fn open_external_link(&mut self, url: &str) {
+    pub(crate) fn open_external_link(&mut self, url: &str) {
         if !(url.starts_with("http://") || url.starts_with("https://")) {
             return;
         }
@@ -2324,6 +2324,9 @@ fn main() -> anyhow::Result<()> {
                         app.settings_read_only_version,
                     );
                 }
+            }
+            TaoEvent::UserEvent(Ev::LatestRelease { status, body }) => {
+                handlers::on_latest_release(&mut app, status, &body);
             }
             TaoEvent::UserEvent(Ev::PermissionRequest {
                 tab,

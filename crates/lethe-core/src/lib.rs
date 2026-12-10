@@ -15,6 +15,7 @@ pub mod sleep;
 pub mod tabs;
 pub mod task_stats;
 pub mod ui_prefs;
+pub mod update;
 
 use url::Url;
 
