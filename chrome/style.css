@@ -733,6 +733,11 @@ body:not([data-sidebar="collapsed"]) #btn-sidebar-toggle {
   background: var(--color-bg-hover);
 }
 
+/* The close button sits beside the text, with "View release" on the row under it. */
+#btn-update-dismiss {
+  grid-area: 1 / 3;
+}
+
 body[data-sidebar="collapsed"] .update-banner {
   position: absolute;
   top: 56px;
