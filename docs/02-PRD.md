@@ -103,7 +103,7 @@ Format: ID | Requirement | Priority | Figma frame.
 ### 6.7 Bookmarks (FR-BKM)
 - FR-BKM-01 | Add bookmark (Cmd+D) popover with name and folder; Save/Cancel/Remove | P0 | Add bookmark
 - FR-BKM-02 | Bookmarks page: folder list with counts, rows, search, edit/delete | P1 | Bookmarks
-- FR-BKM-03 | Import bookmarks/history from Chrome/Safari/Arc during onboarding or settings. History is a separate checkbox, off by default: last 90 days, at most 10,000 addresses | P2 | Onboarding / 2 Import
+- FR-BKM-03 | Import bookmarks/history during onboarding or from the Bookmarks page, from Chrome, Dia, Brave, Edge, Arc (every profile), Safari, or a bookmarks HTML file. Only browsers with data on this Mac are listed. Bookmarks already saved keep their folder and title. History is a separate checkbox, off by default: last 90 days, at most 10,000 addresses | P2 | Onboarding / 2 Import
 
 ### 6.8 Site info, permissions, security (FR-SEC)
 - FR-SEC-01 | Site info popover: connection secure/not, certificate details (issued to and how many more names, issued by, valid from, valid until, SHA-256 fingerprint on request with Copy), cookies count, site settings link | P0 | Site info
@@ -125,7 +125,7 @@ Format: ID | Requirement | Priority | Figma frame.
 
 ### 6.10 Settings (FR-SET)
 - FR-SET-01 | Settings window with nav: General, Appearance, Privacy & Security, Search, Sidebar & Tabs, Performance (FR-SET-09), Shortcuts, Profiles, Downloads, Extensions (Soon), About | P0 | Settings / *
-- FR-SET-02 | General: default browser, startup behavior, home page (a web address; anything else keeps the old one), open links in (new or current tab, for links from other apps; links in pages that ask for a new window always get a new tab), spell checking. Display language and translate are not part of 1.0.0 (2026-12-10) | P0 | Settings / General
+- FR-SET-02 | General: default browser (macOS asks the person to confirm; Lethe opens http and https links and HTML files handed over by macOS), startup behavior, home page (a web address; anything else keeps the old one), open links in (new or current tab, for links from other apps; links in pages that ask for a new window always get a new tab), spell checking. Display language and translate are not part of 1.0.0 (2026-12-10) | P0 | Settings / General
 - FR-SET-03 | Appearance: dark-only note and density; no accent control. Sidebar width and position settings were removed from scope (2026-12-10): the sidebar is 260 px on the left by design, so the one layout in Figma and in the app stays the same | P1 | Settings / Appearance
 - FR-SET-04 | Search: default engine list (add custom); default engine is Google. Lethe sends no search suggestions requests in 1.0.0, so there is no toggle (2026-12-10) | P0 | Settings / Search
 - FR-SET-05 | Sidebar and Tabs: auto-hide; a link to another site clicked in a pinned tab opens a new tab (switch, on by default); closing the active tab selects the tab below or above | P1 | Settings / Sidebar & Tabs

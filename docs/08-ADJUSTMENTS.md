@@ -14,8 +14,8 @@ Tanggal: 2026-12-10. Versi: 1.0.0. Daftar kerja untuk hal yang perlu dibetulkan 
 |---|---|---|---|---|---|---|
 | U-01 | Alamat internal antarmuka | `lethe://chrome` terbaca seperti Google Chrome | Nama lain: sekarang `lethe://ui` | Adjust | Rendah | Selesai |
 | U-02 | Berat saat dipakai | CPU tidak tenang saat diam; semua tab tetap aktif 30 menit | Lebih ringan: CPU diam turun, maksimal 4 tab latar aktif (8 situs: 1.066 menjadi 553 MB setelah 7 menit) | Enhance | Sedang | Selesai |
-| U-03 | | | | | | Baru |
-| U-04 | | | | | | Baru |
+| U-03 | Impor dari browser lain | Tidak ada yang terimpor: Dia dan Brave tidak ada di pilihan, Safari ditolak macOS | Semua browser di Mac ini bisa dipilih, atau dari file HTML | Perbaikan | Tinggi | Selesai |
+| U-04 | Browser default | Tombol hanya membuka System Settings | Lethe bisa dijadikan browser default | Perbaikan | Tinggi | Selesai, konfirmasi macOS belum dicoba |
 | U-05 | | | | | | Baru |
 
 ## 2. Tampilan dan pemakaian

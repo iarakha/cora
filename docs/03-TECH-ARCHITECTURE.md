@@ -537,8 +537,9 @@ form-action 'none';
 | Input | Rule |
 |---|---|
 | Address bar text (FR-NAV-01) | Trim; reject > 2048 chars; if it parses as absolute URL with allowed scheme, navigate; if it looks like a host (contains a dot, no spaces), add `https://`; else search with default engine (percent-encoded) |
-| Top-level scheme allow-list | `https`, `http` (upgraded to https when `https_first`), `about:blank`, `lethe` (internal pages only) |
+| Top-level scheme allow-list | `https`, `http` (upgraded to https when `https_first`), `about:blank`, `lethe` (internal pages only), and `file:` for HTML pages in a folder the app itself opened (below) |
 | Blocked from web content | `javascript:` and `data:` top-level navigations, `file:`, `lethe:` (chrome only) |
+| Local HTML pages | An `.html`/`.htm`/`.xhtml` file handed over by macOS is loaded with `loadFileURL`, read access limited to its folder. Only addresses the app loads add a folder; a page cannot open a `file:` address in a new tab |
 | External schemes (`mailto:`, `tel:`, others) | Ask via chrome prompt, then `NSWorkspace.open`; never auto-launch |
 | Link targets with `target=_blank` / `window.open` (wry `new_window_req_handler`) | Open as new tab (FR-TAB-01), deny popups without user gesture [U exact WebKit behavior] |
 | Downloads | Filename sanitized: strip `/`, control chars, leading dots; max 255 bytes; collision suffix `name (2).ext` (FR-DL-03) |
