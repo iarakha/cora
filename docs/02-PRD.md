@@ -71,7 +71,7 @@ Format: ID | Requirement | Priority | Figma frame.
 - FR-TAB-09 | Sidebar width fixed 260px (resizable 220-360 in P2); persisted | P1 | Settings / Appearance
 - FR-TAB-10 | Session restore: reopen last tabs, pinned tabs, order, active tab after quit/crash | P0 | Settings / General
 - FR-TAB-11 | Tab overview grid with search (Cmd+Shift+A) | P1 | Tab overview
-- FR-TAB-12 | Tab discard of inactive tabs under memory pressure (setting) | P2 | n/a
+- FR-TAB-12 | Tab discard of inactive tabs under memory pressure (setting, on by default; separate from timed sleep). At the macOS warning level the least recently used quarter of the tabs allowed to sleep, at critical all of them, checked every 30 s; same exceptions as FR-TAB-13/14 | P2 | n/a
 - FR-TAB-13 | Time-based tab sleep: discard inactive tabs after a set time (default 30 min, can be turned off); reload on activation. Never sleep the active tab, tabs playing audio or in a call, or tabs with edited form fields | P0 | Settings / Performance
 - FR-TAB-14 | Sleep exceptions: localhost tabs stay awake by default; user-managed "Never sleep these sites" list | P0 | Settings / Performance
 - FR-TAB-15 | Task manager (Shift+Esc, proposed): memory and CPU per tab, Sleep per tab, Wake all. Feasibility on WKWebView unverified (03 ADR-005) | P1 | Task manager. Built 2026-12-10 (T-302): current window only; memory is that of the page processes
@@ -103,10 +103,10 @@ Format: ID | Requirement | Priority | Figma frame.
 ### 6.7 Bookmarks (FR-BKM)
 - FR-BKM-01 | Add bookmark (Cmd+D) popover with name and folder; Save/Cancel/Remove | P0 | Add bookmark
 - FR-BKM-02 | Bookmarks page: folder list with counts, rows, search, edit/delete | P1 | Bookmarks
-- FR-BKM-03 | Import bookmarks/history from Chrome/Safari/Arc during onboarding or settings | P2 | Onboarding / 2 Import
+- FR-BKM-03 | Import bookmarks/history from Chrome/Safari/Arc during onboarding or settings. History is a separate checkbox, off by default: last 90 days, at most 10,000 addresses | P2 | Onboarding / 2 Import
 
 ### 6.8 Site info, permissions, security (FR-SEC)
-- FR-SEC-01 | Site info popover: connection secure/not, certificate details, cookies count, site settings link | P0 | Site info
+- FR-SEC-01 | Site info popover: connection secure/not, certificate details (issued to and how many more names, issued by, valid from, valid until, SHA-256 fingerprint on request with Copy), cookies count, site settings link | P0 | Site info
 - FR-SEC-02 | Per-site permissions (camera, microphone, location): ask/allow/block, persisted, revocable | P1 | Site info. Built 2026-12-10: every new site asks; Allow and Block are remembered, so a site is asked once. macOS must also allow Lethe in System Settings. An embedded site is remembered for the page it sits in. Private windows honour saved Block, ignore saved Allow and forget their own answers when the last private window closes. Location works in the main page of secure sites only. Notifications are not available in 1.0.0: WebKit gives apps no supported way to grant them
 - FR-SEC-03 | Permission request prompt with Allow/Block/Dismiss | P1 | Permission prompt. Changed 2026-12-10: no device list (the Mac's default camera and microphone are used) and no "Remember" box; Dismiss refuses once without saving. Camera and microphone asked together share one prompt
 - FR-SEC-04 | Tracker/ad-content blocking default on, per-site toggle | P1 | Settings / Privacy & Security
@@ -118,7 +118,7 @@ Format: ID | Requirement | Priority | Figma frame.
 ### 6.9 Menus, sharing, notifications (FR-MENU)
 - FR-MENU-01 | Page actions (...) menu with items and shortcuts (zoom, print, save, view source, etc.) | P1 | Page actions
 - FR-MENU-02 | Share menu: Copy link, Copy as Markdown link, AirDrop, Mail, Messages, Print, QR code | P1 | Share menu
-- FR-MENU-03 | Toasts (success, info, warning, error) and update banner; auto-dismiss rules | P1 | Toasts
+- FR-MENU-03 | Toasts (success, info, warning, error) and update banner; auto-dismiss rules. The banner is a card above the sidebar tools, or a strip under the toolbar when the sidebar is hidden; closing it hides it until the next release. With the opt-in on, one check runs at launch, at most once a day | P1 | Toasts
 - FR-MENU-04 | Page zoom (Cmd +/-/0) persisted per site | P1 | Page actions
 - FR-MENU-05 | Native macOS menu bar with all shortcuts | P0 | n/a
 - FR-MENU-06 | Native macOS window controls, title-bar interactions and window shortcuts; see section 13.4 | P0 | Main / Sidebar Open, Main / Sidebar Collapsed + Peek, Main / Address Bar on Top, Settings
@@ -144,7 +144,7 @@ Format: ID | Requirement | Priority | Figma frame.
 - FR-ONB-02 | Import shows progress, success and failure states; failure offers Try again or Skip; the source browser is never modified | P1 | Onboarding / Import progress, done, failed. Built 2026-12-10 (T-305): bookmarks only; no Cancel during import
 
 ### 6.12 Advanced (FR-ADV)
-- FR-ADV-01 | Split view: two pages side by side, draggable divider, focus ring on active pane | P1 | Split view
+- FR-ADV-01 | Split view: two pages side by side, draggable divider (each pane at least 320 pt; double click for equal panes; View menu items for the keyboard), clicking a pane focuses it, focus ring on active pane; a message when the window is too narrow | P1 | Split view
 - FR-ADV-02 | DROPPED (Kay, 2026-12-03): no AI features. Former scope: AI assistant side panel (summary chip, chat, attach) | P2 (dropped, see A5) | n/a (Figma frame to be removed, DD-09)
 - FR-ADV-03 | Picture-in-picture for video | P1 | Picture in picture
 - FR-ADV-04 | New tab page: clock, greeting, search field, 6 favorite tiles (editable) | P1 | New Tab page

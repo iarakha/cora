@@ -206,7 +206,7 @@ Conventions:
 
 | TC ID | PRD FR ID | Figma frame | Check | Expected | Tolerance |
 |---|---|---|---|---|---|
-| TC-UI-SITE-INFO-01 | FR-SEC-01 | Site info | Secure connection row (D) | Lock icon in success; label "Connection is secure"; certificate row | TOL-COLOR |
+| TC-UI-SITE-INFO-01 | FR-SEC-01 | Site info | Secure connection row (D) | Lock icon in success; label "Connection is secure"; four certificate rows (label left, value right), "Show fingerprint" button | TOL-COLOR |
 | TC-UI-SITE-INFO-02 | FR-SEC-01 | Site info | Not secure row (E) | Warning icon in warning; label in text/primary | TOL-COLOR |
 | TC-UI-SITE-INFO-03 | FR-SEC-02 | Site info | Site settings link (H, F) | Link focus ring; opens Permissions list | TOL-COLOR |
 | TC-UI-SITE-INFO-04 | FR-SEC-02 | Site info | Permission row states ask/allow/block | Segmented or select control per Figma; selected state in accent | TOL-COLOR |
@@ -240,7 +240,7 @@ Conventions:
 | TC ID | PRD FR ID | Figma frame | Check | Expected | Tolerance |
 |---|---|---|---|---|---|
 | TC-UI-TOASTS-01 | FR-MENU-03 | Toasts | Four variants: success, info, warning, error | Icon and left accent in success, text/secondary, warning, danger respectively; text in text/primary | TOL-COLOR |
-| TC-UI-TOASTS-02 | FR-MENU-03 | Toasts | Update banner (P1) | Banner full width of content card, Body text, action button, dismiss icon | TOL-POS |
+| TC-UI-TOASTS-02 | FR-MENU-03 | Toasts | Update banner (P1) | Card above the sidebar tools: refresh icon, release name, "View release", dismiss icon. Sidebar hidden: 40 pt strip under the toolbar, same parts in one row | TOL-POS |
 | TC-UI-TOASTS-03 | FR-MENU-03 | Toasts | Auto-dismiss timing | Success/info auto-dismiss after 4 s; warning/error persist until dismissed; hover pauses timer | Functional with visual check |
 | TC-UI-TOASTS-04 | FR-MENU-03 | Toasts | Stacked toasts (3 at once) | Stack gap 8 px; newest on top; max 3 visible | TOL-POS ±1 px |
 
@@ -322,7 +322,7 @@ Common checks for all Settings frames (applied to every case below):
 
 | TC ID | PRD FR ID | Figma frame | Check | Expected | Tolerance |
 |---|---|---|---|---|---|
-| TC-UI-ONBOARDING-2-IMPORT-01 | FR-BKM-03 | Onboarding / 2 Import | Source list: Chrome, Safari, Arc (D, A, Dis) | Checkbox list; unavailable source disabled with reason Caption | TOL-COLOR |
+| TC-UI-ONBOARDING-2-IMPORT-01 | FR-BKM-03 | Onboarding / 2 Import | Source list: Chrome, Safari, Arc (D, A, Dis) | One choice list; below it the checkbox "Also import history (last 90 days)", unticked | TOL-COLOR |
 | TC-UI-ONBOARDING-2-IMPORT-02 | FR-ONB-01 | Onboarding / 2 Import | Importing state (L) | Progress indicator and copy; Continue disabled while importing | TOL-COLOR |
 | TC-UI-ONBOARDING-2-IMPORT-03 | FR-ONB-01 | Onboarding / 2 Import | Import error (E) | Error in danger with Retry and Skip | TOL-COLOR |
 
@@ -342,8 +342,8 @@ Common checks for all Settings frames (applied to every case below):
 |---|---|---|---|---|---|
 | TC-UI-SPLIT-VIEW-01 | FR-ADV-01 | Split view | Two panes at default ratio (D) | One toolbar for the focused pane; no pane title bars; panes equal width with an 8 px gap | TOL-POS ±1 px |
 | TC-UI-SPLIT-VIEW-02 | FR-ADV-01 | Split view | Focus outline on active pane (F) | 1 px accent outline on the focused pane only | TOL-COLOR |
-| TC-UI-SPLIT-VIEW-03 | FR-ADV-01 | Split view | Divider hover and drag (H, A) | Cursor `col-resize`; divider highlights to text/tertiary-compliant token (§5.2) | Visual |
-| TC-UI-SPLIT-VIEW-04 | FR-ADV-01 | Split view | Minimum pane width (900x600) | Pane min width defined; below min the split is disabled with message | Visual |
+| TC-UI-SPLIT-VIEW-03 | FR-ADV-01 | Split view | Divider hover and drag (H, A) | Resize cursor over the 8 pt gap; 1 pt accent line while hovering or dragging | Visual |
+| TC-UI-SPLIT-VIEW-04 | FR-ADV-01 | Split view | Minimum pane width (900x600) | Panes never narrower than 320 pt; in a 900 pt window split does not open and a message says why | Visual |
 
 #### N/A (dropped) AI-ASSISTANT-PANEL (Figma frame `AI assistant panel`: remove, DD-09)
 

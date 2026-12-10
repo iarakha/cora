@@ -187,8 +187,9 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-TAB-11-01 | FR-TAB-11 | Cmd+Shift+A opens tab overview grid | 6 tabs open | 1) Press Cmd+Shift+A | Grid shows 6 tab cards with titles and previews | Manual | P1 |
 | TC-FR-TAB-11-02 | FR-TAB-11 | Search filters grid by title and URL | Tabs include 'Docs' and 'Mail' titles | 1) Open overview<br>2) Type 'doc' | Only matching tabs shown; clearing search restores all | Manual | P1 |
 | TC-FR-TAB-11-03 | FR-TAB-11 | Esc closes overview and restores focus | Overview open with focus in search | 1) Press Esc | Overview closes; previously active tab focused | Manual | P1 |
-| TC-FR-TAB-12-01 | FR-TAB-12 | Inactive tab discarded under memory pressure | Setting enabled; memory pressure simulated (memory_pressure -S -l warn) | 1) Open 3 tabs<br>2) Let tab 2 become inactive<br>3) Trigger pressure<br>4) Activate tab 2 | Tab 2 discarded; reloads on activation with state restored as far as possible | Manual | P2 |
+| TC-FR-TAB-12-01 | FR-TAB-12 | Background tabs sleep under memory pressure | Setting on; pressure simulated (`sudo memory_pressure -S -l warn`) | 1) Open 8 tabs<br>2) Trigger pressure and wait 30 s<br>3) Activate a slept tab | The least recently used quarter sleeps; at critical all allowed tabs; reload with history and scroll | Manual | P2 |
 | TC-FR-TAB-12-02 | FR-TAB-12 | Setting disabled means no discard | Setting disabled; same pressure steps | 1) Repeat steps with setting off | No discard occurs; tabs stay loaded | Manual | P2 |
+| TC-FR-TAB-12-03 | FR-TAB-12 | Exceptions hold under pressure, timer off | Timed sleep off; one tab with typed text, one playing audio, one on the never-sleep list | 1) Trigger pressure | Those three stay awake; other background tabs still sleep | Manual | P2 |
 | TC-FR-TAB-13-01 | FR-TAB-13 | Inactive tab sleeps after delay | Shortest test delay | 1) Open 2 tabs<br>2) Leave tab 1 inactive past delay<br>3) Activate tab 1 | Tab 1 was discarded; reloads with URL, history and scroll | Auto (unit/live) + Manual | P0 |
 | TC-FR-TAB-13-02 | FR-TAB-13 | Tab with edited form is not slept | Fixture form page | 1) Type in a field<br>2) Switch tab past delay<br>3) Return | Not discarded; typed value still present | Auto (unit/live) + Manual | P0 |
 | TC-FR-TAB-13-03 | FR-TAB-13 | Sleep disabled keeps tabs loaded | Sleep off | 1) Wait past delay | No tab discarded | Auto (unit/live) + Manual | P0 |
@@ -291,12 +292,13 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-BKM-03-02 | FR-BKM-03 | Import from Safari bookmarks plist | Safari fixture Bookmarks.plist | 1) Import Safari fixture | Bookmarks imported; count matches fixture | Manual | P2 |
 | TC-FR-BKM-03-03 | FR-BKM-03 | Import with malformed file fails safely | Truncated JSON fixture | 1) Import truncated fixture | Error toast shown; no partial import; app stable | Manual | P2 |
 | TC-FR-BKM-03-04 | FR-BKM-03 | Import parser (unit) | Unit test module importers | 1) Run cargo test importers<br>2) Feed Chrome, Safari fixtures and malformed input | Valid inputs parsed to expected counts; malformed returns Err, no panic | Auto | P2 |
+| TC-FR-BKM-03-05 | FR-BKM-03 | History only when ticked | Chrome profile with history | 1) Import without ticking<br>2) Tick "Also import history" and import again | First: no history added. Second: addresses of the last 90 days appear in History; importing again adds none | Manual | P2 |
 
 ### SEC
 
 | TC ID | FR/NFR ID | Title | Preconditions | Steps | Expected result | Type | Priority |
 |---|---|---|---|---|---|---|---|
-| TC-FR-SEC-01-01 | FR-SEC-01 | Site info shows secure connection and cert details | Fixture https 8444 trusted CA | 1) Click lock icon<br>2) Read popover | Shows Secure connection, issuer, validity, cookie count, Site settings link | Manual | P0 |
+| TC-FR-SEC-01-01 | FR-SEC-01 | Site info shows secure connection and cert details | Fixture https 8444 trusted CA | 1) Click lock icon<br>2) Read popover<br>3) Show fingerprint, Copy | Secure connection; issued to, issued by, valid from, valid until; fingerprint equals `openssl x509 -fingerprint -sha256`; cookie count | Manual | P0 |
 | TC-FR-SEC-01-02 | FR-SEC-01 | HTTP site info says not secure | Fixture http 8080 | 1) Click icon<br>2) Read popover | Shows Not secure; no certificate section | Manual | P0 |
 | TC-FR-SEC-01-03 | FR-SEC-01 | Site settings link opens per-site permissions | Site info open | 1) Click Site settings | Per-site settings view opens for this host | Manual | P0 |
 | TC-FR-SEC-02-01 | FR-SEC-02 | Set camera to block for a site | Site with camera request | 1) Open Site settings<br>2) Set Camera Block | Setting saved; subsequent camera request denied without prompt | Manual | P1 |
@@ -342,6 +344,7 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-MENU-03-01 | FR-MENU-03 | Success toast auto-dismisses | Action producing success toast (copy link) | 1) Copy link<br>2) Wait 4 s | Toast appears and dismisses automatically; error toasts do not auto-dismiss | Manual | P1 |
 | TC-FR-MENU-03-02 | FR-MENU-03 | Error toast stays until dismissed | Trigger error (download failure) | 1) Trigger error toast<br>2) Wait 10 s<br>3) Click close | Error toast persists; closes on click | Manual | P1 |
 | TC-FR-MENU-03-03 | FR-MENU-03 | Update banner appears only when update available | Update check mocked (opt-in, NFR-SEC-02) | 1) Enable update check<br>2) Serve newer version fixture | Banner shown with version; dismiss hides it until next version | Manual | P1 |
+| TC-FR-MENU-03-04 | FR-MENU-03 | Banner with the sidebar hidden | Newer release known | 1) Hide the sidebar | A strip under the toolbar names the release; the page starts below it; dismiss removes the strip | Manual | P1 |
 | TC-FR-MENU-04-01 | FR-MENU-04 | Zoom in persists per site | Page /ok at 100% | 1) Press Cmd+=<br>2) Quit<br>3) Relaunch<br>4) Open /ok | Zoom 110% persisted and applied to /ok | Manual | P1 |
 | TC-FR-MENU-04-02 | FR-MENU-04 | Cmd+0 resets zoom | Page zoomed 150% | 1) Press Cmd+0 | Zoom returns to 100%; stored value cleared | Manual | P1 |
 | TC-FR-MENU-04-03 | FR-MENU-04 | Zoom does not affect other sites | Zoom set on site A | 1) Open site B | Site B at 100% | Manual | P1 |
@@ -416,7 +419,10 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-ADV-01-01 | FR-ADV-01 | Split view shows two pages side by side | Two tabs with /ok and /ok2 | 1) Choose Split view with second tab | Two panes visible; both pages load | Manual | P1 |
 | TC-FR-ADV-01-02 | FR-ADV-01 | Divider drag resizes panes | Split view active | 1) Drag divider 200 px left | Left pane narrower; right pane wider; content reflows | Manual | P1 |
 | TC-FR-ADV-01-03 | FR-ADV-01 | Focus ring on active pane | Split view active | 1) Click right pane<br>2) Observe focus ring | Focus ring on right pane only | Manual | P1 |
-| TC-FR-ADV-01-04 | FR-ADV-01 | Divider cannot collapse pane to zero | Split view active | 1) Drag divider fully to left edge | Pane minimum width enforced; no blank pane | Manual | P1 |
+| TC-FR-ADV-01-04 | FR-ADV-01 | Panes keep a minimum width | Split view active | 1) Drag divider fully to the left, then right | Neither pane gets narrower than 320 pt | Manual | P1 |
+| TC-FR-ADV-01-05 | FR-ADV-01 | Double click and menu resize | Split view active, uneven | 1) Double click the divider<br>2) View > Split: Widen Left Pane | Panes become equal, then the left one wider | Manual | P1 |
+| TC-FR-ADV-01-06 | FR-ADV-01 | Click focuses the pane | Split view active | 1) Click inside the right page<br>2) Read the address bar | Outline and address follow the clicked pane, also with the sidebar hidden | Manual | P1 |
+| TC-FR-ADV-01-07 | FR-ADV-01 | Narrow window | Window 900 pt wide, sidebar open | 1) Toggle split view | A message says the window is too narrow; one page stays | Manual | P1 |
 | TC-FR-ADV-02-01 | FR-ADV-02 | N/A (dropped): panel hidden in MVP build | MVP build (A5 closed: AI dropped) | 1) Look for AI assistant entry in menus and settings | No AI panel entry available; no network calls to AI provider | N/A | N/A (dropped) |
 | TC-FR-ADV-02-02 | FR-ADV-02 | N/A (dropped): provider call not made without opt-in | Panel enabled build; no provider configured | 1) Open AI panel<br>2) Observe network | No outbound AI request before user configures provider | N/A | N/A (dropped) |
 | TC-FR-ADV-03-01 | FR-ADV-03 | Picture-in-picture for playing video | Fixture /video.html playing | 1) Trigger PiP from video context menu | Floating PiP window shows video; main tab keeps playing | Manual | P1 |
@@ -537,7 +543,7 @@ Generated by script from 02-PRD.md (FR/NFR IDs) and the test case table above. C
 | FR-TAB-09 | P1 | 2 | TC-FR-TAB-09-01, TC-FR-TAB-09-02 |
 | FR-TAB-10 | P0 | 4 | TC-FR-TAB-10-01, TC-FR-TAB-10-02, TC-FR-TAB-10-03, TC-FR-TAB-10-04 |
 | FR-TAB-11 | P1 | 3 | TC-FR-TAB-11-01, TC-FR-TAB-11-02, TC-FR-TAB-11-03 |
-| FR-TAB-12 | P2 | 2 | TC-FR-TAB-12-01, TC-FR-TAB-12-02 |
+| FR-TAB-12 | P2 | 2 | TC-FR-TAB-12-01, TC-FR-TAB-12-02, TC-FR-TAB-12-03 |
 | FR-CMD-01 | P0 | 3 | TC-FR-CMD-01-01, TC-FR-CMD-01-02, TC-FR-CMD-01-03 |
 | FR-CMD-02 | P0 | 4 | TC-FR-CMD-02-01, TC-FR-CMD-02-02, TC-FR-CMD-02-03, TC-FR-CMD-02-04 |
 | FR-CMD-03 | P1 | 3 | TC-FR-CMD-03-01, TC-FR-CMD-03-02, TC-FR-CMD-03-03 |
@@ -554,7 +560,7 @@ Generated by script from 02-PRD.md (FR/NFR IDs) and the test case table above. C
 | FR-HIS-04 | P2 | 2 | TC-FR-HIS-04-01, TC-FR-HIS-04-02 |
 | FR-BKM-01 | P0 | 5 | TC-FR-BKM-01-01, TC-FR-BKM-01-02, TC-FR-BKM-01-03, TC-FR-BKM-01-04, TC-FR-BKM-01-05 |
 | FR-BKM-02 | P1 | 4 | TC-FR-BKM-02-01, TC-FR-BKM-02-02, TC-FR-BKM-02-03, TC-FR-BKM-02-04 |
-| FR-BKM-03 | P2 | 4 | TC-FR-BKM-03-01, TC-FR-BKM-03-02, TC-FR-BKM-03-03, TC-FR-BKM-03-04 |
+| FR-BKM-03 | P2 | 4 | TC-FR-BKM-03-01, TC-FR-BKM-03-02, TC-FR-BKM-03-03, TC-FR-BKM-03-04, TC-FR-BKM-03-05 |
 | FR-SEC-01 | P0 | 3 | TC-FR-SEC-01-01, TC-FR-SEC-01-02, TC-FR-SEC-01-03 |
 | FR-SEC-02 | P1 | 3 | TC-FR-SEC-02-01, TC-FR-SEC-02-02, TC-FR-SEC-02-03 |
 | FR-SEC-03 | P1 | 4 | TC-FR-SEC-03-01, TC-FR-SEC-03-02, TC-FR-SEC-03-03, TC-FR-SEC-03-04 |
@@ -564,7 +570,7 @@ Generated by script from 02-PRD.md (FR/NFR IDs) and the test case table above. C
 | FR-SEC-07 | P2 | 7 | TC-FR-SEC-07-01, TC-FR-SEC-07-02, TC-FR-SEC-07-03, TC-FR-SEC-07-04, TC-FR-SEC-07-05, TC-FR-SEC-07-06, TC-FR-SEC-07-07 |
 | FR-MENU-01 | P1 | 3 | TC-FR-MENU-01-01, TC-FR-MENU-01-02, TC-FR-MENU-01-03 |
 | FR-MENU-02 | P1 | 4 | TC-FR-MENU-02-01, TC-FR-MENU-02-02, TC-FR-MENU-02-03, TC-FR-MENU-02-04 |
-| FR-MENU-03 | P1 | 3 | TC-FR-MENU-03-01, TC-FR-MENU-03-02, TC-FR-MENU-03-03 |
+| FR-MENU-03 | P1 | 3 | TC-FR-MENU-03-01, TC-FR-MENU-03-02, TC-FR-MENU-03-03, TC-FR-MENU-03-04 |
 | FR-MENU-04 | P1 | 4 | TC-FR-MENU-04-01, TC-FR-MENU-04-02, TC-FR-MENU-04-03, TC-FR-MENU-04-04 |
 | FR-MENU-05 | P0 | 3 | TC-FR-MENU-05-01, TC-FR-MENU-05-02, TC-FR-MENU-05-03 |
 | FR-MENU-06 | P0 | 4 | TC-FR-MENU-06-01, TC-FR-MENU-06-02, TC-FR-MENU-06-03, TC-FR-MENU-06-04 |
@@ -577,7 +583,7 @@ Generated by script from 02-PRD.md (FR/NFR IDs) and the test case table above. C
 | FR-SET-07 | P1 | 3 | TC-FR-SET-07-01, TC-FR-SET-07-02, TC-FR-SET-07-03 |
 | FR-SET-08 | P0 | 3 | TC-FR-SET-08-01, TC-FR-SET-08-02, TC-FR-SET-08-03 |
 | FR-ONB-01 | P1 | 3 | TC-FR-ONB-01-01, TC-FR-ONB-01-02, TC-FR-ONB-01-03 |
-| FR-ADV-01 | P1 | 4 | TC-FR-ADV-01-01, TC-FR-ADV-01-02, TC-FR-ADV-01-03, TC-FR-ADV-01-04 |
+| FR-ADV-01 | P1 | 4 | TC-FR-ADV-01-01, TC-FR-ADV-01-02, TC-FR-ADV-01-03, TC-FR-ADV-01-04, TC-FR-ADV-01-05, TC-FR-ADV-01-06, TC-FR-ADV-01-07 |
 | FR-ADV-02 | P2 (DROPPED) | 2 | TC-FR-ADV-02-01, TC-FR-ADV-02-02 |
 | FR-ADV-03 | P1 | 3 | TC-FR-ADV-03-01, TC-FR-ADV-03-02, TC-FR-ADV-03-03 |
 | FR-ADV-04 | P1 | 4 | TC-FR-ADV-04-01, TC-FR-ADV-04-02, TC-FR-ADV-04-03, TC-FR-ADV-04-04 |

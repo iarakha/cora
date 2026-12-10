@@ -17,7 +17,7 @@ Legend
 ## 1 Context and goals
 
 ### 1.1 Scope
-- Architecture covers MVP milestones M0 to M4 (PRD §5). Post-MVP items (FR-SEC-07, FR-BKM-03 import, FR-TAB-12 discard) are designed for, not built. FR-ADV-02 (AI panel) dropped 2026-12-03: no AI features, no provider client.
+- Architecture covers MVP milestones M0 to M4 (PRD §5). Post-MVP items FR-SEC-07, FR-BKM-03 import and FR-TAB-12 discard were built on 2026-12-10. FR-ADV-02 (AI panel) dropped 2026-12-03: no AI features, no provider client.
 - Platform: macOS 14+ on Apple Silicon (A3, confirmed by Kay 2026-12-03). Universal binary is P2 (NFR-PLAT-01).
 - Team: one developer (R4). Architecture favors few dependencies and few moving parts.
 - Dev machine: Apple Silicon, macOS 26.7.1, Homebrew present, Rust toolchain not installed (A4, blocker for M0).
@@ -86,9 +86,9 @@ No. Evidence supports Wry + WKWebView for MVP. Three findings to watch:
 | Clear browsing data | `WKWebsiteDataStore` data-removal API [U exact call; class verified] | Verify in S6 / M3 |
 | Favicon URL | No public API [I] | Inject JS to read `link[rel~=icon]`, fall back to `/favicon.ico`; FR-NAV-06 |
 | Tab audio playing / mute | No public API. Private `_isPlayingAudio` and `_setPageMuted:` | Built 2026-12-10 (FR-TAB-04, FR-TAB-05): used only after `respondsToSelector:`; without them, page scripts report sound and mute media as it starts (logged once). Using private selectors rules out the Mac App Store; the owner can switch to scripts only |
-| Current page certificate chain | Not public for loaded page [U] | Capture from authentication challenge at load; FR-SEC-01/FR-NAV-03 partial |
+| Current page certificate chain | `-[WKWebView serverTrust]` (public) | Leaf certificate read with `SecTrustCopyCertificateChain`; names and dates parsed from DER in `lethe-core::x509`, SHA-256 by CommonCrypto; FR-SEC-01 |
 | Picture-in-picture for video | HTML `requestPictureInPicture` / `webkitSetPresentationMode` exist in WebKit [V Apple, Safari docs]; availability in WKWebView on macOS [U] | Test in S2/M4; FR-ADV-03 yellow |
-| Tab discard | No API [I] | Tear down WKWebView, keep URL + interaction state; FR-TAB-12 (P2) |
+| Tab discard | No API [I] | Tear down WKWebView, keep URL + interaction state; FR-TAB-12 triggered by `kern.memorystatus_vm_pressure_level`, polled every 30 s |
 | Web notifications | Not confirmed [U] | Treat FR-SEC-02 notifications as unsupported until verified |
 | Translation engine | None in WebKit public API [I] | Out of scope; no translate setting (01 OD-06) |
 | Extensions | None [I] | Out of scope (PRD §9) |
@@ -290,7 +290,7 @@ flowchart TB
 | Permissions manager | Per-site decisions, prompt routing, persistence (FR-SEC-02/03) | `site_permissions` rows, in-memory pending requests | Main |
 | Content blocker | Compile bundled rule list via `WKContentRuleListStore`; attach to content configs; per-site exceptions | Compiled rule list, exception table | Main |
 | Settings store | Load, validate, migrate, atomic save of `settings.toml`; change events | Settings struct | Store |
-| Updater | Opt-in version check, About page banner (FR-MENU-03, FR-SET-07); no auto-install in MVP | Last-check timestamp | Background, later |
+| Updater | Opt-in version check (manual, and once a day at launch), sidebar banner (FR-MENU-03, FR-SET-07); no auto-install in MVP | Last-check time, newer release, dismissed release | Background, later |
 
 ---
 
@@ -648,7 +648,7 @@ Feasibility: green = standard public API or Cora-owned logic; yellow = works wit
 | FR-TAB-15 | WebView host, Chrome | Process sampling (`_webProcessIdentifier` + `proc_pid_rusage`) | yellow | Feasible [P] (§9.2 T-006); depends on a private WebKit property, fallback is the total only |
 | FR-TAB-16 | Tab manager, Store | `archived_tabs` | green | None |
 | FR-TAB-17 | Chrome UI | Confirm dialog | green | None |
-| FR-TAB-12 | Tab manager | Tear down WebView for inactive tabs under memory pressure; keep URL/state | yellow | No discard API; P2 |
+| FR-TAB-12 | Tab manager, `lethe-core::sleep` | Poll the pressure level; `SleepTracker::due_under_pressure` picks tabs, the page check decides | green | Not provoked on a real machine (`memory_pressure -S` needs root) |
 | FR-CMD-01 | Chrome overlay, Window layout | Chrome expands to full window with scrim; Esc closes | yellow | Overlay hit-testing validated in S3 |
 | FR-CMD-02 | Palette service, Chrome | Grouped ranked results; keyboard nav in HTML | green | None |
 | FR-CMD-03 | Palette service | Command registry with shortcut strings from the single shortcut table | green | None |
@@ -665,8 +665,8 @@ Feasibility: green = standard public API or Cora-owned logic; yellow = works wit
 | FR-HIS-04 | Window accelerator | Cmd+Y opens `lethe://history` | green | None |
 | FR-BKM-01 | Chrome popover, Store | Save/Cancel/Remove; folder select | green | None |
 | FR-BKM-02 | Chrome UI, Store | Folder list with counts; edit/delete | green | None |
-| FR-BKM-03 | Import service (P2) | Chrome `Bookmarks` JSON read (Arc/Chrome family) [U]; Safari plist requires Full Disk Access [I] | yellow | Safari import permission prompt; P2 |
-| FR-SEC-01 | Chrome popover, WebView host | Scheme, cert result, cookie count via `WKHTTPCookieStore` [U exact call], site-settings link | yellow | Cert details partial [U] |
+| FR-BKM-03 | Import service (P2) | Chrome/Arc `Bookmarks` JSON and Safari plist; history from `History` / `History.db`, read from a copy in Lethe's folder that is removed afterwards (`lethe-store::import`) | yellow | Safari needs Full Disk Access; format may change |
+| FR-SEC-01 | Chrome popover, WebView host | Scheme, certificate facts from `serverTrust`, cookie count via `WKHTTPCookieStore`, site-settings link | green | None |
 | FR-SEC-02 | Permissions manager | Per-site table; revoke | yellow | Notifications unverified [U] |
 | FR-SEC-03 | Permissions manager, Chrome | Prompt on `WKUIDelegate` media-capture callback; device list via AVFoundation [U] | yellow | Device picker is Lethe UI, not WebKit |
 | FR-SEC-04 | Content blocker | Bundled rule list; `unless-domain` per-site exceptions | green | Rule count limits [U] |
@@ -676,7 +676,7 @@ Feasibility: green = standard public API or Cora-owned logic; yellow = works wit
 | FR-SEC-08 | Settings, crash handler | Local report first; mail draft with the report attached, sent by the user, only when enabled | yellow | Project email address not set; attachment through the compose-email sharing service not yet tried [U] |
 | FR-MENU-01 | Window menu, WebView host | Menu items: zoom, print (`printOperation(with:)`), save, view source [U] | green | Print supported macOS 11+ [V] |
 | FR-MENU-02 | Chrome popover, AppKit share | `NSSharingServicePicker` for AirDrop/Mail/Messages; QR via Core Image [U] | green | Needs objc2-app-kit call; `unsafe` in platform crate |
-| FR-MENU-03 | Chrome toast | Toast events; auto-dismiss in chrome | green | None |
+| FR-MENU-03 | Chrome toast and banner | Toast events; auto-dismiss in chrome. Banner state in `update_state.json`; native room above the page when the sidebar is hidden | yellow | No release repository named yet, so builds make no request |
 | FR-MENU-04 | WebView host, Store | `pageZoom` per origin in `site_zoom` | green | None |
 | FR-MENU-05 | Window (AppKit menu) | Native `NSMenu` via objc2-app-kit or `muda` crate [U] | yellow | Menu wiring is manual; `muda` unverified |
 | FR-SET-01 | Chrome UI | Settings as `lethe://settings/*` pages in chrome WebView, or separate window | green | None |
@@ -695,7 +695,7 @@ Feasibility: green = standard public API or Cora-owned logic; yellow = works wit
 | FR-SET-14 | Chrome UI, Settings store | `address_bar_position`, `show_full_url` | green | None |
 | FR-ONB-01 | Chrome UI, Platform | Onboarding pages; default browser step | yellow | Default browser prompt is OS-driven [I] |
 | FR-ONB-02 | Importers, Chrome | Progress events | green | None |
-| FR-ADV-01 | Window layout, WebView host | Two content WebViews side by side; divider drag in chrome overlay | green | Two active WebViews: memory cost (§10) |
+| FR-ADV-01 | Window layout, WebView host | Two content WebViews side by side; native `NSView` divider in the 8 pt gap; a local `NSEvent` monitor focuses the clicked pane (pages have no channel to the app) | green | Two active WebViews: memory cost (§10) |
 | FR-ADV-02 | DROPPED 2026-12-03 (no AI features) | none | n/a | Not built (A5 closed) |
 | FR-ADV-03 | WebView host | Use page PiP API (`requestPictureInPicture`) with WebKit support check | yellow | WKWebView macOS PiP availability [U, S2/M4] |
 | FR-ADV-04 | Chrome UI, Store | New tab page; favorites table (max 6) | green | None |
