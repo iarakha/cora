@@ -35,7 +35,7 @@ Tanggal: 2026-12-11. Versi: 1.0.0. Daftar kerja untuk hal yang **belum selesai**
 
 ## 2. Rancangan di Figma (belum dibuat di aplikasi)
 
-Ada di page `lethe`, section **UI · Usulan Adjustment U-08–U-23**, frame bernama `Adjust / U-xx`. Keputusan rancangan dibuat oleh subagent Opus dan masih bisa diubah.
+Ada di page `lethe`, section **UI · Usulan Adjustment U-08–U-27**, frame bernama `Adjust / U-xx`. Keputusan rancangan dibuat oleh subagent Opus dan masih bisa diubah.
 
 | ID | Rancangan |
 |---|---|
@@ -55,17 +55,18 @@ Ada di page `lethe`, section **UI · Usulan Adjustment U-08–U-23**, frame bern
 | U-21 | Pakai radius jendela bawaan Tahoe lewat toolbar kosong (perkiraan 26), kartu halaman 18; layar penuh 0 dan 12. Angkanya diukur dulu di aplikasi; bila toolbar kosong bermasalah, tetap radius bawaan (perkiraan 16) dengan kartu 8 |
 | U-22 | Tombol dihapus. Bookmark Manager tetap lewat menu (⌥⌘B), command palette dan klik kanan judul "Bookmarks" di sidebar |
 | U-23 | Tombol dihapus. Downloads tetap lewat ikon sidebar (dengan cincin progres), menu (⌘⇧J) dan baris baru di Page actions |
+| U-24 | 16 ikon dan 8 warna, atau huruf awal (Aa). Dipilih dengan klik avatar di dialog New profile atau di Settings. Profil baru mendapat ikon orang dengan warna yang belum dipakai |
+| U-25 | Impor dari file CSV di onboarding, halaman Passwords dan Settings > Import. Urutan: pratinjau jumlah, simpan ke Keychain, selesai dengan peringatan hapus file (Show in Finder, Move to Trash), atau gagal |
+| U-26 | Tambah Vivaldi, Opera, Chromium, Chrome Beta dan Canary, Firefox, Zen, dan Safari Technology Preview. Hanya browser terpasang yang tampil; yang tidak bisa dibaca tampil redup dengan alasannya dan tombol "Choose exported file…"; tautan "Don't see your browser?" |
+| U-27 | Kotak "Search settings"; urutan menu: General, Appearance, Sidebar & Tabs, Search, Privacy & Security, Sites (baru), Passwords, Profiles, Import (baru), Downloads, Extensions, Performance, Shortcuts, About. Sites berisi bawaan kamera, mikrofon, lokasi (Ask atau Block) dan zoom, serta daftar situs yang diubah dengan halaman rinciannya. Popover situs di address bar mendapat tautan "Site settings…" |
 
-## 3. Catatan U-24 sampai U-27 (belum dirancang di Figma)
+## 3. Catatan U-24 sampai U-27
 
-Isi "usulan" belum diputuskan.
+Rancangannya ada di tabel bagian 2. Di bawah ini hasil pemeriksaan dan catatan teknis.
 
-**U-24 Ikon profil, usulan:** 16 ikon (orang, tas kerja, kode, rumah, buku, palet, musik, gamepad, roket, daun, kopi, bintang, hati, globe, kamera, topi wisuda) dengan 8 warna latar, segaya dengan ikon sidebar. Huruf awal tetap menjadi bawaan. Ikon tampil di chip sidebar, daftar profil, mode ikon (U-20) dan Settings.
-
-**U-25 Impor password, usulan:**
+**U-25 Catatan impor password:**
 - Dari file CSV hasil export browser asal. Disimpan ke Keychain untuk profil yang aktif; yang sudah ada dilewati.
 - File CSV tidak disalin oleh Lethe. Sesudah impor, pengguna diingatkan menghapusnya karena isinya password yang terbaca.
-- Tempatnya: langkah Import di onboarding, Settings, dan halaman Passwords.
 - Membaca langsung dari data browser lain tanpa CSV perlu izin Keychain macOS dan lebih berisiko; tidak diusulkan untuk tahap pertama.
 - Saat dikerjakan, PRD FR-BKM-05 (password di luar lingkup) ikut diubah.
 
@@ -84,11 +85,13 @@ Isi "usulan" belum diputuskan.
 
 Onboarding juga belum menawarkan impor per profil.
 
+Catatan teknis: Firefox dan Zen perlu pembaca baru (`places.sqlite`); susunan folder Opera berbeda dari Chrome.
+
 **U-27 Hasil pemeriksaan Settings:**
 - Belum ada di Settings: impor dari browser lain, izin per situs (kamera, mikrofon, lokasi dan lainnya), pengecualian pemblokir per situs, zoom per situs.
 - Lebar sidebar belum bisa diatur (U-14).
 - Dua pengaturan tersimpan tetapi belum berpengaruh: `language` dan `suggestions`. Jangan ditampilkan sebelum berfungsi.
-- Usulan agar tetap sederhana: satu bagian baru "Import", "Site settings" di bawah Privacy & Security, kotak cari di Settings, satu kalimat penjelasan per pengaturan.
+- Izin situs yang ada di aplikasi hanya kamera, mikrofon dan lokasi, jadi notifikasi, pop-up dan autoplay tidak dimasukkan.
 
 ## 4. Menunggu keputusan atau tindakan Anda
 
