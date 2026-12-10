@@ -77,7 +77,7 @@ Non-goals (MVP)</li>
 <li>FR-NAV-05 | Inline autocomplete from history/bookmarks/open tabs | P1 | Overlay / Command Palette</li>
 <li>FR-NAV-06 | Loading indicator for the active tab; title and favicon update after load. The icon is kept with the session, so a restored tab shows it before it loads; none is kept for private windows and start-up uses no network for it | P0 | Sidebar / Tab States</li>
 <li>FR-NAV-07 | HTTPS-first: try https before http when scheme omitted; interstitial before http-only load | P1 | Error · Insecure connection. Built 2026-12-10: a host typed without a scheme is tried over HTTPS and, if the connection or certificate fails, the warning (or certificate) page is shown; an address typed with http:// warns at once; a clicked http link is tried over HTTPS first; an https page that redirects to http warns. No warning for local addresses: loopback, private, link-local and carrier-grade NAT addresses, single-label names, and names ending in .localhost, .test, .local or .internal. &quot;Continue to site&quot; lasts per host until Lethe quits; private windows keep their own list</li>
-<li>FR-NAV-08 | Link hover shows destination URL in status pill | P2 | Main / Sidebar Open</li>
+<li>FR-NAV-08 | Pointing at a link shows its address in a small label at the bottom right of that page; it moves to the bottom left while the pointer is where it would be, long addresses are cut in the middle, and it takes no clicks (2026-12-11, U-08) | P2 | Adjust / U-08</li>
 <li>FR-NAV-09 | Address bar in the header above the page, always (Kay 10 Dec; Figma <code>Main / Address Bar on Top</code>): back, forward, reload/stop, security icon, full URL, bookmark, downloads, share and page actions sit in the first row of the content card; the sidebar has no address bar or navigation row. With the sidebar hidden the same row, with the sidebar toggle first, stays the first row of the card (8 px from every window edge). Popovers hang 4 px under the row, aligned with their control: Site info and the permission prompt under the lock icon; Add bookmark, Downloads, Share and Page actions under their buttons (Downloads opened from the sidebar footer stays at the bottom left). Dialogs without a toolbar control stay centred. History, Bookmarks, Archived tabs, Task manager, Passwords and Tab overview fill only the area under the row; the first five show <code>lethe://history</code>, <code>lethe://bookmarks</code>, <code>lethe://archived</code>, <code>lethe://tasks</code> and <code>lethe://passwords</code> with the Lethe mark in place of the lock (Back returns to the page, Reload refreshes the Lethe page; bookmark, share and page actions are off). A new tab shows an empty field with a search icon and &quot;Search or enter address&quot;. Error pages show the failed address with the warning icon. Split view has one row, for the focused pane, and the focused pane has a 1 px accent outline | P1 | Main / Address Bar on Top</li>
 </ul>
 <h3>6.2 Tabs and sidebar (FR-TAB)</h3>
@@ -94,7 +94,7 @@ Non-goals (MVP)</li>
 <li>FR-TAB-10 | Session restore: reopen last tabs, pinned tabs, order, active tab after quit/crash | P0 | Settings / General</li>
 <li>FR-TAB-11 | Tab overview grid with search (Cmd+Shift+A) | P1 | Tab overview</li>
 <li>FR-TAB-12 | Tab discard of inactive tabs under memory pressure (setting, on by default; separate from timed sleep). Checked every 30 s. At the macOS warning level one tab idle at least 10 minutes, at most one every 2 minutes; at critical up to three tabs idle at least 60 s per check. Least recently used first, and never the tab just left; same exceptions as FR-TAB-13/14 | P2 | n/a</li>
-<li>FR-TAB-13 | Time-based tab sleep: discard inactive tabs after a set time (default 30 min, can be turned off); reload on activation. Never sleep the active tab, tabs playing audio or in a call, or tabs with edited form fields. At most four background tabs stay awake: beyond the four most recently used, a tab sleeps after 5 minutes instead of the full delay (same exceptions, per window). A sleeping tab is marked in the sidebar: dimmed icon, &quot;asleep&quot; in its label and tooltip | P0 | Settings / Performance</li>
+<li>FR-TAB-13 | Time-based tab sleep: discard inactive tabs after a set time (default 30 min, can be turned off); reload on activation. Never sleep the active tab, tabs playing audio or in a call, or tabs with edited form fields. At most four background tabs stay awake: beyond the four most recently used, a tab sleeps after 5 minutes instead of the full delay (same exceptions, per window). A sleeping tab is marked in the sidebar: its icon stays, dimmed (else the icon of another open tab on the same site, else the site's first letter), &quot;asleep&quot; in its label, tooltip &quot;Sleeping · Click to wake&quot; | P0 | Settings / Performance</li>
 <li>FR-TAB-14 | Sleep exceptions: localhost tabs stay awake by default; user-managed &quot;Never sleep these sites&quot; list | P0 | Settings / Performance</li>
 <li>FR-TAB-15 | Task manager (Shift+Esc, proposed): memory and CPU per tab, Sleep per tab, Wake all. Feasibility on WKWebView unverified (03 ADR-005) | P1 | Task manager. Built 2026-12-10 (T-302): current window only; memory is that of the page processes</li>
 <li>FR-TAB-16 | Archived tabs: tabs unused for 7 days leave the sidebar and are listed with search, Restore and an empty state (Shift+Cmd+E, proposed); never deleted automatically | P1 | Archived tabs</li>
@@ -122,8 +122,8 @@ Non-goals (MVP)</li>
 <h3>6.6 History (FR-HIS)</h3>
 <ul>
 <li>FR-HIS-01 | Record visited pages (title, URL, time) except private window | P0 | History</li>
-<li>FR-HIS-02 | History page: search, group by Today/Yesterday/date, remove single entry | P0 | History</li>
-<li>FR-HIS-03 | Clear browsing data: range (last hour, 24 hours, 7 days, all time) and types (history, cookies and site data, cache, saved passwords); see section 13 | P0 | Dialog / Clear browsing data</li>
+<li>FR-HIS-02 | History page: search, ranges, group by Today/Yesterday/date, remove one entry or several chosen ones, open an entry in a new tab | P0 | History</li>
+<li>FR-HIS-03 | Browsing data page (<code>lethe://data</code>): cache and cookie/site data totals; clear by range (last hour, 24 hours, 7 days, all time) and types (history, cookies and site data, cache, saved passwords) after a question; the sites that keep data with the kinds they keep, removed one at a time or all together; see section 13 | P0 | Adjust / U-15 · Browsing data</li>
 <li>FR-HIS-04 | Cmd+Y opens history | P2 | History</li>
 </ul>
 <h3>6.7 Bookmarks (FR-BKM)</h3>
@@ -149,7 +149,7 @@ Non-goals (MVP)</li>
 <ul>
 <li>FR-MENU-01 | Page actions (...) menu with items and shortcuts (zoom, print, save, view source, etc.) | P1 | Page actions</li>
 <li>FR-MENU-02 | Share menu: Copy link, Copy as Markdown link, AirDrop, Mail, Messages, Print, QR code | P1 | Share menu</li>
-<li>FR-MENU-03 | Toasts (success, info, warning, error) and update banner; auto-dismiss rules. The banner is a card above the sidebar tools, or a strip under the toolbar when the sidebar is hidden; closing it hides it until the next release. With the opt-in on, one check runs at launch, at most once a day | P1 | Toasts</li>
+<li>FR-MENU-03 | Toasts (success, info, warning, error) and update banner. Toasts sit at the bottom right of the window above the page, at most three; success and info leave after 5 seconds, warning and error wait to be closed. The banner is a card above the sidebar tools, or a strip under the toolbar when the sidebar is hidden; closing it hides it until the next release. With the opt-in on, one check runs at launch, at most once a day | P1 | Toasts</li>
 <li>FR-MENU-04 | Page zoom (Cmd +/-/0) persisted per site | P1 | Page actions</li>
 <li>FR-MENU-05 | Native macOS menu bar with all shortcuts | P0 | n/a</li>
 <li>FR-MENU-06 | Native macOS window controls, title-bar interactions and window shortcuts; see section 13.4 | P0 | Main / Sidebar Open, Main / Sidebar Collapsed + Peek, Main / Address Bar on Top, Settings</li>
@@ -238,13 +238,14 @@ Non-goals (MVP)</li>
 <li>Details rows: Address, and Error with the WebKit code, for example <code>NSURLErrorDomain −1003</code>. Layout: section 13.3.</li>
 <li>A server's own 404 page is not replaced: Lethe shows it as the server sent it (Kay, 2026-12-10, 01-BRD.md OD-15). This error page is only for a host that cannot be reached.</li>
 </ul>
-<h3>13.2 Clear browsing data dialog (FR-HIS-03), frame <code>Dialog / Clear browsing data</code></h3>
+<h3>13.2 Browsing data page (FR-HIS-03), frame <code>Adjust / U-15 · Browsing data</code></h3>
+<p>Replaces the Clear browsing data dialog (2026-12-11). It opens from History, Settings &gt; Privacy &amp; Security, the menu and the command palette.</p>
 <ul>
-<li>Text: &quot;Time range. This cannot be undone.&quot;</li>
-<li>Range: Last hour, 24 hours, 7 days (default), All time.</li>
-<li>Switches and defaults: Browsing history (on), Cookies and site data (on), Cached images and files (on), Saved passwords (off).</li>
-<li>Buttons: Cancel (nothing is deleted), Clear data (primary; disabled when every switch is off).</li>
-<li>Saved passwords removes every saved password of the active profile, whatever the time range; the dialog says so when the switch is turned on (built 2026-12-10).</li>
+<li>Storage: Cache, and Cookies and site data with the number of sites. Both are totals of the active profile measured on disk; WebKit reports no size per site.</li>
+<li>Clear browsing data: range Last hour, 24 hours, 7 days (default), All time. Checkboxes and defaults: Browsing history (on), Cookies and site data (on), Cached images and files (on), Saved passwords (off).</li>
+<li>Clear data (disabled when every box is off) asks &quot;Clear the selected data? This can’t be undone.&quot; with Cancel (nothing is deleted) and Clear.</li>
+<li>Saved passwords removes every saved password of the active profile, whatever the time range; the page says so when the box is ticked.</li>
+<li>Sites: search, one row per site with the kinds of data it keeps and Remove; &quot;Remove all site data&quot; asks first.</li>
 </ul>
 <h3>13.3 Error pages: shared layout (FR-ERR-01..04, FR-SEC-05)</h3>
 <p>Decided 2026-12-09. Every error page uses one layout:</p>
@@ -305,6 +306,7 @@ Non-goals (MVP)</li>
 </ul>
 <h3>13.4 Native window controls (FR-MENU-06)</h3>
 <ul>
+<li>The window can be made as small as 720×480, so it can take half of a 1440 pt screen; the page and the toolbar resize with it (2026-12-11, U-13).</li>
 <li>Use the standard macOS close, minimize and zoom/full-screen controls in normal, new, private and Settings windows, with the sidebar open and over the peek card, so the buttons are the same in both. The OS owns spacing, sizing, hover, inactive appearance, Option-click and accessibility. Figma circles indicate position only.</li>
 <li>Position the left edge and vertical center of Close at (16, 26) with the sidebar open (the header above the page holds the address bar, not the sidebar). While the hidden sidebar peeks in, show the same native buttons over the peek card, 3 px further right (Close center at x 26, y 26) so they sit 11 px in from the card edge like the tab rows; hide them again when the peek closes. With the sidebar hidden and no peek, no window buttons are shown. Measure system button size on each tested macOS version; older mock coordinates are not the target.</li>
 <li>The hover peek works only while the sidebar is collapsed, which is the case when Settings &gt; Sidebar &amp; Tabs &gt; Auto-hide sidebar is &quot;On hover&quot; or when the person collapsed it by hand (toggle button, Cmd+S). Choosing &quot;Never&quot; opens the sidebar, even when it was collapsed by hand and &quot;Never&quot; was already selected, and then locks it open: the toggle button is hidden, and Cmd+S, View &gt; Toggle Sidebar (disabled) and the &quot;Toggle sidebar&quot; palette command do nothing. A sidebar collapsed in an earlier session does not carry over to a launch with &quot;Never&quot;. With &quot;On hover&quot; the toggle button and Cmd+S work again. The peek card overlays the page and does not push it, and it omits back, forward and reload (the collapsed toolbar keeps them).</li>

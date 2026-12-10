@@ -12,14 +12,8 @@ Tanggal: 2026-12-11. Versi: 1.0.0. Daftar kerja untuk hal yang **belum selesai**
 
 | ID | Halaman atau fitur | Yang terjadi sekarang | Yang diinginkan | Jenis | Prioritas | Status |
 |---|---|---|---|---|---|---|
-| U-08 | Alamat link saat kursor di atas link | Muncul di bagian atas. Penyebab belum diperiksa | Tampil di kanan bawah | Adjust | Tinggi | Baru |
-| U-09 | Notifikasi (toast) | Masih banyak bug; contoh kasus belum dicatat | Notifikasi tampil benar di semua keadaan | Adjust | Tinggi | Baru |
-| U-10 | Halaman Settings | Tidak bisa di-scroll | Semua isi Settings bisa dijangkau | Adjust | Tinggi | Baru |
 | U-11 | Shortcut keyboard | Daftarnya belum lengkap; mengubah shortcut belum bisa | Shortcut lebih lengkap | Enhance | Rendah | Baru |
-| U-12 | Ikon tab yang sedang tidur | Favicon tidak tampil | Favicon tetap tampil saat tab tidur | Adjust | Tinggi | Baru |
-| U-13 | Isi halaman web saat jendela tidak layar penuh | Halaman tidak responsif | Halaman menyesuaikan ukuran jendela | Adjust | Tinggi | Baru |
 | U-14 | Lebar sidebar | Tetap 260 px (drag 220-360 tercatat P2 di FR-TAB-09) | Sidebar bisa diubah lebarnya | Enhance | Sedang | Baru |
-| U-15 | Kelola cache dan riwayat | Hanya modal, tidak nyaman dipakai | Halaman tersendiri untuk cache dan riwayat | Enhance | Tinggi | Baru |
 | U-16 | Picture in Picture | Ada lewat menu dan ⌥⌘P; tidak muncul sendiri | Kotak video kecil saat video diputar, seperti frame "Picture in picture" di Figma | Enhance | Rendah | Baru |
 | U-17 | Developer mode | Hanya View Source; Web Inspector belum diaktifkan | Developer mode yang bisa dinyalakan atau dimatikan lewat flag | Enhance | Rendah | Baru |
 | U-18 | Blokir iklan YouTube | Pemblokir bawaan sudah ada, iklan YouTube belum tertangani. Iklannya datang dari sumber yang sama dengan video, jadi daftar blokir saja kemungkinan tidak cukup | Iklan YouTube terblokir | Enhance | Rendah | Baru |
@@ -39,14 +33,8 @@ Ada di page `lethe`, section **UI · Usulan Adjustment U-08–U-27**, frame bern
 
 | ID | Rancangan |
 |---|---|
-| U-08 | Pil alamat link di kanan bawah area halaman |
-| U-09 | Toast di kanan bawah, di atas pil alamat; maksimal 3; info dan sukses hilang setelah 5 detik, error menunggu ditutup |
-| U-10 | Navigasi diam, isi bisa di-scroll, judul tetap di atas |
 | U-11 | Daftar lengkap per kelompok. Baru: New Window, Reload Without Cache, Stop, Copy Page Link, Web Inspector, Hide Sidebar (⌃⌘S). Mengubah shortcut belum termasuk |
-| U-12 | Favicon tetap tampil 50% saat tidur; tanpa favicon dipakai huruf pertama |
-| U-13 | Halaman selalu mengisi kartu; ukuran jendela minimum 900×600 |
 | U-14 | Tarik tepi sidebar, 220 sampai 360; klik dua kali kembali ke 260. Ditarik lebih kecil lagi masuk mode ikon (U-20) |
-| U-15 | Halaman `lethe://history` dan `lethe://data` (cache, hapus data, data per situs) menggantikan modal. Ukuran ditampilkan sebagai total; per situs hanya jenis datanya |
 | U-16 | Jendela Picture in Picture bawaan macOS, tombol di address bar, dan pilihan otomatis saat pindah tab. Tampilannya milik macOS, jadi tidak persis sama dengan frame lama. Mode otomatis perlu diuji dulu |
 | U-17 | Switch "Developer mode" di General (bawaan mati), juga lewat flag `--developer` |
 | U-18 | Switch "Block video ads on YouTube" di bawah pemblokir iklan |

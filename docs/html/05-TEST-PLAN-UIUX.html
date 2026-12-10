@@ -201,7 +201,7 @@ Design source of truth: Figma file <code>o58WEkUowypEyP3zud1UU5</code>, page <co
 <tr>
 <td>DS-07</td>
 <td>Sidebar width</td>
-<td>260 px at default; 260 px ± 0 at 900x600 through 2560x1440</td>
+<td>260 px at default; 260 px ± 0 at 720x480 through 2560x1440</td>
 <td><code>DOM.getBoundingClientRect</code> / AX frame</td>
 <td>P0</td>
 </tr>
@@ -396,9 +396,9 @@ Design source of truth: Figma file <code>o58WEkUowypEyP3zud1UU5</code>, page <co
 <tr>
 <td>TC-UI-MAIN-SIDEBAR-OPEN-09</td>
 <td>FR-NAV-08</td>
-<td>Main / Sidebar Open</td>
-<td>Link hover status pill (P2)</td>
-<td>Pill at bottom-left of content card, bg/elevated, Caption 11/14 text/secondary, URL truncated with ellipsis</td>
+<td>Adjust / U-08</td>
+<td>Link address label</td>
+<td>Bottom right of the page, 8 pt in; bg/elevated, 11 pt text/secondary, cut in the middle; moves left from under the pointer</td>
 <td>TOL-POS, visual</td>
 </tr>
 <tr>
@@ -778,8 +778,8 @@ Design source of truth: Figma file <code>o58WEkUowypEyP3zud1UU5</code>, page <co
 <td>TC-UI-HISTORY-02</td>
 <td>FR-HIS-02</td>
 <td>History</td>
-<td>Row hover shows remove action (H)</td>
-<td>Remove icon appears; icon 1.5 px stroke; button has accessible label</td>
+<td>Row hover (H) and selection</td>
+<td>Checkbox, open in new tab and remove appear; a bar counts the chosen rows with Cancel and Remove; buttons have accessible labels</td>
 <td>TOL-POS</td>
 </tr>
 <tr>
@@ -1084,8 +1084,8 @@ Design source of truth: Figma file <code>o58WEkUowypEyP3zud1UU5</code>, page <co
 <td>FR-MENU-03</td>
 <td>Toasts</td>
 <td>Four variants: success, info, warning, error</td>
-<td>Icon and left accent in success, text/secondary, warning, danger respectively; text in text/primary</td>
-<td>TOL-COLOR</td>
+<td>Icon in success, text/secondary, warning, danger; border/default; 360 wide, 16 from the right and 44 from the bottom, above the page with the sidebar open or hidden</td>
+<td>TOL-COLOR, TOL-POS</td>
 </tr>
 <tr>
 <td>TC-UI-TOASTS-02</td>
@@ -1100,7 +1100,7 @@ Design source of truth: Figma file <code>o58WEkUowypEyP3zud1UU5</code>, page <co
 <td>FR-MENU-03</td>
 <td>Toasts</td>
 <td>Auto-dismiss timing</td>
-<td>Success/info auto-dismiss after 4 s; warning/error persist until dismissed; hover pauses timer</td>
+<td>Success/info auto-dismiss after 5 s; warning/error persist until dismissed; hover pauses timer</td>
 <td>Functional with visual check</td>
 </tr>
 <tr>
@@ -1108,7 +1108,7 @@ Design source of truth: Figma file <code>o58WEkUowypEyP3zud1UU5</code>, page <co
 <td>FR-MENU-03</td>
 <td>Toasts</td>
 <td>Stacked toasts (3 at once)</td>
-<td>Stack gap 8 px; newest on top; max 3 visible</td>
+<td>Stack gap 8 px; newest nearest the corner; max 3 visible; one that leaves by itself goes before a waiting error</td>
 <td>TOL-POS ±1 px</td>
 </tr>
 </tbody>
@@ -1553,7 +1553,7 @@ Design source of truth: Figma file <code>o58WEkUowypEyP3zud1UU5</code>, page <co
 <td>TC-UI-SPLIT-VIEW-04</td>
 <td>FR-ADV-01</td>
 <td>Split view</td>
-<td>Minimum pane width (900x600)</td>
+<td>Minimum pane width (900 pt window)</td>
 <td>Panes never narrower than 320 pt; in a 900 pt window split does not open and a message says why</td>
 <td>Visual</td>
 </tr>
@@ -2154,9 +2154,9 @@ Design source of truth: Figma file <code>o58WEkUowypEyP3zud1UU5</code>, page <co
 <tr>
 <td>TC-UI-CLEAR-DATA-01</td>
 <td>FR-HIS-03</td>
-<td>Dialog / Clear browsing data</td>
+<td>Adjust / U-15 · Browsing data</td>
 <td>Default state</td>
-<td>Scrim; range selector and four switches per PRD 13.2</td>
+<td>Storage totals, range and four checkboxes per PRD 13.2, site list with Remove</td>
 <td>TOL-POS, TOL-COLOR, TOL-TYPE</td>
 </tr>
 <tr>
@@ -2688,15 +2688,15 @@ Design source of truth: Figma file <code>o58WEkUowypEyP3zud1UU5</code>, page <co
 </thead>
 <tbody>
 <tr>
-<td>900x600 (minimum)</td>
+<td>720x480 (minimum)</td>
 <td>Open</td>
-<td>TC-UX-RESIZE-900-01</td>
-<td>Sidebar 260 px; content ≥ 640 px; no horizontal scroll; address bar URL truncates; tab titles truncate</td>
+<td>TC-UX-RESIZE-720-01</td>
+<td>Sidebar 260 px; content ≥ 440 px; address bar URL truncates; tab titles truncate; Settings scrolls</td>
 </tr>
 <tr>
-<td>900x600</td>
+<td>720x480</td>
 <td>Collapsed</td>
-<td>TC-UX-RESIZE-900-02</td>
+<td>TC-UX-RESIZE-720-02</td>
 <td>Toolbar fits; no clipped controls</td>
 </tr>
 <tr>
@@ -2725,7 +2725,7 @@ Design source of truth: Figma file <code>o58WEkUowypEyP3zud1UU5</code>, page <co
 </tr>
 </tbody>
 </table></div>
-<p>Minimum window 900x600 is a proposal; confirm with Kay (not in PRD). Track as open decision in 06-PROGRESS-TRACKER.md.</p>
+<p>Minimum window 720x480 (PRD 13.4).</p>
 <h3>4.7 Truncation and ellipsis</h3>
 <div class="tw"><table>
 <thead>
@@ -4472,7 +4472,7 @@ Design source of truth: Figma file <code>o58WEkUowypEyP3zud1UU5</code>, page <co
 </table></div>
 <p>Open questions for Kay (not decided in PRD):</p>
 <ol>
-<li>Minimum window size (900x600 used here as proposal).</li>
+<li>Minimum window size: CLOSED 2026-12-11, 720x480.</li>
 <li>Content card radius: RESOLVED 12 (GAP-09).</li>
 <li>Sidebar toggle shortcut: CLOSED (Cmd+S, revised by Kay 2026-12-09; Save page = Cmd+Shift+S).</li>
 <li>GAP-12 applied in Figma: <code>border/control</code> <code>#6C6C70</code> on form controls, <code>color/hc/*</code> variables for increased contrast (Starter plan allows one mode). Tertiary text <code>#96969F</code>.</li>

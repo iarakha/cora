@@ -843,7 +843,7 @@ Test status legend: <code>-</code> not run | <code>PASS</code> | <code>FAIL</cod
 <td>DRAFT</td>
 <td>DONE</td>
 <td>PART</td>
-<td><code>ca9b71a</code>, <code>b36a411</code>: <code>#hover-url-pill</code> via <code>poll_hover_url</code> (<code>m3_m4_verify</code> PASS) 2026-12-10 (<code>b1ea311</code>): the page is asked only after the pointer moves or while a link is shown. Not looked at on screen since.</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: <code>#hover-url-pill</code> via <code>poll_hover_url</code> (<code>m3_m4_verify</code> PASS) 2026-12-10 (<code>b1ea311</code>): the page is asked only after the pointer moves or while a link is shown. Not looked at on screen since. 2026-12-11 (U-08): the address is a native label at the bottom right of the page (<code>76c7d2f</code>); it had been drawn inside the interface views, so it showed at the top.</td>
 </tr>
 <tr>
 <td>FR-NAV-09</td>
@@ -1093,7 +1093,7 @@ Test status legend: <code>-</code> not run | <code>PASS</code> | <code>FAIL</cod
 <td>DRAFT</td>
 <td>DONE</td>
 <td>PART</td>
-<td><code>ca9b71a</code>, <code>b36a411</code>: History panel search, date groups (<code>Today</code>/<code>Yesterday</code>/date), single delete (<code>m3_m4_verify</code> PASS)</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: History panel search, date groups (<code>Today</code>/<code>Yesterday</code>/date), single delete (<code>m3_m4_verify</code> PASS) 2026-12-11 (U-15): choose several rows to remove, open one in a new tab (<code>fcc10ac</code>).</td>
 </tr>
 <tr>
 <td>FR-HIS-03</td>
@@ -1103,7 +1103,7 @@ Test status legend: <code>-</code> not run | <code>PASS</code> | <code>FAIL</cod
 <td>DRAFT</td>
 <td>DONE</td>
 <td>PART</td>
-<td>Rework 2026-12-09: 7 days default and saved passwords switch (PRD 13.2). Before: <code>ca9b71a</code>: Clear Browsing Data dialog clearing SQLite history + <code>WKWebsiteDataStore</code> cache/cookies Code 2026-12-09 (<code>d4c5c51</code>): range default 7 days, four switches (passwords locked off), Clear data primary and disabled when all three active switches are off. Implemented, not built or tested (no Rust toolchain in that session). Tests 2026-12-10 (<code>9aa9e4e</code>): no automated check covers the Clear data dialog (range default, four switches, locked passwords switch); <code>history_bookmarks_downloads_and_site_data_roundtrip</code> covers storage only. Stays TODO. Needs manual testing: TC-FR-HIS-03-01..07, TC-UI-CLEAR-DATA-01. Checked 2026-12-10 (<code>80e7f78</code>): <code>m3_m4_verify</code> FR-HIS-03-CLEAR-DIALOG (7 days default, four switches, disabled button) and -CLEAR-SENDS pass. Needs manual testing: TC-FR-HIS-03-* (data actually removed). 2026-12-10: the Saved passwords switch now works (<code>a4ccdcf</code>). Needs manual testing: TC-FR-HIS-03-07. Audit 2026-12-10 (code read): cache and cookies are cleared in the default data store only. Fixed 2026-12-10 (<code>7dbb52a</code>): clears the active profile's website data (<code>privacy_verify</code> 2/2).</td>
+<td>Rework 2026-12-09: 7 days default and saved passwords switch (PRD 13.2). Before: <code>ca9b71a</code>: Clear Browsing Data dialog clearing SQLite history + <code>WKWebsiteDataStore</code> cache/cookies Code 2026-12-09 (<code>d4c5c51</code>): range default 7 days, four switches (passwords locked off), Clear data primary and disabled when all three active switches are off. Implemented, not built or tested (no Rust toolchain in that session). Tests 2026-12-10 (<code>9aa9e4e</code>): no automated check covers the Clear data dialog (range default, four switches, locked passwords switch); <code>history_bookmarks_downloads_and_site_data_roundtrip</code> covers storage only. Stays TODO. Needs manual testing: TC-FR-HIS-03-01..07, TC-UI-CLEAR-DATA-01. Checked 2026-12-10 (<code>80e7f78</code>): <code>m3_m4_verify</code> FR-HIS-03-CLEAR-DIALOG (7 days default, four switches, disabled button) and -CLEAR-SENDS pass. Needs manual testing: TC-FR-HIS-03-* (data actually removed). 2026-12-10: the Saved passwords switch now works (<code>a4ccdcf</code>). Needs manual testing: TC-FR-HIS-03-07. Audit 2026-12-10 (code read): cache and cookies are cleared in the default data store only. Fixed 2026-12-10 (<code>7dbb52a</code>): clears the active profile's website data (<code>privacy_verify</code> 2/2). 2026-12-11 (U-15): the dialog is now the page lethe://data with totals, per-site list and removal (<code>fcc10ac</code>); <code>privacy_verify</code> 5/5.</td>
 </tr>
 <tr>
 <td>FR-HIS-04</td>
@@ -1273,7 +1273,7 @@ Test status legend: <code>-</code> not run | <code>PASS</code> | <code>FAIL</cod
 <td>DRAFT</td>
 <td>DONE</td>
 <td>PART</td>
-<td><code>ca9b71a</code>, <code>b36a411</code>: <code>#toast-stack</code> Info/Success/Warning/Error levels + 4s non-error auto-dismiss (<code>m3_m4_verify</code> PASS) Audit 2026-12-10 (code read): there is no update banner. DEF-17 fixed 2026-12-10 (<code>2da589f</code>, <code>a479227</code>): update banner and daily opt-in check. State unit tests, DOM and strip checks pass. No release repository is named, so the check itself has never run against a server. Needs manual testing: TC-FR-MENU-03-03..04.</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: <code>#toast-stack</code> Info/Success/Warning/Error levels + 4s non-error auto-dismiss (<code>m3_m4_verify</code> PASS) Audit 2026-12-10 (code read): there is no update banner. DEF-17 fixed 2026-12-10 (<code>2da589f</code>, <code>a479227</code>): update banner and daily opt-in check. State unit tests, DOM and strip checks pass. No release repository is named, so the check itself has never run against a server. Needs manual testing: TC-FR-MENU-03-03..04. 2026-12-11 (U-09): toasts have their own view at the bottom right (<code>e3148c1</code>); they had been drawn inside the 260 px sidebar view.</td>
 </tr>
 <tr>
 <td>FR-MENU-04</td>
@@ -1473,7 +1473,7 @@ Test status legend: <code>-</code> not run | <code>PASS</code> | <code>FAIL</cod
 <td>DRAFT</td>
 <td>DONE</td>
 <td>PART</td>
-<td>Added 2026-12-08. Code 2026-12-09 (T-202): idle clock and 15 s scan (<code>lethe_core::sleep</code>, 9 unit tests), page guard <code>SLEEP_CHECK_JS</code>, wake from saved history and scroll. <code>sleep_verify</code> PASS: edited form blocks sleep, untouched and server-prefilled forms do not, playing audio blocks sleep, wake restores URL, scroll 600 and back history. Not tested live: the 15 s scan in the running app, a real call (camera or microphone). Audit 2026-12-10 (code read): a stale audio flag keeps a silent background tab awake and out of the archive. Fixed 2026-12-10 (<code>14ee12c</code>): stopped or silent media no longer keeps a tab awake. 2026-12-10 (<code>a1f7b39</code>): a sleeping tab has a dimmed icon and says asleep (<code>m1_ui_verify</code>). 2026-12-10 (<code>272bf0f</code>): at most four background tabs stay awake; unit test, and in the real app unseen 3 of 8 tabs slept after 7 minutes (1,066 MB to 553 MB).</td>
+<td>Added 2026-12-08. Code 2026-12-09 (T-202): idle clock and 15 s scan (<code>lethe_core::sleep</code>, 9 unit tests), page guard <code>SLEEP_CHECK_JS</code>, wake from saved history and scroll. <code>sleep_verify</code> PASS: edited form blocks sleep, untouched and server-prefilled forms do not, playing audio blocks sleep, wake restores URL, scroll 600 and back history. Not tested live: the 15 s scan in the running app, a real call (camera or microphone). Audit 2026-12-10 (code read): a stale audio flag keeps a silent background tab awake and out of the archive. Fixed 2026-12-10 (<code>14ee12c</code>): stopped or silent media no longer keeps a tab awake. 2026-12-10 (<code>a1f7b39</code>): a sleeping tab has a dimmed icon and says asleep (<code>m1_ui_verify</code>). 2026-12-10 (<code>272bf0f</code>): at most four background tabs stay awake; unit test, and in the real app unseen 3 of 8 tabs slept after 7 minutes (1,066 MB to 553 MB). 2026-12-11 (U-12): sleeping tabs keep an icon or the site letter (<code>6ecee5f</code>).</td>
 </tr>
 <tr>
 <td>FR-TAB-14</td>
@@ -2459,6 +2459,9 @@ Test status legend: <code>-</code> not run | <code>PASS</code> | <code>FAIL</cod
 </li>
 <li>
 <p>2026-12-11 (Kay: update Figma): frames for U-24 to U-27 added to the section now named &quot;UI · Usulan Adjustment U-08–U-27&quot;; designs by an Opus subagent, reversible. Corrected against the app: only camera, microphone and location permissions exist; site defaults offer Ask or Block, not Allow; export hints kept general because menu paths were not verified. Also moved the U-22/U-23 frame that overlapped U-21. Not implemented.</p>
+</li>
+<li>
+<p>2026-12-11 (Kay: do the High ones): U-08 link address at the bottom right (<code>76c7d2f</code>), U-09 toasts (<code>e3148c1</code>), U-10 Settings scrolls (<code>3d18d21</code>), U-12 icons on sleeping tabs (<code>6ecee5f</code>), U-13 half-screen width (<code>0c9057a</code>), U-15 browsing data page and history selection (<code>fcc10ac</code>). U-13 was not reproduced: page views followed every size tried; the change covers the likely cause (macOS half-screen tiling below the old 900 pt minimum) and sets resizing masks. Decisions taken without asking, reversible: no 150 ms delay on the link label; no action button on toasts (no event carries one); history row actions are icon buttons instead of the popover in Figma; time ranges stay those of PRD 13.2 instead of the Figma &quot;Today&quot;; sites are removed one at a time without a question.</p>
 </li>
 </ul>
 </main>

@@ -1112,7 +1112,7 @@ Side states: Reopened (verify fails), Deferred (needs Kay approval), Duplicate, 
 <td>Sleeping tab is marked</td>
 <td>One tab and one pinned tab asleep</td>
 <td>1) Look at the sidebar&lt;br&gt;2) Hover, and read with VoiceOver&lt;br&gt;3) Activate the tab</td>
-<td>Icon dimmed, label and tooltip say asleep; mark gone after activation</td>
+<td>Icon stays, dimmed (first letter if the site has none); label says asleep; tooltip &quot;Sleeping · Click to wake&quot;; mark gone after activation</td>
 <td>Auto (<code>m1_ui_verify</code>) + manual</td>
 <td>P0</td>
 </tr>
@@ -1356,10 +1356,10 @@ Side states: Reopened (verify fails), Deferred (needs Kay approval), Duplicate, 
 <tr>
 <td>TC-FR-CMD-03-03</td>
 <td>FR-CMD-03</td>
-<td>Clear data command opens clear dialog</td>
+<td>Clear data command opens the browsing data page</td>
 <td>Palette open</td>
 <td>1) Type 'clear'&lt;br&gt;2) Press Enter</td>
-<td>Clear browsing data dialog opens (FR-HIS-03)</td>
+<td>The browsing data page opens (FR-HIS-03)</td>
 <td>Manual</td>
 <td>P1</td>
 </tr>
@@ -1757,9 +1757,9 @@ Side states: Reopened (verify fails), Deferred (needs Kay approval), Duplicate, 
 <tr>
 <td>TC-FR-HIS-03-04</td>
 <td>FR-HIS-03</td>
-<td>Cancel dialog deletes nothing</td>
+<td>Cancelling the question deletes nothing</td>
 <td>History present</td>
-<td>1) Open clear dialog&lt;br&gt;2) Click Cancel</td>
+<td>1) Press Clear data&lt;br&gt;2) Click Cancel</td>
 <td>No data removed</td>
 <td>Manual</td>
 <td>P0</td>
@@ -1797,11 +1797,11 @@ Side states: Reopened (verify fails), Deferred (needs Kay approval), Duplicate, 
 <tr>
 <td>TC-FR-HIS-03-06</td>
 <td>FR-HIS-03</td>
-<td>Dialog defaults</td>
+<td>Page defaults</td>
 <td>History present</td>
-<td>1) Open clear dialog</td>
+<td>1) Open the browsing data page</td>
 <td>Range 7 days; history, cookies, cache on; saved passwords off</td>
-<td>Manual</td>
+<td>Auto (<code>m3_m4_verify</code>) + manual</td>
 <td>P0</td>
 </tr>
 <tr>
@@ -1809,9 +1809,19 @@ Side states: Reopened (verify fails), Deferred (needs Kay approval), Duplicate, 
 <td>FR-HIS-03</td>
 <td>Saved passwords switch removes all saved passwords</td>
 <td>One saved login; dialog open</td>
-<td>1) Turn on Saved passwords&lt;br&gt;2) Keep range Last hour and confirm&lt;br&gt;3) Open Passwords</td>
+<td>1) Tick Saved passwords&lt;br&gt;2) Choose Last hour and confirm&lt;br&gt;3) Open Passwords</td>
 <td>A note says all saved passwords are removed whatever the range; the login is gone</td>
 <td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-HIS-03-08</td>
+<td>FR-HIS-03</td>
+<td>One site's data is listed and removed</td>
+<td>A site that stored data</td>
+<td>1) Open the browsing data page&lt;br&gt;2) Press Remove on that site</td>
+<td>The site was listed with its kinds of data; after removing, its data is gone and other sites keep theirs</td>
+<td>Auto (<code>privacy_verify</code>) + manual</td>
 <td>P0</td>
 </tr>
 </tbody>
@@ -2570,7 +2580,7 @@ Side states: Reopened (verify fails), Deferred (needs Kay approval), Duplicate, 
 <td>FR-MENU-03</td>
 <td>Success toast auto-dismisses</td>
 <td>Action producing success toast (copy link)</td>
-<td>1) Copy link&lt;br&gt;2) Wait 4 s</td>
+<td>1) Copy link&lt;br&gt;2) Wait 5 s</td>
 <td>Toast appears and dismisses automatically; error toasts do not auto-dismiss</td>
 <td>Manual</td>
 <td>P1</td>
@@ -4284,8 +4294,8 @@ Side states: Reopened (verify fails), Deferred (needs Kay approval), Duplicate, 
 <tr>
 <td>FR-HIS-03</td>
 <td>P0</td>
-<td>7</td>
-<td>TC-FR-HIS-03-01, TC-FR-HIS-03-02, TC-FR-HIS-03-03, TC-FR-HIS-03-04, TC-FR-HIS-03-05, TC-FR-HIS-03-06, TC-FR-HIS-03-07</td>
+<td>8</td>
+<td>TC-FR-HIS-03-01, TC-FR-HIS-03-02, TC-FR-HIS-03-03, TC-FR-HIS-03-04, TC-FR-HIS-03-05, TC-FR-HIS-03-06, TC-FR-HIS-03-07, TC-FR-HIS-03-08</td>
 </tr>
 <tr>
 <td>FR-HIS-04</td>

@@ -65,7 +65,7 @@ Each DS item is checked once per build candidate (M2 onward) by an automated tok
 | DS-04 | Spacing scale | Only 2, 4, 8, 12, 16, 24, 32 px for padding, margin, gap | Token audit; computed-style sweep on Main, Settings, Downloads | P0 |
 | DS-05 | Radius scale | Only 4, 6, 8, 12, 16, full (999 px) | Token audit + computed-style sweep | P0 |
 | DS-06 | Content card | Content card uses radius 12 (`radius/lg`), resolved in GAP-09 (Figma updated 2026-12-04). Card inset 8 px from window edges and sidebar | Measure card bounds against Figma at 1x | P0 |
-| DS-07 | Sidebar width | 260 px at default; 260 px ± 0 at 900x600 through 2560x1440 | `DOM.getBoundingClientRect` / AX frame | P0 |
+| DS-07 | Sidebar width | 260 px at default; 260 px ± 0 at 720x480 through 2560x1440 | `DOM.getBoundingClientRect` / AX frame | P0 |
 | DS-08 | Type styles | Only the 7 text styles: Lethe/Display 28/34 Semibold (error page titles), Title 20/28 Semibold, Heading 15/20 Semibold, Body 13/18 Regular, Body Medium 13/18 Medium, Caption 11/14 Medium, URL 13/18 Regular | Computed-style sweep: font-size, weight, line-height tuples must match one of the seven | P0 |
 | DS-09 | SF Pro Rounded only | `font-family` resolves to SF Pro Rounded (`ui-rounded` generic, fallback `system-ui`). No web fonts bundled for UI. Monospace only in code blocks in Settings/About if any | Computed-style sweep; font-file manifest check in build | P0 |
 | DS-10 | Dark only | No `prefers-color-scheme: light` branch; the app ignores system light mode for chrome. Window appearance forced `NSAppearance.darkAqua` | Set macOS to Light, launch, screenshot Main and Settings: must match dark reference | P0 |
@@ -109,7 +109,7 @@ Conventions:
 | TC-UI-MAIN-SIDEBAR-OPEN-06 | FR-TAB-04 | Main / Sidebar Open | Tab row loading (L), audio (playing), muted, hover with close button (H) | Loading spinner 11 px in text/secondary; audio icon; muted icon; close button appears only on hover/focus | TOL-POS ±1 px |
 | TC-UI-MAIN-SIDEBAR-OPEN-07 | FR-TAB-09 | Main / Sidebar Open | Sidebar width | Exactly 260 px; content card inset 8 px; card radius per DS-06 | TOL-POS ±1 px |
 | TC-UI-MAIN-SIDEBAR-OPEN-08 | FR-NAV-06 | Main / Sidebar Open | Tab title and favicon after load | Title replaces URL in row; favicon updates; no flash of empty tile | Visual |
-| TC-UI-MAIN-SIDEBAR-OPEN-09 | FR-NAV-08 | Main / Sidebar Open | Link hover status pill (P2) | Pill at bottom-left of content card, bg/elevated, Caption 11/14 text/secondary, URL truncated with ellipsis | TOL-POS, visual |
+| TC-UI-MAIN-SIDEBAR-OPEN-09 | FR-NAV-08 | Adjust / U-08 | Link address label | Bottom right of the page, 8 pt in; bg/elevated, 11 pt text/secondary, cut in the middle; moves left from under the pointer | TOL-POS, visual |
 | TC-UI-MAIN-SIDEBAR-OPEN-10 | FR-TAB-06 | Main / Sidebar Open | Drag preview (A) | Dragged tile/row shows elevated preview; drop indicator is a 2 px accent line | TOL-COLOR |
 | TC-UI-MAIN-SIDEBAR-OPEN-11 | FR-NAV-01 | Main / Sidebar Open (address bar in the header) | Address bar with long URL (D) | URL in URL style 13/18; host visible, path truncated end; no wrapping onto a second line (GAP-02) | TOL-TYPE |
 | TC-UI-MAIN-SIDEBAR-OPEN-12 | FR-TAB-01 | Main / Sidebar Open | New tab control (D, H) | "New tab" row at the end of the tab list (16 px plus icon and the text "New tab", text/tertiary, 34 px high, hover fill bg/hover) as in Figma 17:12297; tooltip with the shortcut. Replaces the former icon-only button in the brand row (changed 2026-12-09 on Kay's request) | TOL-COLOR |
@@ -181,7 +181,7 @@ Conventions:
 | TC ID | PRD FR ID | Figma frame | Check | Expected | Tolerance |
 |---|---|---|---|---|---|
 | TC-UI-HISTORY-01 | FR-HIS-02 | History | Group headers Today / Yesterday / date | Headings in Heading 15/20 Semibold or Caption per Figma; ordering as PRD | TOL-TYPE |
-| TC-UI-HISTORY-02 | FR-HIS-02 | History | Row hover shows remove action (H) | Remove icon appears; icon 1.5 px stroke; button has accessible label | TOL-POS |
+| TC-UI-HISTORY-02 | FR-HIS-02 | History | Row hover (H) and selection | Checkbox, open in new tab and remove appear; a bar counts the chosen rows with Cancel and Remove; buttons have accessible labels | TOL-POS |
 | TC-UI-HISTORY-03 | FR-HIS-02 | History | Search field (F) | Focus ring visible; placeholder in text/tertiary fails contrast (§5.2); use text/secondary | TOL-COLOR |
 | TC-UI-HISTORY-04 | FR-HIS-02 | History | Empty result (Em) | "No matching history" message; no broken table layout | Visual |
 | TC-UI-HISTORY-05 | FR-HIS-01 | History | URL column (D) | URL style 13/18 Regular, truncated with ellipsis, title in Body Medium | TOL-TYPE |
@@ -241,10 +241,10 @@ Conventions:
 
 | TC ID | PRD FR ID | Figma frame | Check | Expected | Tolerance |
 |---|---|---|---|---|---|
-| TC-UI-TOASTS-01 | FR-MENU-03 | Toasts | Four variants: success, info, warning, error | Icon and left accent in success, text/secondary, warning, danger respectively; text in text/primary | TOL-COLOR |
+| TC-UI-TOASTS-01 | FR-MENU-03 | Toasts | Four variants: success, info, warning, error | Icon in success, text/secondary, warning, danger; border/default; 360 wide, 16 from the right and 44 from the bottom, above the page with the sidebar open or hidden | TOL-COLOR, TOL-POS |
 | TC-UI-TOASTS-02 | FR-MENU-03 | Toasts | Update banner (P1) | Card above the sidebar tools: refresh icon, release name, "View release", dismiss icon. Sidebar hidden: 40 pt strip under the toolbar, same parts in one row | TOL-POS |
-| TC-UI-TOASTS-03 | FR-MENU-03 | Toasts | Auto-dismiss timing | Success/info auto-dismiss after 4 s; warning/error persist until dismissed; hover pauses timer | Functional with visual check |
-| TC-UI-TOASTS-04 | FR-MENU-03 | Toasts | Stacked toasts (3 at once) | Stack gap 8 px; newest on top; max 3 visible | TOL-POS ±1 px |
+| TC-UI-TOASTS-03 | FR-MENU-03 | Toasts | Auto-dismiss timing | Success/info auto-dismiss after 5 s; warning/error persist until dismissed; hover pauses timer | Functional with visual check |
+| TC-UI-TOASTS-04 | FR-MENU-03 | Toasts | Stacked toasts (3 at once) | Stack gap 8 px; newest nearest the corner; max 3 visible; one that leaves by itself goes before a waiting error | TOL-POS ±1 px |
 
 ### 3.5 Settings window
 
@@ -345,7 +345,7 @@ Common checks for all Settings frames (applied to every case below):
 | TC-UI-SPLIT-VIEW-01 | FR-ADV-01 | Split view | Two panes at default ratio (D) | One toolbar for the focused pane; no pane title bars; panes equal width with an 8 px gap | TOL-POS ±1 px |
 | TC-UI-SPLIT-VIEW-02 | FR-ADV-01 | Split view | Focus outline on active pane (F) | 1 px accent outline on the focused pane only | TOL-COLOR |
 | TC-UI-SPLIT-VIEW-03 | FR-ADV-01 | Split view | Divider hover and drag (H, A) | Resize cursor over the 8 pt gap; 1 pt accent line while hovering or dragging | Visual |
-| TC-UI-SPLIT-VIEW-04 | FR-ADV-01 | Split view | Minimum pane width (900x600) | Panes never narrower than 320 pt; in a 900 pt window split does not open and a message says why | Visual |
+| TC-UI-SPLIT-VIEW-04 | FR-ADV-01 | Split view | Minimum pane width (900 pt window) | Panes never narrower than 320 pt; in a 900 pt window split does not open and a message says why | Visual |
 
 #### N/A (dropped) AI-ASSISTANT-PANEL (Figma frame `AI assistant panel`: remove, DD-09)
 
@@ -473,7 +473,7 @@ Total: 33 frames, 129 visual cases (before 1.0.0). Added in §3.10: 21 frames, 2
 | TC-UI-DOWNLOADS-SETTINGS-01 | FR-SET-11 | Settings / Downloads | Default state | Location and after-download groups | TOL-POS, TOL-COLOR, TOL-TYPE |
 | TC-UI-ARCHIVED-TABS-01 | FR-TAB-16 | Archived tabs | Default state | Grouped rows with Restore; search field above the groups | TOL-POS, TOL-COLOR, TOL-TYPE |
 | TC-UI-TASK-MANAGER-01 | FR-TAB-15 | Task manager | Default state | Rows with memory, CPU, Sleep; Wake all | TOL-POS, TOL-COLOR, TOL-TYPE |
-| TC-UI-CLEAR-DATA-01 | FR-HIS-03 | Dialog / Clear browsing data | Default state | Scrim; range selector and four switches per PRD 13.2 | TOL-POS, TOL-COLOR, TOL-TYPE |
+| TC-UI-CLEAR-DATA-01 | FR-HIS-03 | Adjust / U-15 · Browsing data | Default state | Storage totals, range and four checkboxes per PRD 13.2, site list with Remove | TOL-POS, TOL-COLOR, TOL-TYPE |
 | TC-UI-CLOSE-TABS-01 | FR-TAB-17 | Dialog / Close multiple tabs | Default state | Scrim, Cancel and Close tabs | TOL-POS, TOL-COLOR, TOL-TYPE |
 | TC-UI-NEW-PROFILE-01 | FR-SET-10 | Dialog / New profile | Default state | Name and copy-bookmarks option | TOL-POS, TOL-COLOR, TOL-TYPE |
 | TC-UI-IMPORT-PROFILES-01 | FR-BKM-05 | Dialog / Import from browser | Separate profiles chosen | Two radio choices, indented checkbox rows with count and target, history box, Cancel and Import | TOL-POS, TOL-COLOR, TOL-TYPE |
@@ -580,14 +580,14 @@ Each window size is tested in normal and collapsed sidebar mode, light/dark-inde
 
 | Window size | Sidebar | Test IDs | Expected |
 |---|---|---|---|
-| 900x600 (minimum) | Open | TC-UX-RESIZE-900-01 | Sidebar 260 px; content ≥ 640 px; no horizontal scroll; address bar URL truncates; tab titles truncate |
-| 900x600 | Collapsed | TC-UX-RESIZE-900-02 | Toolbar fits; no clipped controls |
+| 720x480 (minimum) | Open | TC-UX-RESIZE-720-01 | Sidebar 260 px; content ≥ 440 px; address bar URL truncates; tab titles truncate; Settings scrolls |
+| 720x480 | Collapsed | TC-UX-RESIZE-720-02 | Toolbar fits; no clipped controls |
 | 1280x800 | Open | TC-UX-RESIZE-1280-01 | Matches Figma scale with no layout shift |
 | 1512x982 (Figma frame size) | Open | TC-UX-RESIZE-1512-01 | Pixel match to Figma frame (TOL-PIXEL) |
 | 2560x1440 | Open | TC-UX-RESIZE-2560-01 | Sidebar stays 260 px; content grows; no stretched text |
 | All sizes | Resize drag | TC-UX-RESIZE-ALL-01 | No flicker; content reflows within one frame; sidebar width constant |
 
-Minimum window 900x600 is a proposal; confirm with Kay (not in PRD). Track as open decision in 06-PROGRESS-TRACKER.md.
+Minimum window 720x480 (PRD 13.4).
 
 ### 4.7 Truncation and ellipsis
 
@@ -975,7 +975,7 @@ Usability session log (fill per participant, after sessions):
 | NFR-SEC-02 | TC-UI-SETTINGS-ABOUT-02 |
 
 Open questions for Kay (not decided in PRD):
-1. Minimum window size (900x600 used here as proposal).
+1. Minimum window size: CLOSED 2026-12-11, 720x480.
 2. Content card radius: RESOLVED 12 (GAP-09).
 3. Sidebar toggle shortcut: CLOSED (Cmd+S, revised by Kay 2026-12-09; Save page = Cmd+Shift+S).
 4. GAP-12 applied in Figma: `border/control` `#6C6C70` on form controls, `color/hc/*` variables for increased contrast (Starter plan allows one mode). Tertiary text `#96969F`.

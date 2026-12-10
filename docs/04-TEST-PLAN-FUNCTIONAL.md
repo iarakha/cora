@@ -197,7 +197,7 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-TAB-13-01 | FR-TAB-13 | Inactive tab sleeps after delay | Shortest test delay | 1) Open 2 tabs<br>2) Leave tab 1 inactive past delay<br>3) Activate tab 1 | Tab 1 was discarded; reloads with URL, history and scroll | Auto (unit/live) + Manual | P0 |
 | TC-FR-TAB-13-02 | FR-TAB-13 | Tab with edited form is not slept | Fixture form page | 1) Type in a field<br>2) Switch tab past delay<br>3) Return | Not discarded; typed value still present | Auto (unit/live) + Manual | P0 |
 | TC-FR-TAB-13-03 | FR-TAB-13 | Sleep disabled keeps tabs loaded | Sleep off | 1) Wait past delay | No tab discarded | Auto (unit/live) + Manual | P0 |
-| TC-FR-TAB-13-04 | FR-TAB-13 | Sleeping tab is marked | One tab and one pinned tab asleep | 1) Look at the sidebar<br>2) Hover, and read with VoiceOver<br>3) Activate the tab | Icon dimmed, label and tooltip say asleep; mark gone after activation | Auto (`m1_ui_verify`) + manual | P0 |
+| TC-FR-TAB-13-04 | FR-TAB-13 | Sleeping tab is marked | One tab and one pinned tab asleep | 1) Look at the sidebar<br>2) Hover, and read with VoiceOver<br>3) Activate the tab | Icon stays, dimmed (first letter if the site has none); label says asleep; tooltip "Sleeping · Click to wake"; mark gone after activation | Auto (`m1_ui_verify`) + manual | P0 |
 | TC-FR-TAB-13-05 | FR-TAB-13 | At most four background tabs stay awake | Sleep on, 30 min delay | 1) Open 8 tabs<br>2) Wait 6 minutes<br>3) Look at the sidebar | The three least recently used are asleep; the active tab and four recent ones stay awake | Auto (unit) + manual | P0 |
 | TC-FR-TAB-14-01 | FR-TAB-14 | localhost tab stays awake | Local server running | 1) Open localhost tab<br>2) Leave inactive past delay | Not discarded | Auto (unit/live) + Manual | P0 |
 | TC-FR-TAB-14-02 | FR-TAB-14 | Listed site stays awake | Host in never-sleep list | 1) Leave inactive past delay | Not discarded | Auto (unit/live) + Manual | P0 |
@@ -225,7 +225,7 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-CMD-02-04 | FR-CMD-02 | No matches shows only Search group | Palette open | 1) Type 'zzqqxx' | Only Search group with query action shown; no crash | Manual | P0 |
 | TC-FR-CMD-03-01 | FR-CMD-03 | Toggle sidebar command runs | Palette open; sidebar open | 1) Type 'toggle sidebar'<br>2) Press Enter | Sidebar collapses; same as Cmd+S | Manual | P1 |
 | TC-FR-CMD-03-02 | FR-CMD-03 | Shortcut hints shown beside commands | Palette open | 1) Type 'settings' | Open Settings row shows its shortcut hint | Manual | P1 |
-| TC-FR-CMD-03-03 | FR-CMD-03 | Clear data command opens clear dialog | Palette open | 1) Type 'clear'<br>2) Press Enter | Clear browsing data dialog opens (FR-HIS-03) | Manual | P1 |
+| TC-FR-CMD-03-03 | FR-CMD-03 | Clear data command opens the browsing data page | Palette open | 1) Type 'clear'<br>2) Press Enter | The browsing data page opens (FR-HIS-03) | Manual | P1 |
 | TC-FR-CMD-04-01 | FR-CMD-04 | Enter on open tab result switches tab | Tab on /ok open; palette open | 1) Type '/ok'<br>2) Select Open tabs result<br>3) Press Enter | Existing tab activated; tab count unchanged | Manual | P1 |
 | TC-FR-CMD-04-02 | FR-CMD-04 | Tab result for closed tab opens new tab | No tab on /ok2; history entry only | 1) Type '/ok2'<br>2) Select history result<br>3) Press Enter | New tab opens /ok2; no duplicate tab for other URLs | Manual | P1 |
 
@@ -275,12 +275,13 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-HIS-03-01 | FR-HIS-03 | Clear last hour removes only last-hour history | History entries from 2 h ago and 10 min ago | 1) Settings > Privacy & Security > Clear data<br>2) Range Last hour, types History<br>3) Confirm | 10 min entry removed; 2 h entry remains | Manual | P0 |
 | TC-FR-HIS-03-02 | FR-HIS-03 | Clear all with cookies removes cookies | Fixture sets cookie cora_test=1 on /cookie | 1) Clear data range All, types Cookies<br>2) Reload /cookie-check | Cookie absent; page reports no cookie | Manual | P0 |
 | TC-FR-HIS-03-03 | FR-HIS-03 | Cache-only clear keeps history | History and cache present | 1) Clear range All, types Cache only | History unchanged; cache cleared | Manual | P0 |
-| TC-FR-HIS-03-04 | FR-HIS-03 | Cancel dialog deletes nothing | History present | 1) Open clear dialog<br>2) Click Cancel | No data removed | Manual | P0 |
+| TC-FR-HIS-03-04 | FR-HIS-03 | Cancelling the question deletes nothing | History present | 1) Press Clear data<br>2) Click Cancel | No data removed | Manual | P0 |
 | TC-FR-HIS-03-05 | FR-HIS-03 | Clear with no types selected is blocked | Dialog open | 1) Uncheck all types<br>2) Observe Clear button | Clear disabled or shows validation; no deletion | Manual | P0 |
 | TC-FR-HIS-04-01 | FR-HIS-04 | Cmd+Y opens History | Any tab open | 1) Press Cmd+Y | History page opens in new tab or view | Manual | P2 |
 | TC-FR-HIS-04-02 | FR-HIS-04 | Cmd+Y twice does not open duplicate History | History open | 1) Press Cmd+Y again | Existing History tab focused; no second History tab | Manual | P2 |
-| TC-FR-HIS-03-06 | FR-HIS-03 | Dialog defaults | History present | 1) Open clear dialog | Range 7 days; history, cookies, cache on; saved passwords off | Manual | P0 |
-| TC-FR-HIS-03-07 | FR-HIS-03 | Saved passwords switch removes all saved passwords | One saved login; dialog open | 1) Turn on Saved passwords<br>2) Keep range Last hour and confirm<br>3) Open Passwords | A note says all saved passwords are removed whatever the range; the login is gone | Manual | P0 |
+| TC-FR-HIS-03-06 | FR-HIS-03 | Page defaults | History present | 1) Open the browsing data page | Range 7 days; history, cookies, cache on; saved passwords off | Auto (`m3_m4_verify`) + manual | P0 |
+| TC-FR-HIS-03-07 | FR-HIS-03 | Saved passwords switch removes all saved passwords | One saved login; dialog open | 1) Tick Saved passwords<br>2) Choose Last hour and confirm<br>3) Open Passwords | A note says all saved passwords are removed whatever the range; the login is gone | Manual | P0 |
+| TC-FR-HIS-03-08 | FR-HIS-03 | One site's data is listed and removed | A site that stored data | 1) Open the browsing data page<br>2) Press Remove on that site | The site was listed with its kinds of data; after removing, its data is gone and other sites keep theirs | Auto (`privacy_verify`) + manual | P0 |
 
 ### BKM
 
@@ -366,7 +367,7 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-MENU-02-02 | FR-MENU-02 | Copy link copies raw URL | Page /ok | 1) Share > Copy link<br>2) Paste | Clipboard equals current URL exactly | Manual | P1 |
 | TC-FR-MENU-02-03 | FR-MENU-02 | QR code shows scannable code for URL | Page /ok | 1) Share > QR code<br>2) Decode with phone camera | Decoded text equals current URL | Manual | P1 |
 | TC-FR-MENU-02-04 | FR-MENU-02 | AirDrop, Mail, Messages open system share sheet | Page /ok | 1) Choose Mail | Mail compose opens with URL; nothing sent automatically | Manual | P1 |
-| TC-FR-MENU-03-01 | FR-MENU-03 | Success toast auto-dismisses | Action producing success toast (copy link) | 1) Copy link<br>2) Wait 4 s | Toast appears and dismisses automatically; error toasts do not auto-dismiss | Manual | P1 |
+| TC-FR-MENU-03-01 | FR-MENU-03 | Success toast auto-dismisses | Action producing success toast (copy link) | 1) Copy link<br>2) Wait 5 s | Toast appears and dismisses automatically; error toasts do not auto-dismiss | Manual | P1 |
 | TC-FR-MENU-03-02 | FR-MENU-03 | Error toast stays until dismissed | Trigger error (download failure) | 1) Trigger error toast<br>2) Wait 10 s<br>3) Click close | Error toast persists; closes on click | Manual | P1 |
 | TC-FR-MENU-03-03 | FR-MENU-03 | Update banner appears only when update available | Update check mocked (opt-in, NFR-SEC-02) | 1) Enable update check<br>2) Serve newer version fixture | Banner shown with version; dismiss hides it until next version | Manual | P1 |
 | TC-FR-MENU-03-04 | FR-MENU-03 | Banner with the sidebar hidden | Newer release known | 1) Hide the sidebar | A strip under the toolbar names the release; the page starts below it; dismiss removes the strip | Manual | P1 |
@@ -588,7 +589,7 @@ Generated by script from 02-PRD.md (FR/NFR IDs) and the test case table above. C
 | FR-DL-04 | P1 | 3 | TC-FR-DL-04-01, TC-FR-DL-04-02, TC-FR-DL-04-03 |
 | FR-HIS-01 | P0 | 4 | TC-FR-HIS-01-01, TC-FR-HIS-01-02, TC-FR-HIS-01-03, TC-FR-HIS-01-04 |
 | FR-HIS-02 | P0 | 4 | TC-FR-HIS-02-01, TC-FR-HIS-02-02, TC-FR-HIS-02-03, TC-FR-HIS-02-04 |
-| FR-HIS-03 | P0 | 7 | TC-FR-HIS-03-01, TC-FR-HIS-03-02, TC-FR-HIS-03-03, TC-FR-HIS-03-04, TC-FR-HIS-03-05, TC-FR-HIS-03-06, TC-FR-HIS-03-07 |
+| FR-HIS-03 | P0 | 8 | TC-FR-HIS-03-01, TC-FR-HIS-03-02, TC-FR-HIS-03-03, TC-FR-HIS-03-04, TC-FR-HIS-03-05, TC-FR-HIS-03-06, TC-FR-HIS-03-07, TC-FR-HIS-03-08 |
 | FR-HIS-04 | P2 | 2 | TC-FR-HIS-04-01, TC-FR-HIS-04-02 |
 | FR-BKM-01 | P0 | 6 | TC-FR-BKM-01-01, TC-FR-BKM-01-02, TC-FR-BKM-01-03, TC-FR-BKM-01-04, TC-FR-BKM-01-05, TC-FR-BKM-01-06 |
 | FR-BKM-02 | P1 | 6 | TC-FR-BKM-02-01, TC-FR-BKM-02-02, TC-FR-BKM-02-03, TC-FR-BKM-02-04, TC-FR-BKM-02-05, TC-FR-BKM-02-06 |

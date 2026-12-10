@@ -84,6 +84,7 @@ No. Evidence supports Wry + WKWebView for MVP. Three findings to watch:
 | Content blocking | `WKContentRuleListStore` + `WKUserContentController.add(_:)`; macOS 10.13+ [V Apple]; `if-frame-url` supported [V WWDC22] | Compile bundled JSON rule list (FR-SEC-04) |
 | Private window data | `WKWebsiteDataStore.nonPersistent()` [V] | Direct (FR-SEC-06) |
 | Clear browsing data | `WKWebsiteDataStore` data-removal API [U exact call; class verified] | Verify in S6 / M3 |
+| Browsing data page | Sites from `fetchDataRecordsOfTypes`, one site removed with `removeDataOfTypes:forDataRecords:`; the two totals are measured from the profile's WebKit folders off the main thread (`web_data.rs`) | Live check `privacy_verify` |
 | Favicon | No public API [I] | Injected JS reads `link[rel~=icon]` (fallback `/favicon.ico`) and returns only the address. `favicon.rs` downloads it with an ephemeral `NSURLSession` (no cookies, Safari user agent, 15 s, at most 1 MB), redraws it as a 32 px PNG `data:` URL and the session keeps it (`session_icons`, `user_version` 4); FR-NAV-06 |
 | Page background | `WKWebView` has no public switch [I] | `drawsBackground` (key-value coding) is set after each commit, so a page with no background of its own is white in dark mode instead of showing the window colour (`layout_verify`) |
 | Tab audio playing / mute | No public API. Private `_isPlayingAudio` and `_setPageMuted:` | Built 2026-12-10 (FR-TAB-04, FR-TAB-05): used only after `respondsToSelector:`; without them, page scripts report sound and mute media as it starts (logged once). Using private selectors rules out the Mac App Store; the owner can switch to scripts only |
@@ -209,7 +210,7 @@ enum Event {
     TabsChanged { tabs: Vec<TabView>, active: TabId },
     NavState { tab: TabId, url: String, title: String, loading: bool, can_back: bool, can_forward: bool },
     DownloadProgress { id: i64, received: u64, total: Option<u64> },
-    Toast { level: ToastLevel, message: String },
+    Toast { level: ToastLevel, message: String, detail: Option<String> },   // drawn by the notice view
 }
 ```
 
@@ -636,7 +637,7 @@ Feasibility: green = standard public API or Cora-owned logic; yellow = works wit
 | FR-NAV-05 | Palette service, History store | Prefix query on `history.url`/`title` + bookmarks + open tabs | green | None |
 | FR-NAV-06 | WebView host (title KVO, JS injection for favicon) | Title from `WKWebView.title` KVO; address via injected script, download by `favicon.rs` | yellow | No public favicon API [I] |
 | FR-NAV-07 | WebView host navigation policy | Rewrite `http` to `https` on first try; interstitial on failure | green | Cancel-and-retry logic in delegate |
-| FR-NAV-08 | WebView host | As built: the app asks the active page for `a:hover` every 0.9 s, but only after the pointer has moved or while a link is shown, and tells the interface only when the answer changes | yellow | A page that scrolls under a resting pointer updates only after the pointer moves, unless a link was already shown |
+| FR-NAV-08 | WebView host, native label | The app asks the page on screen for `a:hover` every 0.9 s, only after the pointer has moved or while a link is shown, and draws the address in an `NSView` above the page (`hover.rs`); the interface views cannot draw over a page | yellow | A page that scrolls under a resting pointer updates only after the pointer moves, unless a link was already shown |
 | FR-NAV-09 | Window/Layout, Chrome | Second chrome region above the content card while the sidebar is open; with the sidebar hidden the sidebar chrome view draws the same row (view height 8 + 48 px, content from y 56). Popovers are positioned in the full-window chrome view by CSS offsets from the toolbar geometry. Page-area overlays (History and the like, Tab overview) raise the toolbar view above the chrome overlay (`Views::set_page_overlay`); Rust sends `internal_page` with the `lethe://` address and `close_panels` when navigation takes the overlay down. The focused split pane gets an accent layer border | yellow | Overlay and bounds rules from §2.2.1 |
 | FR-TAB-01 | Tab manager | Create/close; closed stack in memory and session | green | None |
 | FR-TAB-02 | Chrome UI, Tab manager | Vertical list rendered from `TabsChanged` | green | None |
@@ -682,7 +683,7 @@ Feasibility: green = standard public API or Cora-owned logic; yellow = works wit
 | FR-SEC-08 | Settings, crash handler | Local report first; mail draft with the report attached, sent by the user, only when enabled | yellow | Project email address not set; attachment through the compose-email sharing service not yet tried [U] |
 | FR-MENU-01 | Window menu, WebView host | Menu items: zoom, print (`printOperation(with:)`), save, view source [U] | green | Print supported macOS 11+ [V] |
 | FR-MENU-02 | Chrome popover, AppKit share | `NSSharingServicePicker` for AirDrop/Mail/Messages; QR via Core Image [U] | green | Needs objc2-app-kit call; `unsafe` in platform crate |
-| FR-MENU-03 | Chrome toast and banner | Toast events; auto-dismiss in chrome. Banner state in `update_state.json`; native room above the page when the sidebar is hidden | yellow | No release repository named yet, so builds make no request |
+| FR-MENU-03 | Notice view and chrome banner | Toasts have their own small web view (`chrome/toast.html`, `toast.rs`) at the bottom right, made for the first notice and removed with the last; it reports its height with `toast_layout`. Banner state in `update_state.json`; native room above the page when the sidebar is hidden | yellow | No release repository named yet, so builds make no request |
 | FR-MENU-04 | WebView host, Store | `pageZoom` per origin in `site_zoom` | green | None |
 | FR-MENU-05 | Window (AppKit menu) | Native `NSMenu` via objc2-app-kit or `muda` crate [U] | yellow | Menu wiring is manual; `muda` unverified |
 | FR-SET-01 | Chrome UI | Settings as `lethe://settings/*` pages in chrome WebView, or separate window | green | None |
