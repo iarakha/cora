@@ -100,6 +100,7 @@ const CHROME_TOKENS_CSS: &str = include_str!("../../../chrome/tokens.css");
 const CHROME_CSS: &str = include_str!("../../../chrome/style.css");
 const CHROME_JS: &str = include_str!("../../../chrome/app.js");
 const CHROME_PANELS_JS: &str = include_str!("../../../chrome/panels.js");
+const CHROME_TREE_JS: &str = include_str!("../../../chrome/tree.js");
 const NEWTAB_HTML: &str = include_str!("../../../chrome/newtab.html");
 const NEWTAB_CSS: &str = include_str!("../../../chrome/newtab.css");
 const NEWTAB_JS: &str = include_str!("../../../chrome/newtab.js");
@@ -564,6 +565,11 @@ fn chrome_asset(path: &str) -> (u16, &'static str, &'static [u8]) {
         "/tokens.css" => (200, "text/css; charset=utf-8", CHROME_TOKENS_CSS.as_bytes()),
         "/style.css" => (200, "text/css; charset=utf-8", CHROME_CSS.as_bytes()),
         "/app.js" => (200, "text/javascript; charset=utf-8", CHROME_JS.as_bytes()),
+        "/tree.js" => (
+            200,
+            "text/javascript; charset=utf-8",
+            CHROME_TREE_JS.as_bytes(),
+        ),
         "/panels.js" => (
             200,
             "text/javascript; charset=utf-8",

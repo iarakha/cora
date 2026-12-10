@@ -291,6 +291,19 @@
     return head;
   }
 
+  /** Folders as they nest: each followed by what is inside it, with how deep it sits. */
+  function folderOrder(folders) {
+    const out = [];
+    const walk = (parent, depth) => {
+      for (const folder of folders.filter((f) => (f.parent_id ?? null) === parent)) {
+        out.push({ folder, depth });
+        walk(folder.id, depth + 1);
+      }
+    };
+    walk(null, 0);
+    return out;
+  }
+
   function renderAddBookmark() {
     const bs = state.bookmarkStatus;
     const url = (bs.bookmark && bs.bookmark.url) || getActiveUrl();
@@ -305,10 +318,11 @@
 
     const lFolder = el("label", "field-label", "Folder");
     const sel = el("select", "panel-input");
-    for (const f of bs.folders || []) {
-      const opt = el("option", null, f.name);
-      opt.value = String(f.id);
-      if (bs.bookmark && bs.bookmark.folder_id === f.id) opt.selected = true;
+    const chosen = bs.bookmark ? bs.bookmark.folder_id : bs.last_folder;
+    for (const { folder, depth } of folderOrder(bs.folders || [])) {
+      const opt = el("option", null, "\u00a0\u00a0".repeat(depth) + folder.name);
+      opt.value = String(folder.id);
+      if (chosen === folder.id) opt.selected = true;
       sel.appendChild(opt);
     }
     lFolder.appendChild(sel);

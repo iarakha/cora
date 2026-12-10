@@ -681,6 +681,8 @@ pub enum Event {
         last_folder: Option<i64>,
     },
     BookmarkTree {
+        /// The folder whose contents are shown at the top level.
+        root: i64,
         folders: Vec<FolderView>,
         bookmarks: Vec<BookmarkView>,
         expanded: bool,

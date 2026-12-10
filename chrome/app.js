@@ -153,6 +153,12 @@
     return asleep;
   }
 
+  /** The line above the tab list, there when pins or bookmarks sit above it. */
+  function syncDivider() {
+    document.getElementById("section-divider").hidden =
+      pinnedSection.hidden && document.getElementById("bm-section").hidden;
+  }
+
   function clearDragVisuals() {
     sidebar.classList.remove("dragging-tab");
     pinnedSection.classList.remove("drop-over");
@@ -189,7 +195,6 @@
   }
 
   function openContextMenu(tab, clientX, clientY, sectionIdx, sectionLen) {
-    closeContextMenu();
     const hasOthers = sectionLen > 1;
     const hasBelow = sectionIdx + 1 < sectionLen;
     const items = [
@@ -244,6 +249,11 @@
       );
     }
 
+    showMenu(items, clientX, clientY);
+  }
+
+  function showMenu(items, clientX, clientY) {
+    closeContextMenu();
     for (const item of items) {
       const li = document.createElement("li");
       if (item.separator) {
@@ -295,6 +305,7 @@
     const pinnedTabs = tabs.filter((t) => Boolean(t.pinned));
     const normalTabs = tabs.filter((t) => !t.pinned);
     pinnedSection.hidden = pinnedTabs.length === 0;
+    syncDivider();
     pinnedDropHint.hidden = !(dragState && pinnedTabs.length === 0);
 
     pinnedTabs.forEach((tab, pinIndex) => {
@@ -883,6 +894,20 @@
     addressInput.setSelectionRange(cur.length, cur.length + suggestion.suffix.length);
   }
 
+  window.LetheTree.init({
+    send,
+    showMenu,
+    globe: makeGlobeSvg,
+    sectionChanged: syncDivider,
+    draggedTab: () => (dragState ? latestTabs.find((t) => t.id === dragState.tabId) : null),
+    saveTab: (tab, folder) =>
+      send("bookmark_save", { title: tab.title || tab.url, url: tab.url, folder_id: folder, new_folder: null }),
+    endTabDrag: () => {
+      dragState = null;
+      clearDragVisuals();
+    },
+  });
+
   window.lethe = {
     onEvent(ev) {
       if (!ev || typeof ev !== "object") {
@@ -923,9 +948,12 @@
       }
       if (ev.type === "tabs_changed") {
         renderTabs(ev.tabs || [], ev.active ?? null);
+        window.LetheTree.learnIcons(ev.tabs || []);
         if (!overviewOverlay.hidden) {
           renderOverviewGrid();
         }
+      } else if (ev.type === "bookmark_tree") {
+        window.LetheTree.show(ev);
       } else if (ev.type === "sidebar_state") {
         applySidebarState(ev.collapsed, ev.peeking, ev.locked);
       } else if (ev.type === "window_fullscreen") {
@@ -1343,6 +1371,7 @@
   // The toolbar view is announced by its page load; only the sidebar view runs the app start-up.
   if (REGION === "sidebar") {
     send("chrome_ready", { fcp_ms: null });
+    send("bookmark_tree_query");
     setTimeout(warmUpPalette, 400);
   }
   if (REGION === "sidebar" && typeof PerformanceObserver !== "undefined") {

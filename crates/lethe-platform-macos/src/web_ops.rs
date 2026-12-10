@@ -326,7 +326,7 @@ fn profile_folders(lib: &std::path::Path, folder: &str) -> Vec<PathBuf> {
 }
 
 /// Bookmarks of every profile, each address once. `None` when no profile has a bookmarks file.
-fn chromium_bookmarks(profiles: &[PathBuf], name: &str) -> Option<Result<Imported, String>> {
+fn chromium_bookmarks(profiles: &[PathBuf]) -> Option<Result<Imported, String>> {
     let files: Vec<PathBuf> = profiles
         .iter()
         .map(|p| p.join("Bookmarks"))
@@ -338,7 +338,7 @@ fn chromium_bookmarks(profiles: &[PathBuf], name: &str) -> Option<Result<Importe
     let mut items = Vec::new();
     let mut failure = None;
     for file in files {
-        match parse_chromium_bookmarks(&file, &format!("Imported {name}")) {
+        match parse_chromium_bookmarks(&file) {
             Ok(found) => items.extend(found),
             Err(message) => failure = Some(message),
         }
@@ -360,7 +360,7 @@ fn import_sources_in(lib: &std::path::Path) -> Vec<ImportSource> {
     let mut sources = Vec::new();
     for (id, name, folder) in CHROMIUM_BROWSERS {
         let profiles = profile_folders(lib, folder);
-        let count = match chromium_bookmarks(&profiles, name) {
+        let count = match chromium_bookmarks(&profiles) {
             Some(Ok(items)) => items.len(),
             _ => 0,
         };
@@ -394,11 +394,11 @@ fn import_sources_in(lib: &std::path::Path) -> Vec<ImportSource> {
 }
 
 /// Import bookmarks from another browser's local files (`FR-BKM-03`).
-/// Returns `Vec<(folder_name, title, url)>`.
+/// Returns folder path, title and address of each.
 pub fn import_bookmarks(source: &str) -> Result<Imported, String> {
     let lib = library().ok_or_else(|| "HOME unset".to_owned())?;
     if let Some((name, folder)) = chromium_browser(source) {
-        return chromium_bookmarks(&profile_folders(&lib, folder), name)
+        return chromium_bookmarks(&profile_folders(&lib, folder))
             .unwrap_or_else(|| Err(format!("{name} has no bookmarks on this Mac")));
     }
     if source != "safari" {
@@ -418,11 +418,6 @@ pub fn import_bookmarks(source: &str) -> Result<Imported, String> {
         serde_json::from_slice(&out.stdout).map_err(|e| format!("invalid Safari JSON: {e}"))?;
     let mut items = Vec::new();
     collect_safari_nodes(&val, &mut Vec::new(), &mut items);
-    for (path, ..) in &mut items {
-        if path.is_empty() {
-            path.push("Imported Safari".to_owned());
-        }
-    }
     Ok(items)
 }
 
@@ -443,12 +438,8 @@ pub fn history_files(source: &str) -> Vec<PathBuf> {
     })
 }
 
-/// The bookmarks bar becomes the top level; "Other bookmarks" and the like stay folders. A
-/// bookmark outside any folder goes to `default_folder`.
-fn parse_chromium_bookmarks(
-    path: &std::path::Path,
-    default_folder: &str,
-) -> Result<Imported, String> {
+/// The bookmarks bar becomes the top level; "Other bookmarks" and the like stay folders.
+fn parse_chromium_bookmarks(path: &std::path::Path) -> Result<Imported, String> {
     let raw = std::fs::read_to_string(path)
         .map_err(|e| format!("Could not open {}: {e}", path.display()))?;
     let val: serde_json::Value =
@@ -470,11 +461,6 @@ fn parse_chromium_bookmarks(
             {
                 collect_chromium_nodes(child, &mut folders, &mut items);
             }
-        }
-    }
-    for (path, ..) in &mut items {
-        if path.is_empty() {
-            path.push(default_folder.to_owned());
         }
     }
     Ok(items)
@@ -739,9 +725,9 @@ mod import_tests {
                     {"type":"folder","name":"C","children":[{"type":"url","name":"deep","url":"https://deep.test/"}]}]}]}]},
               "other":{"type":"folder","name":"Other","children":[{"type":"url","name":"o","url":"https://o.test/"}]}}}"#,
         )?;
-        let found = parse_chromium_bookmarks(&nested, "Imported Dia").unwrap_or_default();
+        let found = parse_chromium_bookmarks(&nested).unwrap_or_default();
         let paths: Vec<String> = found.iter().map(|(p, ..)| p.join("/")).collect();
-        assert_eq!(paths, ["Imported Dia", "A/B/C", "Other"]);
+        assert_eq!(paths, ["", "A/B/C", "Other"]);
         std::fs::remove_dir_all(&lib)?;
         Ok(())
     }

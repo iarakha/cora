@@ -232,6 +232,9 @@ pub fn push_bookmark_tree(win: &WindowState, store: Option<&Store>) {
     let Some(s) = store else {
         return;
     };
+    let Ok(root) = s.default_bookmark_folder() else {
+        return;
+    };
     let folders = folder_views(s);
     let mut bookmarks: Vec<_> = s.list_bookmarks(None, "").unwrap_or_default();
     bookmarks.sort_by_key(|b| (b.position, std::cmp::Reverse(b.id)));
@@ -240,6 +243,7 @@ pub fn push_bookmark_tree(win: &WindowState, store: Option<&Store>) {
         .map(|list| list.split(',').filter_map(|id| id.parse().ok()).collect())
         .unwrap_or_default();
     win.push_event(&Event::BookmarkTree {
+        root,
         folders,
         bookmarks: bookmarks.into_iter().map(bookmark_view).collect(),
         expanded: s.ui_state(SECTION_OPEN).as_deref() == Some("1"),
@@ -1107,7 +1111,10 @@ fn import_from_browser(
                     if let Some(existing) = s.find_bookmark_by_url(&url).ok().flatten() {
                         already += 1;
                         if restore
-                            && let Ok(Some(folder)) = s.bookmark_folder_for_path(&path)
+                            && let Some(folder) = s
+                                .bookmark_folder_for_path(&path)
+                                .ok()
+                                .and_then(|f| f.or_else(|| s.default_bookmark_folder().ok()))
                             && existing.folder_id != Some(folder)
                             && s.move_bookmark(existing.id, folder, None).is_ok()
                         {

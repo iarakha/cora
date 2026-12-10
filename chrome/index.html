@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="lethe://ui/tokens.css">
   <link rel="stylesheet" href="lethe://ui/style.css">
   <script defer src="lethe://ui/panels.js"></script>
+  <script defer src="lethe://ui/tree.js"></script>
   <script defer src="lethe://ui/app.js"></script>
 </head>
 <body>
@@ -113,8 +114,16 @@
     <section id="pinned-section" class="pinned-section" aria-label="Pinned tabs" hidden>
       <ul id="pinned-grid" class="pinned-grid" role="tablist" aria-label="Pinned tabs"></ul>
       <div id="pinned-drop-hint" class="pinned-drop-hint" hidden>Drop to pin</div>
-      <div class="sidebar-divider" aria-hidden="true"></div>
     </section>
+
+    <section id="bm-section" class="bm-section" aria-label="Bookmarks" hidden>
+      <button id="bm-header" class="bm-header" type="button" aria-expanded="false" aria-controls="bm-tree">
+        <svg class="bm-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+        <span>Bookmarks</span>
+      </button>
+      <ul id="bm-tree" class="bm-tree" role="tree" aria-label="Bookmarks" hidden></ul>
+    </section>
+    <div id="section-divider" class="sidebar-divider" aria-hidden="true" hidden></div>
 
     <div class="tab-scroll">
       <ul id="tab-list" class="tab-list" role="tablist" aria-label="Open tabs"></ul>

@@ -29,7 +29,7 @@ pub struct Bookmark {
 pub fn ensure_default_folder(conn: &Connection) -> Result<i64, Error> {
     let existing: Option<i64> = conn
         .query_row(
-            "SELECT id FROM bookmark_folders WHERE parent_id IS NULL ORDER BY position ASC, id ASC LIMIT 1",
+            "SELECT id FROM bookmark_folders WHERE parent_id IS NULL AND name = 'Bookmarks' ORDER BY id ASC LIMIT 1",
             [],
             |r| r.get(0),
         )

@@ -12,7 +12,6 @@ pub struct BackupItem {
 
 const MAX_TITLE_CHARS: usize = 500;
 const MAX_FOLDER_CHARS: usize = 200;
-const DEFAULT_FOLDER: &str = "Imported";
 
 fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -122,7 +121,7 @@ enum Capture {
 }
 
 /// Read bookmarks from Netscape bookmark HTML. Only `http` and `https` links are kept; a link
-/// keeps its folders, or goes to `Imported` when it has none. A browser's toolbar folder counts
+/// keeps its folders. A browser's toolbar folder counts
 /// as the top level.
 pub fn parse_bookmarks_html(html: &str) -> Vec<BackupItem> {
     let mut items = Vec::new();
@@ -179,14 +178,11 @@ pub fn parse_bookmarks_html(html: &str) -> Vec<BackupItem> {
                     let url = href.trim().to_owned();
                     let scheme = url.to_ascii_lowercase();
                     if scheme.starts_with("http://") || scheme.starts_with("https://") {
-                        let mut folders: Vec<String> = stack
+                        let folders: Vec<String> = stack
                             .iter()
                             .filter(|f| !f.is_empty())
                             .map(|f| f.chars().take(MAX_FOLDER_CHARS).collect())
                             .collect();
-                        if folders.is_empty() {
-                            folders.push(DEFAULT_FOLDER.to_owned());
-                        }
                         let title = unescape(text.trim());
                         let title = if title.is_empty() { url.clone() } else { title };
                         items.push(BackupItem {
@@ -210,7 +206,11 @@ mod tests {
 
     fn item(folder: &str, title: &str, url: &str) -> BackupItem {
         BackupItem {
-            folders: folder.split('/').map(str::to_owned).collect(),
+            folders: folder
+                .split('/')
+                .filter(|n| !n.is_empty())
+                .map(str::to_owned)
+                .collect(),
             title: title.into(),
             url: url.into(),
         }
@@ -255,7 +255,7 @@ mod tests {
         assert_eq!(
             items,
             vec![
-                item("Imported", "Top level", "https://top.example/"),
+                item("", "Top level", "https://top.example/"),
                 item("Outer/Inner", "Inner link", "https://inner.example/"),
                 item("Outer", "Outer link", "https://outer.example/"),
             ]

@@ -344,6 +344,11 @@ impl Store {
         bookmarks::create_folder(&self.conn, name)
     }
 
+    /// The folder for bookmarks that have none; its contents are the top level of the tree.
+    pub fn default_bookmark_folder(&self) -> Result<i64, Error> {
+        bookmarks::ensure_default_folder(&self.conn)
+    }
+
     pub fn create_bookmark_folder_in(&self, parent: Option<i64>, name: &str) -> Result<i64, Error> {
         bookmarks::create_folder_in(&self.conn, parent, name)
     }
