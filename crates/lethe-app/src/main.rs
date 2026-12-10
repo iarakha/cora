@@ -114,6 +114,10 @@ pub(crate) struct App {
     pub(crate) settings_path: PathBuf,
     pub(crate) settings: Settings,
     pub(crate) settings_read_only_version: Option<u32>,
+    /// What the update banner remembers (`update_state.json`).
+    pub(crate) updates: lethe_core::update::UpdateState,
+    /// The release request in flight was made at launch, so its answer is silent.
+    pub(crate) quiet_update_check: bool,
     pub(crate) store: Option<Store>,
     /// Shared folder: settings, profile list, UI prefs. A profile's own data sits below it.
     pub(crate) base_dir: PathBuf,
@@ -412,6 +416,13 @@ impl WindowState {
             tracing::warn!(%e, "split resize failed");
         }
         self.push_split_state();
+    }
+
+    pub(crate) fn show_update_banner(&mut self, version: Option<String>) {
+        if let Err(e) = self.views.set_update_strip(&self.window, version.is_some()) {
+            tracing::warn!(%e, "update banner layout failed");
+        }
+        self.push_event(&Event::UpdateBanner { version });
     }
 
     pub(crate) fn push_split_state(&self) {
@@ -1598,6 +1609,7 @@ impl App {
                     });
                     win.sync_chrome(&self.menu, focused);
                     handlers::push_bookmark_status(win, self.store.as_ref());
+                    win.show_update_banner(handlers::banner_version(&self.updates, &self.settings));
                     handlers::push_profiles(win, &self.profiles, self.profiles_supported);
                     handlers::push_settings_state(
                         win,
@@ -2397,6 +2409,10 @@ fn main() -> anyhow::Result<()> {
         bench,
         initial_url,
         ui_prefs_path: prefs_path,
+        updates: lethe_core::update::UpdateState::load(&handlers::update_state_path(
+            &settings_path,
+        )),
+        quiet_update_check: false,
         settings_path,
         settings,
         settings_read_only_version: settings_load.read_only_future_schema,
@@ -2428,6 +2444,7 @@ fn main() -> anyhow::Result<()> {
     let mut next_download_poll = Instant::now();
     let mut next_sleep_scan = Instant::now() + SLEEP_SCAN_INTERVAL;
     let mut next_archive_scan = Instant::now() + ARCHIVE_SCAN_FIRST;
+    handlers::check_updates_at_launch(&mut app);
     event_loop.run(move |event, target, flow| {
         let next_tick = steps
             .first()

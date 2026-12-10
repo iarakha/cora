@@ -79,6 +79,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ],
     );
 
+    // The update banner takes a strip under the toolbar only while the sidebar is hidden.
+    views.set_update_strip(&window, true)?;
+    check(
+        "HIDDEN-SIDEBAR-UPDATE-STRIP",
+        &views,
+        &[(700.0, 70.0, "sidebar"), (700.0, 98.0, "page")],
+    );
+    views.set_update_strip(&window, false)?;
+    check("UPDATE-STRIP-GONE", &views, &[(700.0, 70.0, "page")]);
+
     // Split view (FR-ADV-01): at 1200 pt the panes are 268..726 and 734..1192, 56..792 down.
     views.set_chrome_layout(&window, false, false)?;
     views.open_tab(&window, TabId(2), "about:blank")?;

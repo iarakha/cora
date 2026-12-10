@@ -894,8 +894,68 @@ fn release_outcome(status: u16, body: &str, current: &str) -> (Option<String>, S
     }
 }
 
+pub(crate) fn update_state_path(settings_path: &Path) -> PathBuf {
+    settings_path.with_file_name("update_state.json")
+}
+
+/// The release to announce, if the user lets Lethe look for updates.
+pub(crate) fn banner_version(
+    state: &lethe_core::update::UpdateState,
+    settings: &Settings,
+) -> Option<String> {
+    state
+        .banner(APP_VERSION)
+        .filter(|_| settings.updates.check_enabled)
+        .map(str::to_owned)
+}
+
+pub(crate) fn refresh_update_banner(app: &mut App) {
+    let version = banner_version(&app.updates, &app.settings);
+    for win in app.windows.values_mut().filter(|w| w.chrome_ready) {
+        win.show_update_banner(version.clone());
+    }
+}
+
+fn save_update_state(app: &App) {
+    if let Err(e) = app.updates.save(&update_state_path(&app.settings_path)) {
+        tracing::warn!(%e, "update state not saved");
+    }
+}
+
+fn release_page() -> Option<String> {
+    RELEASE_REPO.map(|repo| format!("https://github.com/{repo}/releases/latest"))
+}
+
+fn release_api() -> Option<String> {
+    RELEASE_REPO.map(|repo| format!("https://api.github.com/repos/{repo}/releases/latest"))
+}
+
+/// Opt-in, once a day at most, and only in builds that name a release repository (FR-MENU-03).
+pub(crate) fn check_updates_at_launch(app: &mut App) {
+    let now = lethe_core::archive::now_ms();
+    if !app.settings.updates.check_enabled || !app.updates.due(now) {
+        return;
+    }
+    let (Some(url), Some(win)) = (release_api(), app.windows.values().next()) else {
+        return;
+    };
+    if win.views.fetch_latest_release(&url) {
+        app.quiet_update_check = true;
+        app.updates.last_check_ms = now;
+        save_update_state(app);
+    }
+}
+
 pub fn on_latest_release(app: &mut App, status: u16, body: &str) {
     let (newer, message) = release_outcome(status, body, APP_VERSION);
+    if status == 200 {
+        app.updates.available.clone_from(&newer);
+        save_update_state(app);
+        refresh_update_banner(app);
+    }
+    if std::mem::take(&mut app.quiet_update_check) {
+        return;
+    }
     let level = if status == 200 || status == 404 {
         ToastLevel::Info
     } else {
@@ -911,9 +971,9 @@ pub fn on_latest_release(app: &mut App, status: u16, body: &str) {
         });
     }
     if newer.is_some()
-        && let Some(repo) = RELEASE_REPO
+        && let Some(url) = release_page()
     {
-        app.open_external_link(&format!("https://github.com/{repo}/releases/latest"));
+        app.open_external_link(&url);
     }
 }
 
@@ -1589,6 +1649,7 @@ pub fn handle_m3_m4_command(
                 }
                 if patch.get("sidebar").is_some() {
                     app.apply_tab_preferences();
+                    refresh_update_banner(app);
                 }
                 if patch
                     .get("general")
@@ -1733,10 +1794,11 @@ pub fn handle_m3_m4_command(
                             ),
                         });
                     }
-                    Some(repo) => {
-                        win.views.fetch_latest_release(&format!(
-                            "https://api.github.com/repos/{repo}/releases/latest"
-                        ));
+                    Some(_) => {
+                        app.quiet_update_check = false;
+                        if let Some(url) = release_api() {
+                            win.views.fetch_latest_release(&url);
+                        }
                         win.push_event(&Event::Toast {
                             level: ToastLevel::Info,
                             message: "Checking for updates…".into(),
@@ -1745,6 +1807,18 @@ pub fn handle_m3_m4_command(
                     }
                 }
             }
+            return Some(Ok(()));
+        }
+        Command::UpdateBannerOpen => {
+            if let Some(url) = release_page() {
+                app.open_external_link(&url);
+            }
+            return Some(Ok(()));
+        }
+        Command::UpdateBannerDismiss => {
+            app.updates.dismiss();
+            save_update_state(app);
+            refresh_update_banner(app);
             return Some(Ok(()));
         }
         Command::SetDefaultBrowser => {

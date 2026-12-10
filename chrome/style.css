@@ -678,6 +678,82 @@ body:not([data-sidebar="collapsed"]) #btn-sidebar-toggle {
   height: 10px;
 }
 
+/* Update banner (FR-MENU-03): a card above the sidebar tools; a strip under the toolbar when the sidebar is hidden. */
+.sidebar-footer {
+  order: 2;
+}
+
+.update-banner {
+  display: grid;
+  order: 1;
+  grid-template-columns: 16px 1fr auto;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  padding: var(--space-sm);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-elevated);
+}
+
+.update-banner[hidden] {
+  display: none;
+}
+
+.update-icon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--color-text-secondary);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.update-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.update-open {
+  grid-column: 2 / -1;
+  justify-self: start;
+  height: 28px;
+  padding: 0 var(--space-md);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.update-open:hover {
+  background: var(--color-bg-hover);
+}
+
+body[data-sidebar="collapsed"] .update-banner {
+  position: absolute;
+  top: 56px;
+  right: 8px;
+  left: 8px;
+  display: flex;
+  height: 40px;
+  padding: 0 var(--space-md);
+  border-width: 0 1px 1px;
+  border-color: var(--color-border-subtle);
+  border-radius: 0;
+}
+
+body[data-sidebar="collapsed"] .update-banner[hidden] {
+  display: none;
+}
+
+body[data-sidebar="collapsed"] .update-text {
+  flex: 1;
+}
+
 /* Collapsed topbar mode (FR-TAB-08). Wrapper rows dissolve so the controls line up like Figma 17:12429:
    toggle, back, forward, reload, address bar, then bookmark, share, more and downloads. */
 body[data-sidebar="collapsed"] #sidebar {

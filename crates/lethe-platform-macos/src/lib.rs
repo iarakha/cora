@@ -348,6 +348,8 @@ pub struct Views {
     sidebar_collapsed: bool,
     overlay_open: bool,
     page_overlay: bool,
+    /// The update banner is showing (it takes room above the page when the sidebar is hidden).
+    update_strip: bool,
     focused_pane: std::cell::Cell<Option<TabId>>,
     /// Draggable handle between the split panes; created the first time a split is shown.
     divider: std::cell::OnceCell<Retained<split::Divider>>,
@@ -372,12 +374,20 @@ fn rect(x: f64, y: f64, w: f64, h: f64) -> Rect {
     }
 }
 
-fn chrome_rect(window: &Window, collapsed: bool, overlay: bool) -> Rect {
+/// Height of the strip under the toolbar that carries the update banner when the sidebar is hidden.
+const BANNER_H: f64 = 40.0;
+
+/// Height of the interface above the page while the sidebar is hidden.
+fn collapsed_bar_h(strip: bool) -> f64 {
+    CARD_INSET + TOPBAR_H + if strip { BANNER_H } else { 0.0 }
+}
+
+fn chrome_rect(window: &Window, collapsed: bool, overlay: bool, strip: bool) -> Rect {
     let s = window.inner_size().to_logical::<f64>(window.scale_factor());
     if overlay {
         rect(0.0, 0.0, s.width, s.height)
     } else if collapsed {
-        rect(0.0, 0.0, s.width, CARD_INSET + TOPBAR_H)
+        rect(0.0, 0.0, s.width, collapsed_bar_h(strip))
     } else {
         rect(0.0, 0.0, SIDEBAR_W, s.height)
     }
@@ -394,11 +404,11 @@ fn toolbar_rect(window: &Window) -> Rect {
 }
 
 /// `top` means the page-top toolbar is showing (never together with a collapsed sidebar).
-fn content_rect_for(window: &Window, collapsed: bool, top: bool) -> Rect {
+fn content_rect_for(window: &Window, collapsed: bool, top: bool, strip: bool) -> Rect {
     let s = window.inner_size().to_logical::<f64>(window.scale_factor());
     if collapsed {
         let x = CARD_INSET;
-        let y = CARD_INSET + TOPBAR_H;
+        let y = collapsed_bar_h(strip);
         let w = (s.width - CARD_INSET * 2.0).max(0.0);
         let h = (s.height - y - CARD_INSET).max(0.0);
         rect(x, y, w, h)
@@ -421,8 +431,9 @@ fn content_rects_for_split(
     top: bool,
     split_active: bool,
     ratio_pct: u16,
+    strip: bool,
 ) -> (Rect, Option<Rect>) {
-    let base = content_rect_for(window, collapsed, top);
+    let base = content_rect_for(window, collapsed, top, strip);
     if !split_active {
         return (base, None);
     }
@@ -432,7 +443,9 @@ fn content_rects_for_split(
     } else {
         SIDEBAR_W + CARD_INSET
     };
-    let origin_y = if collapsed || top {
+    let origin_y = if collapsed {
+        collapsed_bar_h(strip)
+    } else if top {
         CARD_INSET + TOPBAR_H
     } else {
         CARD_INSET
@@ -703,6 +716,7 @@ impl Views {
             sidebar_collapsed: false,
             overlay_open: false,
             page_overlay: false,
+            update_strip: false,
             focused_pane: std::cell::Cell::new(None),
             divider: std::cell::OnceCell::new(),
             t0,
@@ -721,7 +735,7 @@ impl Views {
         self.sidebar_collapsed = collapsed;
         self.overlay_open = overlay;
         self.sidebar
-            .set_bounds(chrome_rect(window, collapsed, overlay))?;
+            .set_bounds(chrome_rect(window, collapsed, overlay, self.update_strip))?;
         self.layout_toolbar(window)?;
         if overlay {
             navigation::bring_webview_to_front(&self.sidebar, window)?;
@@ -745,6 +759,18 @@ impl Views {
     /// Whether the open chrome overlay leaves the toolbar row showing; set before the layout.
     pub fn set_page_overlay(&mut self, on: bool) {
         self.page_overlay = on;
+    }
+
+    /// Make room for the update banner. It only moves the page while the sidebar is hidden.
+    pub fn set_update_strip(&mut self, window: &Window, on: bool) -> Result<(), Error> {
+        if self.update_strip == on {
+            return Ok(());
+        }
+        self.update_strip = on;
+        if self.sidebar_collapsed {
+            self.resize(window)?;
+        }
+        Ok(())
     }
 
     /// Outline the focused pane of a split view; `None` when there is no split.
@@ -831,6 +857,7 @@ impl Views {
             self.top_active(),
             self.split_active && self.secondary.is_some(),
             self.split_ratio_pct,
+            self.update_strip,
         );
         if let Some(view) = self.active.and_then(|id| self.tabs.get(&id)) {
             view.set_bounds(r1)?;
@@ -862,6 +889,7 @@ impl Views {
             self.top_active(),
             true,
             self.split_ratio_pct,
+            self.update_strip,
         );
         r2.map(|r2| (r1, r2))
     }
@@ -967,6 +995,7 @@ impl Views {
             self.top_active(),
             self.split_active && self.secondary.is_some(),
             self.split_ratio_pct,
+            self.update_strip,
         );
         let mut builder = content_builder(tab, incognito, self.t0, self.tx.clone()).with_bounds(r1);
         if restored_state.is_none() {
@@ -1345,6 +1374,7 @@ impl Views {
             window,
             self.sidebar_collapsed,
             self.top_active(),
+            self.update_strip,
         ))?;
         view.set_visible(true)?;
         self.delegates.insert(tab, delegate);
@@ -1658,6 +1688,7 @@ impl Views {
             window,
             self.sidebar_collapsed,
             self.overlay_open,
+            self.update_strip,
         ))?;
         if self.top_active()
             && let Some(tb) = &self.toolbar

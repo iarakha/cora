@@ -835,6 +835,12 @@
       if (REGION === "toolbar" && !TOOLBAR_EVENTS.has(ev.type)) {
         return;
       }
+      if (ev.type === "update_banner") {
+        const banner = document.getElementById("update-banner");
+        banner.hidden = !ev.version;
+        document.getElementById("update-text").textContent = ev.version ? `Lethe ${ev.version} is available` : "";
+        return;
+      }
       if (ev.type === "address_bar_position") {
         document.body.dataset.addr = ev.top ? "top" : "sidebar";
         return;
@@ -1067,6 +1073,8 @@
     send("window_control", { action: maximize ? "maximize" : "zoom" });
   });
   btnNewTab.addEventListener("click", () => send("tab_new", { url: null }));
+  document.getElementById("btn-update-open").addEventListener("click", () => send("update_banner_open"));
+  document.getElementById("btn-update-dismiss").addEventListener("click", () => send("update_banner_dismiss"));
   securityIcon.addEventListener("click", () => {
     // Lethe's own pages and a new tab have no site to describe.
     if (!internalAddress && !isNewTabUrl(activeTabUrl)) {

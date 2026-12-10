@@ -267,6 +267,9 @@ pub enum Command {
         keyword: String,
     },
     CheckForUpdates,
+    /// Open the release page named by the update banner.
+    UpdateBannerOpen,
+    UpdateBannerDismiss,
     SetDefaultBrowser,
     // M4: Private, split view, PiP, onboarding, tab discard
     PrivateWindowNew,
@@ -615,6 +618,10 @@ pub enum Event {
     },
     DownloadProgress {
         items: Vec<DownloadProgressView>,
+    },
+    /// The newer release to announce; `None` hides the banner.
+    UpdateBanner {
+        version: Option<String>,
     },
     SiteInfo {
         origin: String,
