@@ -21,7 +21,7 @@ Counts are produced by `docs/tools/tracker_stats.py` (run it; do not edit by han
 | NFR rows | 13 |
 | FR DONE | 80; TODO 0; DROPPED 1 (`tracker_stats.py`, 2026-12-10, after T-404). All 80 have test status PART: automated checks pass, manual test cases are pending |
 | Spikes (M0) | Closed 2026-12-05 with ADR fallbacks in 03 §9.1 |
-| Open blockers and decisions | Developer ID signing and notarization (T-506, needs Apple credentials); `cargo audit` (tool not installed); cold start, NFR-PERF-02 and the macOS 14 matrix; VoiceOver and manual UI pass (T-505); project email for crash reports; public repository name |
+| Open blockers and decisions | Developer ID signing and notarization (T-506, needs Apple credentials); cold start, NFR-PERF-02 and the macOS 14 matrix; VoiceOver and manual UI pass (T-505); project email for crash reports; public repository name |
 
 ## 2. Milestones
 
@@ -313,7 +313,7 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 | NFR-PERF-01 | Cold start to interactive window <= 1.0 s on Apple Silicon (M-series), warm <= 0.5 s. | see 04/05 test plans | PART | PART | 2026-12-10, release build `a4ccdcf`, 10 warm launches with another Lethe window open (indicative): chrome ready median 299 ms, max 340 ms (limit 500). First launch 1073 ms. Cold start not measured (needs `sudo purge` by hand); the 2026-12-05 cold result was over 1000 ms |
 | NFR-PERF-02 | UI interaction (tab switch, palette open) <= 100 ms; 60 fps sidebar animation. | see 04/05 test plans | TODO | - | Not measured: no tab-switch or palette timing in the app |
 | NFR-PERF-03 | Browser shell idle RAM <= 250 MB with 1 tab (measured, excluding page content); target set after... | see 04/05 test plans | DONE | PART | 2026-12-10, release build `a4ccdcf`, fresh data folder: shell process RSS average 81 MB, max 89 MB over 60 s (limit 250 MB) |
-| NFR-SEC-01 | No unsafe Rust in app code without `// SAFETY:` justification; cargo audit clean at release. | see 04/05 test plans | PART | PART | 2026-12-10: every `unsafe` block in the product crates has a SAFETY comment (`d65051c`); clippy clean. `cargo audit` not run: the tool is not installed |
+| NFR-SEC-01 | No unsafe Rust in app code without `// SAFETY:` justification; cargo audit clean at release. | see 04/05 test plans | DONE | PASS | 2026-12-10: every `unsafe` block in the product crates has a SAFETY comment (`d65051c`); `cargo audit` 0.23.0 clean after updating serde_json to 1.0.157 (`2d69a2d`; RUSTSEC-2026-0649, -0650, -0659). Run `cargo audit` again before release |
 | NFR-SEC-02 | No usage telemetry; crash reports and update check opt-in. | see 04/05 test plans | PART | PART | Zero telemetry; crash reports and update check off by default. 2026-12-10: no network socket from the app or its new WebKit helpers during 60 s idle on a fresh data folder. Proxy-based check (TC-NFR-SEC-02-01) pending |
 | NFR-A11Y-01 | Full keyboard operation; VoiceOver labels on all icon-only controls; contrast WCAG 2.2 AA (text 4... | see 04/05 test plans | PART | PART | 2026-12-10: every control in the panels and Settings has an accessible name (`m3_m4_verify`); text and state colors are at least 4.5:1 on all backgrounds; control border is 2.73:1 on bg/active (3:1 elsewhere to be confirmed). VoiceOver and keyboard walkthrough by a person pending |
 | NFR-UX-01 | Dark only; all colors from `Cora` variables; SF Pro Rounded only; Lucide icons 1.5 stroke. | see 04/05 test plans | DONE | PART | `ds_tokens_and_css_conform` + `m2_verify` `DS-TOKENS-COMPUTED` PASS |
@@ -349,6 +349,8 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 | 2026-12-10 | `aad2f93` (T-103) | `scripts/check.sh` + `m1_verify` + `m1_ui_verify` + `m2_verify` + `m3_m4_verify` + `scripts/build_local.sh` | 142 | 142 | 0 | 0 | 99 workspace tests + 18 + 8 + 11 + 6 WKWebView checks; new `FR-SEC-05-rows`. One earlier `m2_verify` run timed out at `CheckCollapseAndPeek` (no failed check), then passed 6 times in a row: treat that stage as possibly flaky. New bundle `target/release-bundles/lethe-aad2f93-044628/Lethe.app`, 1 older bundle removed; not opened (no manual QA). |
 
 | 2026-12-10 | `d65051c` | `scripts/check.sh` + `m1_verify` + `m1_ui_verify` + `m2_verify` + `m3_m4_verify` + `password_verify` | 177 | 177 | 0 | 0 | 111 workspace tests (1 ignored: Keychain round trip, run once by hand) + 18 + 8 + 11 + 24 + 5 WKWebView checks. The screen was locked: `m2_verify` timed out at its 16 s limit six times at the overview step, also on `4dac037`, and passed 11/11 when the limit was raised to 60 s for the run (not committed). |
+
+| 2026-12-10 | `2d69a2d` | `cargo audit` + `scripts/check.sh` + `m1_verify` + `m1_ui_verify` + `m2_verify` + `m3_m4_verify` + `password_verify` | 177 | 177 | 0 | 0 | 111 workspace tests + 18 + 8 + 11 + 24 + 5 WKWebView checks; `m2_verify` passed at its normal limit. Audit: 322 crates, no findings. |
 
 ## 9. Defect log
 
@@ -442,3 +444,4 @@ Append one line per working session: date, what moved, what is next.
 - 2026-12-10: T-404 `71c8811`, `166da5f`, `a4ccdcf`. Decisions taken without asking: HTTPS or local HTTP only; no save offer in private windows; clearing saved passwords ignores the time range; PRIVACY.md gained a "Saved passwords" paragraph.
 - 2026-12-10: Stage 5 automated parts: T-503 `0216544`; T-504 and T-505 checks `d65051c`. Not done: T-506 signing, `cargo audit`, macOS 14, VoiceOver by a person.
 - 2026-12-10: `b34cd50` adds the "Offer to save passwords" switch from the design; check.sh, m3_m4_verify 24/24, password_verify 5/5. Figma updated to the app: Import frames (bookmarks only, no Cancel), Diagnose (Proxy row), privacy policy links, Settings / Privacy & Security (rows that are not built are hidden: Do Not Track, Cookies, three blocking levels).
+- 2026-12-10: `cargo-audit` installed with the owner's approval; first run found three advisories in serde_json 1.0.154, fixed in `2d69a2d`.
