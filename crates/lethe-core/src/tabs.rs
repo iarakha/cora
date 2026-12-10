@@ -139,6 +139,7 @@ impl TabManager {
             t.discarded = discarded;
             if discarded {
                 t.loading = false;
+                t.audio_playing = false;
             }
         }
     }
@@ -510,10 +511,25 @@ impl TabManager {
                 } else {
                     idx.min(self.tabs.len() - 1)
                 };
-                Some(self.tabs[next_idx].id)
+                let next = &self.tabs[next_idx];
+                if next.pinned && next.discarded {
+                    // Closing a tab does not load a pin the person closed; `None` opens a new tab.
+                    self.last_used_unpinned()
+                } else {
+                    Some(next.id)
+                }
             };
         }
         self.active
+    }
+
+    /// The unpinned tab used most recently: where to go when the pin on screen is closed.
+    pub fn last_used_unpinned(&self) -> Option<TabId> {
+        self.tabs
+            .iter()
+            .filter(|t| !t.pinned)
+            .max_by_key(|t| t.last_active_ms)
+            .map(|t| t.id)
     }
 
     /// The first tab showing exactly `url`.
@@ -733,6 +749,24 @@ mod tests {
             popped.last().map(String::as_str),
             Some("https://tab-10.test/")
         );
+    }
+
+    #[test]
+    fn closing_a_tab_does_not_load_a_closed_pin() {
+        let mut tabs = TabManager::default();
+        let (ids, _) = tabs.restore_tabs([
+            ("https://pin.example/".into(), "Pin".into(), true, false),
+            ("https://a.example/".into(), "A".into(), false, false),
+            ("https://b.example/".into(), "B".into(), false, true),
+        ]);
+        tabs.set_last_active(ids[1], 5);
+        tabs.set_close_selects_previous(true);
+        // The tab above B is A, which is not a pin: it is shown even though it sleeps.
+        assert_eq!(tabs.close_tab(ids[2]), Some(ids[1]));
+        // Only the pin is left above A and it is closed, so a new tab is wanted.
+        assert_eq!(tabs.close_tab(ids[1]), None);
+        assert_eq!(tabs.pinned_count(), 1);
+        assert_eq!(tabs.last_used_unpinned(), None);
     }
 
     #[test]

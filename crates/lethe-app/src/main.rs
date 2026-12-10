@@ -755,7 +755,38 @@ impl WindowState {
         Ok(())
     }
 
+    /// Closing a pinned tab keeps the pin: the page is unloaded and loads again from its address
+    /// when the tile is clicked. Unpinning is the only way to remove it.
+    fn close_pinned_tab(
+        &mut self,
+        tab: TabId,
+        menu: &MenuHandle,
+        focused: bool,
+    ) -> Result<(), ErrorInfo> {
+        self.clear_split_if_affected(tab);
+        self.tab_errors.remove(&tab);
+        if self.tabs.active_id() == Some(tab) {
+            match self.tabs.last_used_unpinned() {
+                Some(next) => self.activate_tab(next, menu, focused)?,
+                None => {
+                    self.open_tab(DEFAULT_HOME_URL.to_owned(), menu, focused)
+                        .map_err(|e| err_info("tab_new_failed", e))?;
+                }
+            }
+        }
+        self.views
+            .discard_tab(tab)
+            .map_err(|e| err_info("tab_close_failed", e))?;
+        self.sleep.close(tab);
+        self.tabs.set_discarded(tab, true);
+        self.sync_chrome(menu, focused);
+        Ok(())
+    }
+
     fn close_tab(&mut self, tab: TabId, menu: &MenuHandle, focused: bool) -> Result<(), ErrorInfo> {
+        if self.tabs.get(tab).is_some_and(|t| t.pinned) {
+            return self.close_pinned_tab(tab, menu, focused);
+        }
         self.clear_split_if_affected(tab);
         self.tab_errors.remove(&tab);
         self.sleep.close(tab);

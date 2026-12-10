@@ -218,17 +218,31 @@
         label: "Close",
         onClick: () => send("tab_close", { tab: tab.id }),
       },
-      {
-        label: "Close others",
-        disabled: !hasOthers,
-        onClick: () => send("tab_close_others", { keep: tab.id }),
-      },
-      {
-        label: "Close below",
-        disabled: !hasBelow,
-        onClick: () => send("tab_close_below", { tab: tab.id }),
-      },
     ];
+
+    if (tab.pinned) {
+      // "Close" only unloads a pinned page; these are the ways to take the pin away.
+      items.push({
+        label: "Close and unpin",
+        onClick: () => {
+          send("tab_pin", { tab: tab.id, pinned: false });
+          send("tab_close", { tab: tab.id });
+        },
+      });
+    } else {
+      items.push(
+        {
+          label: "Close others",
+          disabled: !hasOthers,
+          onClick: () => send("tab_close_others", { keep: tab.id }),
+        },
+        {
+          label: "Close below",
+          disabled: !hasBelow,
+          onClick: () => send("tab_close_below", { tab: tab.id }),
+        },
+      );
+    }
 
     for (const item of items) {
       const li = document.createElement("li");
