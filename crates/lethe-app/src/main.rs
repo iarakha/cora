@@ -158,6 +158,26 @@ pub(crate) fn build_browser_window(target: &EventLoopWindowTarget<Ev>) -> anyhow
 }
 
 impl WindowState {
+    /// Update which tabs are making sound. True when an icon has to change.
+    fn refresh_audio_state(&mut self) -> bool {
+        let mut changed = false;
+        for tab in self.tabs.snapshot().0 {
+            let playing = if self.views.has_tab_view(tab.id) {
+                self.views.tab_playing_audio(tab.id)
+            } else {
+                Some(false)
+            };
+            match playing {
+                Some(playing) => changed |= self.tabs.set_audio_playing(tab.id, playing),
+                // The answer arrives as `Ev::AudioState`.
+                None => {
+                    let _ = self.views.poll_audio_state(tab.id);
+                }
+            }
+        }
+        changed
+    }
+
     /// The zoom to use for `origin`: this private window's own choice, else the saved one.
     pub(crate) fn site_zoom(&self, store: Option<&Store>, origin: &str) -> f64 {
         self.private_zoom
@@ -2816,9 +2836,13 @@ fn main() -> anyhow::Result<()> {
                 if now >= next_audio_poll {
                     next_audio_poll = now + AUDIO_POLL_INTERVAL;
                     if !bench {
-                        for win in app.windows.values() {
+                        for (wid, win) in &mut app.windows {
+                            // Every tab, so a background tab's speaker icon (and with it the
+                            // sleep rules) stays true.
+                            if win.refresh_audio_state() {
+                                win.sync_chrome(&app.menu, app.focused_window == Some(*wid));
+                            }
                             if let Some(active) = win.tabs.active_id() {
-                                let _ = win.views.poll_audio_state(active);
                                 let _ = win.views.poll_hover_url(active);
                             }
                         }

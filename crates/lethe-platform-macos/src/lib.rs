@@ -56,6 +56,7 @@ pub fn set_titlebar_hidden(window: &tao::window::Window, hidden: bool) -> Result
 pub use dialogs::{choose_backup_file, choose_export_folder};
 pub use download::{DownloadConfig, DownloadEvent, choose_folder, set_download_config};
 pub use https_first::{allow_http, forget_private_http, set_https_first};
+pub use web_ops::mute_script;
 
 /// An id for a download the app resumes after a restart.
 pub fn new_download_id() -> u64 {
@@ -1190,13 +1191,21 @@ impl Views {
     }
 
     pub fn set_tab_muted(&self, tab: TabId, muted: bool) -> Result<(), Error> {
-        if let Some(view) = self.tabs.get(&tab) {
-            let js = format!(
-                "(() => {{ window.__letheMuted = {muted}; for (const el of document.querySelectorAll('audio,video')) {{ el.muted = {muted}; }} }})()"
-            );
-            view.evaluate_script(&js)?;
+        let Some(view) = self.tabs.get(&tab) else {
+            return Ok(());
+        };
+        if !web_ops::set_page_muted(view, muted) {
+            static WARNED: std::sync::Once = std::sync::Once::new();
+            WARNED.call_once(|| tracing::warn!("this WebKit cannot mute a page; using scripts"));
+            view.evaluate_script(&web_ops::mute_script(muted))?;
         }
         Ok(())
+    }
+
+    /// Whether the tab is making sound. `None` when this WebKit cannot say; then
+    /// `poll_audio_state` asks the page.
+    pub fn tab_playing_audio(&self, tab: TabId) -> Option<bool> {
+        self.tabs.get(&tab).and_then(web_ops::playing_audio)
     }
 
     /// Ask a tab that is due to sleep whether that is safe (FR-TAB-13): a live camera or microphone
@@ -1226,7 +1235,7 @@ impl Views {
             return Ok(());
         };
         let tx = self.tx.clone();
-        let js = r#"String(Array.from(document.querySelectorAll('audio,video')).some(e => !e.paused && !e.ended && e.readyState > 0))"#;
+        let js = r#"String(Array.from(document.querySelectorAll('audio,video')).some(e => !e.paused && !e.ended && e.readyState > 0 && e.volume > 0))"#;
         view.evaluate_script_with_callback(js, move |raw| {
             let playing = raw.contains("true");
             let _ = tx.send_event(Ev::AudioState { tab, playing });
