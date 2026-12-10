@@ -74,7 +74,7 @@ Format: ID | Requirement | Priority | Figma frame.
 - FR-TAB-12 | Tab discard of inactive tabs under memory pressure (setting) | P2 | n/a
 - FR-TAB-13 | Time-based tab sleep: discard inactive tabs after a set time (default 30 min, can be turned off); reload on activation. Never sleep the active tab, tabs playing audio or in a call, or tabs with edited form fields | P0 | Settings / Performance
 - FR-TAB-14 | Sleep exceptions: localhost tabs stay awake by default; user-managed "Never sleep these sites" list | P0 | Settings / Performance
-- FR-TAB-15 | Task manager (Shift+Esc, proposed): memory and CPU per tab, Sleep per tab, Wake all. Feasibility on WKWebView unverified (03 ADR-005) | P1 | Task manager
+- FR-TAB-15 | Task manager (Shift+Esc, proposed): memory and CPU per tab, Sleep per tab, Wake all. Feasibility on WKWebView unverified (03 ADR-005) | P1 | Task manager. Built 2026-12-10 (T-302): current window only; memory is that of the page processes
 - FR-TAB-16 | Archived tabs: tabs unused for 7 days leave the sidebar and are listed with search, Restore and an empty state (Shift+Cmd+E, proposed); never deleted automatically | P1 | Archived tabs
 - FR-TAB-17 | Confirm before closing multiple tabs, with "Don't ask again" | P2 | Dialog / Close multiple tabs
 
@@ -112,8 +112,8 @@ Format: ID | Requirement | Priority | Figma frame.
 - FR-SEC-04 | Tracker/ad-content blocking default on, per-site toggle | P1 | Settings / Privacy & Security
 - FR-SEC-05 | Certificate error interstitial: Go back (primary), Advanced (ghost); layout in section 13.3 | P0 | Error · Insecure connection
 - FR-SEC-06 | Private window: no history/cookie persistence, distinct banner, closes wipes data | P1 | Private window
-- FR-SEC-07 | Password manager with a platform-neutral interface: offer to save, autofill after confirming identity, Passwords page with search, add, edit, delete, copy and reveal. Secrets live in the operating system's secure storage, never in Lethe files or logs | P2 | Passwords; Dialog / Save, Autofill, Edit password
-- FR-SEC-08 | Optional crash reports: off by default, switch in onboarding and Privacy & Security; no page addresses, form data or credentials; sent by email: Lethe opens a mail draft with the report attached and the user sends it (01 OD-17) | P1 | Onboarding / 4 Privacy
+- FR-SEC-07 | Password manager with a platform-neutral interface: offer to save, autofill after confirming identity, Passwords page with search, add, edit, delete, copy and reveal. Secrets live in the operating system's secure storage, never in Lethe files or logs | P2 | Passwords; Dialog / Save, Autofill, Edit password. Built 2026-12-10 (T-404): HTTPS sites and local HTTP only; no save offer in a private window; "Never" sites are listed on the Passwords page and can be removed; one set per profile, removed with the profile; main frame only
+- FR-SEC-08 | Optional crash reports: off by default, switch in onboarding and Privacy & Security; no page addresses, form data or credentials; sent by email: Lethe opens a mail draft with the report attached and the user sends it (01 OD-17) | P1 | Onboarding / 4 Privacy. Built 2026-12-10 (T-308): the project email address is not set yet, so the draft opens without a recipient
 
 ### 6.9 Menus, sharing, notifications (FR-MENU)
 - FR-MENU-01 | Page actions (...) menu with items and shortcuts (zoom, print, save, view source, etc.) | P1 | Page actions
@@ -132,16 +132,16 @@ Format: ID | Requirement | Priority | Figma frame.
 - FR-SET-06 | Shortcuts: view list of shortcuts (P1); remap (P2) | P1 | Settings / Shortcuts
 - FR-SET-07 | About: logo, version, architecture (Rust, Wry, WebKit WKWebView, HTML/CSS interface), check for update | P1 | Settings / About
 - FR-SET-08 | Settings persisted in a local file; schema versioned | P0 | n/a
-- FR-SET-09 | Performance section: sleep on/off, delay, exceptions, localhost, memory on tab hover, open task manager | P0 | Settings / Performance. Built 2026-12-09: sleep on/off, delay (5 minutes to 4 hours, stored 1 to 1440), Never sleep list, localhost. Memory on hover and Task manager are shown as Soon until FR-TAB-15 (T-006, T-302)
+- FR-SET-09 | Performance section: sleep on/off, delay, exceptions, localhost, memory on tab hover, open task manager | P0 | Settings / Performance. Built 2026-12-09: sleep on/off, delay (5 minutes to 4 hours, stored 1 to 1440), Never sleep list, localhost. Memory on tab hover (on by default) and Open task manager built 2026-12-10 (T-302)
 - FR-SET-10 | Profiles: separate cookies, history, passwords and tabs; create, switch, delete with confirmation. Switching is also possible outside Settings: a profile chip (avatar and name) in the sidebar footer opens a switcher with the profile list, New profile and Manage profiles (opens Settings > Profiles), and the same list sits in a Profiles menu in the macOS menu bar | P1 | Settings / Profiles; Main / Profile Chip; Overlay / Profile Switcher; Menu bar / Profiles
 - FR-SET-11 | Downloads settings: folder, ask each time, notification, list cleanup (30 days), warn on risky files | P1 | Settings / Downloads
 - FR-SET-12 | Export bookmarks (HTML) and settings; import from a backup file | P2 | Settings / Profiles
-- FR-SET-13 | About shows Source code, Report a bug, Contribute and supported platforms; links open only on click | P1 | Settings / About
+- FR-SET-13 | About shows Source code, Report a bug, Contribute and supported platforms; links open only on click | P1 | Settings / About. Built 2026-12-10 (T-304); the links point to github.com/iarakha/cora
 - FR-SET-14 | Appearance: Show full URL (default on). The address bar position setting was removed (the bar is always in the header); an old `address_bar_position = "sidebar"` is read as top | P1 | Settings / Appearance
 
 ### 6.11 Onboarding (FR-ONB)
 - FR-ONB-01 | First-run flow: Welcome, Import, Choose search engine + set default browser, Privacy (crash reports, off by default); skippable | P1 | Onboarding / 1-4
-- FR-ONB-02 | Import shows progress, success and failure states; failure offers Try again or Skip; the source browser is never modified | P1 | Onboarding / Import progress, done, failed
+- FR-ONB-02 | Import shows progress, success and failure states; failure offers Try again or Skip; the source browser is never modified | P1 | Onboarding / Import progress, done, failed. Built 2026-12-10 (T-305): bookmarks only; no Cancel during import
 
 ### 6.12 Advanced (FR-ADV)
 - FR-ADV-01 | Split view: two pages side by side, draggable divider, focus ring on active pane | P1 | Split view
@@ -207,7 +207,7 @@ Every FR has: Figma frame (above), test cases (TC-<FR-ID>-nn) in docs 04/05, and
 - Range: Last hour, 24 hours, 7 days (default), All time.
 - Switches and defaults: Browsing history (on), Cookies and site data (on), Cached images and files (on), Saved passwords (off).
 - Buttons: Cancel (nothing is deleted), Clear data (primary; disabled when every switch is off).
-- Saved passwords applies once FR-SEC-07 is built.
+- Saved passwords removes every saved password of the active profile, whatever the time range; the dialog says so when the switch is turned on (built 2026-12-10).
 
 ### 13.3 Error pages: shared layout (FR-ERR-01..04, FR-SEC-05)
 Decided 2026-12-09. Every error page uses one layout:
@@ -224,11 +224,11 @@ Decided 2026-12-09. Every error page uses one layout:
 | Unreachable site | This site can’t be reached | Retry, Go back, Search instead | Address, Error |
 | Certificate | Your connection isn’t private | Go back, Advanced; after Advanced: Go back, Proceed anyway (unsafe) | Certificate issuer, Certificate name, Certificate date (only if expired or not valid yet), Error |
 | Crashed tab | This tab crashed | Reload, Close tab | Address, Reason |
-| Network diagnosis | Diagnosis complete | Try again, Run again | Network adapter, Wi-Fi signal, DNS lookup, Next step |
+| Network diagnosis | Diagnosis complete | Try again, Run again | Network adapter, Proxy, DNS lookup, Next step |
 
 - Certificate and diagnosis rows show only what the app can actually determine. Certificate rows (built 2026-12-10, T-103): issuer is "Not trusted", or the issuing certificate's name when the server sends one; name is "Doesn’t match this site", or the name the certificate was issued to; date is "Expired" or "Not valid yet". Only failed values use `state/danger`. If no failure can be determined, a row "Certificate: Could not be verified" is shown as well.
 - There is no Page not found page: a server's own 404 page is shown as the server sent it (01 OD-15, built 2026-12-10 in T-104).
-- Until FR-ERR-04 ships, the No internet page shows only Try again; the Diagnose button is added with that requirement. The rows Network, Wi-Fi and Proxy are hints about what to check, not test results.
+- The rows Network, Wi-Fi and Proxy on the No internet page are hints about what to check, not test results. Diagnose (built 2026-12-10, T-403) runs the checks only when pressed: a default network route, a configured proxy and a DNS lookup of the failed host. Wi-Fi signal strength is not read.
 
 ### 13.4 Native window controls (FR-MENU-06)
 - Use the standard macOS close, minimize and zoom/full-screen controls in normal, new, private and Settings windows, with the sidebar open and over the peek card, so the buttons are the same in both. The OS owns spacing, sizing, hover, inactive appearance, Option-click and accessibility. Figma circles indicate position only.

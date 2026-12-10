@@ -433,6 +433,17 @@ close_behavior = "next"            # next | previous | none
 [privacy]
 content_blocking = true            # FR-SEC-04
 https_first      = true            # FR-NAV-07
+crash_reports    = false           # FR-SEC-08, opt-in
+
+[performance]
+sleep_enabled        = true        # FR-TAB-13
+sleep_after_minutes  = 30
+never_sleep          = []
+keep_localhost_awake = true
+memory_on_hover      = true        # FR-TAB-15
+
+[passwords]
+never_save = []                    # FR-SEC-07: origins answered "Never"; no secrets
 
 [downloads]
 directory      = "~/Downloads"     # FR-DL-01
@@ -547,7 +558,7 @@ One template renders every error page from: title, message, ordered actions, and
 
 | Case | Source | Code shown |
 |---|---|---|
-| Offline | `NSURLErrorDomain` −1009, −1005 | the code received |
+| Offline | `NSURLErrorDomain` −1009, −1005; offers Diagnose (`diagnose.rs`: `route`, `scutil --proxy`, DNS lookup) | the code received |
 | Unreachable | `NSURLErrorDomain` −1003, −1001, −1004 | the code received |
 | Certificate | `NSURLErrorDomain` −1200 range | the code received |
 | Crashed | `webViewWebContentProcessDidTerminate` | none; reason text |
@@ -580,8 +591,17 @@ One template renders every error page from: title, message, ordered actions, and
 - `cargo audit` in CI (§7.3) on every push and before release (NFR-SEC-01).
 - Later (P2): `cargo vet` to record reviews. Motivation: 2026 supply-chain incidents on crates.io were reported in search results [V thehackernews 2026-08, safeguard.sh 2026-11]; treat new crates as needing justification.
 
+### 5.9a Saved passwords (FR-SEC-07, built 2026-12-10)
+- Rules are in `lethe-core::passwords` behind the `SecretStore` trait; `Secret` never prints its value. The macOS backend is `keychain.rs`: generic password items, service `app.lethebrowser.Lethe.passwords.<profile id>`, account = JSON of origin and user name.
+- Only HTTPS origins and loopback HTTP origins can hold a login.
+- `autofill.rs` adds a script and a message handler in the named content world `lethe-passwords`, main frame only. The page cannot see or call them. The origin is taken from WebKit, not from the message.
+- A fill passes the password as an argument to `callAsyncJavaScript` and the script refuses if `location.origin` is not the login's origin.
+- Fill, show and copy first ask for Touch ID or the Mac password (`LAContext`, `deviceOwnerAuthentication`); a refusal or no answer does nothing. A copy is marked as concealed for clipboard managers.
+- Passwords reach the chrome WebView only when the user shows or types one. Rejected chrome messages are logged by kind only.
+- Ad-hoc signed builds: macOS may ask for Keychain access again after a rebuild.
+
 ### 5.10 Telemetry and network (NFR-SEC-02)
-- No analytics SDK and no usage telemetry. Crash reports (FR-SEC-08) are opt-in and off by default. Reports are written locally (`~/Library/Logs/Lethe/`); when the switch is on, Lethe offers at the next launch to send one by email: it opens a draft in the user's mail app with the report attached (`NSSharingService` compose-email service) and sends nothing itself (01 OD-17). Without a set-up mail app it shows the report file in Finder and the project address to copy. A server may replace email later. Reports must not contain page addresses, form data or credentials.
+- No analytics SDK and no usage telemetry. Crash reports (FR-SEC-08) are opt-in and off by default. Reports are written locally (in the Lethe data folder); when the switch is on, Lethe offers at the next launch to send one by email: it opens a draft in the user's mail app with the report attached (`NSSharingService` compose-email service) and sends nothing itself (01 OD-17). If the draft cannot be opened, a toast gives the path of the saved report. A server may replace email later. The project address is not set yet (`CRASH_REPORT_EMAIL`). Reports must not contain page addresses, form data or credentials.
 - Only network calls: user navigation, and the opt-in update check (`updates.check_enabled`). Documented in About page.
 
 ---
@@ -643,7 +663,7 @@ Feasibility: green = standard public API or Cora-owned logic; yellow = works wit
 | FR-SEC-04 | Content blocker | Bundled rule list; `unless-domain` per-site exceptions | green | Rule count limits [U] |
 | FR-SEC-05 | WebView host, error page | Error page on failed navigation; proceed via challenge handler (§5.5) | yellow | Advanced proceed flow [U, S6] |
 | FR-SEC-06 | WebView host, Store | `nonPersistent` store; no DB writes | green | Verify no disk residue in S6 |
-| FR-SEC-07 | Password store behind a small trait; macOS Keychain backend | Own Passwords page and prompts; Keychain items (`kSecClassInternetPassword`) through the Security framework; form detection and fill by a script in an isolated `WKContentWorld` [P]; confirm identity with LocalAuthentication before reveal or fill | yellow | Feasible (§9.2 T-008). Keychain access prompts likely repeat after each ad-hoc build until Developer ID signing (NFR-DIST-01) [I]. Other OS backends later |
+| FR-SEC-07 | Core rules, Platform, Chrome | `SecretStore` trait with a Keychain backend; isolated `WKContentWorld` script; LocalAuthentication; own Passwords page and dialogs (§5.9a) | green | Built 2026-12-10; main frame only; logins inside iframes are not offered |
 | FR-SEC-08 | Settings, crash handler | Local report first; mail draft with the report attached, sent by the user, only when enabled | yellow | Project email address not set; attachment through the compose-email sharing service not yet tried [U] |
 | FR-MENU-01 | Window menu, WebView host | Menu items: zoom, print (`printOperation(with:)`), save, view source [U] | green | Print supported macOS 11+ [V] |
 | FR-MENU-02 | Chrome popover, AppKit share | `NSSharingServicePicker` for AirDrop/Mail/Messages; QR via Core Image [U] | green | Needs objc2-app-kit call; `unsafe` in platform crate |
@@ -673,7 +693,7 @@ Feasibility: green = standard public API or Cora-owned logic; yellow = works wit
 | FR-ERR-01 | WebView host, error page | Map `NSURLErrorNotConnectedToInternet` to `lethe://error/offline` | green | None |
 | FR-ERR-02 | WebView host, error page | Map host-not-found to the error page; HTTP 404 responses are shown as the server sent them (01 OD-15, T-104) | green | None |
 | FR-ERR-03 | WebView host | `webViewWebContentProcessDidTerminate` to crashed page with Reload | green | Delegate method name to confirm [U] |
-| FR-ERR-04 | Platform, Chrome | Path, proxy and DNS checks on click (`NWPathMonitor`, `CFNetworkCopySystemProxySettings`, `getaddrinfo`) | green | Feasible [P] (§9.2 T-007); must stay user-initiated (NFR-SEC-02); no Wi-Fi name |
+| FR-ERR-04 | Platform, Chrome | Route, proxy and DNS checks on click (`diagnose.rs`) | green | Built 2026-12-10; user-initiated only; no Wi-Fi name or signal |
 
 ### 6.2 Non-functional requirements
 
