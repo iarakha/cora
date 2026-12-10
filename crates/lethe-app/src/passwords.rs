@@ -74,13 +74,15 @@ pub(crate) fn push_passwords(app: &App, wid: WindowId) {
 }
 
 /// Open one of the password dialogs over the page, unless another dialog is already up.
-fn open_dialog(app: &mut App, wid: WindowId, panel: &str) -> bool {
+pub(crate) fn open_dialog(app: &mut App, wid: WindowId, panel: &str) -> bool {
     let settings = &app.settings;
     let history = app.store.as_ref();
     let read_only = app.settings_read_only_version;
     match app.windows.get_mut(&wid) {
         Some(win) if !win.modal_overlay => {
-            handlers::open_panel(win, history, settings, read_only, panel, None).is_ok()
+            let permissions = &app.permissions;
+            handlers::open_panel(win, history, settings, permissions, read_only, panel, None)
+                .is_ok()
         }
         _ => false,
     }

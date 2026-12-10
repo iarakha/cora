@@ -33,6 +33,7 @@ mod find;
 pub mod keychain;
 pub mod menu;
 mod navigation;
+mod permissions;
 pub mod process_stats;
 pub mod profile;
 pub mod web_ops;
@@ -51,6 +52,7 @@ pub fn set_titlebar_hidden(window: &tao::window::Window, hidden: bool) -> Result
 pub use dialogs::{choose_backup_file, choose_export_folder};
 pub use download::{DownloadConfig, DownloadEvent, choose_folder, set_download_config};
 pub use menu::{MenuAction, MenuHandle, install_menu};
+pub use permissions::{is_permission_waiting, system_capture_refused};
 pub use profile::{profiles_supported, remove_profile_data_store, set_profile_data_store};
 use wry::WebViewExtMacOS;
 
@@ -124,6 +126,20 @@ const NEWTAB_CSP: &str = "default-src 'none'; script-src lethe://newtab; style-s
 /// Events sent from platform WebViews to the app event loop.
 #[derive(Debug, Clone)]
 pub enum Ev {
+    /// A page wants the camera, microphone or location; answer with `Views::answer_permission`.
+    PermissionRequest {
+        tab: TabId,
+        request_id: u64,
+        requester: String,
+        top: String,
+        camera: bool,
+        microphone: bool,
+        location: bool,
+    },
+    /// The site was allowed, but macOS refuses Lethe itself (System Settings > Privacy).
+    SystemPermissionBlocked {
+        what: &'static str,
+    },
     /// A login field got focus on a page whose origin may hold passwords.
     LoginFieldFocused {
         tab: TabId,
@@ -256,6 +272,7 @@ pub enum Error {
 pub struct DetachedTab {
     view: WebView,
     delegate: Retained<navigation::LetheNavigationDelegate>,
+    permissions: Option<permissions::TabDelegates>,
 }
 
 pub struct Views {
@@ -266,6 +283,7 @@ pub struct Views {
     window_id: WindowId,
     tabs: HashMap<TabId, WebView>,
     delegates: HashMap<TabId, Retained<navigation::LetheNavigationDelegate>>,
+    permission_delegates: HashMap<TabId, permissions::TabDelegates>,
     allowed_insecure_hosts: Rc<RefCell<HashSet<String>>>,
     link_out_tabs: Rc<RefCell<HashSet<TabId>>>,
     blocker: blocker::BlockerHandle,
@@ -590,6 +608,7 @@ impl Views {
             window_id: window.id(),
             tabs: HashMap::new(),
             delegates: HashMap::new(),
+            permission_delegates: HashMap::new(),
             allowed_insecure_hosts: Rc::new(RefCell::new(HashSet::new())),
             link_out_tabs: Rc::default(),
             blocker,
@@ -750,6 +769,10 @@ impl Views {
             self.link_out_tabs.clone(),
         )?;
         let _ = self.blocker.sync_webview(&view.webview(), block_trackers);
+        // Without this view's delegate wry would grant camera and microphone to any page, so a
+        // failure here must not leave the tab open.
+        let page_permissions = permissions::attach(&view, tab, self.tx.clone())?;
+        self.permission_delegates.insert(tab, page_permissions);
         if let Err(e) = autofill::attach(&view, tab, self.tx.clone()) {
             tracing::warn!(%e, "password watcher not attached");
         }
@@ -865,6 +888,8 @@ impl Views {
         if self.active == Some(tab) || self.secondary == Some(tab) {
             return Ok(());
         }
+        permissions::forget_tab(tab);
+        self.permission_delegates.remove(&tab);
         self.delegates.remove(&tab);
         if let Some(view) = self.tabs.remove(&tab) {
             let _ = view.set_visible(false);
@@ -985,6 +1010,8 @@ impl Views {
     }
 
     pub fn close_tab(&mut self, tab: TabId) -> Result<(), Error> {
+        permissions::forget_tab(tab);
+        self.permission_delegates.remove(&tab);
         self.delegates.remove(&tab);
         if let Some(view) = self.tabs.remove(&tab) {
             let _ = view.set_visible(false);
@@ -1009,7 +1036,12 @@ impl Views {
             self.secondary = None;
             self.split_active = false;
         }
-        Some(DetachedTab { view, delegate })
+        let permissions = self.permission_delegates.remove(&tab);
+        Some(DetachedTab {
+            view,
+            delegate,
+            permissions,
+        })
     }
 
     pub fn adopt_detached_tab(
@@ -1018,7 +1050,11 @@ impl Views {
         tab: TabId,
         detached: DetachedTab,
     ) -> Result<(), Error> {
-        let DetachedTab { view, delegate } = detached;
+        let DetachedTab {
+            view,
+            delegate,
+            permissions,
+        } = detached;
         if let Some(prev) = self.active.and_then(|id| self.tabs.get(&id)) {
             prev.set_visible(false)?;
         }
@@ -1032,9 +1068,17 @@ impl Views {
         ))?;
         view.set_visible(true)?;
         self.delegates.insert(tab, delegate);
+        if let Some(permissions) = permissions {
+            self.permission_delegates.insert(tab, permissions);
+        }
         self.tabs.insert(tab, view);
         self.active = Some(tab);
         Ok(())
+    }
+
+    /// Allow or refuse a waiting `Ev::PermissionRequest`. False when the page is gone.
+    pub fn answer_permission(&self, request_id: u64, allow: bool) -> bool {
+        permissions::answer(&self.tx, request_id, allow)
     }
 
     pub fn set_tab_muted(&self, tab: TabId, muted: bool) -> Result<(), Error> {
@@ -1262,6 +1306,36 @@ impl Views {
     ) -> Result<(), Error> {
         self.sidebar.evaluate_script_with_callback(script, cb)?;
         Ok(())
+    }
+
+    /// Test hook: WebKit's built-in fake camera and microphone, so a check never reaches real
+    /// devices or the macOS permission dialog, and no pausing while the test window is covered
+    /// or the screen is locked. Not part of release builds.
+    #[cfg(debug_assertions)]
+    pub fn use_mock_capture_devices(&self, tab: TabId) -> bool {
+        use wry::WebViewExtMacOS;
+        let Some(view) = self.tabs.get(&tab) else {
+            return false;
+        };
+        // SAFETY: plain getters, then a WebKit test setting taking a `BOOL`, only if it exists.
+        unsafe {
+            let webview = view.webview();
+            let occlusion = objc2::sel!(_setWindowOcclusionDetectionEnabled:);
+            if objc2::runtime::NSObjectProtocol::respondsToSelector(&*webview, occlusion) {
+                let _: () = objc2::msg_send![&webview, _setWindowOcclusionDetectionEnabled: false];
+            }
+            let preferences = webview.configuration().preferences();
+            let setter = objc2::sel!(_setMockCaptureDevicesEnabled:);
+            if !objc2::runtime::NSObjectProtocol::respondsToSelector(&*preferences, setter) {
+                return false;
+            }
+            let _: () = objc2::msg_send![&preferences, _setMockCaptureDevicesEnabled: true];
+            let focus = objc2::sel!(_setGetUserMediaRequiresFocus:);
+            if objc2::runtime::NSObjectProtocol::respondsToSelector(&*preferences, focus) {
+                let _: () = objc2::msg_send![&preferences, _setGetUserMediaRequiresFocus: false];
+            }
+        }
+        true
     }
 
     pub fn inspect_tab(

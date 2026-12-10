@@ -146,6 +146,8 @@ define_class!(
 
         #[unsafe(method(webView:didCommitNavigation:))]
         fn did_commit_navigation(&self, web_view: &WKWebView, navigation: Option<&WKNavigation>) {
+            // A new document: whatever the old one asked for no longer applies.
+            crate::permissions::forget_tab(self.ivars().tab);
             if self.ivars().showing_error.get() {
                 return;
             }

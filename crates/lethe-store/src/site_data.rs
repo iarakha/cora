@@ -4,7 +4,7 @@ use crate::{Error, history::now_epoch_ms};
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PermissionKind {
     Camera,
@@ -106,6 +106,27 @@ pub fn set_permission(
         params![origin.trim(), permission.as_str(), decision.as_str(), now_epoch_ms()],
     )?;
     Ok(())
+}
+
+/// Answers given to sites embedded in `top`, as (storage key, permission). The key of an
+/// embedded site is "<its origin>^<top origin>".
+pub fn list_embedded_permissions(
+    conn: &Connection,
+    top: &str,
+) -> Result<Vec<(String, PermissionKind)>, Error> {
+    let mut st = conn.prepare(
+        "SELECT origin, permission FROM site_permissions
+         WHERE instr(origin, '^') > 0 AND substr(origin, instr(origin, '^') + 1) = ?1
+         ORDER BY origin, permission",
+    )?;
+    let rows = st.query_map(params![top], |r| {
+        Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+    })?;
+    let rows = rows.collect::<Result<Vec<_>, _>>()?;
+    Ok(rows
+        .into_iter()
+        .filter_map(|(origin, kind)| PermissionKind::parse(&kind).map(|k| (origin, k)))
+        .collect())
 }
 
 pub fn list_permissions(conn: &Connection, origin: &str) -> Result<Vec<SitePermissionRow>, Error> {

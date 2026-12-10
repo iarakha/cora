@@ -238,7 +238,6 @@ pub enum Command {
     PermissionPromptRespond {
         request_id: u64,
         decision: String,
-        remember: bool,
     },
     // M3: Menus, share, settings, updates (FR-MENU-01..03, FR-SET-01..08)
     PagePrint,
@@ -411,6 +410,10 @@ pub struct DownloadView {
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct SitePermissionView {
+    /// Where the choice is stored: the site's origin, or "<embedded>^<top>".
+    pub origin: String,
+    /// The embedded site's origin; `None` for the site in the address bar.
+    pub site: Option<String>,
     pub permission: String,
     pub decision: String,
 }
@@ -604,8 +607,12 @@ pub enum Event {
     PermissionPrompt {
         request_id: u64,
         origin: String,
-        permission: String,
-        devices: Vec<String>,
+        embedded_in: Option<String>,
+        permissions: Vec<String>,
+    },
+    /// The page that asked is gone; close its dialog.
+    PermissionPromptCancel {
+        request_id: u64,
     },
     Toast {
         level: ToastLevel,

@@ -7,6 +7,7 @@ pub mod crash_report;
 pub mod ipc;
 pub mod palette;
 pub mod passwords;
+pub mod permissions;
 pub mod profiles;
 pub mod qr;
 pub mod settings;

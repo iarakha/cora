@@ -1,11 +1,14 @@
 //! M3 & M4 application feature handlers (persistence, downloads, site info, settings, share, split, private).
 
-use crate::{App, DEFAULT_HOME_URL, WindowState, build_browser_window, err_info};
+use crate::{
+    App, DEFAULT_HOME_URL, WindowState, build_browser_window, err_info,
+    permissions::PermissionState,
+};
 use lethe_core::{
     DEFAULT_SEARCH_TEMPLATE,
     ipc::{
         ArchivedTabView, BookmarkView, Command, DownloadView, ErrorInfo, Event, FolderView,
-        HistoryItemView, ProfileView, SearchEngineView, SitePermissionView, TabId, ToastLevel,
+        HistoryItemView, ProfileView, SearchEngineView, TabId, ToastLevel,
     },
     palette::{BookmarkEntry, HistoryEntry, SessionIndex},
     passwords::SecretStore,
@@ -257,6 +260,7 @@ pub fn push_site_info(
     win: &WindowState,
     store: Option<&Store>,
     settings: &Settings,
+    permissions: &PermissionState,
     cookie_count_override: Option<usize>,
 ) {
     let Some(tab) = win.target_tab() else {
@@ -265,17 +269,11 @@ pub fn push_site_info(
     let (origin, host) = origin_and_host(&tab.url);
     let mut zoom = 1.0f64;
     let mut exempt = false;
-    let mut perms = Vec::new();
     if let Some(s) = store {
         zoom = s.get_site_zoom(&origin).unwrap_or(1.0);
         exempt = s.is_blocker_exempt(&host).unwrap_or(false);
-        for p in s.list_permissions(&origin).unwrap_or_default() {
-            perms.push(SitePermissionView {
-                permission: p.permission.as_str().to_owned(),
-                decision: p.decision.as_str().to_owned(),
-            });
-        }
     }
+    let perms = permissions.rows(store, win.private, &origin);
     let cert_summary = match tab.security {
         lethe_core::ipc::SecurityState::Secure => "Verified TLS certificate".into(),
         lethe_core::ipc::SecurityState::Warning => {
@@ -339,6 +337,7 @@ pub fn open_panel(
     win: &mut WindowState,
     store: Option<&Store>,
     settings: &Settings,
+    permissions: &PermissionState,
     read_only_schema: Option<u32>,
     panel: &str,
     section: Option<&str>,
@@ -353,7 +352,9 @@ pub fn open_panel(
         "history" => push_history(win, store, ""),
         "archived_tabs" => push_archived_tabs(win, store, ""),
         "downloads" => push_downloads(win, store),
-        "site_info" | "page_actions" => push_site_info(win, store, settings, None),
+        "site_info" | "page_actions" => {
+            push_site_info(win, store, settings, permissions, None);
+        }
         "settings" => push_settings_state(win, store, settings, read_only_schema),
         "share" => {
             if let Some(tab) = win.target_tab() {
@@ -954,6 +955,7 @@ pub fn handle_m3_m4_command(
                 win,
                 store,
                 settings,
+                &app.permissions,
                 ro,
                 &panel,
                 section.as_deref(),
@@ -964,7 +966,15 @@ pub fn handle_m3_m4_command(
             let settings = &app.settings;
             let ro = app.settings_read_only_version;
             let win = app.windows.get_mut(&wid)?;
-            return Some(open_panel(win, store, settings, ro, "add_bookmark", None));
+            return Some(open_panel(
+                win,
+                store,
+                settings,
+                &app.permissions,
+                ro,
+                "add_bookmark",
+                None,
+            ));
         }
         Command::ArchivedTabsQuery { query } => {
             let win = app.windows.get(&wid)?;
@@ -1042,7 +1052,13 @@ pub fn handle_m3_m4_command(
                     .is_err();
             if let Some(win) = app.windows.get(&wid) {
                 push_history(win, app.store.as_ref(), "");
-                push_site_info(win, app.store.as_ref(), &app.settings, None);
+                push_site_info(
+                    win,
+                    app.store.as_ref(),
+                    &app.settings,
+                    &app.permissions,
+                    None,
+                );
                 if passwords_failed {
                     win.push_event(&Event::Toast {
                         level: ToastLevel::Warning,
@@ -1343,7 +1359,13 @@ pub fn handle_m3_m4_command(
         }
         Command::SiteInfoQuery => {
             if let Some(win) = app.windows.get(&wid) {
-                push_site_info(win, app.store.as_ref(), &app.settings, None);
+                push_site_info(
+                    win,
+                    app.store.as_ref(),
+                    &app.settings,
+                    &app.permissions,
+                    None,
+                );
             }
             return Some(Ok(()));
         }
@@ -1352,12 +1374,24 @@ pub fn handle_m3_m4_command(
             permission,
             decision,
         } => {
-            if let (Some(s), Some(kind)) = (&app.store, PermissionKind::parse(&permission)) {
-                let dec = PermissionDecision::parse(&decision);
-                let _ = s.set_permission(&origin, kind, dec);
+            if let Some(kind) = PermissionKind::parse(&permission) {
+                let private = app.windows.get(&wid).is_some_and(|w| w.private);
+                app.permissions.set(
+                    app.store.as_ref(),
+                    private,
+                    &origin,
+                    kind,
+                    PermissionDecision::parse(&decision),
+                );
             }
             if let Some(win) = app.windows.get(&wid) {
-                push_site_info(win, app.store.as_ref(), &app.settings, None);
+                push_site_info(
+                    win,
+                    app.store.as_ref(),
+                    &app.settings,
+                    &app.permissions,
+                    None,
+                );
             }
             return Some(Ok(()));
         }
@@ -1372,7 +1406,13 @@ pub fn handle_m3_m4_command(
                         .sync_tab_blocker(tab, app.settings.privacy.content_blocking && enabled);
                     let _ = win.views.reload_tab(tab);
                 }
-                push_site_info(win, app.store.as_ref(), &app.settings, None);
+                push_site_info(
+                    win,
+                    app.store.as_ref(),
+                    &app.settings,
+                    &app.permissions,
+                    None,
+                );
             }
             return Some(Ok(()));
         }
@@ -1381,7 +1421,7 @@ pub fn handle_m3_m4_command(
             let settings = &app.settings;
             if let Some(win) = app.windows.get_mut(&wid) {
                 step_zoom(win, store, None, delta_pct);
-                push_site_info(win, store, settings, None);
+                push_site_info(win, store, settings, &app.permissions, None);
             }
             return Some(Ok(()));
         }
@@ -1390,27 +1430,15 @@ pub fn handle_m3_m4_command(
             let settings = &app.settings;
             if let Some(win) = app.windows.get_mut(&wid) {
                 step_zoom(win, store, Some(100), 0);
-                push_site_info(win, store, settings, None);
+                push_site_info(win, store, settings, &app.permissions, None);
             }
             return Some(Ok(()));
         }
         Command::PermissionPromptRespond {
-            decision, remember, ..
+            request_id,
+            decision,
         } => {
-            if let Some(win) = app.windows.get(&wid)
-                && let Some(tab) = win.target_tab()
-            {
-                let (origin, _) = origin_and_host(&tab.url);
-                if remember && let Some(s) = &app.store {
-                    let dec = PermissionDecision::parse(&decision);
-                    let _ = s.set_permission(&origin, PermissionKind::Camera, dec);
-                }
-                win.push_event(&Event::Toast {
-                    level: ToastLevel::Info,
-                    message: format!("Permission set to {decision}"),
-                    detail: Some(origin),
-                });
-            }
+            app.respond_permission(request_id, &decision);
             return Some(Ok(()));
         }
         Command::PagePrint => {

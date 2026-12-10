@@ -399,6 +399,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 blocker_enabled: true,
                                 blocker_exempt: false,
                                 permissions: vec![SitePermissionView {
+                                    origin: "https://example.com".into(),
+                                    site: None,
                                     permission: "camera".into(),
                                     decision: "allow".into(),
                                 }],

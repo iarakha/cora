@@ -81,7 +81,20 @@ PLIST
 
 if [[ -n "${LETHE_SIGN_IDENTITY:-}" ]]; then
   echo "Codesigning with hardened runtime..."
-  codesign --force --deep --options runtime --sign "$LETHE_SIGN_IDENTITY" "$APP_DIR"
+  # Hardened runtime blocks the camera, microphone and location unless the app asks for them.
+  ENTITLEMENTS="$(mktemp -d)/lethe.entitlements"
+  cat > "$ENTITLEMENTS" <<'ENT'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.device.camera</key><true/>
+  <key>com.apple.security.device.audio-input</key><true/>
+  <key>com.apple.security.personal-information.location</key><true/>
+</dict>
+</plist>
+ENT
+  codesign --force --deep --options runtime --entitlements "$ENTITLEMENTS" --sign "$LETHE_SIGN_IDENTITY" "$APP_DIR"
   codesign --verify --deep --strict "$APP_DIR"
   DMG_PATH="$OUT_DIR/Lethe-0.0.1.dmg"
   rm -f "$DMG_PATH"

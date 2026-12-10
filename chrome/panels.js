@@ -176,6 +176,7 @@
   function openPanel(name, section) {
     stopTaskTimer();
     closeDialog();
+    if (currentPanel === "permission_prompt" && name !== "permission_prompt") answerPermission("ask");
     currentPanel = name;
     if (name === "task_manager") {
       state.taskStats = null;
@@ -248,6 +249,7 @@
     stopTaskTimer();
     closeDialog();
     state.passwordEdit = null;
+    if (currentPanel === "permission_prompt") answerPermission("ask");
     // Dismissing the save offer any other way means "Not now".
     if (currentPanel === "password_save" && state.passwordOffer) {
       state.passwordOffer = null;
@@ -1362,7 +1364,8 @@
     body.appendChild(el("div", "panel-group-label", "Permissions"));
     for (const p of info.permissions) {
       const prow = el("div", "panel-list-row");
-      prow.appendChild(el("span", "panel-row-title", p.permission[0].toUpperCase() + p.permission.slice(1)));
+      const name = p.permission[0].toUpperCase() + p.permission.slice(1);
+      prow.appendChild(el("span", "panel-row-title", p.site ? `${name} · ${siteName(p.site)}` : name));
       const sel = el("select", "panel-input compact");
       for (const optVal of ["ask", "allow", "block"]) {
         const opt = el("option", null, optVal[0].toUpperCase() + optVal.slice(1));
@@ -1371,7 +1374,7 @@
         sel.appendChild(opt);
       }
       sel.addEventListener("change", () => {
-        sendFn("site_permission_set", { origin: info.origin, permission: p.permission, decision: sel.value });
+        sendFn("site_permission_set", { origin: p.origin, permission: p.permission, decision: sel.value });
       });
       prow.appendChild(sel);
       body.appendChild(prow);
@@ -1456,44 +1459,42 @@
     modal.appendChild(body);
   }
 
+  const PERMISSION_NAMES = { camera: "camera", microphone: "microphone", location: "location" };
+
+  function siteName(origin) {
+    return origin.replace(/^https?:\/\//, "");
+  }
+
+  // Closing the dialog any other way than Allow or Block refuses this one request.
+  function answerPermission(decision) {
+    const req = state.permissionPrompt;
+    if (!req) return;
+    state.permissionPrompt = null;
+    sendFn("permission_prompt_respond", { request_id: req.request_id, decision });
+  }
+
   function renderPermissionPrompt() {
     const req = state.permissionPrompt;
     modal.appendChild(headerRow("Permission request"));
     if (!req) return;
     const body = el("div", "panel-form");
-    body.appendChild(el("div", "panel-row-title", `${req.origin} wants to use your ${req.permission}`));
-    const devSel = el("select", "panel-input");
-    for (const d of req.devices || ["Default device"]) {
-      const opt = el("option", null, d);
-      opt.value = d;
-      devSel.appendChild(opt);
-    }
-    const remWrap = el("label", "panel-check");
-    const remChk = document.createElement("input");
-    remChk.type = "checkbox";
-    remChk.checked = true;
-    remWrap.append(remChk, el("span", null, "Remember for this site"));
+    const what = req.permissions.map((p) => PERMISSION_NAMES[p] || p).join(" and ");
+    const where = req.embedded_in ? ` on ${siteName(req.embedded_in)}` : "";
+    body.appendChild(el("div", "panel-row-title", `${siteName(req.origin)} wants to use your ${what}${where}`));
+    body.appendChild(el("p", "panel-note", "Allow or Block is remembered for this site. Change it any time in Site info."));
     const actions = el("div", "panel-actions");
-    const dismiss = el("button", "panel-btn ghost", "Dismiss");
-    dismiss.type = "button";
-    dismiss.addEventListener("click", () => {
-      sendFn("permission_prompt_respond", { request_id: req.request_id, decision: "ask", remember: false });
-      closeAllFn();
-    });
-    const block = el("button", "panel-btn ghost", "Block");
-    block.type = "button";
-    block.addEventListener("click", () => {
-      sendFn("permission_prompt_respond", { request_id: req.request_id, decision: "block", remember: remChk.checked });
-      closeAllFn();
-    });
-    const allow = el("button", "panel-btn primary", "Allow");
-    allow.type = "button";
-    allow.addEventListener("click", () => {
-      sendFn("permission_prompt_respond", { request_id: req.request_id, decision: "allow", remember: remChk.checked });
-      closeAllFn();
-    });
-    actions.append(dismiss, block, allow);
-    body.append(devSel, remWrap, actions);
+    const button = (label, kind, decision) => {
+      const b = el("button", `panel-btn ${kind}`, label);
+      b.type = "button";
+      b.addEventListener("click", () => {
+        answerPermission(decision);
+        closeAllFn();
+      });
+      return b;
+    };
+    const block = button("Block", "ghost", "block");
+    actions.append(button("Dismiss", "ghost", "ask"), block, button("Allow", "primary", "allow"));
+    body.appendChild(actions);
     modal.appendChild(body);
     setTimeout(() => block.focus(), 0);
   }
@@ -2455,6 +2456,13 @@
           document.body.dataset.density = ev.settings.appearance.density;
         }
         if (currentPanel === "settings") renderCurrentPanel();
+        return true;
+      }
+      if (ev.type === "permission_prompt_cancel") {
+        if (currentPanel === "permission_prompt" && state.permissionPrompt?.request_id === ev.request_id) {
+          state.permissionPrompt = null;
+          closeAllFn();
+        }
         return true;
       }
       if (ev.type === "permission_prompt") {

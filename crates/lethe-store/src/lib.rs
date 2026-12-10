@@ -401,6 +401,14 @@ impl Store {
         site_data::set_permission(&self.conn, origin, permission, decision)
     }
 
+    /// Answers given to sites embedded in `top`.
+    pub fn list_embedded_permissions(
+        &self,
+        top: &str,
+    ) -> Result<Vec<(String, PermissionKind)>, Error> {
+        site_data::list_embedded_permissions(&self.conn, top)
+    }
+
     pub fn list_permissions(&self, origin: &str) -> Result<Vec<SitePermissionRow>, Error> {
         site_data::list_permissions(&self.conn, origin)
     }

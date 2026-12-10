@@ -1,5 +1,6 @@
 mod handlers;
 mod passwords;
+mod permissions;
 
 use lethe_core::{
     DEFAULT_HOME_URL, archive,
@@ -115,6 +116,7 @@ pub(crate) struct App {
     pub(crate) active_downloads: HashMap<String, i64>,
     pub(crate) session_index: SessionIndex,
     pub(crate) passwords: passwords::PasswordState,
+    pub(crate) permissions: permissions::PermissionState,
     pub(crate) windows: HashMap<WindowId, WindowState>,
     pub(crate) focused_window: Option<WindowId>,
 }
@@ -971,7 +973,15 @@ impl App {
                     self.settings_read_only_version,
                 );
                 if let Some(win) = self.windows.get_mut(&wid) {
-                    let _ = handlers::open_panel(win, store, settings, ro, "task_manager", None);
+                    let _ = handlers::open_panel(
+                        win,
+                        store,
+                        settings,
+                        &self.permissions,
+                        ro,
+                        "task_manager",
+                        None,
+                    );
                 }
                 return;
             }
@@ -982,7 +992,15 @@ impl App {
                     self.settings_read_only_version,
                 );
                 if let Some(win) = self.windows.get_mut(&wid) {
-                    let _ = handlers::open_panel(win, store, settings, ro, "archived_tabs", None);
+                    let _ = handlers::open_panel(
+                        win,
+                        store,
+                        settings,
+                        &self.permissions,
+                        ro,
+                        "archived_tabs",
+                        None,
+                    );
                 }
                 return;
             }
@@ -993,7 +1011,15 @@ impl App {
                     self.settings_read_only_version,
                 );
                 if let Some(win) = self.windows.get_mut(&wid) {
-                    let _ = handlers::open_panel(win, store, settings, ro, "history", None);
+                    let _ = handlers::open_panel(
+                        win,
+                        store,
+                        settings,
+                        &self.permissions,
+                        ro,
+                        "history",
+                        None,
+                    );
                 }
                 return;
             }
@@ -1004,7 +1030,15 @@ impl App {
                     self.settings_read_only_version,
                 );
                 if let Some(win) = self.windows.get_mut(&wid) {
-                    let _ = handlers::open_panel(win, store, settings, ro, "clear_data", None);
+                    let _ = handlers::open_panel(
+                        win,
+                        store,
+                        settings,
+                        &self.permissions,
+                        ro,
+                        "clear_data",
+                        None,
+                    );
                 }
                 return;
             }
@@ -1015,7 +1049,15 @@ impl App {
                     self.settings_read_only_version,
                 );
                 if let Some(win) = self.windows.get_mut(&wid) {
-                    let _ = handlers::open_panel(win, store, settings, ro, "add_bookmark", None);
+                    let _ = handlers::open_panel(
+                        win,
+                        store,
+                        settings,
+                        &self.permissions,
+                        ro,
+                        "add_bookmark",
+                        None,
+                    );
                 }
                 return;
             }
@@ -1026,7 +1068,15 @@ impl App {
                     self.settings_read_only_version,
                 );
                 if let Some(win) = self.windows.get_mut(&wid) {
-                    let _ = handlers::open_panel(win, store, settings, ro, "bookmarks", None);
+                    let _ = handlers::open_panel(
+                        win,
+                        store,
+                        settings,
+                        &self.permissions,
+                        ro,
+                        "bookmarks",
+                        None,
+                    );
                 }
                 return;
             }
@@ -1037,7 +1087,15 @@ impl App {
                     self.settings_read_only_version,
                 );
                 if let Some(win) = self.windows.get_mut(&wid) {
-                    let _ = handlers::open_panel(win, store, settings, ro, "downloads", None);
+                    let _ = handlers::open_panel(
+                        win,
+                        store,
+                        settings,
+                        &self.permissions,
+                        ro,
+                        "downloads",
+                        None,
+                    );
                 }
                 return;
             }
@@ -1065,8 +1123,15 @@ impl App {
                     self.settings_read_only_version,
                 );
                 if let Some(win) = self.windows.get_mut(&wid) {
-                    let _ =
-                        handlers::open_panel(win, store, settings, ro, "settings", Some(section));
+                    let _ = handlers::open_panel(
+                        win,
+                        store,
+                        settings,
+                        &self.permissions,
+                        ro,
+                        "settings",
+                        Some(section),
+                    );
                     handlers::push_profiles(win, &self.profiles, self.profiles_supported);
                 }
                 return;
@@ -1078,7 +1143,15 @@ impl App {
                     self.settings_read_only_version,
                 );
                 if let Some(win) = self.windows.get_mut(&wid) {
-                    let _ = handlers::open_panel(win, store, settings, ro, "settings", None);
+                    let _ = handlers::open_panel(
+                        win,
+                        store,
+                        settings,
+                        &self.permissions,
+                        ro,
+                        "settings",
+                        None,
+                    );
                 }
                 return;
             }
@@ -1379,6 +1452,7 @@ impl App {
                             win,
                             self.store.as_ref(),
                             &settings_snapshot,
+                            &self.permissions,
                             ro_ver,
                             "onboarding",
                             None,
@@ -1397,6 +1471,7 @@ impl App {
                             win,
                             self.store.as_ref(),
                             &settings_snapshot,
+                            &self.permissions,
                             ro_ver,
                             "crash_report",
                             None,
@@ -1489,6 +1564,7 @@ impl App {
                         win,
                         self.store.as_ref(),
                         &settings_snapshot,
+                        &self.permissions,
                         ro_ver,
                         "close_tabs",
                         None,
@@ -1516,6 +1592,7 @@ impl App {
                         win,
                         self.store.as_ref(),
                         &settings_snapshot,
+                        &self.permissions,
                         ro_ver,
                         "close_tabs",
                         None,
@@ -1907,6 +1984,7 @@ fn resolve_home_page(url: &str, search_template: &str) -> Option<String> {
 fn close_window(app: &mut App, window_id: WindowId, flow: &mut ControlFlow) {
     app.flush_session_now();
     app.windows.remove(&window_id);
+    app.forget_private_permissions_if_done();
     if app.focused_window == Some(window_id) {
         app.focused_window = app.windows.keys().next().copied();
     }
@@ -2134,6 +2212,7 @@ fn main() -> anyhow::Result<()> {
         active_downloads: HashMap::new(),
         session_index,
         passwords: Default::default(),
+        permissions: Default::default(),
         windows: HashMap::from([(main_wid, main_state)]),
         focused_window: Some(main_wid),
     };
@@ -2219,6 +2298,26 @@ fn main() -> anyhow::Result<()> {
                         &app.settings,
                         app.settings_read_only_version,
                     );
+                }
+            }
+            TaoEvent::UserEvent(Ev::PermissionRequest {
+                tab,
+                request_id,
+                requester,
+                top,
+                camera,
+                microphone,
+                location,
+            }) => app.on_permission_request(
+                tab,
+                request_id,
+                requester,
+                top,
+                [camera, microphone, location],
+            ),
+            TaoEvent::UserEvent(Ev::SystemPermissionBlocked { what }) => {
+                if let Some(win) = app.focused_window.and_then(|id| app.windows.get(&id)) {
+                    permissions::warn_system_blocked(win, what);
                 }
             }
             TaoEvent::UserEvent(Ev::PageLoad { tab, started, url }) => {
@@ -2467,7 +2566,13 @@ fn main() -> anyhow::Result<()> {
                 if let Some(wid) = app.window_for_tab(tab)
                     && let Some(win) = app.windows.get(&wid)
                 {
-                    handlers::push_site_info(win, app.store.as_ref(), &app.settings, Some(count));
+                    handlers::push_site_info(
+                        win,
+                        app.store.as_ref(),
+                        &app.settings,
+                        &app.permissions,
+                        Some(count),
+                    );
                 }
             }
             TaoEvent::UserEvent(Ev::WebsiteDataCleared) => {
@@ -2679,6 +2784,7 @@ fn main() -> anyhow::Result<()> {
             }
             _ => {}
         }
+        app.pump_permissions();
         if app.quit_requested {
             // A profile switch: the new process is already starting; leave cleanly.
             app.flush_session_now();
