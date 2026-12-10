@@ -92,6 +92,10 @@ pub(crate) struct WindowState {
     pub(crate) private: bool,
     /// Zoom chosen in this private window, never written down (FR-SEC-06).
     pub(crate) private_zoom: HashMap<String, f64>,
+    /// The link the interface was last told is under the pointer.
+    hover_url: Option<String>,
+    /// Where the pointer was when the page was last asked for that link.
+    hover_pointer: Option<(i32, i32)>,
     /// The app's private download list, shown only in private windows.
     pub(crate) private_downloads: downloads::PrivateList,
     pub(crate) sidebar_collapsed: bool,
@@ -206,6 +210,23 @@ impl WindowState {
             }
         }
         changed
+    }
+
+    /// Ask the active page which link is under the pointer. Asking wakes the page's process, so it
+    /// happens only while a link is shown or after the pointer has moved.
+    fn poll_hover(&mut self) {
+        let pointer = self
+            .window
+            .cursor_position()
+            .ok()
+            .map(|p| (p.x as i32, p.y as i32));
+        if self.hover_url.is_none() && pointer == self.hover_pointer {
+            return;
+        }
+        self.hover_pointer = pointer;
+        if let Some(active) = self.tabs.active_id() {
+            let _ = self.views.poll_hover_url(active);
+        }
     }
 
     /// The zoom to use for `origin`: this private window's own choice, else the saved one.
@@ -1559,6 +1580,8 @@ impl App {
             chrome_ready: false,
             private: is_private,
             private_zoom: HashMap::new(),
+            hover_url: None,
+            hover_pointer: None,
             private_downloads: self.downloads.private.clone(),
             sidebar_collapsed: false,
             sidebar_locked: self.settings.sidebar.auto_hide == SidebarAutoHide::Never,
@@ -2350,6 +2373,8 @@ fn main() -> anyhow::Result<()> {
         chrome_ready: false,
         private: false,
         private_zoom: HashMap::new(),
+        hover_url: None,
+        hover_pointer: None,
         private_downloads: Default::default(),
         sidebar_collapsed: collapsed,
         sidebar_locked: settings.sidebar.auto_hide == SidebarAutoHide::Never,
@@ -2927,10 +2952,13 @@ fn main() -> anyhow::Result<()> {
                 }
             }
             TaoEvent::UserEvent(Ev::HoverUrlChanged { tab, url }) => {
+                // Told only when it changes: every message wakes the interface.
                 if let Some(wid) = app.window_for_tab(tab)
-                    && let Some(win) = app.windows.get(&wid)
+                    && let Some(win) = app.windows.get_mut(&wid)
                     && (win.tabs.active_id() == Some(tab) || win.split_secondary == Some(tab))
+                    && win.hover_url != url
                 {
+                    win.hover_url.clone_from(&url);
                     win.push_event(&Event::HoverUrl { url });
                 }
             }
@@ -3050,9 +3078,7 @@ fn main() -> anyhow::Result<()> {
                             if win.refresh_audio_state() {
                                 win.sync_chrome(&app.menu, app.focused_window == Some(*wid));
                             }
-                            if let Some(active) = win.tabs.active_id() {
-                                let _ = win.views.poll_hover_url(active);
-                            }
+                            win.poll_hover();
                         }
                     }
                 }

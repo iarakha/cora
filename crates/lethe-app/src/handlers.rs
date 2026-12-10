@@ -860,6 +860,8 @@ pub fn create_private_window(
         chrome_ready: false,
         private: true,
         private_zoom: HashMap::new(),
+        hover_url: None,
+        hover_pointer: None,
         private_downloads: app.downloads.private.clone(),
         sidebar_collapsed: false,
         sidebar_locked: app.settings.sidebar.auto_hide == SidebarAutoHide::Never,
