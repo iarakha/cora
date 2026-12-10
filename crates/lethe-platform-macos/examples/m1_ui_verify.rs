@@ -379,6 +379,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         let (mut list, active) = tabs.snapshot();
                         for tab in &mut list {
                             tab.discarded = true;
+                            // No icon of its own: the site's first letter stands in (U-12).
+                            tab.url = "https://sleepy.example/".into();
+                            tab.favicon = None;
                         }
                         let mut pinned = list[0].clone();
                         pinned.id = TabId(99);
@@ -395,7 +398,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     label: rows[0].getAttribute('aria-label'),
                                     activeLabel: rows[1].getAttribute('aria-label'),
                                     dim: getComputedStyle(rows[0].querySelector('.tab-icon-slot')).opacity,
-                                    pin: pin.getAttribute('aria-label')
+                                    pin: pin.getAttribute('aria-label'),
+                                    letter: rows[0].querySelector('.tab-letter')?.textContent,
+                                    tip: rows[0].title.endsWith('Sleeping · Click to wake')
                                 });
                             })()"#,
                             move |res| {
@@ -409,7 +414,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         let ok = plain.contains(r#""rows":[true,false]"#)
                             && plain.contains(r#", asleep","activeLabel":null"#)
                             && plain.contains(r#""dim":"0.5""#)
-                            && plain.contains("pinned tab, asleep");
+                            && plain.contains("pinned tab, asleep")
+                            && plain.contains(r#""letter":"S","tip":true"#);
                         results.push(("FR-TAB-13-ASLEEP-MARK", ok, dom));
                         stage = Stage::Done;
                     }

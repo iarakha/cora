@@ -25,6 +25,18 @@ pub struct ClosedTab {
 /// Largest icon kept with the session, as a `data:` URL.
 pub const MAX_SAVED_ICON: usize = 12_000;
 
+/// Scheme and host of an address; an address without a host is a site of its own.
+fn site_of(url: &str) -> &str {
+    url.find("://")
+        .map(|at| at + 3)
+        .and_then(|start| {
+            let end = url[start..].find(['/', '?', '#']).map(|n| start + n);
+            let site = &url[..end.unwrap_or(url.len())];
+            (site.len() > start).then_some(site)
+        })
+        .unwrap_or(url)
+}
+
 fn is_saved_icon(icon: &str) -> bool {
     icon.starts_with("data:image/") && icon.len() <= MAX_SAVED_ICON
 }
@@ -548,7 +560,8 @@ impl TabManager {
             let finished_load = tab.loading && !loading;
             tab.loading = loading;
             if let Some(url) = url {
-                if tab.url != url {
+                // The icon stays within a site, so it does not blink off between its pages.
+                if site_of(&tab.url) != site_of(url) {
                     tab.favicon = None;
                 }
                 tab.url = url.to_owned();
@@ -931,5 +944,17 @@ mod tests {
         assert_eq!(tabs.saved_icons(), [None]);
         tabs.restore_icon(ids[0], "data:image/png;base64,AAA".into());
         assert!(tabs.saved_icons()[0].is_some());
+    }
+
+    #[test]
+    fn the_icon_stays_while_the_tab_stays_on_its_site() {
+        let mut tabs = TabManager::new();
+        let id = tabs.open_tab("https://a.example/one");
+        tabs.set_favicon(id, Some("data:image/png;base64,AAA".into()));
+        tabs.set_loading(id, true, Some("https://a.example/two?q=1"));
+        tabs.set_discarded(id, true);
+        assert!(tabs.saved_icons()[0].is_some());
+        tabs.set_loading(id, true, Some("https://b.example/two?q=1"));
+        assert_eq!(tabs.saved_icons(), [None]);
     }
 }

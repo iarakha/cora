@@ -2827,6 +2827,8 @@ fn main() -> anyhow::Result<()> {
                         win.tabs.set_favicon(tab, favicon);
                         win.sync_chrome(&app.menu, focused);
                     }
+                    // Icons are saved with the session and usually arrive after its last change.
+                    app.mark_session_dirty();
                 }
             }
             TaoEvent::UserEvent(Ev::AudioState { tab, playing }) => {

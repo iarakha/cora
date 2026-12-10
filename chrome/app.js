@@ -127,23 +127,44 @@
   function makeTabIcon(tab) {
     const iconSlot = document.createElement("span");
     iconSlot.className = "tab-icon-slot";
+    // A tab without an icon of its own borrows the one of another open tab on the same site.
+    const favicon = tab.favicon || window.LetheTree.iconFor(tab.url);
+    const letter = tab.discarded ? siteLetter(tab) : "";
+    const fallback = () => {
+      if (!letter) return makeGlobeSvg();
+      const tile = document.createElement("span");
+      tile.className = "tab-letter";
+      tile.setAttribute("aria-hidden", "true");
+      tile.textContent = letter;
+      return tile;
+    };
     if (tab.loading) {
       const spin = document.createElement("span");
       spin.className = "tab-spinner";
       iconSlot.appendChild(spin);
-    } else if (tab.favicon) {
+    } else if (favicon) {
       const img = document.createElement("img");
       img.className = "tab-favicon";
       img.alt = "";
-      img.src = tab.favicon;
+      img.src = favicon;
       img.addEventListener("error", () => {
-        iconSlot.replaceChildren(makeGlobeSvg());
+        iconSlot.replaceChildren(fallback());
       });
       iconSlot.appendChild(img);
     } else {
-      iconSlot.appendChild(makeGlobeSvg());
+      iconSlot.appendChild(fallback());
     }
     return iconSlot;
+  }
+
+  /** First letter of a web page's site name; empty for other pages, which keep the globe. */
+  function siteLetter(tab) {
+    if (!/^https?:/i.test(tab.url || "")) return "";
+    try {
+      return new URL(tab.url).hostname.replace(/^www\./, "").charAt(0).toUpperCase();
+    } catch {
+      return "";
+    }
   }
 
   /** A tab whose page is unloaded gets a dimmed icon; the words beside it say so too. */
@@ -332,7 +353,7 @@
       const pinAudio = tab.muted ? ", Muted" : tab.audio_playing ? ", Playing audio" : "";
       const asleep = markAsleep(li, tab, active);
       li.setAttribute("aria-label", `${pinBase}, pinned tab${pinAudio}${asleep ? ", asleep" : ""}`);
-      li.title = `${tab.title || tab.url}${asleep ? " (asleep)" : ""}`;
+      li.title = `${tab.title || tab.url}${asleep ? "\nSleeping · Click to wake" : ""}`;
       li.appendChild(makeTabIcon(tab));
       if (tab.muted || tab.audio_playing) {
         li.appendChild(makeAudioSvg(Boolean(tab.muted)));
@@ -446,8 +467,9 @@
       if (asleep) {
         li.setAttribute("aria-label", `${titleText}, asleep`);
       }
-      title.title = `${titleText}${asleep ? " (asleep)" : ""}`;
-      li.title = `${tab.url}${asleep ? " (asleep)" : ""}`;
+      const sleeping = asleep ? "\nSleeping · Click to wake" : "";
+      title.title = `${titleText}${sleeping}`;
+      li.title = `${tab.url}${sleeping}`;
       li.appendChild(title);
 
       if (tab.muted || tab.audio_playing) {
@@ -947,8 +969,8 @@
         return;
       }
       if (ev.type === "tabs_changed") {
-        renderTabs(ev.tabs || [], ev.active ?? null);
         window.LetheTree.learnIcons(ev.tabs || []);
+        renderTabs(ev.tabs || [], ev.active ?? null);
         if (!overviewOverlay.hidden) {
           renderOverviewGrid();
         }

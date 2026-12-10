@@ -395,6 +395,9 @@
       // A name being typed is not thrown away by an update from elsewhere.
       if (!editing) render();
     },
+    iconFor(url) {
+      return icons.get(hostName(url)) || "";
+    },
     learnIcons(tabs) {
       let changed = false;
       for (const tab of tabs) {
