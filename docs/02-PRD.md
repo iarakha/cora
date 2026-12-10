@@ -162,7 +162,7 @@ Format: ID | Requirement | Priority | Figma frame.
 - NFR-SEC-01 No unsafe Rust in app code without `// SAFETY:` justification; cargo audit clean at release.
 - NFR-SEC-02 No usage analytics or telemetry. Crash reports are opt-in (FR-SEC-08). Any other network call besides user navigation (update check) is opt-in and documented.
 - NFR-A11Y-01 Full keyboard operation; VoiceOver labels on all icon-only controls; contrast WCAG 2.2 AA (text 4.5:1, UI 3:1).
-- NFR-UX-01 Dark only; all colors from `Cora` variables; SF Pro Rounded only (CSS `ui-rounded` / system rounded UI font); Lucide icons 1.5 stroke.
+- NFR-UX-01 Dark only; all colors from `Lethe` variables; SF Pro Rounded only (CSS `ui-rounded` / system rounded UI font); Lucide icons 1.5 stroke.
 - NFR-REL-01 Session restore after force-quit; no data loss of bookmarks/history on crash (atomic writes).
 - NFR-PLAT-01 macOS (Apple Silicon); universal binary P2.
 - NFR-DIST-01 Signed and notarized .app/.dmg for release.
