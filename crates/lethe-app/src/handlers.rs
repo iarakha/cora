@@ -1163,8 +1163,13 @@ fn import_from_browser(
     });
     push_bookmarks_data(win, app.store.as_ref(), None, "");
     let mut summary = format!("Imported {imported} bookmarks");
-    if moved > 0 {
-        summary.push_str(&format!(" ({moved} moved into their folders)"));
+    if restore {
+        summary = match (moved, imported) {
+            (0, 0) => "Folders already match".to_owned(),
+            (0, _) => format!("{imported} bookmarks added"),
+            (_, 0) => format!("{moved} bookmarks moved into their folders"),
+            _ => format!("{moved} bookmarks moved into their folders, {imported} added"),
+        };
     } else if already > 0 {
         summary.push_str(&format!(" ({already} already here)"));
     }
