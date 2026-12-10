@@ -9,7 +9,7 @@ use objc2::{
     rc::Retained,
     runtime::{AnyClass, AnyObject},
 };
-use objc2_foundation::{NSArray, NSData, NSDate, NSHTTPCookie, NSSet, NSString, NSURL};
+use objc2_foundation::{NSArray, NSData, NSDate, NSHTTPCookie, NSSet, NSString, NSURL, NSUUID};
 use objc2_web_kit::{WKHTTPCookieStore, WKWebsiteDataStore};
 use std::{path::PathBuf, process::Command, ptr::NonNull};
 use tao::event_loop::EventLoopProxy;
@@ -129,7 +129,11 @@ pub(crate) fn clear_website_data(
     }
     // SAFETY: Main thread; constructing NSSet<NSString> and NSDate for WKWebsiteDataStore API.
     unsafe {
-        let store = WKWebsiteDataStore::defaultDataStore(mtm);
+        // The store of the active profile (FR-SET-10): a profile other than the default has its own.
+        let store = match crate::profile::current_profile_data_store() {
+            Some(id) => WKWebsiteDataStore::dataStoreForIdentifier(&NSUUID::from_bytes(id), mtm),
+            None => WKWebsiteDataStore::defaultDataStore(mtm),
+        };
         let all_types = WKWebsiteDataStore::allWebsiteDataTypes(mtm);
         let types: Retained<NSSet<NSString>> = if clear_cache && clear_cookies {
             all_types
