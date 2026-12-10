@@ -53,6 +53,8 @@ fn fixture() -> u16 {
 enum Step {
     Load,
     Switch(usize),
+    /// WebKit pauses an interface that has had nothing to draw; wake it before timing the palette.
+    Warm,
     Palette(usize),
     Done,
 }
@@ -112,10 +114,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     step = if n + 1 < SWITCHES {
                         Step::Switch(n + 1)
                     } else {
-                        Step::Palette(0)
+                        Step::Warm
                     };
                 }
+                Step::Warm => {
+                    println!("PERF_VERIFY info interface woke after {ms:.0}ms (not counted)");
+                    step = Step::Palette(0);
+                }
                 Step::Palette(n) => {
+                    if ms > LIMIT_MS {
+                        println!("PERF_VERIFY info slow palette sample {n}: {ms:.0}ms");
+                    }
                     palettes.push(ms);
                     views.push_chrome_event(&Event::CloseOverlays).unwrap();
                     views.set_chrome_layout(&window, false, false).unwrap();
@@ -144,6 +153,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 started = Some(Instant::now());
                 views.activate_tab(&window, tab).unwrap();
                 views.after_next_frame(Some(tab), done).unwrap();
+            }
+            Step::Warm => {
+                started = Some(Instant::now());
+                views.after_next_frame(None, done).unwrap();
             }
             Step::Palette(_) => {
                 started = Some(Instant::now());
