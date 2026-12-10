@@ -264,6 +264,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     id: f.id,
                                     name: f.name,
                                     count: f.count,
+                                    parent_id: f.parent_id,
                                 })
                                 .collect();
                             let bookmarks: Vec<BookmarkView> = store
@@ -284,6 +285,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 bookmarked: true,
                                 bookmark: bookmarks.first().cloned(),
                                 folders: folders.clone(),
+                                last_folder: None,
                             });
                             let _ = views.push_chrome_event(&Event::HistoryList { entries: hist });
                             let _ = views.push_chrome_event(&Event::OpenPanel {

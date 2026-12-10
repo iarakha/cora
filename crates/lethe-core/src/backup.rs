@@ -4,7 +4,8 @@
 /// One bookmark in a backup file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BackupItem {
-    pub folder: String,
+    /// Folder names from the top level down; empty = no folder.
+    pub folders: Vec<String>,
     pub title: String,
     pub url: String,
 }
@@ -36,15 +37,53 @@ fn unescape(text: &str) -> String {
         .replace("&amp;", "&")
 }
 
-/// Write the bookmarks as Netscape bookmark HTML, one `<H3>` folder per distinct folder name in
-/// first-seen order.
-pub fn bookmarks_to_html(items: &[BackupItem]) -> String {
-    let mut folders: Vec<(&str, Vec<&BackupItem>)> = Vec::new();
-    for item in items {
-        match folders.iter_mut().find(|(name, _)| *name == item.folder) {
-            Some((_, list)) => list.push(item),
-            None => folders.push((item.folder.as_str(), vec![item])),
+#[derive(Default)]
+struct Folder<'a> {
+    links: Vec<&'a BackupItem>,
+    folders: Vec<(&'a str, Folder<'a>)>,
+}
+
+impl<'a> Folder<'a> {
+    fn place(&mut self, path: &'a [String], item: &'a BackupItem) {
+        let Some((first, rest)) = path.split_first() else {
+            self.links.push(item);
+            return;
+        };
+        let at = match self.folders.iter().position(|(name, _)| name == first) {
+            Some(at) => at,
+            None => {
+                self.folders.push((first, Folder::default()));
+                self.folders.len() - 1
+            }
+        };
+        self.folders[at].1.place(rest, item);
+    }
+
+    fn write(&self, depth: usize, out: &mut String) {
+        let pad = "    ".repeat(depth);
+        for item in &self.links {
+            out.push_str(&format!(
+                "{pad}<DT><A HREF=\"{}\">{}</A>\n",
+                escape(&item.url),
+                escape(&item.title)
+            ));
         }
+        for (name, folder) in &self.folders {
+            out.push_str(&format!(
+                "{pad}<DT><H3>{}</H3>\n{pad}<DL><p>\n",
+                escape(name)
+            ));
+            folder.write(depth + 1, out);
+            out.push_str(&format!("{pad}</DL><p>\n"));
+        }
+    }
+}
+
+/// Write the bookmarks as Netscape bookmark HTML, folders inside folders, in first-seen order.
+pub fn bookmarks_to_html(items: &[BackupItem]) -> String {
+    let mut root = Folder::default();
+    for item in items {
+        root.place(&item.folders, item);
     }
     let mut out = String::from(
         "<!DOCTYPE NETSCAPE-Bookmark-file-1>\n\
@@ -54,17 +93,7 @@ pub fn bookmarks_to_html(items: &[BackupItem]) -> String {
          <H1>Bookmarks</H1>\n\
          <DL><p>\n",
     );
-    for (name, list) in folders {
-        out.push_str(&format!("    <DT><H3>{}</H3>\n    <DL><p>\n", escape(name)));
-        for item in list {
-            out.push_str(&format!(
-                "        <DT><A HREF=\"{}\">{}</A>\n",
-                escape(&item.url),
-                escape(&item.title)
-            ));
-        }
-        out.push_str("    </DL><p>\n");
-    }
+    root.write(1, &mut out);
     out.push_str("</DL><p>\n");
     out
 }
@@ -93,12 +122,14 @@ enum Capture {
 }
 
 /// Read bookmarks from Netscape bookmark HTML. Only `http` and `https` links are kept; a link
-/// takes the name of its nearest folder, or `Imported` when it sits at the top level.
+/// keeps its folders, or goes to `Imported` when it has none. A browser's toolbar folder counts
+/// as the top level.
 pub fn parse_bookmarks_html(html: &str) -> Vec<BackupItem> {
     let mut items = Vec::new();
     let mut stack: Vec<String> = Vec::new();
     let mut pending_folder: Option<String> = None;
     let mut capture = Capture::Nothing;
+    let mut toolbar = false;
     let mut text = String::new();
     let mut rest = html;
     while let Some(lt) = rest.find('<') {
@@ -118,12 +149,18 @@ pub fn parse_bookmarks_html(html: &str) -> Vec<BackupItem> {
             .unwrap_or("");
         match (closing, name) {
             (false, "h3") => {
+                toolbar = lower.contains("personal_toolbar_folder=\"true\"");
                 capture = Capture::Folder;
                 text.clear();
             }
             (true, "h3") => {
                 if matches!(capture, Capture::Folder) {
-                    pending_folder = Some(unescape(text.trim()));
+                    let name = if std::mem::take(&mut toolbar) {
+                        String::new()
+                    } else {
+                        unescape(text.trim())
+                    };
+                    pending_folder = Some(name);
                 }
                 capture = Capture::Nothing;
             }
@@ -142,16 +179,18 @@ pub fn parse_bookmarks_html(html: &str) -> Vec<BackupItem> {
                     let url = href.trim().to_owned();
                     let scheme = url.to_ascii_lowercase();
                     if scheme.starts_with("http://") || scheme.starts_with("https://") {
-                        let folder = stack
+                        let mut folders: Vec<String> = stack
                             .iter()
-                            .rev()
-                            .find(|f| !f.is_empty())
-                            .cloned()
-                            .unwrap_or_else(|| DEFAULT_FOLDER.to_owned());
+                            .filter(|f| !f.is_empty())
+                            .map(|f| f.chars().take(MAX_FOLDER_CHARS).collect())
+                            .collect();
+                        if folders.is_empty() {
+                            folders.push(DEFAULT_FOLDER.to_owned());
+                        }
                         let title = unescape(text.trim());
                         let title = if title.is_empty() { url.clone() } else { title };
                         items.push(BackupItem {
-                            folder: folder.chars().take(MAX_FOLDER_CHARS).collect(),
+                            folders,
                             title: title.chars().take(MAX_TITLE_CHARS).collect(),
                             url,
                         });
@@ -171,7 +210,7 @@ mod tests {
 
     fn item(folder: &str, title: &str, url: &str) -> BackupItem {
         BackupItem {
-            folder: folder.into(),
+            folders: folder.split('/').map(str::to_owned).collect(),
             title: title.into(),
             url: url.into(),
         }
@@ -183,15 +222,17 @@ mod tests {
             item("Work", "Docs & <Notes>", "https://example.com/a?x=1&y=2"),
             item("Reading", "Quote \"quoted\"", "https://example.org/"),
             item("Work", "Second", "http://example.net/two"),
+            item("Work/Api", "Nested", "https://example.net/nested"),
         ];
         let html = bookmarks_to_html(&items);
         assert!(html.starts_with("<!DOCTYPE NETSCAPE-Bookmark-file-1>"));
         let back = parse_bookmarks_html(&html);
-        assert_eq!(back.len(), 3);
+        assert_eq!(back.len(), 4);
+        assert_eq!(back[2], items[3]);
         // Grouped by folder in first-seen order, so Work comes first with both its links.
         assert_eq!(back[0], items[0]);
         assert_eq!(back[1], items[2]);
-        assert_eq!(back[2], items[1]);
+        assert_eq!(back[3], items[1]);
     }
 
     #[test]
@@ -215,7 +256,7 @@ mod tests {
             items,
             vec![
                 item("Imported", "Top level", "https://top.example/"),
-                item("Inner", "Inner link", "https://inner.example/"),
+                item("Outer/Inner", "Inner link", "https://inner.example/"),
                 item("Outer", "Outer link", "https://outer.example/"),
             ]
         );

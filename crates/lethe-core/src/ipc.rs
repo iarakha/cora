@@ -185,6 +185,46 @@ pub enum Command {
         /// Also bring over recent history (FR-BKM-03); only when the user ticked it.
         #[serde(default)]
         history: bool,
+        /// Move bookmarks that are already here into the folders the source has them in.
+        #[serde(default)]
+        restore: bool,
+    },
+    /// The whole bookmark tree for the sidebar; answered with `BookmarkTree`.
+    BookmarkTreeQuery,
+    /// Whether the sidebar section and which folders are open, remembered per profile.
+    BookmarkTreeView {
+        expanded: bool,
+        open: Vec<i64>,
+    },
+    BookmarkOpen {
+        id: i64,
+        #[serde(default)]
+        background: bool,
+    },
+    BookmarkRename {
+        id: i64,
+        title: String,
+    },
+    BookmarkMove {
+        id: i64,
+        folder_id: i64,
+        before: Option<i64>,
+    },
+    BookmarkFolderNew {
+        parent: Option<i64>,
+        name: String,
+    },
+    BookmarkFolderRename {
+        id: i64,
+        name: String,
+    },
+    BookmarkFolderMove {
+        id: i64,
+        parent: Option<i64>,
+        before: Option<i64>,
+    },
+    BookmarkFolderDelete {
+        id: i64,
     },
     // M3: Downloads (FR-DL-01..04)
     DownloadsQuery,
@@ -396,7 +436,9 @@ pub struct HistoryItemView {
 pub struct FolderView {
     pub id: i64,
     pub name: String,
+    /// Bookmarks directly in this folder.
     pub count: i64,
+    pub parent_id: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -540,8 +582,10 @@ pub enum Event {
         source: String,
         /// Bookmarks saved.
         imported: usize,
-        /// Bookmarks that were here already and stay as they are.
+        /// Bookmarks that were here already.
         already: usize,
+        /// Of those, how many were moved into the source's folders.
+        moved: usize,
         /// History addresses added; `None` when history was not asked for.
         history: Option<usize>,
         error: Option<String>,
@@ -633,6 +677,14 @@ pub enum Event {
         bookmarked: bool,
         bookmark: Option<BookmarkView>,
         folders: Vec<FolderView>,
+        /// Folder a new bookmark was saved in last, offered again.
+        last_folder: Option<i64>,
+    },
+    BookmarkTree {
+        folders: Vec<FolderView>,
+        bookmarks: Vec<BookmarkView>,
+        expanded: bool,
+        open: Vec<i64>,
     },
     BookmarksData {
         folders: Vec<FolderView>,

@@ -155,6 +155,14 @@ CREATE TABLE IF NOT EXISTS session_icons (
 );
 ";
 
+/// Small things the interface remembers per profile, such as which bookmark folders are open.
+const MIGRATION_5: &str = "
+CREATE TABLE IF NOT EXISTS ui_state (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+";
+
 pub struct Store {
     conn: Connection,
 }
@@ -189,7 +197,13 @@ impl Store {
             ))?;
             v = 4;
         }
-        if v != 4 {
+        if v == 4 {
+            conn.execute_batch(&format!(
+                "BEGIN; {MIGRATION_5} PRAGMA user_version=5; COMMIT;"
+            ))?;
+            v = 5;
+        }
+        if v != 5 {
             return Err(Error::Version(v));
         }
         bookmarks::ensure_default_folder(&conn)?;
@@ -330,6 +344,76 @@ impl Store {
         bookmarks::create_folder(&self.conn, name)
     }
 
+    pub fn create_bookmark_folder_in(&self, parent: Option<i64>, name: &str) -> Result<i64, Error> {
+        bookmarks::create_folder_in(&self.conn, parent, name)
+    }
+
+    pub fn bookmark_folder_for_path(&self, path: &[String]) -> Result<Option<i64>, Error> {
+        bookmarks::folder_for_path(&self.conn, path)
+    }
+
+    pub fn rename_bookmark_folder(&self, id: i64, name: &str) -> Result<(), Error> {
+        bookmarks::rename_folder(&self.conn, id, name)
+    }
+
+    pub fn rename_bookmark(&self, id: i64, title: &str) -> Result<(), Error> {
+        bookmarks::rename_bookmark(&self.conn, id, title)
+    }
+
+    pub fn delete_bookmark_folder(&self, id: i64) -> Result<(), Error> {
+        bookmarks::delete_folder(&self.conn, id)
+    }
+
+    pub fn move_bookmark_folder(
+        &self,
+        id: i64,
+        parent: Option<i64>,
+        before: Option<i64>,
+    ) -> Result<(), Error> {
+        bookmarks::move_folder(&self.conn, id, parent, before)
+    }
+
+    pub fn move_bookmark(&self, id: i64, folder: i64, before: Option<i64>) -> Result<(), Error> {
+        bookmarks::move_bookmark(&self.conn, id, folder, before)
+    }
+
+    pub fn prune_empty_bookmark_folders(&self, folders: &[i64]) -> Result<(), Error> {
+        bookmarks::prune_empty_folders(&self.conn, folders)
+    }
+
+    /// The names from the top level down to `folder`.
+    pub fn bookmark_folder_path(&self, folder: i64) -> Result<Vec<String>, Error> {
+        let folders = self.list_bookmark_folders()?;
+        let mut path = Vec::new();
+        let mut next = Some(folder);
+        while let Some(id) = next
+            && let Some(f) = folders.iter().find(|f| f.id == id)
+            && path.len() <= folders.len()
+        {
+            path.push(f.name.clone());
+            next = f.parent_id;
+        }
+        path.reverse();
+        Ok(path)
+    }
+
+    pub fn ui_state(&self, key: &str) -> Option<String> {
+        self.conn
+            .query_row("SELECT value FROM ui_state WHERE key = ?1", [key], |r| {
+                r.get(0)
+            })
+            .ok()
+    }
+
+    pub fn set_ui_state(&self, key: &str, value: &str) -> Result<(), Error> {
+        self.conn.execute(
+            "INSERT INTO ui_state (key, value) VALUES (?1, ?2)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            [key, value],
+        )?;
+        Ok(())
+    }
+
     pub fn find_bookmark_by_url(&self, url: &str) -> Result<Option<Bookmark>, Error> {
         bookmarks::find_by_url(&self.conn, url)
     }
@@ -358,8 +442,12 @@ impl Store {
     pub fn copy_bookmarks_to(&self, other: &Store) -> Result<usize, Error> {
         let mut copied = 0;
         for b in self.list_bookmarks(None, "")? {
-            let folder = other.create_bookmark_folder(&b.folder_name)?;
-            other.save_bookmark(&b.url, &b.title, Some(folder))?;
+            let path = match b.folder_id {
+                Some(id) => self.bookmark_folder_path(id)?,
+                None => Vec::new(),
+            };
+            let folder = other.bookmark_folder_for_path(&path)?;
+            other.save_bookmark(&b.url, &b.title, folder)?;
             copied += 1;
         }
         Ok(copied)
@@ -784,5 +872,68 @@ mod tests {
         for ext in ["", "-wal", "-shm"] {
             let _ = std::fs::remove_file(format!("{}{ext}", p.display()));
         }
+    }
+
+    #[test]
+    fn bookmark_folders_nest_move_and_delete() -> Result<(), Error> {
+        let s = Store::open(":memory:")?;
+        let path = |p: &[&str]| p.iter().map(|n| (*n).to_owned()).collect::<Vec<_>>();
+        let deep = s
+            .bookmark_folder_for_path(&path(&["Work", "Api", "Docs", "Old"]))?
+            .ok_or(Error::InvalidInput("no folder".into()))?;
+        // Same names under another parent are different folders.
+        let other = s
+            .bookmark_folder_for_path(&path(&["Home", "Docs"]))?
+            .ok_or(Error::InvalidInput("no folder".into()))?;
+        assert_eq!(
+            s.bookmark_folder_path(deep)?,
+            path(&["Work", "Api", "Docs", "Old"])
+        );
+        assert_eq!(
+            s.bookmark_folder_for_path(&path(&["work", "api", "docs", "old"]))?,
+            Some(deep)
+        );
+        s.save_bookmark("https://deep.test/", "Deep", Some(deep))?;
+        let work = s.create_bookmark_folder("Work")?;
+        assert_eq!(s.list_bookmarks(Some(work), "")?.len(), 1);
+        // Not into its own subfolder.
+        assert!(s.move_bookmark_folder(work, Some(deep), None).is_err());
+        s.move_bookmark_folder(work, Some(other), None)?;
+        assert_eq!(
+            s.bookmark_folder_path(deep)?[..2],
+            path(&["Home", "Docs"])[..]
+        );
+        s.delete_bookmark_folder(work)?;
+        assert!(s.list_bookmarks(None, "")?.is_empty());
+        assert!(s.list_bookmark_folders()?.iter().all(|f| f.name != "Api"));
+        s.set_ui_state("k", "1")?;
+        s.set_ui_state("k", "2")?;
+        assert_eq!(s.ui_state("k").as_deref(), Some("2"));
+        Ok(())
+    }
+
+    #[test]
+    fn moving_a_bookmark_orders_it_and_empty_folders_are_pruned() -> Result<(), Error> {
+        let s = Store::open(":memory:")?;
+        let from = s.create_bookmark_folder("Flat")?;
+        let to = s.create_bookmark_folder("Tree")?;
+        let a = s.save_bookmark("https://a.test/", "A", Some(to))?;
+        let b = s.save_bookmark("https://b.test/", "B", Some(from))?;
+        s.move_bookmark(b.id, to, Some(a.id))?;
+        let titles: Vec<String> = s
+            .list_bookmarks(Some(to), "")?
+            .into_iter()
+            .map(|b| b.title)
+            .collect();
+        assert_eq!(titles, ["B", "A"]);
+        s.prune_empty_bookmark_folders(&[from, to])?;
+        let names: Vec<String> = s
+            .list_bookmark_folders()?
+            .into_iter()
+            .map(|f| f.name)
+            .collect();
+        assert!(!names.contains(&"Flat".to_owned()));
+        assert!(names.contains(&"Tree".to_owned()));
+        Ok(())
     }
 }

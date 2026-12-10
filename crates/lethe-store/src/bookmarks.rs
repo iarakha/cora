@@ -8,8 +8,10 @@ use serde::{Deserialize, Serialize};
 pub struct BookmarkFolder {
     pub id: i64,
     pub name: String,
+    /// Bookmarks directly in this folder, not counting its subfolders.
     pub count: i64,
     pub position: i64,
+    pub parent_id: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -27,7 +29,7 @@ pub struct Bookmark {
 pub fn ensure_default_folder(conn: &Connection) -> Result<i64, Error> {
     let existing: Option<i64> = conn
         .query_row(
-            "SELECT id FROM bookmark_folders ORDER BY position ASC, id ASC LIMIT 1",
+            "SELECT id FROM bookmark_folders WHERE parent_id IS NULL ORDER BY position ASC, id ASC LIMIT 1",
             [],
             |r| r.get(0),
         )
@@ -46,7 +48,7 @@ pub fn ensure_default_folder(conn: &Connection) -> Result<i64, Error> {
 pub fn list_folders(conn: &Connection) -> Result<Vec<BookmarkFolder>, Error> {
     ensure_default_folder(conn)?;
     let mut st = conn.prepare(
-        "SELECT f.id, f.name, f.position, COUNT(b.id) as cnt
+        "SELECT f.id, f.name, f.position, COUNT(b.id) as cnt, f.parent_id
          FROM bookmark_folders f
          LEFT JOIN bookmarks b ON b.folder_id = f.id
          GROUP BY f.id
@@ -58,20 +60,35 @@ pub fn list_folders(conn: &Connection) -> Result<Vec<BookmarkFolder>, Error> {
             name: r.get(1)?,
             position: r.get(2)?,
             count: r.get(3)?,
+            parent_id: r.get(4)?,
         })
     })?;
     Ok(iter.collect::<Result<Vec<_>, _>>()?)
 }
 
-pub fn create_folder(conn: &Connection, name: &str) -> Result<i64, Error> {
-    let clean = name.trim();
-    if clean.is_empty() || clean.len() > 200 {
+/// The name as it is stored: trimmed and short enough for the table.
+fn folder_name(name: &str) -> Result<String, Error> {
+    let mut clean = name.trim().to_owned();
+    while clean.len() > 200 {
+        clean.pop();
+    }
+    if clean.is_empty() {
         return Err(Error::InvalidInput("invalid folder name".into()));
     }
+    Ok(clean)
+}
+
+pub fn create_folder(conn: &Connection, name: &str) -> Result<i64, Error> {
+    create_folder_in(conn, None, name)
+}
+
+/// The folder of that name inside `parent`, created when it is not there yet.
+pub fn create_folder_in(conn: &Connection, parent: Option<i64>, name: &str) -> Result<i64, Error> {
+    let clean = folder_name(name)?;
     let existing: Option<i64> = conn
         .query_row(
-            "SELECT id FROM bookmark_folders WHERE lower(name) = lower(?1) LIMIT 1",
-            params![clean],
+            "SELECT id FROM bookmark_folders WHERE lower(name) = lower(?1) AND parent_id IS ?2 LIMIT 1",
+            params![clean, parent],
             |r| r.get(0),
         )
         .ok();
@@ -79,15 +96,174 @@ pub fn create_folder(conn: &Connection, name: &str) -> Result<i64, Error> {
         return Ok(id);
     }
     let pos: i64 = conn.query_row(
-        "SELECT COALESCE(MAX(position), -1) + 1 FROM bookmark_folders",
-        [],
+        "SELECT COALESCE(MAX(position), -1) + 1 FROM bookmark_folders WHERE parent_id IS ?1",
+        params![parent],
         |r| r.get(0),
     )?;
     conn.execute(
-        "INSERT INTO bookmark_folders (name, parent_id, position, created_at) VALUES (?1, NULL, ?2, ?3)",
-        params![clean, pos, now_epoch_ms()],
+        "INSERT INTO bookmark_folders (name, parent_id, position, created_at) VALUES (?1, ?2, ?3, ?4)",
+        params![clean, parent, pos, now_epoch_ms()],
     )?;
     Ok(conn.last_insert_rowid())
+}
+
+/// The folder at `path`, creating what is missing. `None` for an empty path.
+pub fn folder_for_path(conn: &Connection, path: &[String]) -> Result<Option<i64>, Error> {
+    let mut parent = None;
+    for name in path.iter().filter(|n| !n.trim().is_empty()) {
+        parent = Some(create_folder_in(conn, parent, name)?);
+    }
+    Ok(parent)
+}
+
+pub fn rename_folder(conn: &Connection, id: i64, name: &str) -> Result<(), Error> {
+    conn.execute(
+        "UPDATE bookmark_folders SET name = ?1 WHERE id = ?2",
+        params![folder_name(name)?, id],
+    )?;
+    Ok(())
+}
+
+pub fn rename_bookmark(conn: &Connection, id: i64, title: &str) -> Result<(), Error> {
+    let clean = title.trim();
+    if clean.is_empty() {
+        return Err(Error::InvalidInput("a bookmark needs a name".into()));
+    }
+    conn.execute(
+        "UPDATE bookmarks SET title = ?1, updated_at = ?2 WHERE id = ?3",
+        params![clean, now_epoch_ms(), id],
+    )?;
+    Ok(())
+}
+
+/// The folder and every folder inside it.
+const SUBTREE: &str = "WITH RECURSIVE sub(id) AS (SELECT ?1 UNION SELECT f.id FROM bookmark_folders f JOIN sub ON f.parent_id = sub.id)";
+
+fn subtree(conn: &Connection, id: i64) -> Result<Vec<i64>, Error> {
+    let mut st = conn.prepare(&format!("{SUBTREE} SELECT id FROM sub"))?;
+    let ids = st.query_map(params![id], |r| r.get(0))?;
+    Ok(ids.collect::<Result<Vec<_>, _>>()?)
+}
+
+/// Remove a folder with everything inside it.
+pub fn delete_folder(conn: &Connection, id: i64) -> Result<(), Error> {
+    let tx = conn.unchecked_transaction()?;
+    tx.execute(
+        &format!("{SUBTREE} DELETE FROM bookmarks WHERE folder_id IN (SELECT id FROM sub)"),
+        params![id],
+    )?;
+    tx.execute(
+        &format!("{SUBTREE} DELETE FROM bookmark_folders WHERE id IN (SELECT id FROM sub)"),
+        params![id],
+    )?;
+    tx.commit()?;
+    Ok(())
+}
+
+/// Put `id` before `before` (or last) and number the siblings in that order.
+fn renumber(
+    conn: &Connection,
+    list: &str,
+    update: &str,
+    parent: Option<i64>,
+    id: i64,
+    before: Option<i64>,
+) -> Result<(), Error> {
+    let mut ids: Vec<i64> = conn
+        .prepare(list)?
+        .query_map(params![parent], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    ids.retain(|other| *other != id);
+    let at = before
+        .and_then(|b| ids.iter().position(|other| *other == b))
+        .unwrap_or(ids.len());
+    ids.insert(at, id);
+    let mut st = conn.prepare(update)?;
+    for (position, other) in ids.iter().enumerate() {
+        st.execute(params![position as i64, other])?;
+    }
+    Ok(())
+}
+
+/// Move a folder into `parent` (`None` = top level), before the sibling `before`.
+pub fn move_folder(
+    conn: &Connection,
+    id: i64,
+    parent: Option<i64>,
+    before: Option<i64>,
+) -> Result<(), Error> {
+    if let Some(target) = parent
+        && subtree(conn, id)?.contains(&target)
+    {
+        return Err(Error::InvalidInput(
+            "a folder cannot go inside itself".into(),
+        ));
+    }
+    let tx = conn.unchecked_transaction()?;
+    tx.execute(
+        "UPDATE bookmark_folders SET parent_id = ?1 WHERE id = ?2",
+        params![parent, id],
+    )?;
+    renumber(
+        &tx,
+        "SELECT id FROM bookmark_folders WHERE parent_id IS ?1 ORDER BY position ASC, id ASC",
+        "UPDATE bookmark_folders SET position = ?1 WHERE id = ?2",
+        parent,
+        id,
+        before,
+    )?;
+    tx.commit()?;
+    Ok(())
+}
+
+pub fn move_bookmark(
+    conn: &Connection,
+    id: i64,
+    folder: i64,
+    before: Option<i64>,
+) -> Result<(), Error> {
+    let tx = conn.unchecked_transaction()?;
+    tx.execute(
+        "UPDATE bookmarks SET folder_id = ?1 WHERE id = ?2",
+        params![folder, id],
+    )?;
+    renumber(
+        &tx,
+        "SELECT id FROM bookmarks WHERE folder_id IS ?1 ORDER BY position ASC, id DESC",
+        "UPDATE bookmarks SET position = ?1 WHERE id = ?2",
+        Some(folder),
+        id,
+        before,
+    )?;
+    tx.commit()?;
+    Ok(())
+}
+
+/// Delete those of `folders` that hold nothing, then their parents if that emptied them. The
+/// default folder stays.
+pub fn prune_empty_folders(conn: &Connection, folders: &[i64]) -> Result<(), Error> {
+    let keep = ensure_default_folder(conn)?;
+    let mut queue = folders.to_vec();
+    while let Some(id) = queue.pop() {
+        if id == keep {
+            continue;
+        }
+        let row: Option<(Option<i64>, i64)> = conn
+            .query_row(
+                "SELECT parent_id,
+                   (SELECT COUNT(*) FROM bookmarks WHERE folder_id = f.id)
+                   + (SELECT COUNT(*) FROM bookmark_folders WHERE parent_id = f.id)
+                 FROM bookmark_folders f WHERE id = ?1",
+                params![id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .ok();
+        if let Some((parent, 0)) = row {
+            conn.execute("DELETE FROM bookmark_folders WHERE id = ?1", params![id])?;
+            queue.extend(parent);
+        }
+    }
+    Ok(())
 }
 
 pub fn find_by_url(conn: &Connection, url: &str) -> Result<Option<Bookmark>, Error> {
@@ -195,12 +371,14 @@ pub fn list_bookmarks(
         (Some(_), true) => {
             "SELECT b.id, b.folder_id, COALESCE(f.name, 'Bookmarks'), b.title, b.url, b.position, b.created_at, b.updated_at
              FROM bookmarks b LEFT JOIN bookmark_folders f ON f.id = b.folder_id
-             WHERE b.folder_id = ?1 ORDER BY b.position ASC, b.id DESC"
+             WHERE b.folder_id IN (WITH RECURSIVE sub(id) AS (SELECT ?1 UNION SELECT c.id FROM bookmark_folders c JOIN sub ON c.parent_id = sub.id) SELECT id FROM sub)
+             ORDER BY b.folder_id = ?1 DESC, b.folder_id ASC, b.position ASC, b.id DESC"
         }
         (Some(_), false) => {
             "SELECT b.id, b.folder_id, COALESCE(f.name, 'Bookmarks'), b.title, b.url, b.position, b.created_at, b.updated_at
              FROM bookmarks b LEFT JOIN bookmark_folders f ON f.id = b.folder_id
-             WHERE b.folder_id = ?1 AND (lower(b.title) LIKE lower(?2) OR lower(b.url) LIKE lower(?2))
+             WHERE b.folder_id IN (WITH RECURSIVE sub(id) AS (SELECT ?1 UNION SELECT c.id FROM bookmark_folders c JOIN sub ON c.parent_id = sub.id) SELECT id FROM sub)
+               AND (lower(b.title) LIKE lower(?2) OR lower(b.url) LIKE lower(?2))
              ORDER BY b.position ASC, b.id DESC"
         }
         (None, true) => {

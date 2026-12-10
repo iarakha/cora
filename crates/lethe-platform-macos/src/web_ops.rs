@@ -293,7 +293,8 @@ pub struct ImportSource {
     pub detail: String,
 }
 
-type Imported = Vec<(String, String, String)>;
+/// Folder names from the top level down, title, address.
+type Imported = Vec<(Vec<String>, String, String)>;
 
 fn library() -> Option<PathBuf> {
     Some(PathBuf::from(std::env::var_os("HOME")?).join("Library"))
@@ -343,7 +344,7 @@ fn chromium_bookmarks(profiles: &[PathBuf], name: &str) -> Option<Result<Importe
         }
     }
     let mut seen = std::collections::HashSet::new();
-    items.retain(|(_, _, url): &(String, String, String)| seen.insert(url.clone()));
+    items.retain(|(_, _, url): &(Vec<String>, String, String)| seen.insert(url.clone()));
     Some(match failure {
         Some(message) if items.is_empty() => Err(message),
         _ => Ok(items),
@@ -416,7 +417,12 @@ pub fn import_bookmarks(source: &str) -> Result<Imported, String> {
     let val: serde_json::Value =
         serde_json::from_slice(&out.stdout).map_err(|e| format!("invalid Safari JSON: {e}"))?;
     let mut items = Vec::new();
-    collect_safari_nodes(&val, "Imported Safari", &mut items);
+    collect_safari_nodes(&val, &mut Vec::new(), &mut items);
+    for (path, ..) in &mut items {
+        if path.is_empty() {
+            path.push("Imported Safari".to_owned());
+        }
+    }
     Ok(items)
 }
 
@@ -437,30 +443,45 @@ pub fn history_files(source: &str) -> Vec<PathBuf> {
     })
 }
 
+/// The bookmarks bar becomes the top level; "Other bookmarks" and the like stay folders. A
+/// bookmark outside any folder goes to `default_folder`.
 fn parse_chromium_bookmarks(
     path: &std::path::Path,
     default_folder: &str,
-) -> Result<Vec<(String, String, String)>, String> {
+) -> Result<Imported, String> {
     let raw = std::fs::read_to_string(path)
         .map_err(|e| format!("Could not open {}: {e}", path.display()))?;
     let val: serde_json::Value =
         serde_json::from_str(&raw).map_err(|e| format!("invalid Chromium JSON: {e}"))?;
     let mut items = Vec::new();
     if let Some(roots) = val.get("roots").and_then(|r| r.as_object()) {
-        for node in roots.values() {
-            collect_chromium_nodes(node, default_folder, &mut items);
+        for (key, node) in roots {
+            let mut folders = Vec::new();
+            if key != "bookmark_bar"
+                && let Some(name) = node.get("name").and_then(|v| v.as_str())
+            {
+                folders.push(name.to_owned());
+            }
+            for child in node
+                .get("children")
+                .and_then(|v| v.as_array())
+                .into_iter()
+                .flatten()
+            {
+                collect_chromium_nodes(child, &mut folders, &mut items);
+            }
+        }
+    }
+    for (path, ..) in &mut items {
+        if path.is_empty() {
+            path.push(default_folder.to_owned());
         }
     }
     Ok(items)
 }
 
-fn collect_chromium_nodes(
-    node: &serde_json::Value,
-    folder: &str,
-    out: &mut Vec<(String, String, String)>,
-) {
-    let kind = node.get("type").and_then(|v| v.as_str()).unwrap_or("");
-    if kind == "url" {
+fn collect_chromium_nodes(node: &serde_json::Value, folders: &mut Vec<String>, out: &mut Imported) {
+    if node.get("type").and_then(|v| v.as_str()) == Some("url") {
         if let Some(url) = node.get("url").and_then(|v| v.as_str())
             && (url.starts_with("http://") || url.starts_with("https://"))
         {
@@ -469,27 +490,28 @@ fn collect_chromium_nodes(
                 .and_then(|v| v.as_str())
                 .unwrap_or(url)
                 .to_owned();
-            out.push((folder.to_owned(), title, url.to_owned()));
+            out.push((folders.clone(), title, url.to_owned()));
         }
         return;
     }
-    let next_folder = node
+    let name = node
         .get("name")
         .and_then(|v| v.as_str())
-        .filter(|n| !n.trim().is_empty())
-        .unwrap_or(folder);
+        .filter(|n| !n.trim().is_empty());
+    if let Some(name) = name {
+        folders.push(name.to_owned());
+    }
     if let Some(children) = node.get("children").and_then(|v| v.as_array()) {
         for child in children {
-            collect_chromium_nodes(child, next_folder, out);
+            collect_chromium_nodes(child, folders, out);
         }
+    }
+    if name.is_some() {
+        folders.pop();
     }
 }
 
-fn collect_safari_nodes(
-    node: &serde_json::Value,
-    folder: &str,
-    out: &mut Vec<(String, String, String)>,
-) {
+fn collect_safari_nodes(node: &serde_json::Value, folders: &mut Vec<String>, out: &mut Imported) {
     if let Some(url) = node.get("URLString").and_then(|v| v.as_str())
         && (url.starts_with("http://") || url.starts_with("https://"))
     {
@@ -499,18 +521,24 @@ fn collect_safari_nodes(
             .and_then(|t| t.as_str())
             .unwrap_or(url)
             .to_owned();
-        out.push((folder.to_owned(), title, url.to_owned()));
+        out.push((folders.clone(), title, url.to_owned()));
         return;
     }
-    let next_folder = node
+    // The root has no title and the favorites bar is the top level.
+    let name = node
         .get("Title")
         .and_then(|v| v.as_str())
-        .filter(|t| !t.trim().is_empty())
-        .unwrap_or(folder);
+        .filter(|t| !t.trim().is_empty() && *t != "BookmarksBar");
+    if let Some(name) = name {
+        folders.push(name.to_owned());
+    }
     if let Some(children) = node.get("Children").and_then(|v| v.as_array()) {
         for child in children {
-            collect_safari_nodes(child, next_folder, out);
+            collect_safari_nodes(child, folders, out);
         }
+    }
+    if name.is_some() {
+        folders.pop();
     }
 }
 
@@ -702,6 +730,18 @@ mod import_tests {
         assert_eq!(ids, ["dia", "safari", "file"]);
         assert_eq!(sources[0].detail, "3 bookmarks");
         assert!(sources[1].detail.starts_with("macOS blocks"));
+        let nested = dia.join("Default/Bookmarks");
+        std::fs::write(
+            &nested,
+            r#"{"roots":{"bookmark_bar":{"type":"folder","name":"Bookmarks bar","children":[
+                {"type":"url","name":"top","url":"https://top.test/"},
+                {"type":"folder","name":"A","children":[{"type":"folder","name":"B","children":[
+                    {"type":"folder","name":"C","children":[{"type":"url","name":"deep","url":"https://deep.test/"}]}]}]}]},
+              "other":{"type":"folder","name":"Other","children":[{"type":"url","name":"o","url":"https://o.test/"}]}}}"#,
+        )?;
+        let found = parse_chromium_bookmarks(&nested, "Imported Dia").unwrap_or_default();
+        let paths: Vec<String> = found.iter().map(|(p, ..)| p.join("/")).collect();
+        assert_eq!(paths, ["Imported Dia", "A/B/C", "Other"]);
         std::fs::remove_dir_all(&lib)?;
         Ok(())
     }

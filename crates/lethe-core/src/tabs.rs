@@ -516,6 +516,11 @@ impl TabManager {
         self.active
     }
 
+    /// The first tab showing exactly `url`.
+    pub fn find_by_url(&self, url: &str) -> Option<TabId> {
+        self.tabs.iter().find(|t| t.url == url).map(|t| t.id)
+    }
+
     /// Pop the most recently closed tab entry (Cmd+Shift+T).
     pub fn pop_closed_tab(&mut self) -> Option<ClosedTab> {
         self.closed_tabs.pop()

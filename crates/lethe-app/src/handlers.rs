@@ -184,16 +184,7 @@ pub fn push_bookmark_status(win: &WindowState, store: Option<&Store>) {
     let Some(s) = store else {
         return;
     };
-    let folders = s
-        .list_bookmark_folders()
-        .unwrap_or_default()
-        .into_iter()
-        .map(|f| FolderView {
-            id: f.id,
-            name: f.name,
-            count: f.count,
-        })
-        .collect();
+    let folders = folder_views(s);
     let found = s.find_bookmark_by_url(&active.url).ok().flatten();
     let bookmarked = found.is_some();
     let bookmark = found.map(|b| BookmarkView {
@@ -208,7 +199,66 @@ pub fn push_bookmark_status(win: &WindowState, store: Option<&Store>) {
         bookmarked,
         bookmark,
         folders,
+        last_folder: s.ui_state(LAST_FOLDER).and_then(|id| id.parse().ok()),
     });
+}
+
+fn folder_views(store: &Store) -> Vec<FolderView> {
+    store
+        .list_bookmark_folders()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|f| FolderView {
+            id: f.id,
+            name: f.name,
+            count: f.count,
+            parent_id: f.parent_id,
+        })
+        .collect()
+}
+
+fn bookmark_view(b: lethe_store::bookmarks::Bookmark) -> BookmarkView {
+    BookmarkView {
+        id: b.id,
+        folder_id: b.folder_id,
+        folder_name: b.folder_name,
+        title: b.title,
+        url: b.url,
+    }
+}
+
+/// The sidebar's tree: every folder, and every bookmark in the order it sits in its folder.
+pub fn push_bookmark_tree(win: &WindowState, store: Option<&Store>) {
+    let Some(s) = store else {
+        return;
+    };
+    let folders = folder_views(s);
+    let mut bookmarks: Vec<_> = s.list_bookmarks(None, "").unwrap_or_default();
+    bookmarks.sort_by_key(|b| (b.position, std::cmp::Reverse(b.id)));
+    let open = s
+        .ui_state(OPEN_FOLDERS)
+        .map(|list| list.split(',').filter_map(|id| id.parse().ok()).collect())
+        .unwrap_or_default();
+    win.push_event(&Event::BookmarkTree {
+        folders,
+        bookmarks: bookmarks.into_iter().map(bookmark_view).collect(),
+        expanded: s.ui_state(SECTION_OPEN).as_deref() == Some("1"),
+        open,
+    });
+}
+
+const SECTION_OPEN: &str = "bookmarks_expanded";
+const OPEN_FOLDERS: &str = "bookmarks_open_folders";
+const LAST_FOLDER: &str = "bookmarks_last_folder";
+
+/// After any change: every window gets the new tree, and the command palette the new list.
+fn bookmarks_changed(app: &mut App) {
+    if let Some(s) = &app.store {
+        load_palette_from_store(s, &mut app.session_index);
+    }
+    for win in app.windows.values() {
+        push_bookmark_tree(win, app.store.as_ref());
+    }
 }
 
 pub fn push_bookmarks_data(
@@ -220,27 +270,12 @@ pub fn push_bookmarks_data(
     let Some(s) = store else {
         return;
     };
-    let folders = s
-        .list_bookmark_folders()
-        .unwrap_or_default()
-        .into_iter()
-        .map(|f| FolderView {
-            id: f.id,
-            name: f.name,
-            count: f.count,
-        })
-        .collect();
+    let folders = folder_views(s);
     let bookmarks = s
         .list_bookmarks(folder_id, query)
         .unwrap_or_default()
         .into_iter()
-        .map(|b| BookmarkView {
-            id: b.id,
-            folder_id: b.folder_id,
-            folder_name: b.folder_name,
-            title: b.title,
-            url: b.url,
-        })
+        .map(bookmark_view)
         .collect();
     win.push_event(&Event::BookmarksData { folders, bookmarks });
 }
@@ -468,7 +503,10 @@ fn export_backup(app: &App, base: &Path) -> Result<(PathBuf, usize), String> {
             .map_err(|e| e.to_string())?
             .into_iter()
             .map(|b| lethe_core::backup::BackupItem {
-                folder: b.folder_name,
+                folders: b
+                    .folder_id
+                    .and_then(|id| store.bookmark_folder_path(id).ok())
+                    .unwrap_or_default(),
                 title: b.title,
                 url: b.url,
             })
@@ -502,10 +540,10 @@ fn import_backup_file(app: &mut App, path: &Path) -> Result<String, String> {
             }
             let store = app.store.as_ref().ok_or("No profile database is open")?;
             for item in &items {
-                let folder = store.create_bookmark_folder(&item.folder).ok();
+                let folder = store.bookmark_folder_for_path(&item.folders).ok().flatten();
                 let _ = store.save_bookmark(&item.url, &item.title, folder);
             }
-            load_palette_from_store(store, &mut app.session_index);
+            bookmarks_changed(app);
             Ok(format!("Imported {} bookmarks", items.len()))
         }
         "toml" => {
@@ -1028,10 +1066,17 @@ pub fn cleanup_download_list(store: Option<&Store>, settings: &Settings) -> bool
 
 /// Bring bookmarks, and history when asked, over from another browser. Its files are only read;
 /// nothing there is changed (FR-ONB-02, FR-BKM-03).
-fn import_from_browser(app: &mut App, wid: WindowId, source: &str, with_history: bool) {
+fn import_from_browser(
+    app: &mut App,
+    wid: WindowId,
+    source: &str,
+    with_history: bool,
+    restore: bool,
+) {
     let mut problems = Vec::new();
     let mut imported = 0;
     let mut already = 0;
+    let mut moved = 0;
     let found = if source == "file" {
         let Some(path) = lethe_platform_macos::choose_bookmarks_file() else {
             if let Some(win) = app.windows.get(&wid) {
@@ -1039,6 +1084,7 @@ fn import_from_browser(app: &mut App, wid: WindowId, source: &str, with_history:
                     source: source.to_owned(),
                     imported: 0,
                     already: 0,
+                    moved: 0,
                     history: None,
                     error: None,
                     cancelled: true,
@@ -1054,16 +1100,29 @@ fn import_from_browser(app: &mut App, wid: WindowId, source: &str, with_history:
         Ok(items) => {
             let total = items.len();
             if let Some(s) = &app.store {
-                for (folder, title, url) in items {
-                    // A bookmark that is already here keeps its folder and title.
-                    if s.find_bookmark_by_url(&url).ok().flatten().is_some() {
+                let mut left_behind = Vec::new();
+                for (path, title, url) in items {
+                    // A bookmark that is already here keeps its title, and its folder unless
+                    // the person asked for the source's folders back.
+                    if let Some(existing) = s.find_bookmark_by_url(&url).ok().flatten() {
                         already += 1;
+                        if restore
+                            && let Ok(Some(folder)) = s.bookmark_folder_for_path(&path)
+                            && existing.folder_id != Some(folder)
+                            && s.move_bookmark(existing.id, folder, None).is_ok()
+                        {
+                            moved += 1;
+                            left_behind.extend(existing.folder_id);
+                        }
                         continue;
                     }
-                    let folder = s.create_bookmark_folder(&folder).ok();
+                    let folder = s.bookmark_folder_for_path(&path).ok().flatten();
                     if s.save_bookmark(&url, &title, folder).is_ok() {
                         imported += 1;
                     }
+                }
+                if let Err(e) = s.prune_empty_bookmark_folders(&left_behind) {
+                    tracing::warn!(%e, "empty folders not removed");
                 }
             }
             if imported + already < total {
@@ -1081,9 +1140,7 @@ fn import_from_browser(app: &mut App, wid: WindowId, source: &str, with_history:
             0
         })
     });
-    if let Some(s) = &app.store {
-        load_palette_from_store(s, &mut app.session_index);
-    }
+    bookmarks_changed(app);
     let Some(win) = app.windows.get(&wid) else {
         return;
     };
@@ -1092,13 +1149,16 @@ fn import_from_browser(app: &mut App, wid: WindowId, source: &str, with_history:
         source: source.to_owned(),
         imported,
         already,
+        moved,
         history,
         error: error.clone(),
         cancelled: false,
     });
     push_bookmarks_data(win, app.store.as_ref(), None, "");
     let mut summary = format!("Imported {imported} bookmarks");
-    if already > 0 {
+    if moved > 0 {
+        summary.push_str(&format!(" ({moved} moved into their folders)"));
+    } else if already > 0 {
         summary.push_str(&format!(" ({already} already here)"));
     }
     if let Some(count) = history {
@@ -1118,7 +1178,54 @@ fn import_from_browser(app: &mut App, wid: WindowId, source: &str, with_history:
     });
 }
 
-fn read_bookmarks_file(path: &Path) -> Result<Vec<(String, String, String)>, String> {
+fn bookmark_edit(
+    app: &mut App,
+    done: Option<Result<(), lethe_store::Error>>,
+) -> Result<(), ErrorInfo> {
+    bookmarks_changed(app);
+    match done {
+        Some(Err(e)) => {
+            toast_all(
+                app,
+                ToastLevel::Warning,
+                "Bookmarks not changed",
+                Some(e.to_string()),
+            );
+            Err(err_info("bookmark_edit_failed", e))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Show the tab already on that address, or open one. In the background the current tab stays.
+fn open_bookmark(
+    app: &mut App,
+    wid: WindowId,
+    url: String,
+    background: bool,
+    focused: bool,
+) -> Result<(), ErrorInfo> {
+    let Some(win) = app.windows.get_mut(&wid) else {
+        return Ok(());
+    };
+    let current = win.tabs.active_id();
+    let open = win.tabs.find_by_url(&url);
+    match open {
+        Some(tab) if !background => win.activate_tab(tab, &app.menu, focused)?,
+        Some(_) => {}
+        None => {
+            win.open_tab(url, &app.menu, focused)
+                .map_err(|e| err_info("bookmark_open_failed", e))?;
+            if background && let Some(current) = current {
+                win.activate_tab(current, &app.menu, focused)?;
+            }
+        }
+    }
+    app.mark_session_dirty();
+    Ok(())
+}
+
+fn read_bookmarks_file(path: &Path) -> Result<Vec<(Vec<String>, String, String)>, String> {
     let raw = std::fs::read_to_string(path).map_err(|e| format!("Could not read the file: {e}"))?;
     let items = lethe_core::backup::parse_bookmarks_html(&raw);
     if items.is_empty() {
@@ -1126,7 +1233,7 @@ fn read_bookmarks_file(path: &Path) -> Result<Vec<(String, String, String)>, Str
     }
     Ok(items
         .into_iter()
-        .map(|item| (item.folder, item.title, item.url))
+        .map(|item| (item.folders, item.title, item.url))
         .collect())
 }
 
@@ -1321,9 +1428,13 @@ pub fn handle_m3_m4_command(
                     .as_deref()
                     .and_then(|n| s.create_bookmark_folder(n).ok())
                     .or(folder_id);
-                let _ = s.save_bookmark(&url, &title, fid);
-                load_palette_from_store(s, &mut app.session_index);
+                if let Ok(saved) = s.save_bookmark(&url, &title, fid)
+                    && let Some(folder) = saved.folder_id
+                {
+                    let _ = s.set_ui_state(LAST_FOLDER, &folder.to_string());
+                }
             }
+            bookmarks_changed(app);
             if let Some(win) = app.windows.get(&wid) {
                 push_bookmark_status(win, app.store.as_ref());
                 push_bookmarks_data(win, app.store.as_ref(), None, "");
@@ -1342,8 +1453,8 @@ pub fn handle_m3_m4_command(
                 } else if let Some(u) = url {
                     let _ = s.remove_bookmark_by_url(&u);
                 }
-                load_palette_from_store(s, &mut app.session_index);
             }
+            bookmarks_changed(app);
             if let Some(win) = app.windows.get(&wid) {
                 push_bookmark_status(win, app.store.as_ref());
                 push_bookmarks_data(win, app.store.as_ref(), None, "");
@@ -1355,6 +1466,75 @@ pub fn handle_m3_m4_command(
                 push_bookmarks_data(win, app.store.as_ref(), folder_id, &query);
             }
             return Some(Ok(()));
+        }
+        Command::BookmarkTreeQuery => {
+            if let Some(win) = app.windows.get(&wid) {
+                push_bookmark_tree(win, app.store.as_ref());
+            }
+            return Some(Ok(()));
+        }
+        Command::BookmarkTreeView { expanded, open } => {
+            // A private window leaves no trace.
+            if app.windows.get(&wid).is_some_and(|w| !w.private)
+                && let Some(s) = &app.store
+            {
+                let open: Vec<String> = open.iter().take(500).map(i64::to_string).collect();
+                let _ = s.set_ui_state(SECTION_OPEN, if expanded { "1" } else { "0" });
+                let _ = s.set_ui_state(OPEN_FOLDERS, &open.join(","));
+            }
+            return Some(Ok(()));
+        }
+        Command::BookmarkOpen { id, background } => {
+            let url = app
+                .store
+                .as_ref()
+                .and_then(|s| s.list_bookmarks(None, "").ok())
+                .and_then(|all| all.into_iter().find(|b| b.id == id))
+                .map(|b| b.url);
+            let Some(url) = url else {
+                return Some(Ok(()));
+            };
+            return Some(open_bookmark(app, wid, url, background, focused));
+        }
+        Command::BookmarkRename { id, title } => {
+            let done = app.store.as_ref().map(|s| s.rename_bookmark(id, &title));
+            return Some(bookmark_edit(app, done));
+        }
+        Command::BookmarkMove {
+            id,
+            folder_id,
+            before,
+        } => {
+            let done = app
+                .store
+                .as_ref()
+                .map(|s| s.move_bookmark(id, folder_id, before));
+            return Some(bookmark_edit(app, done));
+        }
+        Command::BookmarkFolderNew { parent, name } => {
+            let done = app
+                .store
+                .as_ref()
+                .map(|s| s.create_bookmark_folder_in(parent, &name).map(|_| ()));
+            return Some(bookmark_edit(app, done));
+        }
+        Command::BookmarkFolderRename { id, name } => {
+            let done = app
+                .store
+                .as_ref()
+                .map(|s| s.rename_bookmark_folder(id, &name));
+            return Some(bookmark_edit(app, done));
+        }
+        Command::BookmarkFolderMove { id, parent, before } => {
+            let done = app
+                .store
+                .as_ref()
+                .map(|s| s.move_bookmark_folder(id, parent, before));
+            return Some(bookmark_edit(app, done));
+        }
+        Command::BookmarkFolderDelete { id } => {
+            let done = app.store.as_ref().map(|s| s.delete_bookmark_folder(id));
+            return Some(bookmark_edit(app, done));
         }
         Command::ImportSourcesQuery => {
             if let Some(win) = app.windows.get(&wid) {
@@ -1370,8 +1550,12 @@ pub fn handle_m3_m4_command(
             }
             return Some(Ok(()));
         }
-        Command::BookmarksImport { source, history } => {
-            import_from_browser(app, wid, &source, history);
+        Command::BookmarksImport {
+            source,
+            history,
+            restore,
+        } => {
+            import_from_browser(app, wid, &source, history, restore);
             return Some(Ok(()));
         }
         Command::DownloadsQuery => {
