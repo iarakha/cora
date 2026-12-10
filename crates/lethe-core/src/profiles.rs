@@ -125,7 +125,31 @@ fn clean_name(raw: &str) -> Result<String, ProfileError> {
     Ok(name)
 }
 
+/// Another browser's profile name made into a Lethe one; `fallback` when nothing is left.
+pub fn import_name(raw: &str, fallback: &str) -> String {
+    let words = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+    let name: String = words
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(MAX_PROFILE_NAME_CHARS)
+        .collect();
+    let name = name.trim();
+    if name.is_empty() {
+        fallback.to_owned()
+    } else {
+        name.to_owned()
+    }
+}
+
 impl ProfileList {
+    /// Names are unique regardless of case, so this finds at most one.
+    pub fn find_by_name(&self, name: &str) -> Option<&Profile> {
+        let wanted = name.to_lowercase();
+        self.profiles
+            .iter()
+            .find(|p| p.name.to_lowercase() == wanted)
+    }
+
     /// Read `profiles.json`. A missing, unreadable or damaged file gives the default list; the
     /// default profile is always present and the active id always names an existing profile.
     pub fn load(path: &Path) -> Self {
@@ -282,6 +306,17 @@ mod tests {
             list.create("one more", id(99), 0),
             Err(ProfileError::TooMany)
         );
+    }
+
+    #[test]
+    fn imported_names_are_cleaned_and_matched_without_case() {
+        assert_eq!(import_name("  Code;\n  work ", "x"), "Code; work");
+        assert_eq!(import_name(" \u{7} ", "Dia profile 2"), "Dia profile 2");
+        assert_eq!(import_name(&"a".repeat(60), "x").len(), 40);
+        let mut list = ProfileList::default();
+        list.create("Work", id(1), 1).unwrap();
+        assert_eq!(list.find_by_name("WORK").map(|p| p.id.clone()), Some(id(1)));
+        assert!(list.find_by_name("Home").is_none());
     }
 
     #[test]

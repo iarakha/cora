@@ -671,7 +671,7 @@ fn profile_toast(app: &App, level: ToastLevel, message: &str, detail: Option<Str
 }
 
 /// Create a profile: list entry, data folder and, when asked, a copy of the bookmarks.
-fn create_profile(app: &mut App, name: &str, copy_bookmarks: bool) -> Result<(), ErrorInfo> {
+fn create_profile(app: &mut App, name: &str, copy_bookmarks: bool) -> Result<String, ErrorInfo> {
     use lethe_core::profiles::{new_profile_id, profile_dir};
     if !app.profiles_supported {
         return Err(err_info(
@@ -700,7 +700,7 @@ fn create_profile(app: &mut App, name: &str, copy_bookmarks: bool) -> Result<(),
         .save_atomic(&app.profiles_path)
         .map_err(|e| err_info("profile_create_failed", e))?;
     app.profiles = candidate;
-    Ok(())
+    Ok(profile.id)
 }
 
 /// The `.app` folder that contains `exe` (`X.app/Contents/MacOS/bin`), if it runs from a bundle.
@@ -1104,33 +1104,7 @@ fn import_from_browser(
         Ok(items) => {
             let total = items.len();
             if let Some(s) = &app.store {
-                let mut left_behind = Vec::new();
-                for (path, title, url) in items {
-                    // A bookmark that is already here keeps its title, and its folder unless
-                    // the person asked for the source's folders back.
-                    if let Some(existing) = s.find_bookmark_by_url(&url).ok().flatten() {
-                        already += 1;
-                        if restore
-                            && let Some(folder) = s
-                                .bookmark_folder_for_path(&path)
-                                .ok()
-                                .and_then(|f| f.or_else(|| s.default_bookmark_folder().ok()))
-                            && existing.folder_id != Some(folder)
-                            && s.move_bookmark(existing.id, folder, None).is_ok()
-                        {
-                            moved += 1;
-                            left_behind.extend(existing.folder_id);
-                        }
-                        continue;
-                    }
-                    let folder = s.bookmark_folder_for_path(&path).ok().flatten();
-                    if s.save_bookmark(&url, &title, folder).is_ok() {
-                        imported += 1;
-                    }
-                }
-                if let Err(e) = s.prune_empty_bookmark_folders(&left_behind) {
-                    tracing::warn!(%e, "empty folders not removed");
-                }
+                (imported, already, moved) = merge_bookmarks(s, items, restore);
             }
             if imported + already < total {
                 problems.push(format!(
@@ -1188,6 +1162,213 @@ fn import_from_browser(
             detail,
         },
     });
+}
+
+/// Add the bookmarks that are not there yet. Returns how many were added, how many were there
+/// already and, with `restore`, how many of those moved into the source's folders.
+fn merge_bookmarks(
+    s: &Store,
+    items: Vec<(Vec<String>, String, String)>,
+    restore: bool,
+) -> (usize, usize, usize) {
+    let (mut imported, mut already, mut moved) = (0, 0, 0);
+    let mut left_behind = Vec::new();
+    for (path, title, url) in items {
+        // A bookmark that is already here keeps its title, and its folder unless the person
+        // asked for the source's folders back.
+        if let Some(existing) = s.find_bookmark_by_url(&url).ok().flatten() {
+            already += 1;
+            if restore
+                && let Some(folder) = s
+                    .bookmark_folder_for_path(&path)
+                    .ok()
+                    .and_then(|f| f.or_else(|| s.default_bookmark_folder().ok()))
+                && existing.folder_id != Some(folder)
+                && s.move_bookmark(existing.id, folder, None).is_ok()
+            {
+                moved += 1;
+                left_behind.extend(existing.folder_id);
+            }
+            continue;
+        }
+        let folder = s.bookmark_folder_for_path(&path).ok().flatten();
+        if s.save_bookmark(&url, &title, folder).is_ok() {
+            imported += 1;
+        }
+    }
+    if let Err(e) = s.prune_empty_bookmark_folders(&left_behind) {
+        tracing::warn!(%e, "empty folders not removed");
+    }
+    (imported, already, moved)
+}
+
+/// The profile a browser profile goes into.
+fn target_name(browser: &str, index: usize, profile: &web_ops::BrowserProfile) -> String {
+    lethe_core::profiles::import_name(&profile.name, &format!("{browser} profile {}", index + 1))
+}
+
+fn push_import_sources(app: &App, wid: WindowId) {
+    let Some(win) = app.windows.get(&wid) else {
+        return;
+    };
+    let sources = web_ops::import_sources()
+        .into_iter()
+        .map(|s| {
+            let found = if app.profiles_supported {
+                web_ops::browser_profiles(s.id)
+            } else {
+                Vec::new()
+            };
+            let profiles = found
+                .iter()
+                .enumerate()
+                .filter(|_| found.len() > 1)
+                .map(|(index, p)| {
+                    let name = target_name(s.name, index, p);
+                    lethe_core::ipc::ImportProfileView {
+                        folder: p.folder.clone(),
+                        exists: app.profiles.find_by_name(&name).is_some(),
+                        name,
+                        bookmarks: p.bookmarks,
+                        history: p.history,
+                    }
+                })
+                .collect();
+            lethe_core::ipc::ImportSourceView {
+                id: s.id.to_owned(),
+                name: s.name.to_owned(),
+                detail: s.detail,
+                profiles,
+            }
+        })
+        .collect();
+    let current = app
+        .profiles
+        .get(app.profiles.active_id())
+        .map(|p| p.name.clone())
+        .unwrap_or_default();
+    win.push_event(&Event::ImportSources {
+        sources,
+        current,
+        room: lethe_core::profiles::MAX_PROFILES.saturating_sub(app.profiles.profiles.len()),
+    });
+}
+
+/// Bring each chosen browser profile into the Lethe profile of its name, making it if needed.
+/// Nothing already saved is changed, in this profile or any other.
+fn import_into_profiles(
+    app: &mut App,
+    wid: WindowId,
+    source: &str,
+    folders: &[String],
+    with_history: bool,
+) {
+    let Some(browser) = web_ops::browser_name(source) else {
+        return;
+    };
+    let active = app.profiles.active_id().to_owned();
+    // The history copy stays inside Lethe's own folder until removed.
+    let scratch = app.settings_path.with_file_name("import-tmp");
+    let (mut done, mut problems) = (Vec::new(), Vec::new());
+    let (mut created, mut copy_here, mut added) = (0, false, 0);
+    for (index, profile) in web_ops::browser_profiles(source).iter().enumerate() {
+        if !folders.contains(&profile.folder) {
+            continue;
+        }
+        let name = target_name(browser, index, profile);
+        let items = match web_ops::profile_bookmarks(source, &profile.folder) {
+            Ok(items) => items,
+            Err(message) => {
+                problems.push(format!("{name}: {message}"));
+                continue;
+            }
+        };
+        let id = match app.profiles.find_by_name(&name).map(|p| p.id.clone()) {
+            Some(id) => id,
+            None => match create_profile(app, &name, false) {
+                Ok(id) => {
+                    created += 1;
+                    id
+                }
+                Err(e) => {
+                    problems.push(format!("{name}: {}", e.message));
+                    continue;
+                }
+            },
+        };
+        copy_here |= id != active
+            && app.store.as_ref().is_some_and(|current| {
+                items
+                    .iter()
+                    .any(|(_, _, url)| current.find_bookmark_by_url(url).ok().flatten().is_some())
+            });
+        let mut opened;
+        let store = if id == active {
+            app.store.as_mut()
+        } else {
+            opened = lethe_core::profiles::profile_dir(&app.base_dir, &id)
+                .and_then(|dir| Store::open(dir.join("lethe.db")).ok());
+            opened.as_mut()
+        };
+        let Some(store) = store else {
+            problems.push(format!("{name}: its data could not be opened"));
+            continue;
+        };
+        let (imported, ..) = merge_bookmarks(store, items, false);
+        let mut visits = 0;
+        if with_history && profile.history {
+            let file = web_ops::profile_history_file(source, &profile.folder);
+            match add_history(store, source, file.into_iter().collect(), &scratch) {
+                Ok(count) => visits = count,
+                Err(message) => problems.push(format!("{name}: {message}")),
+            }
+        }
+        added += imported + visits;
+        done.push(match (imported, visits) {
+            (0, 0) => format!("{name} (nothing new)"),
+            (0, _) => format!("{name} (history)"),
+            (n, _) => format!("{name} ({n})"),
+        });
+    }
+    push_profiles_all(app);
+    bookmarks_changed(app);
+    push_import_sources(app, wid);
+    if let Some(win) = app.windows.get(&wid) {
+        push_bookmarks_data(win, app.store.as_ref(), None, "");
+    }
+    let message = match (created, done.len()) {
+        (_, 0) => "Nothing was imported".to_owned(),
+        (0, _) if added == 0 => format!("Already up to date with {browser}"),
+        (0, n) => format!("Imported into {n} profiles from {browser}"),
+        (1, _) => format!("Created 1 profile from {browser}"),
+        (n, _) => format!("Created {n} profiles from {browser}"),
+    };
+    let level = if done.is_empty() {
+        ToastLevel::Warning
+    } else {
+        ToastLevel::Success
+    };
+    let mut detail = Vec::new();
+    if !done.is_empty() {
+        detail.push(format!(
+            "{}. Switch from the profile chip in the sidebar.",
+            done.join(", ")
+        ));
+    }
+    if copy_here && let Some(here) = app.profiles.get(&active) {
+        detail.push(format!(
+            "{} still has its own copy. Remove it yourself if you no longer need it.",
+            here.name
+        ));
+    }
+    detail.extend(problems);
+    if let Some(win) = app.windows.get(&wid) {
+        win.push_event(&Event::Toast {
+            level,
+            message,
+            detail: (!detail.is_empty()).then(|| detail.join(" ")),
+        });
+    }
 }
 
 fn bookmark_edit(
@@ -1249,15 +1430,29 @@ fn read_bookmarks_file(path: &Path) -> Result<Vec<(Vec<String>, String, String)>
         .collect())
 }
 
-fn import_history(app: &mut App, source: &str) -> Result<usize, String> {
-    use lethe_store::import::{HistoryFormat, read_history};
-    let unreadable = if source == "safari" {
+fn history_unreadable(source: &str) -> &'static str {
+    if source == "safari" {
         "History could not be read (Safari needs Full Disk Access)"
     } else {
         "History could not be read"
-    };
+    }
+}
+
+fn import_history(app: &mut App, source: &str) -> Result<usize, String> {
     // The copy holds browsing history, so it stays inside Lethe's own folder until removed.
     let scratch = app.settings_path.with_file_name("import-tmp");
+    let store = app.store.as_mut().ok_or(history_unreadable(source))?;
+    add_history(store, source, web_ops::history_files(source), &scratch)
+}
+
+/// Read the history in `files` into `store`; returns how many addresses were added.
+fn add_history(
+    store: &mut Store,
+    source: &str,
+    files: Vec<PathBuf>,
+    scratch: &Path,
+) -> Result<usize, String> {
+    use lethe_store::import::{HistoryFormat, read_history};
     let format = if source == "safari" {
         HistoryFormat::Safari
     } else {
@@ -1265,8 +1460,8 @@ fn import_history(app: &mut App, source: &str) -> Result<usize, String> {
     };
     let mut visits = Vec::new();
     let mut read_any = false;
-    for file in web_ops::history_files(source) {
-        match read_history(format, &file, &scratch, lethe_core::archive::now_ms()) {
+    for file in files {
+        match read_history(format, &file, scratch, lethe_core::archive::now_ms()) {
             Ok(found) => {
                 read_any = true;
                 visits.extend(found);
@@ -1275,14 +1470,13 @@ fn import_history(app: &mut App, source: &str) -> Result<usize, String> {
         }
     }
     if !read_any {
-        return Err(unreadable.to_owned());
+        return Err(history_unreadable(source).to_owned());
     }
     // Several profiles: newest first, each address once, within the same limit.
     visits.sort_by_key(|visit| std::cmp::Reverse(visit.visited_at_ms));
     let mut seen = std::collections::HashSet::new();
     visits.retain(|visit| seen.insert(visit.url.clone()));
     visits.truncate(lethe_store::import::MAX_VISITS);
-    let store = app.store.as_mut().ok_or(unreadable)?;
     store.import_history(&visits).map_err(|e| {
         tracing::warn!(%e, "history import not saved");
         "History could not be saved".to_owned()
@@ -1549,17 +1743,15 @@ pub fn handle_m3_m4_command(
             return Some(bookmark_edit(app, done));
         }
         Command::ImportSourcesQuery => {
-            if let Some(win) = app.windows.get(&wid) {
-                let sources = web_ops::import_sources()
-                    .into_iter()
-                    .map(|s| lethe_core::ipc::ImportSourceView {
-                        id: s.id.to_owned(),
-                        name: s.name.to_owned(),
-                        detail: s.detail,
-                    })
-                    .collect();
-                win.push_event(&Event::ImportSources { sources });
-            }
+            push_import_sources(app, wid);
+            return Some(Ok(()));
+        }
+        Command::ImportProfiles {
+            source,
+            folders,
+            history,
+        } => {
+            import_into_profiles(app, wid, &source, &folders, history);
             return Some(Ok(()));
         }
         Command::BookmarksImport {
@@ -1673,7 +1865,7 @@ pub fn handle_m3_m4_command(
             if result.is_ok() {
                 profile_toast(app, ToastLevel::Success, "Profile created", Some(name));
             }
-            return Some(result);
+            return Some(result.map(|_| ()));
         }
         Command::ProfileSwitch { id } => {
             return Some(switch_profile(app, &id));

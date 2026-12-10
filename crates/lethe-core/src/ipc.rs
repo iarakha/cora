@@ -189,6 +189,13 @@ pub enum Command {
         #[serde(default)]
         restore: bool,
     },
+    /// Bring chosen profiles of a browser into Lethe profiles of the same name.
+    ImportProfiles {
+        source: String,
+        folders: Vec<String>,
+        #[serde(default)]
+        history: bool,
+    },
     /// The whole bookmark tree for the sidebar; answered with `BookmarkTree`.
     BookmarkTreeQuery,
     /// Whether the sidebar section and which folders are open, remembered per profile.
@@ -499,6 +506,19 @@ pub struct ImportSourceView {
     pub id: String,
     pub name: String,
     pub detail: String,
+    /// Filled when the browser has several profiles that can go into profiles of their own.
+    pub profiles: Vec<ImportProfileView>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ImportProfileView {
+    pub folder: String,
+    /// The Lethe profile it goes into.
+    pub name: String,
+    pub bookmarks: usize,
+    pub history: bool,
+    /// That profile is there already.
+    pub exists: bool,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -595,6 +615,9 @@ pub enum Event {
     /// Answer to `ImportSourcesQuery`.
     ImportSources {
         sources: Vec<ImportSourceView>,
+        /// The profile in use, and how many more profiles can be made.
+        current: String,
+        room: usize,
     },
     Response {
         id: u64,

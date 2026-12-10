@@ -393,6 +393,80 @@ fn import_sources_in(lib: &std::path::Path) -> Vec<ImportSource> {
     sources
 }
 
+/// One profile of a Chromium browser.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BrowserProfile {
+    /// Folder name inside the browser's data, such as `Profile 3`.
+    pub folder: String,
+    /// The name the browser shows for it; empty when it has none.
+    pub name: String,
+    pub bookmarks: usize,
+    pub history: bool,
+}
+
+pub fn browser_name(source: &str) -> Option<&'static str> {
+    chromium_browser(source).map(|(name, _)| name)
+}
+
+/// The profiles of a Chromium browser that hold bookmarks or history.
+pub fn browser_profiles(source: &str) -> Vec<BrowserProfile> {
+    library().map_or_else(Vec::new, |lib| browser_profiles_in(&lib, source))
+}
+
+fn browser_profiles_in(lib: &std::path::Path, source: &str) -> Vec<BrowserProfile> {
+    let Some((_, folder)) = chromium_browser(source) else {
+        return Vec::new();
+    };
+    let state: serde_json::Value = std::fs::read_to_string(
+        lib.join("Application Support")
+            .join(folder)
+            .join("Local State"),
+    )
+    .ok()
+    .and_then(|raw| serde_json::from_str(&raw).ok())
+    .unwrap_or_default();
+    profile_folders(lib, folder)
+        .into_iter()
+        .filter_map(|path| {
+            let folder = path.file_name()?.to_str()?.to_owned();
+            let bookmarks = chromium_bookmarks(std::slice::from_ref(&path))
+                .and_then(Result::ok)
+                .map_or(0, |items| items.len());
+            let history = path.join("History").is_file();
+            let name = state["profile"]["info_cache"][&folder]["name"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned();
+            (bookmarks > 0 || history).then_some(BrowserProfile {
+                folder,
+                name,
+                bookmarks,
+                history,
+            })
+        })
+        .collect()
+}
+
+/// The folder of one profile; only a name the browser really has is accepted.
+fn profile_path(lib: &std::path::Path, source: &str, profile: &str) -> Option<PathBuf> {
+    let (_, folder) = chromium_browser(source)?;
+    profile_folders(lib, folder)
+        .into_iter()
+        .find(|path| path.file_name().is_some_and(|name| name == profile))
+}
+
+pub fn profile_bookmarks(source: &str, profile: &str) -> Result<Imported, String> {
+    let path = library()
+        .and_then(|lib| profile_path(&lib, source, profile))
+        .ok_or_else(|| "That browser profile is gone".to_owned())?;
+    chromium_bookmarks(&[path]).unwrap_or_else(|| Ok(Vec::new()))
+}
+
+pub fn profile_history_file(source: &str, profile: &str) -> Option<PathBuf> {
+    let file = profile_path(&library()?, source, profile)?.join("History");
+    file.is_file().then_some(file)
+}
+
 /// Import bookmarks from another browser's local files (`FR-BKM-03`).
 /// Returns folder path, title and address of each.
 pub fn import_bookmarks(source: &str) -> Result<Imported, String> {
@@ -728,6 +802,18 @@ mod import_tests {
         let found = parse_chromium_bookmarks(&nested).unwrap_or_default();
         let paths: Vec<String> = found.iter().map(|(p, ..)| p.join("/")).collect();
         assert_eq!(paths, ["", "A/B/C", "Other"]);
+        std::fs::write(
+            dia.join("Local State"),
+            r#"{"profile":{"info_cache":{"Default":{"name":"Work"}}}}"#,
+        )?;
+        let profiles = browser_profiles_in(&lib, "dia");
+        let default = profiles.iter().find(|p| p.folder == "Default");
+        assert_eq!(
+            default.map(|p| (p.name.as_str(), p.bookmarks)),
+            Some(("Work", 3))
+        );
+        assert!(profile_path(&lib, "dia", "Default").is_some());
+        assert!(profile_path(&lib, "dia", "../Default").is_none());
         std::fs::remove_dir_all(&lib)?;
         Ok(())
     }

@@ -44,6 +44,8 @@
     importHistory: false,
     onboardingSource: "chrome",
     importSources: [],
+    importCurrent: "",
+    importRoom: 0,
     passwords: null,
     passwordSearch: "",
     passwordOffer: null,
@@ -1069,6 +1071,85 @@
     list.appendChild(card);
   }
 
+  /** A browser with several profiles: everything into this one, or one profile each (FR-BKM-05). */
+  function showImportDialog(source) {
+    let separate = false;
+    // A profile without bookmarks is only worth bringing for its history.
+    const picked = new Map(source.profiles.map((p) => [p.folder, p.bookmarks > 0]));
+    const body = el("div", "dlg-body");
+    const radios = el("div", "dlg-choices");
+    radios.setAttribute("role", "radiogroup");
+    radios.setAttribute("aria-label", "Import into");
+    radios.appendChild(el("span", "setting-row-title", "Import into"));
+    const choice = (value, text) => {
+      const row = el("label", "dlg-choice");
+      const input = el("input");
+      input.type = "radio";
+      input.name = "import-into";
+      input.checked = value === separate;
+      input.addEventListener("change", () => {
+        separate = value;
+        sync();
+      });
+      row.append(input, el("span", null, text));
+      radios.appendChild(row);
+    };
+    choice(false, `This profile (${state.importCurrent})`);
+    choice(true, `Separate profiles, one per ${source.name} profile`);
+    const list = el("div", "dlg-choices dlg-profiles");
+    const history = historyChoice();
+    history.querySelector("input").addEventListener("change", () => sync());
+    body.append(radios, list, history);
+
+    const chosen = () =>
+      source.profiles.filter((p) => picked.get(p.folder) && (p.bookmarks > 0 || state.importHistory));
+    const run = mkButton("Import", "primary", () => {
+      closeDialog();
+      if (separate) {
+        const folders = chosen().map((p) => p.folder);
+        sendFn("import_profiles", { source: source.id, folders, history: state.importHistory });
+      } else {
+        sendFn("bookmarks_import", { source: source.id, history: state.importHistory, restore: false });
+      }
+    });
+
+    function sync() {
+      list.hidden = !separate;
+      list.replaceChildren();
+      const newNames = () => new Set(chosen().filter((p) => !p.exists).map((p) => p.name.toLowerCase()));
+      for (const p of source.profiles) {
+        const checked = picked.get(p.folder) && (p.bookmarks > 0 || state.importHistory);
+        const full =
+          !p.exists && !checked && !newNames().has(p.name.toLowerCase()) && newNames().size >= state.importRoom;
+        const what = p.bookmarks === 0 ? "history only" : `${p.bookmarks} ${p.bookmarks === 1 ? "bookmark" : "bookmarks"}`;
+        const where = full ? "Profile limit reached (16)" : p.exists ? "existing profile" : "new profile";
+        const row = el("label", "dlg-choice");
+        const box = el("input");
+        box.type = "checkbox";
+        box.checked = Boolean(checked);
+        box.disabled = full || (p.bookmarks === 0 && !state.importHistory);
+        box.addEventListener("change", () => {
+          picked.set(p.folder, box.checked);
+          sync();
+        });
+        row.append(box, el("span", null, `${p.name}: ${what} \u2192 ${where}`));
+        list.appendChild(row);
+      }
+      run.disabled = separate && (chosen().length === 0 || newNames().size > state.importRoom);
+    }
+
+    const dlg = showDialog({
+      title: `Import from ${source.name}`,
+      note: "Passwords and cookies are not imported.",
+      body,
+      // The history box on the page behind shows what was ticked here.
+      onCancel: () => renderCurrentPanel(),
+      actions: [mkButton("Cancel", "secondary", () => dlg.cancel()), run],
+    });
+    sync();
+    dlg.card.querySelector("input").focus();
+  }
+
   /** Off by default: history is more private than bookmarks (FR-BKM-03). */
   function historyChoice() {
     const label = el("label", "import-history");
@@ -1097,7 +1178,9 @@
         if (!choice) return;
         const restore = choice.startsWith(RESTORE);
         const source = restore ? choice.slice(RESTORE.length) : choice;
-        sendFn("bookmarks_import", { source, history: !restore && state.importHistory, restore });
+        const several = state.importSources.find((s) => s.id === source && s.profiles?.length);
+        if (several && !restore) showImportDialog(several);
+        else sendFn("bookmarks_import", { source, history: !restore && state.importHistory, restore });
       },
       "Import bookmarks from",
     );
@@ -2540,6 +2623,8 @@
       }
       if (ev.type === "import_sources") {
         state.importSources = ev.sources || [];
+        state.importCurrent = ev.current || "";
+        state.importRoom = ev.room || 0;
         if (!state.importSources.some((s) => s.id === state.onboardingSource)) {
           state.onboardingSource = state.importSources[0]?.id || "file";
         }

@@ -3348,6 +3348,35 @@ body[data-sidebar="collapsed"] #overview-overlay {
   gap: var(--space-md);
 }
 
+.dlg-choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.dlg-choices[hidden] { display: none; }
+
+/* Many browser profiles scroll inside the dialog instead of growing past the window. */
+.dlg-profiles {
+  max-height: 30vh;
+  overflow-y: auto;
+  padding-left: var(--space-lg);
+}
+
+.dlg-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: var(--text-body-size);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.dlg-choice:has(input:disabled) {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
 .dlg-actions {
   display: flex;
   justify-content: flex-end;
