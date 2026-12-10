@@ -29,6 +29,7 @@ pub mod diagnose;
 mod dialogs;
 mod download;
 mod find;
+pub mod keychain;
 pub mod menu;
 mod navigation;
 pub mod process_stats;

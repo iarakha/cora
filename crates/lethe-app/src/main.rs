@@ -2,7 +2,9 @@ mod handlers;
 
 use lethe_core::{
     DEFAULT_HOME_URL, archive,
-    ipc::{Command, ErrorInfo, Event, Request, SecurityState, TabId, TaskRow, ToastLevel},
+    ipc::{
+        Command, ErrorInfo, Event, IpcError, Request, SecurityState, TabId, TaskRow, ToastLevel,
+    },
     palette::{self, PaletteAction, SessionIndex},
     settings::{
         AddressBarPosition, OpenLinksIn, PerformanceSettings, Settings, SidebarAutoHide,
@@ -2097,7 +2099,13 @@ fn main() -> anyhow::Result<()> {
             TaoEvent::UserEvent(Ev::ChromeRequest {
                 result: Err(err), ..
             }) => {
-                tracing::warn!(%err, "rejected invalid chrome ipc");
+                // The detail can quote values from the message, including a typed password.
+                let kind = match err {
+                    IpcError::TooLarge => "too large",
+                    IpcError::InvalidJson(_) => "invalid json",
+                    IpcError::UnsupportedVersion(_) => "unsupported version",
+                };
+                tracing::warn!(kind, "rejected invalid chrome ipc");
             }
             TaoEvent::UserEvent(Ev::Menu(MenuAction::CloseWindow)) => {
                 if let Some(window_id) = app.target_window_id() {
