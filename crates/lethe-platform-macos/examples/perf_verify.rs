@@ -1,6 +1,7 @@
 //! NFR-PERF-02: time from a tab switch, and from opening the command palette, until the view has
 //! drawn again (two animation frames). Runs unseen with local fixture pages, so the screen's own
-//! refresh is the only part not measured. The first opening of the palette is checked on its own.
+//! refresh is the only part not measured. The first opening of the palette is checked on its own,
+//! and so are the frames of the sidebar's slide-in (peek), the one animation the sidebar has.
 #![allow(clippy::unwrap_used)]
 
 use lethe_core::ipc::{Event, TabId};
@@ -10,6 +11,7 @@ use std::{
     io::{Read, Write},
     net::TcpListener,
     rc::Rc,
+    sync::{Arc, Mutex},
     thread,
     time::{Duration, Instant},
 };
@@ -24,6 +26,10 @@ const TABS: u64 = 10;
 const SWITCHES: usize = 100;
 const PALETTES: usize = 50;
 const LIMIT_MS: f64 = 100.0;
+/// Start recording the interval between animation frames for 600 ms.
+const RECORD: &str = "(() => { window.__frames = []; let last = 0; const t0 = performance.now(); \
+    const step = (t) => { if (last) window.__frames.push(t - last); last = t; \
+    if (t - t0 < 600) requestAnimationFrame(step); }; requestAnimationFrame(step); return 0; })()";
 
 fn fixture() -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -56,6 +62,9 @@ enum Step {
     /// WebKit pauses an interface that has had nothing to draw; wake it before timing the palette.
     Warm,
     Palette(usize),
+    /// Show the peek card while recording frames, then read them.
+    Peek,
+    PeekRead,
     Done,
 }
 
@@ -80,6 +89,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut palettes = Vec::new();
     let mut failures = 0usize;
     let mut first_palette = f64::NAN;
+    let frames: Arc<Mutex<String>> = Arc::default();
     let deadline = Instant::now() + Duration::from_secs(90);
     let mut settle = Instant::now();
 
@@ -135,10 +145,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     step = if n + 1 < PALETTES {
                         Step::Palette(n + 1)
                     } else {
-                        Step::Done
+                        Step::Peek
                     };
                 }
-                Step::Load | Step::Done => {}
+                Step::Load | Step::Peek | Step::PeekRead | Step::Done => {}
             }
             settle = Instant::now() + Duration::from_millis(30);
         }
@@ -172,6 +182,39 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .unwrap();
                 views.after_next_frame(None, done).unwrap();
             }
+            Step::Peek => {
+                views.set_chrome_layout(&window, true, true).unwrap();
+                views.inspect_sidebar(RECORD).unwrap();
+                for peeking in [false, true] {
+                    views
+                        .push_chrome_event(&Event::SidebarState {
+                            collapsed: true,
+                            peeking,
+                            width: 260,
+                            locked: false,
+                        })
+                        .unwrap();
+                }
+                settle = Instant::now() + Duration::from_millis(900);
+                step = Step::PeekRead;
+            }
+            Step::PeekRead => {
+                let slot = frames.clone();
+                views
+                    .inspect_sidebar_cb(
+                        "(() => { const f = window.__frames; return [f.length, \
+                         f.reduce((a, b) => a + b, 0) / f.length, Math.max(...f), \
+                         document.body.dataset.peek].join(' '); })()",
+                        move |raw| {
+                            if let Ok(mut s) = slot.lock() {
+                                *s = raw.trim_matches('"').to_owned();
+                            }
+                        },
+                    )
+                    .unwrap();
+                settle = Instant::now() + Duration::from_millis(300);
+                step = Step::Done;
+            }
             Step::Done => *flow = ControlFlow::Exit,
         }
     });
@@ -200,8 +243,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let ok = first_palette <= LIMIT_MS;
     passed += usize::from(ok);
     println!("PERF_VERIFY check=FIRST-PALETTE-OPEN pass={ok} detail={first_palette:.1}ms");
-    println!("PERF_VERIFY_SUMMARY total=3 pass={passed}");
-    if passed != 3 {
+    // 05 TOL-FPS: at least 58 frames a second on average and none longer than 33 ms.
+    let seen = frames.lock().map(|s| s.clone()).unwrap_or_default();
+    let mut parts = seen.split(' ');
+    let mut number = || parts.next().and_then(|v| v.parse::<f64>().ok());
+    let (count, average, longest) = (number(), number(), number());
+    let ok = count.is_some_and(|c| c >= 25.0)
+        && average.is_some_and(|a| 1000.0 / a >= 58.0)
+        && longest.is_some_and(|l| l <= 33.5)
+        && seen.ends_with("true");
+    passed += usize::from(ok);
+    println!(
+        "PERF_VERIFY check=SIDEBAR-PEEK-FRAMES pass={ok} detail=frames={} fps={:.1} longest={:.1}ms",
+        count.unwrap_or(0.0),
+        average.map_or(0.0, |a| 1000.0 / a),
+        longest.unwrap_or(f64::NAN),
+    );
+    println!("PERF_VERIFY_SUMMARY total=4 pass={passed}");
+    if passed != 4 {
         std::process::exit(1);
     }
     Ok(())
