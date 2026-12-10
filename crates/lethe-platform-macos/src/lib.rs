@@ -22,6 +22,7 @@ use wry::{
 };
 
 mod appearance;
+pub mod autofill;
 pub mod blocker;
 pub mod cert_error;
 mod cert_trust;
@@ -123,6 +124,23 @@ const NEWTAB_CSP: &str = "default-src 'none'; script-src lethe://newtab; style-s
 /// Events sent from platform WebViews to the app event loop.
 #[derive(Debug, Clone)]
 pub enum Ev {
+    /// A login field got focus on a page whose origin may hold passwords.
+    LoginFieldFocused {
+        tab: TabId,
+        origin: String,
+    },
+    /// The user submitted a login form; the app decides whether to offer saving it.
+    LoginSubmitted {
+        tab: TabId,
+        origin: String,
+        username: String,
+        password: lethe_core::passwords::Secret,
+    },
+    /// Answer to `autofill::authenticate`.
+    Authenticated {
+        token: u64,
+        ok: bool,
+    },
     ChromeRequest {
         window: WindowId,
         result: Result<Request, IpcError>,
@@ -724,6 +742,9 @@ impl Views {
             self.allowed_insecure_hosts.clone(),
         )?;
         let _ = self.blocker.sync_webview(&view.webview(), block_trackers);
+        if let Err(e) = autofill::attach(&view, tab, self.tx.clone()) {
+            tracing::warn!(%e, "password watcher not attached");
+        }
         if let Some(bytes) = restored_state {
             let _ = web_ops::restore_interaction_state(&view, bytes);
         }
@@ -753,6 +774,20 @@ impl Views {
             let report = diagnose::run(&host);
             let _ = tx.send_event(Ev::Diagnosis { tab, report });
         });
+    }
+
+    /// Fill the login form of `tab` (FR-SEC-07); the page must still be on `origin`.
+    pub fn fill_login(
+        &self,
+        tab: TabId,
+        origin: &str,
+        username: &str,
+        password: &lethe_core::passwords::Secret,
+    ) -> Result<(), Error> {
+        match self.tabs.get(&tab) {
+            Some(view) => autofill::fill(view, origin, username, password),
+            None => Ok(()),
+        }
     }
 
     /// The tab currently on screen.
