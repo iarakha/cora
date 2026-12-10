@@ -141,6 +141,21 @@ pub(crate) fn apply_focus_outline(wv: &WebView) -> Result<(), Error> {
     Ok(())
 }
 
+/// Let AppKit resize a card view together with its window, so it never keeps an old size while the
+/// window is being dragged, tiled or leaving full screen; the app then sets the exact bounds.
+/// `fill` grows with the height as well, otherwise the view stays at the top.
+pub(crate) fn follow_window(wv: &WebView, fill: bool) -> Result<(), Error> {
+    MainThreadMarker::new().ok_or(Error::NotMainThread)?;
+    // NSViewWidthSizable, then NSViewHeightSizable or NSViewMinYMargin.
+    let mask: usize = 2 | if fill { 16 } else { 8 };
+    let wk = wv.webview();
+    // SAFETY: `WKWebView` inherits from `NSView`; `setAutoresizingMask:` takes an NSUInteger.
+    unsafe {
+        let _: () = msg_send![&*wk, setAutoresizingMask: mask];
+    }
+    Ok(())
+}
+
 /// Apply rounded `CALayer` (12 px radius, masksToBounds, 1 px `#242428` subtle border) to a card `WKWebView`.
 /// `corners` picks which corners are rounded: the content card and the page-top toolbar (FR-NAV-09)
 /// each round only their outer corners when stacked.

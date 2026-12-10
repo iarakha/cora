@@ -843,6 +843,7 @@ impl Views {
                 .with_url("lethe://ui/index.html?region=toolbar")
                 .build_as_child(window)?;
             appearance::apply_card_style(&tb, appearance::TOP_CORNERS)?;
+            appearance::follow_window(&tb, false)?;
             self.toolbar = Some(tb);
             navigation::bring_webview_to_front(&self.sidebar, window)?;
         }
@@ -1056,6 +1057,7 @@ impl Views {
             navigation::load_local_page(&view, url, &folder);
         }
         appearance::apply_card_style(&view, self.card_corners())?;
+        appearance::follow_window(&view, true)?;
         navigation::bring_webview_to_front(&self.sidebar, window)?;
         let delegate = navigation::attach_delegate(
             &view,
@@ -1422,6 +1424,7 @@ impl Views {
         }
         navigation::reparent_webview(&view, window)?;
         appearance::apply_card_style(&view, self.card_corners())?;
+        appearance::follow_window(&view, true)?;
         navigation::bring_webview_to_front(&self.sidebar, window)?;
         view.set_bounds(content_rect_for(
             window,

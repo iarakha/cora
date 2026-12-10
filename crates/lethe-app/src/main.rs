@@ -187,7 +187,8 @@ pub(crate) fn build_browser_window(target: &EventLoopWindowTarget<Ev>) -> anyhow
         .with_fullsize_content_view(true)
         .with_traffic_light_inset(traffic_light_inset(false, false))
         .with_inner_size(LogicalSize::new(1200.0, 800.0))
-        .with_min_inner_size(LogicalSize::new(900.0, 600.0))
+        // Narrow enough for half of a 1440 pt screen, so macOS can tile the window beside another.
+        .with_min_inner_size(LogicalSize::new(720.0, 480.0))
         .build(target)?)
 }
 
