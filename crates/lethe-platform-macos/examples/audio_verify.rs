@@ -1,6 +1,7 @@
 //! Live WKWebView check of tab audio (FR-TAB-04, FR-TAB-05): a background tab reports its sound, muting the
-//! page covers media made afterwards, and silent media does not count. The sound is one step above
-//! silence, so nothing is heard. Local server only.
+//! page covers media made afterwards, and silent media does not count. Sound made by Web Audio alone
+//! or inside another site's frame counts too, which keeps such a tab from being put to sleep. The
+//! sound is one step above silence, so nothing is heard. Local server only.
 
 use lethe_core::ipc::TabId;
 use lethe_platform_macos::{Ev, Views, mute_script};
@@ -41,6 +42,7 @@ fn wav() -> Vec<u8> {
 fn fixture() -> std::io::Result<u16> {
     let listener = TcpListener::bind("127.0.0.1:0")?;
     let port = listener.local_addr()?.port();
+    // The same server under another name is another site, for the frame check.
     thread::spawn(move || {
         for mut stream in listener.incoming().flatten() {
             thread::spawn(move || {
@@ -49,6 +51,16 @@ fn fixture() -> std::io::Result<u16> {
                 let request = String::from_utf8_lossy(&buf[..n]).into_owned();
                 let (kind, body) = if request.starts_with("GET /a.wav") {
                     ("audio/wav", wav())
+                } else if request.starts_with("GET /outer") {
+                    let frame = format!(
+                        "<!doctype html><iframe allow=autoplay src=http://localhost:{port}/inner></iframe>"
+                    );
+                    ("text/html", frame.into_bytes())
+                } else if request.starts_with("GET /inner") {
+                    (
+                        "text/html",
+                        b"<!doctype html><audio src=/a.wav autoplay loop></audio>".to_vec(),
+                    )
                 } else {
                     (
                         "text/html",
@@ -81,6 +93,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .build(&event_loop)?;
     let mut views = Views::new(&window, t0, event_loop.create_proxy())?;
     let (sound, other) = (TabId(1), TabId(2));
+    let (web_audio, framed) = (TabId(3), TabId(4));
     views.open_tab(&window, sound, &page)?;
 
     let reply: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
@@ -157,6 +170,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 next = true;
             }
             6 => {
+                let _ = views.open_tab(&window, web_audio, &page);
+                let _ = views.open_tab(&window, framed, &format!("{page}outer"));
+                next = true;
+            }
+            7 if waited => {
+                let _ = views.inspect_tab(
+                    web_audio,
+                    "const c = new AudioContext(); const o = c.createOscillator(); \
+                     const g = c.createGain(); g.gain.value = 0.00005; \
+                     o.connect(g).connect(c.destination); o.start(); c.resume(); 0",
+                    |_| {},
+                );
+                next = true;
+            }
+            8 if since.elapsed() > Duration::from_secs(3) => {
+                let alone = views.tab_playing_audio(web_audio);
+                results.push(("FR-TAB-13-WEB-AUDIO-HEARD", alone == Some(true), format!("{alone:?}")));
+                let inner = views.tab_playing_audio(framed);
+                results.push(("FR-TAB-13-OTHER-SITE-FRAME-HEARD", inner == Some(true), format!("{inner:?}")));
+                next = true;
+            }
+            9 => {
                 for (name, ok, detail) in &results {
                     println!("AUDIO_VERIFY check={name} pass={ok} detail={detail}");
                 }
