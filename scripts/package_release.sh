@@ -8,6 +8,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
+# One version for the crates and the bundle: the workspace version in Cargo.toml.
+VERSION="$(sed -n '/^\[workspace\.package\]/,/^\[workspace\.dependencies\]/s/^version = "\(.*\)"$/\1/p' Cargo.toml)"
+[[ -n "$VERSION" ]] || { echo "No workspace version in Cargo.toml" >&2; exit 1; }
+
 BUILD_PROFILE=release
 BIN_PROFILE=release
 if [[ "${LETHE_DEBUG_BUILD:-0}" == "1" ]]; then
@@ -55,8 +59,8 @@ cat > "$APP_DIR/Contents/Info.plist" <<'PLIST'
   <key>CFBundleName</key><string>Lethe</string>
   <key>CFBundleDisplayName</key><string>Lethe</string>
   <key>CFBundleIdentifier</key><string>app.lethebrowser.Lethe</string>
-  <key>CFBundleVersion</key><string>0.0.1</string>
-  <key>CFBundleShortVersionString</key><string>0.0.1</string>
+  <key>CFBundleVersion</key><string>__VERSION__</string>
+  <key>CFBundleShortVersionString</key><string>__VERSION__</string>
   <key>CFBundleExecutable</key><string>lethe-app</string>
   <key>CFBundleIconFile</key><string>Lethe</string>
   <key>CFBundlePackageType</key><string>APPL</string>
@@ -79,6 +83,7 @@ cat > "$APP_DIR/Contents/Info.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
+sed -i '' "s/__VERSION__/$VERSION/g" "$APP_DIR/Contents/Info.plist"
 
 if [[ -n "${LETHE_SIGN_IDENTITY:-}" ]]; then
   echo "Codesigning with hardened runtime..."
@@ -97,7 +102,7 @@ if [[ -n "${LETHE_SIGN_IDENTITY:-}" ]]; then
 ENT
   codesign --force --deep --options runtime --entitlements "$ENTITLEMENTS" --sign "$LETHE_SIGN_IDENTITY" "$APP_DIR"
   codesign --verify --deep --strict "$APP_DIR"
-  DMG_PATH="$OUT_DIR/Lethe-0.0.1.dmg"
+  DMG_PATH="$OUT_DIR/Lethe-$VERSION.dmg"
   rm -f "$DMG_PATH"
   hdiutil create -volname "Lethe" -srcfolder "$APP_DIR" -ov -format UDZO "$DMG_PATH"
   codesign --force --sign "$LETHE_SIGN_IDENTITY" "$DMG_PATH"
@@ -111,7 +116,7 @@ else
   codesign --force --deep --sign - "$APP_DIR"
   codesign --verify --deep --strict "$APP_DIR"
   if [[ "${LETHE_BUILD_DMG:-0}" == "1" ]]; then
-    DMG_PATH="$OUT_DIR/Lethe-0.0.1-adhoc.dmg"
+    DMG_PATH="$OUT_DIR/Lethe-$VERSION-adhoc.dmg"
     rm -f "$DMG_PATH"
     hdiutil create -volname "Lethe" -srcfolder "$APP_DIR" -ov -format UDZO "$DMG_PATH"
     echo "Ad-hoc DMG assembled: $DMG_PATH"
