@@ -2962,6 +2962,26 @@ fn main() -> anyhow::Result<()> {
             }
             TaoEvent::UserEvent(Ev::WebsiteDataCleared) => {
                 tracing::info!("WebKit website data cleared");
+                // An open browsing data page shows what is left.
+                for win in app.windows.values() {
+                    if win.internal_page.as_deref() == Some("clear_data") {
+                        let _ = win.views.query_data_overview();
+                    }
+                }
+            }
+            TaoEvent::UserEvent(Ev::DataOverview {
+                window,
+                cache_bytes,
+                site_bytes,
+                sites,
+            }) => {
+                if let Some(win) = app.windows.get(&window) {
+                    win.push_event(&Event::DataOverview {
+                        cache_bytes,
+                        site_bytes,
+                        sites,
+                    });
+                }
             }
             TaoEvent::UserEvent(Ev::PageHtmlCaptured { tab, title, html }) => {
                 if let Some(wid) = app.window_for_tab(tab)

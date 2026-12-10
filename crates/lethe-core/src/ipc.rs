@@ -158,6 +158,12 @@ pub enum Command {
     ArchivedTabRestore {
         id: i64,
     },
+    /// The browsing data page asks for sizes and sites (`DataOverview`).
+    DataOverviewQuery,
+    /// Remove what one site keeps, or what every site keeps.
+    SiteDataRemove {
+        site: Option<String>,
+    },
     ClearData {
         range: String,
         history: bool,
@@ -436,6 +442,13 @@ pub struct ArchivedTabView {
     pub archived_at: i64,
 }
 
+/// One site on the browsing data page and the kinds of data it keeps.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct SiteDataView {
+    pub site: String,
+    pub types: Vec<String>,
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct HistoryItemView {
     pub id: i64,
@@ -687,6 +700,12 @@ pub enum Event {
     AutocompleteSuggestion {
         suggestion: Option<AutocompleteMatch>,
     },
+    /// Cache and site data of the active profile, measured on disk.
+    DataOverview {
+        cache_bytes: u64,
+        site_bytes: u64,
+        sites: Vec<SiteDataView>,
+    },
     HistoryList {
         entries: Vec<HistoryItemView>,
     },
@@ -850,6 +869,7 @@ pub fn encode_event_js(event: &Event) -> Result<String, IpcError> {
 pub fn internal_page_address(panel: &str) -> Option<&'static str> {
     match panel {
         "history" => Some("lethe://history"),
+        "clear_data" => Some("lethe://data"),
         "bookmarks" => Some("lethe://bookmarks"),
         "archived_tabs" => Some("lethe://archived"),
         "task_manager" => Some("lethe://tasks"),
@@ -988,6 +1008,7 @@ mod tests {
             internal_page_address("passwords"),
             Some("lethe://passwords")
         );
+        assert_eq!(internal_page_address("clear_data"), Some("lethe://data"));
         assert_eq!(internal_page_address("settings"), None);
         assert_eq!(internal_page_address("downloads"), None);
     }

@@ -1568,6 +1568,18 @@ pub fn handle_m3_m4_command(
             }
             return Some(Ok(()));
         }
+        Command::DataOverviewQuery => {
+            if let Err(e) = app.windows.get(&wid)?.views.query_data_overview() {
+                tracing::warn!(%e, "browsing data not read");
+            }
+            return Some(Ok(()));
+        }
+        Command::SiteDataRemove { site } => {
+            if let Err(e) = app.windows.get(&wid)?.views.remove_site_data(site) {
+                tracing::warn!(%e, "site data not removed");
+            }
+            return Some(Ok(()));
+        }
         Command::ClearData {
             range,
             history,

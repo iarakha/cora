@@ -1,6 +1,7 @@
 //! Live WKWebView check that Clear browsing data empties the active profile's store and leaves the
 //! default one alone (FR-HIS-03, FR-SET-10), and that a page is told the browser is Safari's
-//! WebKit (NFR-COMPAT-01). Local page and the harness's own data only.
+//! WebKit (NFR-COMPAT-01). Also the browsing data page's list, sizes and per-site removal (U-15).
+//! Local page and the harness's own data only.
 
 use lethe_core::ipc::TabId;
 use lethe_platform_macos::{Ev, Views, remove_profile_data_store, set_profile_data_store};
@@ -67,11 +68,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut step = 0;
     let mut since = Instant::now();
     let mut cleared = false;
+    // The sites the browsing data page would list, and the bytes it would show for them.
+    let mut overview: Option<(Vec<String>, u64)> = None;
 
     event_loop.run(move |event, _, flow| {
         *flow = ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(50));
-        if let TaoEvent::UserEvent(Ev::WebsiteDataCleared) = event {
-            cleared = true;
+        match event {
+            TaoEvent::UserEvent(Ev::WebsiteDataCleared) => cleared = true,
+            TaoEvent::UserEvent(Ev::DataOverview {
+                site_bytes, sites, ..
+            }) => {
+                let named = sites
+                    .into_iter()
+                    .map(|s| format!("{} {:?}", s.site, s.types))
+                    .collect();
+                overview = Some((named, site_bytes));
+            }
+            _ => {}
         }
         let ask = |views: &Views, tab: TabId, script: &str| {
             if let Ok(mut s) = reply.lock() {
@@ -129,6 +142,37 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
             7 if waited => {
+                ask(&views, profile_tab, MARK);
+                next = true;
+            }
+            8 if waited => {
+                let _ = views.query_data_overview();
+                next = true;
+            }
+            9 => {
+                if let Some((sites, bytes)) = overview.take() {
+                    let listed = sites.iter().any(|s| s.starts_with("127.0.0.1 "));
+                    results.push((
+                        "U-15-SITES-AND-SIZE",
+                        listed && bytes > 0,
+                        format!("{sites:?} bytes={bytes}"),
+                    ));
+                    cleared = false;
+                    let _ = views.remove_site_data(Some("127.0.0.1".into()));
+                    next = true;
+                }
+            }
+            10 if cleared && waited => {
+                ask(&views, profile_tab, READ);
+                next = true;
+            }
+            11 => {
+                if let Some(raw) = answer() {
+                    results.push(("U-15-ONE-SITE-REMOVED", raw == "\"null\"", raw));
+                    next = true;
+                }
+            }
+            12 if waited => {
                 for (name, ok, detail) in &results {
                     println!("PRIVACY_VERIFY check={name} pass={ok} detail={detail}");
                 }
@@ -151,7 +195,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             step += 1;
             since = Instant::now();
         }
-        if t0.elapsed() > Duration::from_secs(30) {
+        if t0.elapsed() > Duration::from_secs(45) {
             for (name, ok, detail) in &results {
                 println!("PRIVACY_VERIFY check={name} pass={ok} detail={detail}");
             }

@@ -708,7 +708,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 ("FR-SET-04-GOOGLE-DEFAULT", &["googleDefault"][..]),
                                 ("FR-SET-02-05-TAB-CHOICES", &["tabChoices"][..]),
                                 ("FR-SET-07-ABOUT-ARCH", &["aboutArch", "updateOff"][..]),
-                                ("FR-HIS-03-CLEAR-DIALOG", &["clearRange", "clearSwitches", "clearDisabled"][..]),
+                                ("FR-HIS-03-CLEAR-DATA-PAGE", &["clearRange", "clearSwitches", "clearDisabled", "dataPage"][..]),
                                 ("FR-TAB-15-PANEL", &["taskPanel"][..]),
                                 ("FR-SEC-07-PAGE", &["pwPage", "pwAdd", "pwConfirm"][..]),
                                 ("FR-SEC-07-REVEAL-SHOWS-ONE-ROW", &["pwReveal"][..]),
@@ -778,6 +778,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     const clearDisabled = button('Clear data').disabled === true;
                                     boxes[0].click();
                                     button('Clear data').click();
+                                    // It asks first (U-15), then the page lists what sites keep.
+                                    const clearAsks = Boolean(modal().querySelector('[role=alertdialog]'));
+                                    button('Clear').click();
+                                    window.lethe.onEvent({ type: 'data_overview', cache_bytes: 2097152, site_bytes: 1024,
+                                        sites: [ { site: 'github.com', types: ['Cookies', 'local storage'] } ] });
+                                    const dataPage = clearAsks && modal().textContent.includes('2.0 MB')
+                                        && modal().textContent.includes('1 site keeps data')
+                                        && Boolean(modal().querySelector('button[aria-label="Remove data of github.com"]'))
+                                        && Boolean(button('Remove all site data'));
 
                                     window.lethe.onEvent({ type: 'open_panel', panel: 'bookmarks' });
                                     window.lethe.onEvent({ type: 'import_sources', sources: [
@@ -888,7 +897,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         && choice('Sidebar & Tabs', 'When closing the active tab');
                                     const unnamedControls = Array.from(unnamed).slice(0, 12);
                                     const labelled = unnamed.size === 0;
-                                    return JSON.stringify({ tabChoices, labelled, unnamedControls, pwPage, pwReveal, pwConfirm, pwAdd, pwOffer, pwFill, googleDefault, aboutArch, updateOff, settingsPrivacy, clearRange, clearSwitches, clearDisabled, aboutLinks, onbSkip, onbPrivacy, onbPolicy, bkmImport, impRunning, impFailed, impDone, taskPanel, crashDialog });
+                                    return JSON.stringify({ tabChoices, labelled, unnamedControls, pwPage, pwReveal, pwConfirm, pwAdd, pwOffer, pwFill, googleDefault, aboutArch, updateOff, settingsPrivacy, clearRange, clearSwitches, clearDisabled, dataPage, aboutLinks, onbSkip, onbPrivacy, onbPolicy, bkmImport, impRunning, impFailed, impDone, taskPanel, crashDialog });
                                 })()"#,
                                 move |res| {
                                     *slot.lock().unwrap() = Some(res);

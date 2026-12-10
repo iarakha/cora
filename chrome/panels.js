@@ -16,6 +16,11 @@
 
   const state = {
     history: [],
+    historySelected: new Set(),
+    data: null,
+    dataForm: null,
+    dataSiteQuery: "",
+    dataConfirm: null,
     historyQuery: "",
     historyRange: "all",
     archived: { items: [], total: 0 },
@@ -165,6 +170,14 @@
     if (name === "history") {
       state.historyQuery = "";
       state.historyRange = "all";
+      state.historySelected.clear();
+    }
+    if (name === "clear_data") {
+      state.data = null;
+      state.dataForm = { range: "week", history: true, cookies: true, cache: true, passwords: false };
+      state.dataSiteQuery = "";
+      state.dataConfirm = null;
+      sendFn("data_overview_query", {});
     }
     if (name === "archived_tabs") state.archivedQuery = "";
     if (name === "passwords") {
@@ -198,7 +211,7 @@
   function panelLayoutClass(name, section) {
     if (name === "settings") return "is-full";
     if (name === "onboarding") return "is-onb";
-    if (name === "history" || name === "bookmarks" || name === "archived_tabs" || name === "task_manager" || name === "passwords") return "is-page";
+    if (name === "history" || name === "clear_data" || name === "bookmarks" || name === "archived_tabs" || name === "task_manager" || name === "passwords") return "is-page";
     if (name === "downloads") {
       const fromToolbar = section === "toolbar" || document.body.dataset.sidebar === "collapsed";
       return fromToolbar ? "is-pop is-pop-downloads" : "is-popover-bl";
@@ -212,7 +225,7 @@
   }
 
   function panelSizeClass(name) {
-    if (name === "settings" || name === "bookmarks" || name === "history" || name === "archived_tabs" || name === "task_manager" || name === "passwords" || name === "view_source") {
+    if (name === "settings" || name === "bookmarks" || name === "history" || name === "clear_data" || name === "archived_tabs" || name === "task_manager" || name === "passwords" || name === "view_source") {
       return "wide";
     }
     if (name === "onboarding") return "medium";
@@ -357,6 +370,7 @@
 
   function pageShell(titleText, rightNode) {
     const scroll = el("div", "page-scroll");
+    scroll.dataset.panel = currentPanel;
     const col = el("div", "page-column");
     const head = el("div", "page-header");
     head.appendChild(el("h2", "settings-title", titleText));
@@ -445,14 +459,50 @@
         sendFn("navigate", { input: item.url });
         closeAllFn();
       });
+      const pick = el("input", "page-row-pick");
+      pick.type = "checkbox";
+      pick.checked = state.historySelected.has(item.id);
+      pick.setAttribute("aria-label", `Select ${item.title || item.url}`);
+      pick.addEventListener("change", () => {
+        if (pick.checked) state.historySelected.add(item.id);
+        else state.historySelected.delete(item.id);
+        renderSelection();
+      });
+      const open = el("button", "icon-btn sm page-row-action", null);
+      open.type = "button";
+      open.title = "Open in new tab";
+      open.setAttribute("aria-label", `Open ${item.title || item.url} in a new tab`);
+      open.appendChild(svgIcon(["M15 3h6v6", "M10 14 21 3", "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"]));
+      open.addEventListener("click", () => sendFn("tab_new", { url: item.url }));
       const del = el("button", "icon-btn sm page-row-action", null);
       del.type = "button";
       del.setAttribute("aria-label", `Remove ${item.title || item.url} from history`);
       del.appendChild(svgIcon(["M18 6 6 18M6 6l12 12"]));
       del.addEventListener("click", () => sendFn("history_delete", { id: item.id }));
-      row.append(main, del);
+      row.append(pick, main, open, del);
       card.appendChild(row);
     }
+  }
+
+  /** The bar above the list while history rows are chosen. */
+  function renderSelection() {
+    const bar = document.getElementById("history-selection");
+    if (!bar) return;
+    const count = state.historySelected.size;
+    bar.hidden = count === 0;
+    bar.parentElement.classList.toggle("choosing", count > 0);
+    bar.replaceChildren(
+      el("span", "data-title", `${count} selected`),
+      mkButton("Cancel", "ghost", () => {
+        state.historySelected.clear();
+        renderCurrentPanel();
+      }),
+      mkButton("Remove", "ghost", () => {
+        for (const id of state.historySelected) sendFn("history_delete", { id });
+        state.historySelected.clear();
+        renderSelection();
+      }),
+    );
   }
 
   function renderHistory() {
@@ -462,7 +512,7 @@
       svgIcon(["M3 6h18", "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6", "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"], 14),
       el("span", null, "Clear browsing data…"),
     );
-    clearBtn.addEventListener("click", () => openPanel("clear_data"));
+    clearBtn.addEventListener("click", () => sendFn("open_panel", { panel: "clear_data" }));
     const col = pageShell("History", clearBtn);
 
     const { wrap, input } = pageSearch("Search history", state.historyQuery, "Search history", (value) => {
@@ -487,10 +537,15 @@
     }
     col.appendChild(chips);
 
+    const selection = el("div", "data-confirm");
+    selection.id = "history-selection";
+    col.appendChild(selection);
+
     const list = el("div", "page-groups");
     list.id = "history-rows";
     renderHistoryRows(list);
     col.appendChild(list);
+    renderSelection();
     setTimeout(() => input.focus(), 0);
   }
 
@@ -1215,85 +1270,183 @@
     modal.appendChild(el("h2", "dialog-title", titleText));
   }
 
+  // The browsing data page, lethe://data (U-15): what is kept, clearing it, and per-site data.
   function renderClearData() {
-    dialogHeader("Clear browsing data");
-    const body = el("div", "panel-form");
+    const col = pageShell("Browsing data");
+    const data = state.data;
+    const form = state.dataForm;
+    const group = (label) => {
+      const wrap = el("section", "page-group");
+      wrap.appendChild(el("div", "page-group-label", label));
+      const card = el("div", "page-card");
+      wrap.appendChild(card);
+      col.appendChild(wrap);
+      return card;
+    };
+    const line = (title, note, right) => {
+      const row = el("div", "data-row");
+      const text = el("div", "data-text");
+      text.appendChild(el("span", "data-title", title));
+      if (note) text.appendChild(el("span", "data-note", note));
+      row.appendChild(text);
+      if (right) row.appendChild(right);
+      return row;
+    };
+    // A question in place, answered before anything is removed.
+    const confirmStrip = (question, action, run) => {
+      const strip = el("div", "data-confirm");
+      strip.setAttribute("role", "alertdialog");
+      strip.setAttribute("aria-label", question);
+      const yes = mkButton(action, "primary", () => {
+        state.dataConfirm = null;
+        run();
+        renderCurrentPanel();
+      });
+      const no = mkButton("Cancel", "ghost", () => {
+        state.dataConfirm = null;
+        renderCurrentPanel();
+      });
+      strip.append(el("span", "data-title", question), no, yes);
+      setTimeout(() => no.focus(), 0);
+      return strip;
+    };
+
+    const storage = group("Storage");
+    const size = (n) => el("span", "data-value", data ? formatBytes(n) : "…");
+    const kept = data ? data.sites.length : 0;
+    storage.append(
+      line("Cache", "Images and files kept to load pages faster.", size(data?.cache_bytes)),
+      line(
+        "Cookies and site data",
+        data ? `${kept} ${kept === 1 ? "site keeps" : "sites keep"} data on this Mac.` : "Reading…",
+        size(data?.site_bytes),
+      ),
+    );
+
+    const clearing = group("Clear browsing data");
     // PRD 13.2: range defaults to 7 days; history, cookies and cache on; saved passwords off.
-    let chosenRange = "week";
     const seg = el("div", "panel-segmented");
-    const ranges = [
-      ["hour", "Last hour"],
-      ["day", "24 hours"],
-      ["week", "7 days"],
-      ["all", "All time"],
-    ];
-    for (const [val, label] of ranges) {
-      const btn = el("button", `panel-seg-btn${val === chosenRange ? " active" : ""}`, label);
+    seg.setAttribute("role", "radiogroup");
+    seg.setAttribute("aria-label", "Time range");
+    for (const [val, label] of [["hour", "Last hour"], ["day", "24 hours"], ["week", "7 days"], ["all", "All time"]]) {
+      const btn = el("button", `panel-seg-btn${val === form.range ? " active" : ""}`, label);
       btn.type = "button";
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", val === form.range ? "true" : "false");
       btn.addEventListener("click", () => {
-        chosenRange = val;
-        for (const s of seg.querySelectorAll(".panel-seg-btn")) s.classList.remove("active");
-        btn.classList.add("active");
+        form.range = val;
+        for (const other of seg.children) {
+          other.classList.toggle("active", other === btn);
+          other.setAttribute("aria-checked", other === btn ? "true" : "false");
+        }
+        withdraw();
       });
       seg.appendChild(btn);
     }
-
-    const mkSwitch = (text, checked, disabled) => {
-      const row = el("label", "panel-switch-row");
-      const inp = document.createElement("input");
-      inp.type = "checkbox";
-      inp.className = "panel-switch";
-      inp.setAttribute("role", "switch");
-      inp.checked = checked;
-      inp.disabled = Boolean(disabled);
-      row.append(el("span", null, text), inp);
-      return { row, inp };
-    };
-    const cHist = mkSwitch("Browsing history", true);
-    const cCookies = mkSwitch("Cookies and site data", true);
-    const cCache = mkSwitch("Cached images and files", true);
-    const cPasswords = mkSwitch("Saved passwords", false);
-    const passwordsNote = el("div", "panel-note", "All saved passwords are removed, whatever the time range.");
-    passwordsNote.hidden = true;
-    cPasswords.inp.addEventListener("change", () => {
-      passwordsNote.hidden = !cPasswords.inp.checked;
-    });
-
-    const actions = el("div", "panel-actions");
-    const cancel = el("button", "panel-btn ghost", "Cancel");
-    cancel.type = "button";
-    cancel.addEventListener("click", closeAllFn);
-    const clear = el("button", "panel-btn primary", "Clear data");
-    clear.type = "button";
-    const switches = [cHist, cCookies, cCache, cPasswords];
-    const syncClear = () => {
-      clear.disabled = !switches.some((sw) => sw.inp.checked);
-    };
-    for (const sw of switches) sw.inp.addEventListener("change", syncClear);
-    syncClear();
-    clear.addEventListener("click", () => {
-      if (clear.disabled) return;
-      sendFn("clear_data", {
-        range: chosenRange,
-        history: cHist.inp.checked,
-        cache: cCache.inp.checked,
-        cookies: cCookies.inp.checked,
-        passwords: cPasswords.inp.checked,
+    clearing.appendChild(line("Time range", "", seg));
+    const hint = el("div", "data-note data-hint", "All saved passwords are removed, whatever the time range.");
+    const foot = el("div", null);
+    // The button, or the question that follows it.
+    const showFoot = () => {
+      foot.replaceChildren();
+      if (state.dataConfirm === "clear") {
+        foot.appendChild(confirmStrip("Clear the selected data? This can’t be undone.", "Clear", () => {
+          sendFn("clear_data", {
+            range: form.range,
+            history: form.history,
+            cache: form.cache,
+            cookies: form.cookies,
+            passwords: form.passwords,
+          });
+        }));
+        return;
+      }
+      const actions = el("div", "data-actions");
+      const clear = mkButton("Clear data", "primary", () => {
+        state.dataConfirm = "clear";
+        showFoot();
       });
-      closeAllFn();
+      clear.disabled = !(form.history || form.cookies || form.cache || form.passwords);
+      actions.appendChild(clear);
+      foot.appendChild(actions);
+    };
+    // A changed choice takes back a question that was about the old one.
+    const withdraw = () => {
+      if (state.dataConfirm === "clear") state.dataConfirm = null;
+      hint.hidden = !form.passwords;
+      showFoot();
+    };
+    for (const [key, label] of [
+      ["history", "Browsing history"],
+      ["cookies", "Cookies and site data"],
+      ["cache", "Cached images and files"],
+      ["passwords", "Saved passwords"],
+    ]) {
+      const row = el("label", "data-check");
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = form[key];
+      box.addEventListener("change", () => {
+        form[key] = box.checked;
+        withdraw();
+      });
+      row.append(box, el("span", null, label));
+      clearing.appendChild(row);
+    }
+    hint.hidden = !form.passwords;
+    clearing.append(hint, foot);
+    showFoot();
+
+    const sites = group("Sites");
+    const { wrap, input } = pageSearch("Search sites", state.dataSiteQuery, "Search sites", (value) => {
+      state.dataSiteQuery = value;
+      renderSiteRows(document.getElementById("data-sites"));
     });
-    actions.append(cancel, clear);
-    body.append(
-      el("div", "panel-note", "Time range. This cannot be undone."),
-      seg,
-      cHist.row,
-      cCookies.row,
-      cCache.row,
-      cPasswords.row,
-      passwordsNote,
-      actions,
-    );
-    modal.appendChild(body);
+    input.id = "data-site-search";
+    const list = el("div", "data-sites");
+    list.id = "data-sites";
+    renderSiteRows(list);
+    sites.append(wrap, list);
+    if (data && data.sites.length > 0) {
+      if (state.dataConfirm === "sites") {
+        sites.appendChild(confirmStrip("Remove the data of every site? You will be signed out.", "Remove all", () => {
+          sendFn("site_data_remove", { site: null });
+        }));
+      } else {
+        const actions = el("div", "data-actions");
+        actions.appendChild(mkButton("Remove all site data", "ghost", () => {
+          state.dataConfirm = "sites";
+          renderCurrentPanel();
+        }));
+        sites.appendChild(actions);
+      }
+    }
+  }
+
+  function renderSiteRows(list) {
+    if (!list) return;
+    list.replaceChildren();
+    if (!state.data) {
+      list.appendChild(el("div", "panel-empty", "Reading…"));
+      return;
+    }
+    const query = state.dataSiteQuery.trim().toLowerCase();
+    const found = state.data.sites.filter((s) => s.site.toLowerCase().includes(query));
+    if (found.length === 0) {
+      list.appendChild(el("div", "panel-empty", query ? "No matching site" : "No site keeps data"));
+      return;
+    }
+    for (const item of found) {
+      const row = el("div", "data-row");
+      const text = el("div", "data-text");
+      const kinds = item.types.join(", ");
+      text.append(
+        el("span", "data-title", item.site),
+        el("span", "data-note", kinds.charAt(0).toUpperCase() + kinds.slice(1)),
+      );
+      row.append(text, mkButton("Remove", "ghost", () => sendFn("site_data_remove", { site: item.site }), `Remove data of ${item.site}`));
+      list.appendChild(row);
+    }
   }
 
   // Confirm before closing several tabs (FR-TAB-17); Figma "Dialog / Close multiple tabs".
@@ -1855,7 +2008,7 @@
       }, "Privacy policy")));
       if (state.showPolicy) diag.appendChild(privacyPolicyBlock());
       const data = addSection(col, "Browsing data");
-      data.appendChild(mkRow("Clear browsing data", "History, cookies and cached files.", mkButton("Clear data…", "ghost", () => openPanel("clear_data"))));
+      data.appendChild(mkRow("Clear browsing data", "History, cookies and cached files.", mkButton("Clear data…", "ghost", () => sendFn("open_panel", { panel: "clear_data" }))));
     } else if (settingsSection === "search") {
       const eng = addSection(col, "Default search engine");
       for (const e of st.search_engines) {
@@ -2508,6 +2661,8 @@
     // A changed setting redraws the page; the section stays scrolled where it was.
     const scrolled = modal.querySelector(".settings-content");
     const keep = scrolled && scrolled.dataset.section === settingsSection ? scrolled.scrollTop : 0;
+    const page = modal.querySelector(".page-scroll");
+    const keepPage = page && page.dataset.panel === currentPanel ? page.scrollTop : 0;
     modal.replaceChildren();
     if (currentPanel === "add_bookmark") renderAddBookmark();
     else if (currentPanel === "history") renderHistory();
@@ -2531,6 +2686,8 @@
     else if (currentPanel === "view_source") renderViewSource();
     const next = keep && modal.querySelector(".settings-content");
     if (next) next.scrollTop = keep;
+    const nextPage = keepPage && modal.querySelector(".page-scroll");
+    if (nextPage) nextPage.scrollTop = keepPage;
   }
 
   overlay.addEventListener("click", (ev) => {
@@ -2561,9 +2718,21 @@
     closePanel,
     isOpen: () => !overlay.hidden,
     handleEvent(ev) {
+      if (ev.type === "data_overview") {
+        state.data = { cache_bytes: ev.cache_bytes, site_bytes: ev.site_bytes, sites: ev.sites || [] };
+        if (currentPanel === "clear_data") {
+          const searching = document.activeElement?.id === "data-site-search";
+          renderCurrentPanel();
+          if (searching) document.getElementById("data-site-search")?.focus();
+        }
+        return true;
+      }
       if (ev.type === "history_list") {
         state.history = ev.entries || [];
         if (currentPanel === "history") {
+          const known = new Set(state.history.map((item) => item.id));
+          for (const id of state.historySelected) if (!known.has(id)) state.historySelected.delete(id);
+          renderSelection();
           const rows = document.getElementById("history-rows");
           if (rows) renderHistoryRows(rows);
           else renderCurrentPanel();

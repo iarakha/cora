@@ -49,6 +49,7 @@ mod split;
 mod toast;
 mod update;
 mod user_agent;
+mod web_data;
 pub mod web_ops;
 pub use cert_error::{ErrorAction, ErrorKind};
 
@@ -293,6 +294,12 @@ pub enum Ev {
         count: usize,
     },
     WebsiteDataCleared,
+    DataOverview {
+        window: WindowId,
+        cache_bytes: u64,
+        site_bytes: u64,
+        sites: Vec<ipc::SiteDataView>,
+    },
     PageHtmlCaptured {
         tab: TabId,
         title: String,
@@ -1369,6 +1376,16 @@ impl Views {
         cookies: bool,
     ) -> Result<(), Error> {
         web_ops::clear_website_data(since_unix_secs, cache, cookies, self.tx.clone())
+    }
+
+    /// Sizes and sites for the browsing data page; the answer is `Ev::DataOverview`.
+    pub fn query_data_overview(&self) -> Result<(), Error> {
+        web_data::query(self.window_id, self.tx.clone())
+    }
+
+    /// Remove one site's data, or every site's; ends with `Ev::WebsiteDataCleared`.
+    pub fn remove_site_data(&self, site: Option<String>) -> Result<(), Error> {
+        web_data::remove(site, self.tx.clone())
     }
 
     pub fn print_tab(&self, tab: TabId) -> Result<(), Error> {
