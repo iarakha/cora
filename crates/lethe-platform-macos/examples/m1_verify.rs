@@ -601,11 +601,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         t0.elapsed().as_millis()
                     );
                     stop_http.store(true, Ordering::Relaxed);
-                    if all_ok {
-                        *flow = ControlFlow::Exit;
-                    } else {
-                        std::process::exit(1);
-                    }
+                    // Not `ControlFlow::Exit`: the next event would replace it above.
+                    std::process::exit(i32::from(!all_ok));
                 }
             }
             _ => {}
