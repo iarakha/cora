@@ -22,23 +22,23 @@ Tanggal: 2026-12-10. Versi: 1.0.0. Daftar kerja untuk hal yang perlu dibetulkan 
 
 | ID | Item | Keterangan | Jenis | Prioritas | Status |
 |---|---|---|---|---|---|
-| UI-01 | Ikon situs pada tab yang dipulihkan | Setelah Lethe dibuka lagi, tab yang belum dimuat hanya berikon bola dunia. Ikon situs tidak disimpan bersama sesi (terlihat di screenshot, sesuai kode) | Enhance | Sedang | Baru |
-| UI-02 | Strip gelap di sisi kanan halaman terang | Terlihat di screenshot google.com. Dugaan: jalur scrollbar mengikuti tema gelap jendela. Penyebab belum dicek | Cek | Sedang | Baru |
-| UI-03 | Tanda untuk tab yang sedang tidur | Aplikasi tahu tab mana yang tidur, tetapi sidebar tidak menandainya | Enhance | Sedang | Baru |
-| UI-04 | Pembukaan pertama command palette lambat | 112 sampai 500 ms (sekali 1,3 s) di uji tanpa layar; target 100 ms. Pembukaan berikutnya sekitar 20 ms | Enhance | Rendah | Baru |
-| UI-05 | Tampilan YouTube | Bandingkan dengan Safari. Identitas browser sudah diperbaiki (DEF-21), hasil visualnya belum dilihat | Cek | Tinggi | Baru |
-| UI-06 | Login akun Google | Pastikan login berhasil setelah perbaikan identitas browser. Belum diuji | Cek | Tinggi | Baru |
-| UI-07 | Animasi sidebar | Target 60 fps belum diukur | Cek | Rendah | Baru |
+| UI-01 | Ikon situs pada tab yang dipulihkan | Ikon diunduh tanpa cookie, disimpan bersama sesi, tidak disimpan untuk jendela privat | Enhance | Sedang | Selesai |
+| UI-02 | Strip gelap di sisi kanan halaman terang | Penyebab: halaman tanpa latar sendiri menampilkan warna gelap jendela. Sekarang putih | Cek | Sedang | Selesai |
+| UI-03 | Tanda untuk tab yang sedang tidur | Ikon diredupkan, label dan tooltip menyebut asleep | Enhance | Sedang | Selesai |
+| UI-04 | Pembukaan pertama command palette lambat | Palette digambar sekali tanpa terlihat setelah start: pembukaan pertama sekitar 40 ms | Enhance | Rendah | Selesai |
+| UI-05 | Tampilan YouTube | Dipotret tanpa layar: YouTube dan Google tampil versi sekarang. Tidak dibandingkan berdampingan dengan Safari | Cek | Tinggi | Selesai |
+| UI-06 | Login akun Google | Halaman login Google tampil normal tanpa peringatan. Login-nya sendiri perlu Anda coba (KY-01); kredensial tidak saya masukkan | Cek | Tinggi | Ditunda |
+| UI-07 | Animasi sidebar | Sidebar yang muncul dari tepi: 60 fps, frame terlama 19 ms (build debug, tanpa layar) | Cek | Rendah | Selesai |
 
 ## 3. Teknis
 
 | ID | Item | Keterangan | Jenis | Prioritas | Status |
 |---|---|---|---|---|---|
-| TK-01 | Suara yang tidak terdeteksi | Suara dari Web Audio saja atau dari frame situs lain tidak dikenali, sehingga tab bisa ditidurkan saat bersuara | Enhance | Sedang | Baru |
-| TK-02 | Tidur tab saat memori sempit | Pilihan tabnya sudah diuji, tekanan memori sungguhan belum pernah dipicu | Cek | Rendah | Baru |
-| TK-03 | Impor riwayat dari browser lain | Baru diuji dengan data contoh, belum dengan data Chrome, Arc atau Safari asli | Cek | Sedang | Baru |
-| TK-04 | Uji `menu_verify` kadang gagal | Satu pemeriksaan bergantung pada jeda waktu tetap; gagal sekali lalu lulus 6 kali | Adjust | Rendah | Baru |
-| TK-05 | Data sisa uji otomatis | Ada folder data uji bernama `test.lethe.*` dan sejenisnya di `~/Library/WebKit` dan `~/Library/Caches`. Penghapusan menunggu izin Anda | Adjust | Rendah | Baru |
+| TK-01 | Suara yang tidak terdeteksi | Diuji: Web Audio dan frame situs lain ternyata terdeteksi. Catatan lama di dokumen salah | Enhance | Sedang | Selesai |
+| TK-02 | Tidur tab saat memori sempit | Mac ini sering di level warning. Aturan diperlunak agar tab tidak langsung ditidurkan semua; perubahan level tidak bisa dipicu (butuh root) | Cek | Rendah | Selesai |
+| TK-03 | Impor riwayat dari browser lain | Chrome asli: 15 dari 17 alamat (2 terlalu panjang). Arc tidak punya riwayat di Mac ini; Safari butuh Full Disk Access | Cek | Sedang | Selesai |
+| TK-04 | Uji `menu_verify` kadang gagal | Uji sekarang menunggu halaman siap, bukan jeda tetap | Adjust | Rendah | Selesai |
+| TK-05 | Data sisa uji otomatis | 41 MB dipindah ke Trash (folder Lethe-test-data-2026-12-10). Akan muncul lagi bila uji dijalankan | Adjust | Rendah | Selesai |
 
 ## 4. Menunggu keputusan atau tindakan Anda
 
@@ -50,7 +50,7 @@ Tanggal: 2026-12-10. Versi: 1.0.0. Daftar kerja untuk hal yang perlu dibetulkan 
 | KY-04 | Keputusan soal email penulis dan path lama di riwayat git, lalu push | Kode belum bisa dipublikasikan | Sedang | Baru |
 | KY-05 | Akun Apple Developer untuk tanda tangan dan notarisasi | Aplikasi belum bisa dibagikan ke Mac lain tanpa peringatan | Sedang | Baru |
 | KY-06 | `sudo purge` dan sebuah Mac dengan macOS 14 | Cold start dan dukungan macOS 14 belum diukur | Rendah | Baru |
-| KY-07 | Izin menghapus `~/Library/Application Support/Cora` | Data aplikasi dengan nama lama masih ada di disk | Rendah | Baru |
+| KY-07 | Hapus Cora (sudah diizinkan) | Selesai: aplikasi dan data dipindah ke Trash (folder Cora-2026-12-10), masih bisa dikembalikan | Rendah | Selesai |
 
 ## 5. Ide setelah 1.0.0
 

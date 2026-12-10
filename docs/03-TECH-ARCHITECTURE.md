@@ -84,7 +84,8 @@ No. Evidence supports Wry + WKWebView for MVP. Three findings to watch:
 | Content blocking | `WKContentRuleListStore` + `WKUserContentController.add(_:)`; macOS 10.13+ [V Apple]; `if-frame-url` supported [V WWDC22] | Compile bundled JSON rule list (FR-SEC-04) |
 | Private window data | `WKWebsiteDataStore.nonPersistent()` [V] | Direct (FR-SEC-06) |
 | Clear browsing data | `WKWebsiteDataStore` data-removal API [U exact call; class verified] | Verify in S6 / M3 |
-| Favicon URL | No public API [I] | Inject JS to read `link[rel~=icon]`, fall back to `/favicon.ico`; FR-NAV-06 |
+| Favicon | No public API [I] | Injected JS reads `link[rel~=icon]` (fallback `/favicon.ico`) and returns only the address. `favicon.rs` downloads it with an ephemeral `NSURLSession` (no cookies, Safari user agent, 15 s, at most 1 MB), redraws it as a 32 px PNG `data:` URL and the session keeps it (`session_icons`, `user_version` 4); FR-NAV-06 |
+| Page background | `WKWebView` has no public switch [I] | `drawsBackground` (key-value coding) is set after each commit, so a page with no background of its own is white in dark mode instead of showing the window colour (`layout_verify`) |
 | Tab audio playing / mute | No public API. Private `_isPlayingAudio` and `_setPageMuted:` | Built 2026-12-10 (FR-TAB-04, FR-TAB-05): used only after `respondsToSelector:`; without them, page scripts report sound and mute media as it starts (logged once). Using private selectors rules out the Mac App Store; the owner can switch to scripts only |
 | Current page certificate chain | `-[WKWebView serverTrust]` (public) | Leaf certificate read with `SecTrustCopyCertificateChain`; names and dates parsed from DER in `lethe-core::x509`, SHA-256 by CommonCrypto; FR-SEC-01 |
 | Picture-in-picture for video | HTML `requestPictureInPicture` / `webkitSetPresentationMode` exist in WebKit [V Apple, Safari docs]; availability in WKWebView on macOS [U] | Test in S2/M4; FR-ADV-03 yellow |
@@ -223,8 +224,8 @@ States: active, then sleeping (WebView discarded), then archived (removed from s
 
 | Item | Approach | Open or unverified |
 |---|---|---|
-| Sleep (FR-TAB-13) | Reuse FR-TAB-12: `TabManager::set_discarded` with `capture_interaction_state` / `restore_interaction_state`; add last-active timestamp and timer | Built: `lethe_core::sleep::SleepTracker` keeps a last-active clock per tab (restarted when a tab is left or used), a scan every 15 s finds tabs idle past the delay, and `SLEEP_CHECK_JS` runs in the page before discarding. Edited fields (value differs from its default, checkbox/option state, chosen files, non-empty `contenteditable`, `designMode`) block sleep; same-origin frames are scanned to depth 3. Back/forward list and scroll come back through `capture_interaction_state` and `open_tab_with_options` (`sleep_verify`). Limits: a field that script pre-filled counts as edited, so that tab stays awake (safe side); cross-origin frames are not scanned; a blocked tab is asked again after 2 minutes. A sleeping tab has no sidebar mark yet |
-| Exceptions (FR-TAB-14) | Match host against `never_sleep`; treat `localhost`, `127.0.0.1`, `[::1]`, `*.localhost` as local | Built: `SleepPolicy::exempt` (hosts are lowercase, an entry covers its subdomains, `*.host` is accepted as `host`; `localhost`, `*.localhost`, `127.0.0.0/8` and `::1` are local). Media: the tab's `audio_playing` flag plus a page scan for `<audio>`/`<video>` that is playing, not muted and with volume; a camera or microphone capture state from WebKit counts as a call. Not detected: audio from Web Audio only, audio in cross-origin frames. Playing media was confirmed live on a generated tone (`sleep_verify`); a real call (camera or microphone) was not tested |
+| Sleep (FR-TAB-13) | Reuse FR-TAB-12: `TabManager::set_discarded` with `capture_interaction_state` / `restore_interaction_state`; add last-active timestamp and timer | Built: `lethe_core::sleep::SleepTracker` keeps a last-active clock per tab (restarted when a tab is left or used), a scan every 15 s finds tabs idle past the delay, and `SLEEP_CHECK_JS` runs in the page before discarding. Edited fields (value differs from its default, checkbox/option state, chosen files, non-empty `contenteditable`, `designMode`) block sleep; same-origin frames are scanned to depth 3. Back/forward list and scroll come back through `capture_interaction_state` and `open_tab_with_options` (`sleep_verify`). Limits: a field that script pre-filled counts as edited, so that tab stays awake (safe side); cross-origin frames are not scanned; a blocked tab is asked again after 2 minutes. In the sidebar a sleeping tab has a dimmed icon and "asleep" in its label and tooltip |
+| Exceptions (FR-TAB-14) | Match host against `never_sleep`; treat `localhost`, `127.0.0.1`, `[::1]`, `*.localhost` as local | Built: `SleepPolicy::exempt` (hosts are lowercase, an entry covers its subdomains, `*.host` is accepted as `host`; `localhost`, `*.localhost`, `127.0.0.0/8` and `::1` are local). Media: the tab's `audio_playing` flag plus a page scan for `<audio>`/`<video>` that is playing, not muted and with volume; a camera or microphone capture state from WebKit counts as a call. Web Audio and audio in other-site frames are not seen by the page scan but are by WebKit's own playing flag (`_isPlayingAudio`, private), which feeds `audio_playing` (`audio_verify`). Playing media was confirmed live on a generated tone (`sleep_verify`); a real call (camera or microphone) was not tested |
 | Task manager (FR-TAB-15) | Sample footprint and CPU time per WebContent process | Feasible (T-006, §9.2): each tab's WKWebView had its own WebContent process; its pid comes from the private `_webProcessIdentifier` property and `proc_pid_rusage` reads footprint and CPU time without extra permissions [P]. Private property, so behind a fallback (show the total only) |
 | Archive (FR-TAB-16) | Move tabs unused for 7 days to `archived_tabs`; pinned tabs excluded | Whether to keep interaction state |
 | Profiles (FR-SET-10) | One `WKWebsiteDataStore` and one SQLite file per profile | Identifier-based data store on macOS 14 and Keychain separation [U] |
@@ -404,7 +405,7 @@ Notes:
 - Private window writes nothing to these tables (FR-SEC-06).
 - Passwords (FR-SEC-07, P2) live in the operating system's secure storage (macOS Keychain in 1.0.0), not in SQLite.
 - Cookies and cache belong to WebKit's `WKWebsiteDataStore`, not to Lethe's DB. FR-HIS-03 clears them through the data store API, and deletes matching `history` rows in SQL.
-- Migration `user_version = 1` is this schema.
+- Migration `user_version = 1` is this schema. Later versions add tables; `user_version = 4` adds `session_icons(position, icon)` for the icons of restored tabs.
 
 ### 4.2 Settings schema (`settings.toml`, schema_version = 1)
 
@@ -628,7 +629,7 @@ Feasibility: green = standard public API or Cora-owned logic; yellow = works wit
 | FR-NAV-03 | WebView host, Chrome | Scheme-based lock; load-time trust from challenge | yellow | Current-page cert chain not public [U] |
 | FR-NAV-04 | Window (menu accelerator), Chrome | Cmd+L accelerator to chrome focus + select all | green | None |
 | FR-NAV-05 | Palette service, History store | Prefix query on `history.url`/`title` + bookmarks + open tabs | green | None |
-| FR-NAV-06 | WebView host (title KVO, JS injection for favicon) | Title from `WKWebView.title` KVO; favicon via injected script | yellow | No public favicon API [I] |
+| FR-NAV-06 | WebView host (title KVO, JS injection for favicon) | Title from `WKWebView.title` KVO; address via injected script, download by `favicon.rs` | yellow | No public favicon API [I] |
 | FR-NAV-07 | WebView host navigation policy | Rewrite `http` to `https` on first try; interstitial on failure | green | Cancel-and-retry logic in delegate |
 | FR-NAV-08 | WebView host | Injected `mouseover` listener reports hover URL to core through a `WKScriptMessageHandler` in a non-page content world [U]; fallback: drop feature to P2 | yellow | Content WebViews must not expose `window.ipc`; a separate handler is required [U] |
 | FR-NAV-09 | Window/Layout, Chrome | Second chrome region above the content card while the sidebar is open; with the sidebar hidden the sidebar chrome view draws the same row (view height 8 + 48 px, content from y 56). Popovers are positioned in the full-window chrome view by CSS offsets from the toolbar geometry. Page-area overlays (History and the like, Tab overview) raise the toolbar view above the chrome overlay (`Views::set_page_overlay`); Rust sends `internal_page` with the `lethe://` address and `close_panels` when navigation takes the overlay down. The focused split pane gets an accent layer border | yellow | Overlay and bounds rules from §2.2.1 |
@@ -644,11 +645,11 @@ Feasibility: green = standard public API or Cora-owned logic; yellow = works wit
 | FR-TAB-10 | Tab manager, Store | `session_tabs` replaced on change (debounced 500 ms); restore on start | green | interaction_state API to confirm [U, S4] |
 | FR-TAB-11 | Chrome UI, WebView host | Grid of tab cards; thumbnails via `takeSnapshot` [U] | green | Snapshot API name to confirm |
 | FR-TAB-13 | Tab manager, WebView host | Timer and discard (ADR-005) | yellow | Form input lost unless the tab is skipped |
-| FR-TAB-14 | Tab manager, Settings | Host matching | green | Audio detection [U] |
+| FR-TAB-14 | Tab manager, Settings | Host matching | green | Audio detection uses a private WebKit flag |
 | FR-TAB-15 | WebView host, Chrome | Process sampling (`_webProcessIdentifier` + `proc_pid_rusage`) | yellow | Feasible [P] (§9.2 T-006); depends on a private WebKit property, fallback is the total only |
 | FR-TAB-16 | Tab manager, Store | `archived_tabs` | green | None |
 | FR-TAB-17 | Chrome UI | Confirm dialog | green | None |
-| FR-TAB-12 | Tab manager, `lethe-core::sleep` | Poll the pressure level; `SleepTracker::due_under_pressure` picks tabs, the page check decides | green | Not provoked on a real machine (`memory_pressure -S` needs root) |
+| FR-TAB-12 | Tab manager, `lethe-core::sleep` | Poll the pressure level; `SleepTracker::due_under_pressure` picks tabs (warning: one idle 10 min, every 2 min at most; critical: three idle 60 s; never the tab just left), the page check decides. Limits are per window | green | Level 2 (warning) read on this Mac during normal use; a change of level was not provoked (`memory_pressure -S` needs root) |
 | FR-CMD-01 | Chrome overlay, Window layout | Chrome expands to full window with scrim; Esc closes | yellow | Overlay hit-testing validated in S3 |
 | FR-CMD-02 | Palette service, Chrome | Grouped ranked results; keyboard nav in HTML | green | None |
 | FR-CMD-03 | Palette service | Command registry with shortcut strings from the single shortcut table | green | None |
@@ -870,7 +871,7 @@ Principles: measure on a release build, on Apple Silicon, with the machine plugg
 
 ### 10.2 NFR-PERF-02: interaction latency and animation
 - Tab switch: timestamp at IPC receive of `TabActivate` on main thread to `evaluate_script` ack of `TabsChanged`, plus visual present time from screen recording. Pass: p95 <= 100 ms.
-- Palette open: same method for `Palette` open event. Pass: <= 100 ms.
+- Palette open: same method for `Palette` open event. Pass: <= 100 ms. The first drawing cost 68-217 ms, so the sidebar draws the palette once, unseen, 400 ms after start-up (about 40 ms afterwards).
 - Sidebar animation: Instruments "Animation Hitches" template or a `requestAnimationFrame` delta logger in chrome (`dt` > 20 ms counts as a dropped frame). Pass: no dropped frames in a 2 s collapse/expand at 60 Hz.
 
 ### 10.3 NFR-PERF-03: shell idle RAM with one tab (excluding page content)

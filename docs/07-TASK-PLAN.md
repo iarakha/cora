@@ -106,6 +106,9 @@ All on branch `feat/lethe-1.0.0`, not pushed. Defects are in 06 section 9.
 | Checks at `09f62a6` | 136 unit tests (1 ignored) and 144 harness checks pass; local bundle built |
 | Third-party license notices | In About, in the bundle and checked by `scripts/check.sh` (`d6c4756`) |
 | Version 1.0.0 | Crates and bundle (`c18ca6e`) |
+| Findings in 08 (display and use) | Saved site icons (`f95d2da`), white page background (`3942f71`), sleeping tab mark (`a1f7b39`), faster first palette (`a22b465`), sidebar frames measured (`0535719`) |
+| Findings in 08 (technical) | Audio detection checked (`68d0439`), gentler memory pressure rule (`3fe7116`), real Chrome history import tried, harnesses made steadier (`375c411`, `c6ece23`), test data moved to the Trash |
+| Former name | Cora app bundle and data moved to the Trash |
 
 ## Remaining work
 
@@ -114,5 +117,5 @@ All on branch `feat/lethe-1.0.0`, not pushed. Defects are in 06 section 9.
 | 1 | Run the manual test cases in 04 and 05 on the local bundle, including VoiceOver and keyboard (T-505) | Kay |
 | 2 | Name the public repository and set `LETHE_RELEASE_REPO`; give the project email address for crash reports (T-304, T-308) | Kay, then implementer |
 | 3 | Decide what to do with the author email and old home path in git history, then push (T-503) | Kay |
-| 4 | Measure cold start, the 60 fps sidebar animation and macOS 14; run the proxy check (T-502, T-504) | Kay for `sudo purge` and a macOS 14 machine |
+| 4 | Measure cold start and macOS 14; run the proxy check (T-502, T-504) | Kay for `sudo purge` and a macOS 14 machine |
 | 5 | Developer ID signing and notarization (T-506) | Kay (Apple credentials) |

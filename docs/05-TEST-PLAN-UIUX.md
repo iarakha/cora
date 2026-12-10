@@ -160,6 +160,7 @@ Conventions:
 | TC-UI-SIDEBAR-TAB-CONTEXT-MENU-STATES-05 | FR-TAB-04 | Sidebar / Tab Context Menu + States | Unread dot on pinned tile (P1) | 6 px dot, success or accent per Figma; visible at 3:1 against tile | TOL-COLOR, TOL-POS |
 | TC-UI-SIDEBAR-TAB-CONTEXT-MENU-STATES-06 | FR-NAV-06 | Sidebar / Tab Context Menu + States | Loading tab (L) | Spinner replaces favicon; spinner 1.5 px stroke; spin at 60 fps (TOL-FPS) | TOL-FPS |
 | TC-UI-SIDEBAR-TAB-CONTEXT-MENU-STATES-07 | FR-TAB-03 | Sidebar / Tab Context Menu + States | Pinned tile with no favicon (E) | Fallback is a Lucide globe glyph in text/secondary on bg/elevated; never an empty square (GAP-01) | Visual |
+| TC-UI-SIDEBAR-TAB-CONTEXT-MENU-STATES-08 | FR-TAB-13 | Sidebar / Tab Context Menu + States | Sleeping tab and pinned tile (components Tab/asleep, PinnedTab/asleep) | Icon at 50% opacity, title in text/secondary; no new glyph | TOL-COLOR |
 
 ### 3.4 Panels and utilities
 
@@ -458,7 +459,7 @@ Common checks for all Settings frames (applied to every case below):
 | Error · Site can’t be reached | 2 | D, F |
 | Error · Insecure connection | 3 | D, F |
 
-Total: 33 frames, 129 visual cases (before 1.0.0). Added in §3.10: 21 frames, 22 visual cases. Added 2026-12-09 in §3.8: 4 shared error page cases. Frames with a state missing from Figma (e.g. error on Add bookmark) are marked GAP and not counted as passed.
+Total: 33 frames, 129 visual cases (before 1.0.0). Added in §3.10: 21 frames, 22 visual cases. Added 2026-12-09 in §3.8: 4 shared error page cases. Added 2026-12-10: 1 sleeping tab case. Frames with a state missing from Figma (e.g. error on Add bookmark) are marked GAP and not counted as passed.
 
 ---
 

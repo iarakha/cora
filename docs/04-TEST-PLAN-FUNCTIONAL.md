@@ -132,6 +132,7 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-NAV-06-01 | FR-NAV-06 | Spinner shown while loading, removed on finish | Fixture /slow?delay=3 | 1) Navigate to /slow?delay=3<br>2) Observe tab row<br>3) Wait for load | Spinner visible during load; removed when load completes | Manual | P0 |
 | TC-FR-NAV-06-02 | FR-NAV-06 | Title and favicon update after load | Fixture /ok with title and favicon link | 1) Navigate to /ok<br>2) Check tab row title and icon | Tab title equals document title; favicon matches site icon | Manual | P0 |
 | TC-FR-NAV-06-03 | FR-NAV-06 | Edge: slow page does not freeze sidebar | Fixture /slow?delay=10 open in tab 1; tab 2 blank | 1) Start load in tab 1<br>2) Click tab 2 while loading<br>3) Click tab 1 | Tab switch responds (under 100 ms, NFR-PERF-02); spinner remains on tab 1 until load ends | Manual | P0 |
+| TC-FR-NAV-06-04 | FR-NAV-06 | Restored tabs show their site icons | Two sites with icons open; one private window | 1) Quit and reopen<br>2) Look at the sidebar before clicking the other tabs | Both icons shown; no icon of the private window kept | Auto (unit) + Manual | P0 |
 | TC-FR-NAV-07-01 | FR-NAV-07 | Scheme-less host tries HTTPS first | Host example.com resolves; HTTPS available | 1) Type 'example.com' in address bar<br>2) Press Enter | Loads https://example.com/; no http request in network log | Manual | P1 |
 | TC-FR-NAV-07-02 | FR-NAV-07 | Plain HTTP to a public host warns before loading | A host that answers only on http (not a local address) | 1) Type http://<host>/<br>2) Press Enter<br>3) Click Continue to site | Warning page before any request is sent; Continue loads the page; the same host is not asked again until quit | Manual | P1 |
 | TC-FR-NAV-07-03 | FR-NAV-07 | HTTPS scheme-less URL logic (unit) | Unit test module url_input | 1) Run cargo test https_first<br>2) Input 'localhost:8080' and 'example.com' | Candidate order is https then http for scheme-less input; explicit http:// kept as http | Auto | P1 |
@@ -187,15 +188,17 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-TAB-11-01 | FR-TAB-11 | Cmd+Shift+A opens tab overview grid | 6 tabs open | 1) Press Cmd+Shift+A | Grid shows 6 tab cards with titles and previews | Manual | P1 |
 | TC-FR-TAB-11-02 | FR-TAB-11 | Search filters grid by title and URL | Tabs include 'Docs' and 'Mail' titles | 1) Open overview<br>2) Type 'doc' | Only matching tabs shown; clearing search restores all | Manual | P1 |
 | TC-FR-TAB-11-03 | FR-TAB-11 | Esc closes overview and restores focus | Overview open with focus in search | 1) Press Esc | Overview closes; previously active tab focused | Manual | P1 |
-| TC-FR-TAB-12-01 | FR-TAB-12 | Background tabs sleep under memory pressure | Setting on; pressure simulated (`sudo memory_pressure -S -l warn`) | 1) Open 8 tabs<br>2) Trigger pressure and wait 30 s<br>3) Activate a slept tab | The least recently used quarter sleeps; at critical all allowed tabs; reload with history and scroll | Manual | P2 |
+| TC-FR-TAB-12-01 | FR-TAB-12 | Background tabs sleep under memory pressure | Setting on; pressure simulated (`sudo memory_pressure -S -l warn`) | 1) Open 8 tabs and leave them 10 minutes<br>2) Trigger pressure and wait 5 minutes<br>3) Activate a slept tab | At warning one tab sleeps, then one more every 2 minutes; at critical up to three idle 60 s every 30 s; the tab just left stays; reload with history and scroll | Manual | P2 |
 | TC-FR-TAB-12-02 | FR-TAB-12 | Setting disabled means no discard | Setting disabled; same pressure steps | 1) Repeat steps with setting off | No discard occurs; tabs stay loaded | Manual | P2 |
 | TC-FR-TAB-12-03 | FR-TAB-12 | Exceptions hold under pressure, timer off | Timed sleep off; one tab with typed text, one playing audio, one on the never-sleep list | 1) Trigger pressure | Those three stay awake; other background tabs still sleep | Manual | P2 |
 | TC-FR-TAB-13-01 | FR-TAB-13 | Inactive tab sleeps after delay | Shortest test delay | 1) Open 2 tabs<br>2) Leave tab 1 inactive past delay<br>3) Activate tab 1 | Tab 1 was discarded; reloads with URL, history and scroll | Auto (unit/live) + Manual | P0 |
 | TC-FR-TAB-13-02 | FR-TAB-13 | Tab with edited form is not slept | Fixture form page | 1) Type in a field<br>2) Switch tab past delay<br>3) Return | Not discarded; typed value still present | Auto (unit/live) + Manual | P0 |
 | TC-FR-TAB-13-03 | FR-TAB-13 | Sleep disabled keeps tabs loaded | Sleep off | 1) Wait past delay | No tab discarded | Auto (unit/live) + Manual | P0 |
+| TC-FR-TAB-13-04 | FR-TAB-13 | Sleeping tab is marked | One tab and one pinned tab asleep | 1) Look at the sidebar<br>2) Hover, and read with VoiceOver<br>3) Activate the tab | Icon dimmed, label and tooltip say asleep; mark gone after activation | Auto (`m1_ui_verify`) + manual | P0 |
 | TC-FR-TAB-14-01 | FR-TAB-14 | localhost tab stays awake | Local server running | 1) Open localhost tab<br>2) Leave inactive past delay | Not discarded | Auto (unit/live) + Manual | P0 |
 | TC-FR-TAB-14-02 | FR-TAB-14 | Listed site stays awake | Host in never-sleep list | 1) Leave inactive past delay | Not discarded | Auto (unit/live) + Manual | P0 |
 | TC-FR-TAB-14-03 | FR-TAB-14 | Removed exception sleeps again | Host removed from list | 1) Leave inactive past delay | Discarded | Auto (unit/live) + Manual | P0 |
+| TC-FR-TAB-14-04 | FR-TAB-14 | Web Audio and other-site frame keep a tab awake | Page with a Web Audio tone; page with a playing frame of another site | 1) Play, then leave the tab past the delay | Not discarded | Auto (`audio_verify` for detection) + Manual | P0 |
 | TC-FR-TAB-15-01 | FR-TAB-15 | Task manager lists tabs | 5 tabs open | 1) Press Shift+Esc | Each tab listed with memory and CPU, or a clear note if unavailable | Manual | P1 |
 | TC-FR-TAB-15-02 | FR-TAB-15 | Sleep and Wake all | Task manager open | 1) Sleep one tab<br>2) Wake all | State changes shown; no crash | Manual | P1 |
 | TC-FR-TAB-16-01 | FR-TAB-16 | Unused tab is archived | Clock past 7 days (test hook) | 1) Launch | Tab leaves sidebar and appears in Archived tabs; pinned tabs stay | Manual | P1 |
@@ -470,13 +473,14 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-NFR-PERF-01-03 | NFR-PERF-01 | Cold start with 500-tab session still within budget (edge) | Session file with 500 tabs present | 1) Run cold start with 500 tabs<br>2) Measure interactive time | Interactive within 1.0 s; tabs may lazy-load | Manual | NFR |
 | TC-NFR-PERF-02-01 | NFR-PERF-02 | Tab switch <= 100 ms | 10 tabs open with loaded fixture pages | 1) Run UI automation script that clicks each tab 50 times; record os_signpost durations | p95 <= 100 ms | Auto | NFR |
 | TC-NFR-PERF-02-02 | NFR-PERF-02 | Command palette opens <= 100 ms | Lethe running | 1) Script Cmd+K 50 times; measure to first frame of palette | p95 <= 100 ms | Auto | NFR |
-| TC-NFR-PERF-02-03 | NFR-PERF-02 | Sidebar animation holds 60 fps | Sidebar toggle animation | 1) Record with Instruments Animation Hitches or CoreAnimation FPS<br>2) Toggle sidebar 20 times | Average >= 58 fps and no frame over 33 ms | Manual | NFR |
+| TC-NFR-PERF-02-03 | NFR-PERF-02 | Sidebar animation holds 60 fps | Sidebar toggle animation | 1) Record with Instruments Animation Hitches or CoreAnimation FPS<br>2) Toggle sidebar 20 times | Average >= 58 fps and no frame over 33 ms | Auto (`perf_verify`) + manual | NFR |
 | TC-NFR-PERF-03-01 | NFR-PERF-03 | Idle shell RAM <= 250 MB with one tab | Lethe running with one blank tab for 60 s, content process excluded | 1) Measure RSS of browser shell process via ps -o rss= -p PID<br>2) Average over 60 s sampling | Average RSS <= 250 MB (shell only, excluding WebContent processes) | Auto | NFR |
 | TC-NFR-PERF-03-02 | NFR-PERF-03 | Measurement baseline recorded after M1 | M1 build available | 1) Record baseline in 06-PROGRESS-TRACKER.md | Baseline value recorded; target finalized (PRD note) | Manual | NFR |
 | TC-NFR-PLAT-01-01 | NFR-PLAT-01 | Runs on Apple Silicon macOS minimum | Apple Silicon Mac, macOS 14+ (A3) | 1) Install build<br>2) Launch<br>3) Run smoke set | Launches and passes SMOKE set | Manual | NFR |
 | TC-NFR-PLAT-01-02 | NFR-PLAT-01 | Fails cleanly on unsupported OS (edge) | macOS 13 VM if available | 1) Launch build | Clear message or refusal; no undefined crash | Manual | NFR |
 | TC-NFR-COMPAT-01-01 | NFR-COMPAT-01 | Pages receive Safari's user agent | Local page | 1) Run `privacy_verify` | `navigator.userAgent` has `Version/` and `Safari/605.1.15` | Auto | NFR |
 | TC-NFR-COMPAT-01-02 | NFR-COMPAT-01 | Search and video sites show their current pages | Network, new build | 1) Open google.com and youtube.com in a normal and a private tab<br>2) Compare with Safari | Same page version as Safari | Manual | NFR |
+| TC-NFR-COMPAT-01-03 | NFR-COMPAT-01 | Page without its own background is white | Dark mode | 1) Open a page that sets no background | White page, no dark strip at the edge | Auto (`layout_verify`) + manual | NFR |
 | TC-NFR-REL-01-01 | NFR-REL-01 | Force quit preserves bookmarks and history | Bookmarks and history entries present | 1) Add bookmark, visit page<br>2) kill -9 Lethe<br>3) Relaunch<br>4) Check | Bookmark and history entry present | Manual | NFR |
 | TC-NFR-REL-01-02 | NFR-REL-01 | Atomic write under interruption (integration) | Temp profile dir | 1) Run cargo test --test store_atomic<br>2) Interrupt write mid-way | Old file intact; no truncated files | Auto | NFR |
 | TC-NFR-REL-01-03 | NFR-REL-01 | Session restore after force quit | 5 tabs open | 1) kill -9<br>2) Relaunch | Tabs and active tab restored (see FR-TAB-10) | Manual | NFR |
@@ -533,7 +537,7 @@ Generated by script from 02-PRD.md (FR/NFR IDs) and the test case table above. C
 | FR-NAV-03 | P0 | 4 | TC-FR-NAV-03-01, TC-FR-NAV-03-02, TC-FR-NAV-03-03, TC-FR-NAV-03-04 |
 | FR-NAV-04 | P0 | 3 | TC-FR-NAV-04-01, TC-FR-NAV-04-02, TC-FR-NAV-04-03 |
 | FR-NAV-05 | P1 | 2 | TC-FR-NAV-05-01, TC-FR-NAV-05-02 |
-| FR-NAV-06 | P0 | 3 | TC-FR-NAV-06-01, TC-FR-NAV-06-02, TC-FR-NAV-06-03 |
+| FR-NAV-06 | P0 | 4 | TC-FR-NAV-06-01, TC-FR-NAV-06-02, TC-FR-NAV-06-03, TC-FR-NAV-06-04 |
 | FR-NAV-07 | P1 | 3 | TC-FR-NAV-07-01, TC-FR-NAV-07-02, TC-FR-NAV-07-03 |
 | FR-NAV-08 | P2 | 2 | TC-FR-NAV-08-01, TC-FR-NAV-08-02 |
 | FR-TAB-01 | P0 | 5 | TC-FR-TAB-01-01, TC-FR-TAB-01-02, TC-FR-TAB-01-03, TC-FR-TAB-01-04, TC-FR-TAB-01-05 |
@@ -603,11 +607,11 @@ Generated by script from 02-PRD.md (FR/NFR IDs) and the test case table above. C
 | NFR-UX-01 | NFR | 3 | TC-NFR-UX-01-01, TC-NFR-UX-01-02, TC-NFR-UX-01-03 |
 | NFR-REL-01 | NFR | 3 | TC-NFR-REL-01-01, TC-NFR-REL-01-02, TC-NFR-REL-01-03 |
 | NFR-PLAT-01 | NFR | 2 | TC-NFR-PLAT-01-01, TC-NFR-PLAT-01-02 |
-| NFR-COMPAT-01 | NFR | 2 | TC-NFR-COMPAT-01-01, TC-NFR-COMPAT-01-02 |
+| NFR-COMPAT-01 | NFR | 3 | TC-NFR-COMPAT-01-01, TC-NFR-COMPAT-01-02, TC-NFR-COMPAT-01-03 |
 | NFR-DIST-01 | NFR | 2 | TC-NFR-DIST-01-01, TC-NFR-DIST-01-02 |
 | NFR-DIST-02 | NFR | 2 | TC-NFR-DIST-02-01, TC-NFR-DIST-02-02 |
-| FR-TAB-13 | P0 | 3 | TC-FR-TAB-13-01, TC-FR-TAB-13-02, TC-FR-TAB-13-03 |
-| FR-TAB-14 | P0 | 3 | TC-FR-TAB-14-01, TC-FR-TAB-14-02, TC-FR-TAB-14-03 |
+| FR-TAB-13 | P0 | 4 | TC-FR-TAB-13-01, TC-FR-TAB-13-02, TC-FR-TAB-13-03, TC-FR-TAB-13-04 |
+| FR-TAB-14 | P0 | 4 | TC-FR-TAB-14-01, TC-FR-TAB-14-02, TC-FR-TAB-14-03, TC-FR-TAB-14-04 |
 | FR-TAB-15 | P1 | 2 | TC-FR-TAB-15-01, TC-FR-TAB-15-02 |
 | FR-TAB-16 | P1 | 4 | TC-FR-TAB-16-01, TC-FR-TAB-16-02, TC-FR-TAB-16-03, TC-FR-TAB-16-04 |
 | FR-TAB-17 | P2 | 2 | TC-FR-TAB-17-01, TC-FR-TAB-17-02 |
@@ -630,9 +634,9 @@ Count summary:
 |---|---|
 | FRs in PRD | 81 |
 | P0 / P1 / P2 FRs | 33 / 38 / 10 |
-| NFRs in PRD | 13 |
-| Test cases total | 298 |
-| Auto / Manual / N/A | 25 / 271 / 3 |
+| NFRs in PRD | 14 |
+| Test cases total | 318 |
+| Auto / Auto and manual / Manual / N/A | 26 / 16 / 273 / 3 |
 | SMOKE cases | 20 |
 | FRs with zero TCs | 0 |
 | NFRs with zero TCs | 0 |
