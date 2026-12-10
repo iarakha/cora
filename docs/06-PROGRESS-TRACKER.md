@@ -19,7 +19,7 @@ Counts are produced by `docs/tools/tracker_stats.py` (run it; do not edit by han
 | Active milestone | M5 (new requirements, rename to Lethe, open-source readiness) |
 | FR rows | 81 (P0 33, P1 38, P2 10); 1 DROPPED (FR-ADV-02), 80 active |
 | NFR rows | 13 |
-| FR DONE | 75; DOING 4 (FR-BKM-03, FR-SEC-01, FR-MENU-03, FR-ADV-01); TODO 1 (FR-TAB-12); DROPPED 1 (`tracker_stats.py`, 2026-12-10). The 2026-12-10 audit found that many DONE rows were wrong; DEF-02 to DEF-14 are fixed, DEF-15 to DEF-19 are open (section 9). Rows marked DONE have a code path and PART test status, not a manual test |
+| FR DONE | 75; DOING 4 (FR-BKM-03, FR-SEC-01, FR-MENU-03, FR-ADV-01); TODO 1 (FR-TAB-12); DROPPED 1 (`tracker_stats.py`, 2026-12-10). The 2026-12-10 audit found that many DONE rows were wrong; DEF-02 to DEF-14 are fixed, DEF-15 to DEF-20 are open (section 9). Rows marked DONE have a code path and PART test status, not a manual test |
 | Spikes (M0) | Closed 2026-12-05 with ADR fallbacks in 03 §9.1 |
 | Open blockers and decisions | Developer ID signing and notarization (T-506, needs Apple credentials); cold start, NFR-PERF-02 and the macOS 14 matrix; VoiceOver and manual UI pass (T-505); project email for crash reports; public repository name |
 
@@ -214,7 +214,7 @@ Figma work (W-01..W-08, W-12, W-15) lives in the Figma file, not in git.
 | DD-19 | Error codes used Chromium names (05 GAP-24) | Six Error frames | FIXED IN FIGMA & DOCS 2026-12-09 |
 | DD-20 | PRD and tests described 3 onboarding steps; Figma has 4 | Onboarding | FIXED IN DOCS 2026-12-09; app rework in FR-ONB-01 |
 | DD-21 | Welcome has no Skip control (05 GAP-25) | Onboarding / 1 Welcome | CLOSED 2026-12-10 (ghost Skip drawn; app change in T-105) |
-| DD-22 | Onboarding asks to accept a license and privacy policy that do not exist (05 GAP-26) | Onboarding / 4 Privacy | OPEN (decided 2026-12-10: MPL-2.0 and a short policy; texts not added yet) |
+| DD-22 | Onboarding asks to accept a license and privacy policy that do not exist (05 GAP-26) | Onboarding / 4 Privacy | CLOSED 2026-12-10: LICENSE and PRIVACY.md exist; onboarding and Settings show the policy |
 
 Design gap GAP-09 (content card radius): RESOLVED 2026-12-04, radius 12 (`radius/lg`) applied in Figma (recommended default; Kay may still override).
 
@@ -321,7 +321,7 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 | NFR-PLAT-01 | macOS (Apple Silicon); universal binary P2. | see 04/05 test plans | PART | PART | Verified on macOS dev host (`26.7.1`); macOS 14+ hardware matrix pending |
 | NFR-DIST-01 | Signed and notarized .app/.dmg for release. | see 04/05 test plans | PART | PART | `scripts/package_release.sh` builds ad-hoc signed `Cora.app` + `Cora.icns` + `http/https` schemes (`CORA_BUILD_DMG=1` for ad-hoc DMG); Developer ID `codesign` + `notarytool` require Apple credentials |
 | NFR-PERF-04 | Memory with 40 tabs measured; target set after baseline. | see 04 test plan | PART | PART | Target set 2026-12-09 (T-205): <= 150 MB for 40 fixture tabs, 39 asleep. Measured 122,720,120 bytes median asleep vs 1,146,142,352 awake (about 89% less). Fixture only; real sites and the app's own scan loop not measured. |
-| NFR-DIST-02 | Lethe rebrand | TC-NFR-DIST-02-01..02; TC-UI-LETHE-BRAND-01 | PART | PART | T-501/B-10: profile `Lethe/`, database `lethe.db`, bundle ID `app.lethebrowser.Lethe`; all former-name support removed 2026-12-09. Not compiled or tested after this change; re-run `scripts/check.sh` and the verify programs. Dock/About comparison pending.
+| NFR-DIST-02 | Lethe rebrand | TC-NFR-DIST-02-01..02; TC-UI-LETHE-BRAND-01 | PART | PART | T-501/B-10: profile `Lethe/`, database `lethe.db`, bundle ID `app.lethebrowser.Lethe`; all former-name support removed 2026-12-09. Compiled and tested since (see section 8). Dock/About comparison pending.
 | NFR-OSS-01 | License, README, contributing guide; no secrets or personal data. | see 04 test plan | DONE | PART | 2026-12-10 (`0216544`): LICENSE MPL-2.0, README, CONTRIBUTING; no secrets found in tracked files; dependencies permissive or MPL-2.0. Before publishing: git history still carries the author email and an old home path |
 
 ## 8. Test execution summary
@@ -375,6 +375,7 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 | DEF-17 | 2026-12-10 | S4 | FR-MENU-03 | Update banner not built | OPEN | |
 | DEF-18 | 2026-12-10 | S4 | FR-BKM-03 | History import not built | OPEN | |
 | DEF-19 | 2026-12-10 | S4 | FR-TAB-12 | No discard under memory pressure | OPEN | |
+| DEF-20 | 2026-12-10 | S3 | FR-ADV-01, FR-NAV-09 | Split view: clicking inside a pane does not focus it (only the Pane 1 / Pane 2 buttons in the sidebar do), so the toolbar can show the other pane's address; with the sidebar hidden the focus cannot be changed | OPEN | |
 
 ## 10. Change log
 
@@ -470,3 +471,4 @@ Append one line per working session: date, what moved, what is next.
 - 2026-12-10 (verification after the fixes): unit tests 122 passed, 1 ignored (Keychain); WKWebView harnesses 117 of 117 checks passed (m1, m1_ui, m2, m3_m4, password, tab_prefs, privacy, permission, download, menu, https, audio). Figma updated: Permission prompt, Site info (no Notifications row), Downloads (pause, resume, private), new frame "Error · Not secure (HTTP)", new icon `Icon/pause`. Not done: manual pass in the bundled app.
 - 2026-12-10 (one address and sidebar layout, `4f90abc`, `a2fd1c9`, Kay's request): the Figma page `lethe` now uses the `Main / Address Bar on Top` sidebar and toolbar on every browser window frame, including hidden-sidebar, popover, error, split, private and overview frames (Settings and Onboarding unchanged); the app follows. Layout decisions were taken by an Opus review as Kay asked (not asked again). Harnesses now run unseen (no window, Dock icon or focus). `check.sh` passes; 13 harnesses, 126 checks, pass.
 - 2026-12-10 (`layout_verify`, new): AppKit hit testing on the real views confirms which view takes a click: toolbar with the sidebar open and over Lethe pages, popover layer over the toolbar, bar and page with the sidebar hidden. 5 of 5 pass (14 harnesses, 131 checks).
+- 2026-12-10 (re-check of open work, no code change): DEF-20 recorded (split pane focus); DD-22 and the NFR-DIST-02 note brought up to date.
