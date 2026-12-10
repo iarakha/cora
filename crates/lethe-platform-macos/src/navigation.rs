@@ -17,7 +17,8 @@ use objc2_foundation::{
 };
 use objc2_web_kit::{
     WKBackForwardListItem, WKDownload, WKNavigation, WKNavigationAction, WKNavigationActionPolicy,
-    WKNavigationDelegate, WKNavigationResponse, WKNavigationResponsePolicy, WKWebView,
+    WKNavigationDelegate, WKNavigationResponse, WKNavigationResponsePolicy, WKNavigationType,
+    WKWebView,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -34,6 +35,7 @@ pub(crate) struct LetheNavigationDelegateIvars {
     tx: EventLoopProxy<Ev>,
     showing_error: Cell<bool>,
     allowed_insecure_hosts: Rc<RefCell<HashSet<String>>>,
+    link_out_tabs: Rc<RefCell<HashSet<TabId>>>,
 }
 
 define_class!(
@@ -79,6 +81,30 @@ define_class!(
                     .targetFrame()
                     .is_some_and(|f| f.isMainFrame())
             };
+            if is_main
+                && self
+                    .ivars()
+                    .link_out_tabs
+                    .borrow()
+                    .contains(&self.ivars().tab)
+            {
+                // SAFETY: plain getters on the action and the web view that WebKit passed in.
+                let (clicked, current) = unsafe {
+                    (
+                        navigation_action.navigationType() == WKNavigationType::LinkActivated,
+                        web_view.URL().and_then(|u| u.absoluteString()),
+                    )
+                };
+                let current = current.map(|s| s.to_string()).unwrap_or_default();
+                if clicked && lethe_core::tabs::leaves_site(&current, &url_str) {
+                    decision_handler.call((WKNavigationActionPolicy::Cancel,));
+                    let _ = self.ivars().tx.send_event(Ev::PinnedLink {
+                        tab: self.ivars().tab,
+                        url: url_str,
+                    });
+                    return;
+                }
+            }
             if is_main && (url_str.starts_with("http://") || url_str.starts_with("https://")) {
                 self.ivars().showing_error.set(false);
             }
@@ -263,6 +289,7 @@ impl LetheNavigationDelegate {
         inner: Option<Retained<ProtocolObject<dyn WKNavigationDelegate>>>,
         tx: EventLoopProxy<Ev>,
         allowed_insecure_hosts: Rc<RefCell<HashSet<String>>>,
+        link_out_tabs: Rc<RefCell<HashSet<TabId>>>,
         mtm: MainThreadMarker,
     ) -> Retained<Self> {
         let alloc = mtm.alloc::<Self>().set_ivars(LetheNavigationDelegateIvars {
@@ -271,6 +298,7 @@ impl LetheNavigationDelegate {
             tx,
             showing_error: Cell::new(false),
             allowed_insecure_hosts,
+            link_out_tabs,
         });
         // SAFETY: Initializing a freshly allocated `NSObject` subclass on the main thread.
         unsafe { msg_send![super(alloc), init] }
@@ -329,12 +357,14 @@ pub(crate) fn attach_delegate(
     tab: TabId,
     tx: EventLoopProxy<Ev>,
     allowed_insecure_hosts: Rc<RefCell<HashSet<String>>>,
+    link_out_tabs: Rc<RefCell<HashSet<TabId>>>,
 ) -> Result<Retained<LetheNavigationDelegate>, Error> {
     let mtm = MainThreadMarker::new().ok_or(Error::NotMainThread)?;
     let wk = wv.webview();
     // SAFETY: Running on the main thread; reading Wry's existing `navigationDelegate`.
     let inner = unsafe { wk.navigationDelegate() };
-    let delegate = LetheNavigationDelegate::new(tab, inner, tx, allowed_insecure_hosts, mtm);
+    let delegate =
+        LetheNavigationDelegate::new(tab, inner, tx, allowed_insecure_hosts, link_out_tabs, mtm);
     let proto = ProtocolObject::from_ref(&*delegate);
     // SAFETY: Running on the main thread; `delegate` implements `WKNavigationDelegate` and is
     // retained by the caller for the lifetime of `wv`.

@@ -1577,6 +1577,12 @@
       homeInp.setAttribute("aria-label", "Home page");
       homeInp.addEventListener("change", () => patch({ general: { home_page: homeInp.value } }));
       start.appendChild(mkRow("Home page", "Used when you choose to open the home page.", homeInp));
+      start.appendChild(mkRow("Open links in", "Where links from other apps open.", mkSelect(
+        [["new_tab", "New tab"], ["current_tab", "Current tab"]],
+        s.general.open_links_in,
+        (v) => patch({ general: { open_links_in: v } }),
+        "Open links in",
+      )));
       const lang = addSection(col, "Language");
       lang.appendChild(mkRow("Spell checking", "Underline misspelled words while typing.", mkSwitch(
         s.general.spellcheck,
@@ -1680,7 +1686,20 @@
         "Auto-hide sidebar",
         true,
       )));
+      const pinned = addSection(col, "Pinned tabs");
+      pinned.appendChild(mkRow("Open links in new tab", "A link to another site leaves the pinned page where it is.", mkSwitch(
+        s.sidebar.pinned_links_new_tab,
+        (v) => patch({ sidebar: { pinned_links_new_tab: v } }),
+        false,
+        "Open links from pinned tabs in a new tab",
+      )));
       const closing = addSection(col, "Closing tabs");
+      closing.appendChild(mkRow("When closing the active tab", "Which tab to select next.", mkSelect(
+        [["next", "Select tab below"], ["previous", "Select tab above"]],
+        s.sidebar.close_behavior === "previous" ? "previous" : "next",
+        (v) => patch({ sidebar: { close_behavior: v } }),
+        "When closing the active tab",
+      )));
       closing.appendChild(mkRow("Confirm before closing multiple tabs", "Ask first when Close others or Close below would close several tabs.", mkSwitch(
         s.sidebar.confirm_close_many_tabs !== false,
         (v) => patch({ sidebar: { confirm_close_many_tabs: v } }),

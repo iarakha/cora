@@ -130,6 +130,8 @@ impl Default for AppearanceSettings {
 pub struct SidebarSettings {
     pub auto_hide: SidebarAutoHide,
     pub close_behavior: TabCloseBehavior,
+    /// A link to another site clicked in a pinned tab opens in a new tab (FR-SET-05).
+    pub pinned_links_new_tab: bool,
     /// Unpinned tabs unused for this many days move to Archived tabs (FR-TAB-16).
     pub archive_after_days: u32,
     /// Ask before closing several tabs at once (FR-TAB-17).
@@ -141,6 +143,7 @@ impl Default for SidebarSettings {
         Self {
             auto_hide: SidebarAutoHide::Never,
             close_behavior: TabCloseBehavior::Next,
+            pinned_links_new_tab: true,
             archive_after_days: DEFAULT_ARCHIVE_AFTER_DAYS,
             confirm_close_many_tabs: true,
         }
@@ -447,6 +450,10 @@ impl Settings {
             }
         ));
         out.push_str(&format!(
+            "pinned_links_new_tab = {}\n",
+            self.sidebar.pinned_links_new_tab
+        ));
+        out.push_str(&format!(
             "close_behavior = \"{}\"\n",
             match self.sidebar.close_behavior {
                 TabCloseBehavior::Next => "next",
@@ -700,6 +707,11 @@ fn apply_kv(s: &mut Settings, section: &str, key: &str, val: &str, warnings: &mu
                 None => warnings.push("invalid sidebar.auto_hide; using default".into()),
             },
         },
+        ("sidebar", "pinned_links_new_tab") => {
+            if let Some(b) = parse_bool(val) {
+                s.sidebar.pinned_links_new_tab = b;
+            }
+        }
         ("sidebar", "close_behavior") => match unquote_toml(val).as_deref() {
             Some("next") => s.sidebar.close_behavior = TabCloseBehavior::Next,
             Some("previous") => s.sidebar.close_behavior = TabCloseBehavior::Previous,
@@ -834,6 +846,8 @@ mod tests {
         s.privacy.https_first = false;
         s.privacy.crash_reports = true;
         s.passwords.offer_to_save = false;
+        s.sidebar.pinned_links_new_tab = false;
+        s.sidebar.close_behavior = TabCloseBehavior::Previous;
         s.passwords.never_save = vec!["https://example.com".into()];
         s.shortcuts.insert("new_tab".into(), "Cmd+T".into());
 

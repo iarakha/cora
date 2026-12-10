@@ -814,6 +814,7 @@ pub fn create_private_window(
         split_ratio_pct: 50,
         split_focused_pane: 1,
         content_blocking: app.settings.privacy.content_blocking,
+        pinned_links_new_tab: app.settings.sidebar.pinned_links_new_tab,
         find_query: String::new(),
         find_case_sensitive: false,
         tab_errors: HashMap::new(),
@@ -824,6 +825,7 @@ pub fn create_private_window(
     };
     app.windows.insert(wid, state);
     app.focused_window = Some(wid);
+    app.apply_tab_preferences();
     Ok(())
 }
 
@@ -1534,6 +1536,21 @@ pub fn handle_m3_m4_command(
             if app.settings_read_only_version.is_none() {
                 apply_settings_patch(&mut app.settings, &patch);
                 let _ = app.settings.save_atomic(&app.settings_path);
+                if patch.get("sidebar").is_some() {
+                    app.apply_tab_preferences();
+                }
+                if patch
+                    .get("general")
+                    .and_then(|g| g.get("spellcheck"))
+                    .is_some()
+                {
+                    let on = app.settings.general.spellcheck;
+                    for win in app.windows.values() {
+                        for tab in win.tabs.snapshot().0 {
+                            let _ = win.views.set_page_spellcheck(tab.id, on);
+                        }
+                    }
+                }
                 if patch.get("privacy").is_some() {
                     apply_crash_reporting(app.settings.privacy.crash_reports, &app.settings_path);
                 }
@@ -1851,6 +1868,9 @@ fn apply_settings_patch(s: &mut Settings, patch: &serde_json::Value) {
         }
         if let Some(b) = sb.get("confirm_close_many_tabs").and_then(|x| x.as_bool()) {
             s.sidebar.confirm_close_many_tabs = b;
+        }
+        if let Some(b) = sb.get("pinned_links_new_tab").and_then(|x| x.as_bool()) {
+            s.sidebar.pinned_links_new_tab = b;
         }
         if let Some(v) = sb.get("close_behavior").and_then(|x| x.as_str()) {
             s.sidebar.close_behavior = match v {

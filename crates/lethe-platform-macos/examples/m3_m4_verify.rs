@@ -677,6 +677,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             let v = parse_dom(&dom);
                             for (name, keys) in [
                                 ("FR-SET-04-GOOGLE-DEFAULT", &["googleDefault"][..]),
+                                ("FR-SET-02-05-TAB-CHOICES", &["tabChoices"][..]),
                                 ("FR-SET-07-ABOUT-ARCH", &["aboutArch", "updateOff"][..]),
                                 ("FR-HIS-03-CLEAR-DIALOG", &["clearRange", "clearSwitches", "clearDisabled"][..]),
                                 ("FR-TAB-15-PANEL", &["taskPanel"][..]),
@@ -832,9 +833,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         nav(label);
                                         audit(`settings ${label}`);
                                     });
+                                    const choice = (section, name) => { nav(section); return Boolean(modal().querySelector(`[aria-label="${name}"]`)); };
+                                    open('settings');
+                                    const tabChoices = choice('General', 'Open links in')
+                                        && choice('Sidebar & Tabs', 'Open links from pinned tabs in a new tab')
+                                        && choice('Sidebar & Tabs', 'When closing the active tab');
                                     const unnamedControls = Array.from(unnamed).slice(0, 12);
                                     const labelled = unnamed.size === 0;
-                                    return JSON.stringify({ labelled, unnamedControls, pwPage, pwReveal, pwConfirm, pwAdd, pwOffer, pwFill, googleDefault, aboutArch, updateOff, settingsPrivacy, clearRange, clearSwitches, clearDisabled, aboutLinks, onbSkip, onbPrivacy, onbPolicy, impRunning, impFailed, impDone, taskPanel, crashDialog });
+                                    return JSON.stringify({ tabChoices, labelled, unnamedControls, pwPage, pwReveal, pwConfirm, pwAdd, pwOffer, pwFill, googleDefault, aboutArch, updateOff, settingsPrivacy, clearRange, clearSwitches, clearDisabled, aboutLinks, onbSkip, onbPrivacy, onbPolicy, impRunning, impFailed, impDone, taskPanel, crashDialog });
                                 })()"#,
                                 move |res| {
                                     *slot.lock().unwrap() = Some(res);

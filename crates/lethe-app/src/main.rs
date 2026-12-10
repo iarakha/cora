@@ -9,7 +9,7 @@ use lethe_core::{
     palette::{self, PaletteAction, SessionIndex},
     settings::{
         AddressBarPosition, OpenLinksIn, PerformanceSettings, Settings, SidebarAutoHide,
-        StartupBehavior,
+        StartupBehavior, TabCloseBehavior,
     },
     sleep::{SleepPolicy, SleepTab, SleepTracker, SleepVerdict},
     tabs::{TabManager, TabRecord, security_for_url},
@@ -79,6 +79,8 @@ pub(crate) struct WindowState {
     pub(crate) split_ratio_pct: u16,
     pub(crate) split_focused_pane: u8,
     pub(crate) content_blocking: bool,
+    /// Links to other sites in pinned tabs open a new tab (FR-SET-05).
+    pub(crate) pinned_links_new_tab: bool,
     pub(crate) find_query: String,
     pub(crate) find_case_sensitive: bool,
     pub(crate) tab_errors: HashMap<TabId, TabError>,
@@ -398,6 +400,13 @@ impl WindowState {
     }
 
     fn sync_chrome(&self, menu: &MenuHandle, is_focused: bool) {
+        let (views, _) = self.tabs.snapshot();
+        self.views.set_link_out_tabs(
+            views
+                .iter()
+                .filter(|t| self.pinned_links_new_tab && t.pinned)
+                .map(|t| t.id),
+        );
         if is_focused {
             let (can_back, can_forward) = self
                 .target_tab()
@@ -872,6 +881,62 @@ impl App {
             .or_else(|| self.windows.keys().next().copied())
     }
 
+    /// Copy the tab choices from Settings into every window.
+    pub(crate) fn apply_tab_preferences(&mut self) {
+        let sidebar = &self.settings.sidebar;
+        let previous = sidebar.close_behavior == TabCloseBehavior::Previous;
+        let pinned_new_tab = sidebar.pinned_links_new_tab;
+        for (wid, win) in &mut self.windows {
+            win.tabs.set_close_selects_previous(previous);
+            win.pinned_links_new_tab = pinned_new_tab;
+            win.sync_chrome(&self.menu, self.focused_window == Some(*wid));
+        }
+    }
+
+    /// Open a web address that came from outside Lethe, where "Open links in" says (FR-SET-02).
+    /// A private window is used only when there is no other.
+    fn open_external_link(&mut self, url: &str) {
+        if !(url.starts_with("http://") || url.starts_with("https://")) {
+            return;
+        }
+        let normal = |w: &WindowState| !w.private;
+        let Some(wid) = self
+            .focused_window
+            .filter(|id| self.windows.get(id).is_some_and(normal))
+            .or_else(|| {
+                self.windows
+                    .iter()
+                    .find(|(_, w)| normal(w))
+                    .map(|(id, _)| *id)
+            })
+            .or_else(|| self.target_window_id())
+        else {
+            return;
+        };
+        let upgraded = handlers::maybe_upgrade_https(url, &self.settings);
+        let current = self.settings.general.open_links_in == OpenLinksIn::CurrentTab;
+        let Some(win) = self.windows.get_mut(&wid) else {
+            return;
+        };
+        // A pinned tab that keeps its page is not replaced.
+        let reuse = win
+            .target_tab()
+            .filter(|t| current && !(t.pinned && win.pinned_links_new_tab))
+            .map(|t| t.id);
+        if let Some(tab) = reuse {
+            if upgraded != url {
+                win.pending_https_upgrades.insert(tab, url.to_owned());
+            }
+            win.tabs.set_loading(tab, true, Some(&upgraded));
+            let _ = win.views.navigate_tab(tab, &upgraded);
+            win.sync_chrome(&self.menu, true);
+        } else if let Err(e) = win.open_tab(upgraded, &self.menu, true) {
+            tracing::error!(%e, "open external link failed");
+        }
+        win.window.set_focus();
+        self.mark_session_dirty();
+    }
+
     fn mark_session_dirty(&mut self) {
         if !self.bench {
             self.dirty_session_at = Some(Instant::now() + SESSION_DEBOUNCE);
@@ -1222,6 +1287,7 @@ impl App {
             split_ratio_pct: 50,
             split_focused_pane: 1,
             content_blocking,
+            pinned_links_new_tab: self.settings.sidebar.pinned_links_new_tab,
             find_query: String::new(),
             find_case_sensitive: false,
             tab_errors,
@@ -1232,6 +1298,7 @@ impl App {
         };
         self.windows.insert(new_wid, state);
         self.focused_window = Some(new_wid);
+        self.apply_tab_preferences();
         if self
             .windows
             .get(&source_wid)
@@ -1968,6 +2035,7 @@ fn main() -> anyhow::Result<()> {
         split_ratio_pct: 50,
         split_focused_pane: 1,
         content_blocking: settings.privacy.content_blocking,
+        pinned_links_new_tab: settings.sidebar.pinned_links_new_tab,
         find_query: String::new(),
         find_case_sensitive: false,
         tab_errors: HashMap::new(),
@@ -2069,6 +2137,7 @@ fn main() -> anyhow::Result<()> {
         windows: HashMap::from([(main_wid, main_state)]),
         focused_window: Some(main_wid),
     };
+    app.apply_tab_preferences();
     mark("window_created");
     tracing::info!(
         ms = t0.elapsed().as_millis() as u64,
@@ -2186,6 +2255,7 @@ fn main() -> anyhow::Result<()> {
                     let focused = app.focused_window == Some(wid);
                     let is_private = app.windows.get(&wid).is_some_and(|w| w.private);
                     let content_blocking = app.settings.privacy.content_blocking;
+                    let spellcheck = app.settings.general.spellcheck;
                     if let Some(win) = app.windows.get_mut(&wid) {
                         win.tab_errors.remove(&tab);
                         if !started {
@@ -2197,6 +2267,9 @@ fn main() -> anyhow::Result<()> {
                         let (can_back, can_forward) = win.views.nav_capabilities(tab);
                         win.tabs.set_nav_capabilities(tab, can_back, can_forward);
                         if !started {
+                            if !spellcheck {
+                                let _ = win.views.set_page_spellcheck(tab, false);
+                            }
                             let (origin, host) = handlers::origin_and_host(&url);
                             if let Some(ref s) = app.store {
                                 let zoom = s.get_site_zoom(&origin).unwrap_or(1.0);
@@ -2447,24 +2520,29 @@ fn main() -> anyhow::Result<()> {
                     win.push_event(&Event::HoverUrl { url });
                 }
             }
-            TaoEvent::UserEvent(Ev::NewWindowRequested { source_tab, url }) => {
+            // `target=_blank`, `window.open`, and links leaving a pinned tab always get a new tab.
+            TaoEvent::UserEvent(
+                Ev::NewWindowRequested { source_tab, url }
+                | Ev::PinnedLink {
+                    tab: source_tab,
+                    url,
+                },
+            ) => {
                 if let Some(wid) = app.window_for_tab(source_tab) {
                     let focused = app.focused_window == Some(wid);
-                    let open_mode = app.settings.general.open_links_in;
                     let upgraded = handlers::maybe_upgrade_https(&url, &app.settings);
-                    if let Some(win) = app.windows.get_mut(&wid) {
-                        if open_mode == OpenLinksIn::CurrentTab {
-                            if upgraded != url {
-                                win.pending_https_upgrades.insert(source_tab, url);
-                            }
-                            win.tabs.set_loading(source_tab, true, Some(&upgraded));
-                            let _ = win.views.navigate_tab(source_tab, &upgraded);
-                            win.sync_chrome(&app.menu, focused);
-                        } else if let Err(e) = win.open_tab(upgraded, &app.menu, focused) {
-                            tracing::error!(%e, "open target=_blank tab failed");
-                        }
+                    if let Some(win) = app.windows.get_mut(&wid)
+                        && let Err(e) = win.open_tab(upgraded, &app.menu, focused)
+                    {
+                        tracing::error!(%e, "open link in new tab failed");
                     }
                     app.mark_session_dirty();
+                }
+            }
+            // Links handed to Lethe by macOS, for example when it is the default browser.
+            TaoEvent::Opened { urls } => {
+                for url in urls {
+                    app.open_external_link(url.as_str());
                 }
             }
             TaoEvent::NewEvents(StartCause::ResumeTimeReached { .. }) => {

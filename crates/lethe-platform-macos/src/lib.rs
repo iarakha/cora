@@ -136,6 +136,11 @@ pub enum Ev {
         username: String,
         password: lethe_core::passwords::Secret,
     },
+    /// A link to another site was clicked in a pinned tab; the tab stays where it is.
+    PinnedLink {
+        tab: TabId,
+        url: String,
+    },
     /// Answer to `autofill::authenticate`.
     Authenticated {
         token: u64,
@@ -262,6 +267,7 @@ pub struct Views {
     tabs: HashMap<TabId, WebView>,
     delegates: HashMap<TabId, Retained<navigation::LetheNavigationDelegate>>,
     allowed_insecure_hosts: Rc<RefCell<HashSet<String>>>,
+    link_out_tabs: Rc<RefCell<HashSet<TabId>>>,
     blocker: blocker::BlockerHandle,
     active: Option<TabId>,
     secondary: Option<TabId>,
@@ -585,6 +591,7 @@ impl Views {
             tabs: HashMap::new(),
             delegates: HashMap::new(),
             allowed_insecure_hosts: Rc::new(RefCell::new(HashSet::new())),
+            link_out_tabs: Rc::default(),
             blocker,
             active: None,
             secondary: None,
@@ -740,6 +747,7 @@ impl Views {
             tab,
             self.tx.clone(),
             self.allowed_insecure_hosts.clone(),
+            self.link_out_tabs.clone(),
         )?;
         let _ = self.blocker.sync_webview(&view.webview(), block_trackers);
         if let Err(e) = autofill::attach(&view, tab, self.tx.clone()) {
@@ -788,6 +796,27 @@ impl Views {
             Some(view) => autofill::fill(view, origin, username, password),
             None => Ok(()),
         }
+    }
+
+    /// Turn spell checking on or off for the page in `tab`. Only the mark Lethe added is removed,
+    /// so a page's own `spellcheck` attribute is left alone.
+    pub fn set_page_spellcheck(&self, tab: TabId, on: bool) -> Result<(), Error> {
+        let script = if on {
+            "(()=>{const r=document.documentElement;if(r&&r.dataset.letheSpell){r.removeAttribute('spellcheck');delete r.dataset.letheSpell;}})()"
+        } else {
+            "(()=>{const r=document.documentElement;if(r&&!r.hasAttribute('spellcheck')){r.setAttribute('spellcheck','false');r.dataset.letheSpell='1';}})()"
+        };
+        if let Some(view) = self.tabs.get(&tab) {
+            view.evaluate_script(script)?;
+        }
+        Ok(())
+    }
+
+    /// Tabs whose links to other sites open in a new tab (pinned tabs, FR-SET-05).
+    pub fn set_link_out_tabs(&self, tabs: impl IntoIterator<Item = TabId>) {
+        let mut set = self.link_out_tabs.borrow_mut();
+        set.clear();
+        set.extend(tabs);
     }
 
     /// The tab currently on screen.

@@ -83,6 +83,7 @@ pub struct TabManager {
     tabs: Vec<TabRecord>,
     active: Option<TabId>,
     closed_tabs: Vec<ClosedTab>,
+    close_selects_previous: bool,
 }
 
 impl Default for TabManager {
@@ -102,6 +103,7 @@ impl TabManager {
             tabs: Vec::new(),
             active: None,
             closed_tabs: Vec::new(),
+            close_selects_previous: false,
         }
     }
 
@@ -474,6 +476,12 @@ impl TabManager {
     }
 
     /// Close a tab, saving non-blank URLs with original index for reopen, and return new active tab.
+    /// Choose which tab is selected when the active one closes (FR-SET-05): the one above it
+    /// instead of the one below it.
+    pub fn set_close_selects_previous(&mut self, previous: bool) {
+        self.close_selects_previous = previous;
+    }
+
     pub fn close_tab(&mut self, id: TabId) -> Option<TabId> {
         let idx = self.tabs.iter().position(|t| t.id == id)?;
         let removed = self.tabs.remove(idx);
@@ -490,7 +498,11 @@ impl TabManager {
             self.active = if self.tabs.is_empty() {
                 None
             } else {
-                let next_idx = idx.min(self.tabs.len() - 1);
+                let next_idx = if self.close_selects_previous {
+                    idx.saturating_sub(1)
+                } else {
+                    idx.min(self.tabs.len() - 1)
+                };
                 Some(self.tabs[next_idx].id)
             };
         }
@@ -559,6 +571,22 @@ impl TabManager {
     pub fn snapshot(&self) -> (Vec<TabView>, Option<TabId>) {
         (self.tabs.iter().map(TabRecord::view).collect(), self.active)
     }
+}
+
+/// Whether following `target` from `current` goes to another web site (`www.` is ignored).
+pub fn leaves_site(current: &str, target: &str) -> bool {
+    fn site(url: &str) -> Option<(String, Option<u16>)> {
+        let parsed = url::Url::parse(url).ok()?;
+        if !matches!(parsed.scheme(), "http" | "https") {
+            return None;
+        }
+        let host = parsed.host_str()?;
+        Some((
+            host.strip_prefix("www.").unwrap_or(host).to_owned(),
+            parsed.port(),
+        ))
+    }
+    matches!((site(current), site(target)), (Some(a), Some(b)) if a != b)
 }
 
 #[cfg(test)]
@@ -792,5 +820,36 @@ mod tests {
         // Close others keeps t2 only among normal tabs.
         assert_eq!(mgr.close_others(t2), vec![t1]);
         assert_eq!(mgr.snapshot().0.len(), 1);
+    }
+
+    #[test]
+    fn only_a_different_host_leaves_the_site() {
+        assert!(leaves_site(
+            "https://example.com/a",
+            "https://other.example/b"
+        ));
+        assert!(leaves_site(
+            "http://localhost:3000/",
+            "http://localhost:4000/"
+        ));
+        assert!(!leaves_site(
+            "https://www.example.com/a",
+            "https://example.com/b#c"
+        ));
+        assert!(!leaves_site("https://example.com/", "mailto:a@example.com"));
+        assert!(!leaves_site("lethe://newtab/", "https://example.com/"));
+    }
+
+    #[test]
+    fn closing_the_active_tab_can_select_the_one_above() {
+        for (previous, expected) in [(false, 2), (true, 0)] {
+            let mut mgr = TabManager::default();
+            let ids: Vec<TabId> = (0..3)
+                .map(|i| mgr.open_tab_at(i, format!("https://e{i}.example/")))
+                .collect();
+            mgr.set_close_selects_previous(previous);
+            assert!(mgr.activate(ids[1]));
+            assert_eq!(mgr.close_tab(ids[1]), Some(ids[expected]));
+        }
     }
 }
