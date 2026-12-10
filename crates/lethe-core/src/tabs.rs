@@ -22,6 +22,13 @@ pub struct ClosedTab {
     pub url: String,
 }
 
+/// Largest icon kept with the session, as a `data:` URL.
+pub const MAX_SAVED_ICON: usize = 12_000;
+
+fn is_saved_icon(icon: &str) -> bool {
+    icon.starts_with("data:image/") && icon.len() <= MAX_SAVED_ICON
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TabRecord {
     pub id: TabId,
@@ -549,6 +556,22 @@ impl TabManager {
         }
     }
 
+    /// What to keep of each tab's icon with the session, in tab order: only a picture held
+    /// locally, so that opening Lethe again asks no site for anything.
+    pub fn saved_icons(&self) -> Vec<Option<String>> {
+        self.tabs
+            .iter()
+            .map(|t| t.favicon.clone().filter(|f| is_saved_icon(f)))
+            .collect()
+    }
+
+    /// Put back an icon read from the session.
+    pub fn restore_icon(&mut self, id: TabId, icon: String) {
+        if is_saved_icon(&icon) {
+            self.set_favicon(id, Some(icon));
+        }
+    }
+
     pub fn set_favicon(&mut self, id: TabId, favicon: Option<String>) {
         if let Some(tab) = self.tabs.iter_mut().find(|t| t.id == id) {
             tab.favicon = favicon.filter(|u| !u.trim().is_empty());
@@ -851,5 +874,23 @@ mod tests {
             assert!(mgr.activate(ids[1]));
             assert_eq!(mgr.close_tab(ids[1]), Some(ids[expected]));
         }
+    }
+
+    #[test]
+    fn only_local_pictures_are_saved_as_icons() {
+        let mut tabs = TabManager::new();
+        let local = tabs.open_tab("https://a.example/");
+        let remote = tabs.open_tab("https://b.example/");
+        tabs.set_favicon(local, Some("data:image/png;base64,AAA".into()));
+        tabs.set_favicon(remote, Some("https://b.example/favicon.ico".into()));
+        assert_eq!(
+            tabs.saved_icons(),
+            [Some("data:image/png;base64,AAA".to_owned()), None]
+        );
+        let (ids, _) = tabs.restore_tabs([("https://a.example/".into(), "A".into(), false, true)]);
+        tabs.restore_icon(ids[0], "https://tracker.example/x.png".into());
+        assert_eq!(tabs.saved_icons(), [None]);
+        tabs.restore_icon(ids[0], "data:image/png;base64,AAA".into());
+        assert!(tabs.saved_icons()[0].is_some());
     }
 }

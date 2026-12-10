@@ -165,6 +165,9 @@ pub fn save_session(win: &WindowState, store: &mut Store) {
         tracing::warn!(%e, "save_session failed");
         return;
     }
+    if let Err(e) = store.save_session_icons(&win.tabs.saved_icons()) {
+        tracing::warn!(%e, "session icons not saved");
+    }
     let clocks: Vec<i64> = snapshot_ids
         .iter()
         .map(|id| win.tabs.last_active_ms(*id))

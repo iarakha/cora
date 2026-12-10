@@ -2400,6 +2400,13 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
             }
+            if let Ok(icons) = s.load_session_icons() {
+                for (pos, icon) in icons {
+                    if let Some(id) = usize::try_from(pos).ok().and_then(|p| ids.get(p)) {
+                        main_state.tabs.restore_icon(*id, icon);
+                    }
+                }
+            }
             if let Some(act_id) = active_id
                 && let Some(act_rec) = main_state.tabs.get(act_id).cloned()
             {

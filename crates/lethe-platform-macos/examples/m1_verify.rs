@@ -115,6 +115,15 @@ s.serve_forever()"#,
     Err("tls fixture did not start in time".into())
 }
 
+/// A 1 x 1 PNG.
+const ICON: &[u8] = &[
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+    0x89, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0xf0,
+    0x1f, 0x00, 0x05, 0x00, 0x01, 0xff, 0x89, 0x99, 0x3d, 0x1d, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45,
+    0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+];
+
 fn start_http_fixture() -> (u16, Arc<AtomicBool>) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind http");
     let port = listener.local_addr().expect("addr").port();
@@ -135,6 +144,15 @@ fn start_http_fixture() -> (u16, Arc<AtomicBool>) {
                             .next()
                             .and_then(|l| l.split_whitespace().nth(1))
                             .unwrap_or("/");
+                        if path == "/icon.png" {
+                            let _ = write!(
+                                stream,
+                                "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                                ICON.len()
+                            );
+                            let _ = stream.write_all(ICON);
+                            return;
+                        }
                         let (status, body) = match path {
                             "/ok" => (
                                 "200 OK",
@@ -261,8 +279,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             TaoEvent::UserEvent(Ev::FaviconChanged { tab, favicon }) => {
                 if stage == Stage::WaitChromeAndInitialOk && tab == t1 {
-                    let expected = format!("http://127.0.0.1:{http_port}/icon.png");
-                    if favicon.as_deref() == Some(expected.as_str()) {
+                    // A small picture of the page's icon, which the session can keep.
+                    if favicon
+                        .as_deref()
+                        .is_some_and(|f| f.starts_with("data:image/png;base64,"))
+                    {
                         saw_t1_favicon = true;
                     }
                 }

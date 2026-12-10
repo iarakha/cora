@@ -31,6 +31,7 @@ pub mod diagnose;
 mod dialogs;
 mod download;
 mod download_native;
+mod favicon;
 mod find;
 #[cfg(debug_assertions)]
 mod harness;
@@ -478,18 +479,6 @@ fn is_allowed_content_url(url: &str) -> bool {
         || url.starts_with("lethe://newtab/")
         || url.starts_with("https://")
         || url.starts_with("http://")
-}
-
-fn sanitize_favicon_url(raw: &str) -> Option<String> {
-    let s = raw.trim();
-    if s.is_empty() || s.len() > 2048 {
-        return None;
-    }
-    if s.starts_with("https://") || s.starts_with("http://") || s.starts_with("data:image/") {
-        Some(s.to_owned())
-    } else {
-        None
-    }
 }
 
 fn favicon_asset(path: &str) -> (u16, &'static str, &'static [u8]) {
@@ -1535,27 +1524,12 @@ impl Views {
         Ok(())
     }
 
+    /// Get the loaded page's icon (favicon.rs); the answer arrives as `Ev::FaviconChanged`.
     pub fn fetch_favicon(&self, tab: TabId) -> Result<(), Error> {
         let Some(view) = self.tabs.get(&tab) else {
             return Ok(());
         };
-        let tx = self.tx.clone();
-        let script = r#"(() => {
-  const icon = document.querySelector('link[rel~="icon"], link[rel="shortcut icon"]');
-  if (icon && icon.href) return icon.href;
-  return (location.protocol === 'http:' || location.protocol === 'https:')
-    ? location.origin + '/favicon.ico'
-    : '';
-})()"#;
-        view.evaluate_script_with_callback(script, move |raw| {
-            let decoded = serde_json::from_str::<String>(&raw).ok();
-            let favicon = decoded
-                .as_deref()
-                .or(Some(raw.as_str()))
-                .and_then(sanitize_favicon_url);
-            let _ = tx.send_event(Ev::FaviconChanged { tab, favicon });
-        })?;
-        Ok(())
+        favicon::fetch(view, tab, self.tx.clone())
     }
 
     pub fn nav_capabilities(&self, tab: TabId) -> (bool, bool) {
@@ -1841,20 +1815,5 @@ mod tests {
         }
         assert_eq!(newtab_asset("/lethe-icon-transparent.svg").0, 404);
         assert_eq!(newtab_asset("/lethe-wordmark.svg").0, 404);
-    }
-
-    #[test]
-    fn favicon_sanitizer_allows_http_https_and_image_data_only() {
-        assert_eq!(
-            sanitize_favicon_url("https://example.com/favicon.ico").as_deref(),
-            Some("https://example.com/favicon.ico")
-        );
-        assert_eq!(
-            sanitize_favicon_url("data:image/png;base64,AAA").as_deref(),
-            Some("data:image/png;base64,AAA")
-        );
-        assert_eq!(sanitize_favicon_url("javascript:alert(1)"), None);
-        assert_eq!(sanitize_favicon_url("data:text/html,<script>"), None);
-        assert_eq!(sanitize_favicon_url(""), None);
     }
 }

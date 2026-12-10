@@ -148,6 +148,13 @@ CREATE TABLE IF NOT EXISTS session_activity (
 );
 ";
 
+const MIGRATION_4: &str = "
+CREATE TABLE IF NOT EXISTS session_icons (
+  position INTEGER PRIMARY KEY,
+  icon     TEXT    NOT NULL
+);
+";
+
 pub struct Store {
     conn: Connection,
 }
@@ -176,7 +183,13 @@ impl Store {
             ))?;
             v = 3;
         }
-        if v != 3 {
+        if v == 3 {
+            conn.execute_batch(&format!(
+                "BEGIN; {MIGRATION_4} PRAGMA user_version=4; COMMIT;"
+            ))?;
+            v = 4;
+        }
+        if v != 4 {
             return Err(Error::Version(v));
         }
         bookmarks::ensure_default_folder(&conn)?;
@@ -233,6 +246,29 @@ impl Store {
 
     pub fn load_session_activity(&self) -> Result<Vec<(i64, i64)>, Error> {
         archive::load_activity(&self.conn)
+    }
+
+    /// Save the site icon of each session tab that has one, by session position.
+    pub fn save_session_icons(&self, icons: &[Option<String>]) -> Result<(), Error> {
+        let tx = self.conn.unchecked_transaction()?;
+        tx.execute("DELETE FROM session_icons", [])?;
+        {
+            let mut st = tx.prepare("INSERT INTO session_icons (position,icon) VALUES (?,?)")?;
+            for (position, icon) in icons.iter().enumerate() {
+                if let Some(icon) = icon {
+                    st.execute(rusqlite::params![position as i64, icon])?;
+                }
+            }
+        }
+        Ok(tx.commit()?)
+    }
+
+    pub fn load_session_icons(&self) -> Result<Vec<(i64, String)>, Error> {
+        let mut st = self
+            .conn
+            .prepare("SELECT position,icon FROM session_icons ORDER BY position")?;
+        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<Result<_, _>>()?)
     }
 
     // Archived tabs (FR-TAB-16)
@@ -707,6 +743,19 @@ mod tests {
         assert_eq!(taken.title, "Rust Book");
         assert!(s.take_archived_tab(a).unwrap().is_none());
         assert_eq!(s.count_archived_tabs().unwrap(), 1);
+    }
+
+    #[test]
+    fn session_icons_keep_their_positions_and_are_replaced() {
+        let s = Store::open(":memory:").unwrap();
+        s.save_session_icons(&[Some("data:image/png;base64,A".into()), None])
+            .unwrap();
+        s.save_session_icons(&[None, Some("data:image/png;base64,B".into())])
+            .unwrap();
+        assert_eq!(
+            s.load_session_icons().unwrap(),
+            [(1, "data:image/png;base64,B".to_owned())]
+        );
     }
 
     #[test]
