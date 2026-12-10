@@ -146,6 +146,13 @@
     return iconSlot;
   }
 
+  /** A tab whose page is unloaded gets a dimmed icon; the words beside it say so too. */
+  function markAsleep(li, tab, active) {
+    const asleep = Boolean(tab.discarded) && tab.id !== active;
+    li.classList.toggle("asleep", asleep);
+    return asleep;
+  }
+
   function clearDragVisuals() {
     sidebar.classList.remove("dragging-tab");
     pinnedSection.classList.remove("drop-over");
@@ -298,8 +305,9 @@
       li.setAttribute("aria-selected", String(tab.id === active));
       const pinBase = tab.title || tab.url || "Tab";
       const pinAudio = tab.muted ? ", Muted" : tab.audio_playing ? ", Playing audio" : "";
-      li.setAttribute("aria-label", `${pinBase}, pinned tab${pinAudio}`);
-      li.title = tab.title || tab.url;
+      const asleep = markAsleep(li, tab, active);
+      li.setAttribute("aria-label", `${pinBase}, pinned tab${pinAudio}${asleep ? ", asleep" : ""}`);
+      li.title = `${tab.title || tab.url}${asleep ? " (asleep)" : ""}`;
       li.appendChild(makeTabIcon(tab));
       if (tab.muted || tab.audio_playing) {
         li.appendChild(makeAudioSvg(Boolean(tab.muted)));
@@ -409,8 +417,12 @@
       const title = document.createElement("span");
       title.className = "tab-title";
       title.textContent = titleText;
-      title.title = titleText;
-      li.title = tab.url;
+      const asleep = markAsleep(li, tab, active);
+      if (asleep) {
+        li.setAttribute("aria-label", `${titleText}, asleep`);
+      }
+      title.title = `${titleText}${asleep ? " (asleep)" : ""}`;
+      li.title = `${tab.url}${asleep ? " (asleep)" : ""}`;
       li.appendChild(title);
 
       if (tab.muted || tab.audio_playing) {

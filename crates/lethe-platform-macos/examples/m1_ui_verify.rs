@@ -79,6 +79,7 @@ enum Stage {
     WaitBackAfterError,
     WaitFindUiMatch,
     WaitFindUiZero,
+    WaitAsleepUi,
     Done,
 }
 
@@ -372,6 +373,44 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     if let Some(dom) = ui_dom_check.lock().unwrap().take() {
                         let ok = dom.contains("0 of 0") && dom.contains(r#"noMatch\":true"#);
                         results.push(("UI-FIND-ZERO-DOM", ok, dom));
+                        stage = Stage::WaitAsleepUi;
+                        // A background tab and a pinned tab are asleep; the active tab never
+                        // looks asleep, even if it is marked so.
+                        let (mut list, active) = tabs.snapshot();
+                        for tab in &mut list {
+                            tab.discarded = true;
+                        }
+                        let mut pinned = list[0].clone();
+                        pinned.id = TabId(99);
+                        pinned.pinned = true;
+                        list.insert(0, pinned);
+                        let _ = views.push_chrome_event(&Event::TabsChanged { tabs: list, active });
+                        let slot = ui_dom_check.clone();
+                        let _ = views.inspect_sidebar_cb(
+                            r#"(() => {
+                                const rows = [...document.querySelectorAll('#tab-list .tab-item')];
+                                const pin = document.querySelector('.pinned-tile');
+                                return JSON.stringify({
+                                    rows: rows.map(r => r.classList.contains('asleep')),
+                                    label: rows[0].getAttribute('aria-label'),
+                                    activeLabel: rows[1].getAttribute('aria-label'),
+                                    dim: getComputedStyle(rows[0].querySelector('.tab-icon-slot')).opacity,
+                                    pin: pin.getAttribute('aria-label')
+                                });
+                            })()"#,
+                            move |res| {
+                                *slot.lock().unwrap() = Some(res);
+                            },
+                        );
+                    }
+                } else if stage == Stage::WaitAsleepUi {
+                    if let Some(dom) = ui_dom_check.lock().unwrap().take() {
+                        let plain = dom.replace('\\', "");
+                        let ok = plain.contains(r#""rows":[true,false]"#)
+                            && plain.contains(r#", asleep","activeLabel":null"#)
+                            && plain.contains(r#""dim":"0.5""#)
+                            && plain.contains("pinned tab, asleep");
+                        results.push(("FR-TAB-13-ASLEEP-MARK", ok, dom));
                         stage = Stage::Done;
                     }
                 } else if stage == Stage::Done {

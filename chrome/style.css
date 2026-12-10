@@ -400,6 +400,11 @@ body:not([data-sidebar="collapsed"]) #btn-sidebar-toggle {
   color: var(--color-text-secondary);
 }
 
+.tab-item.asleep .tab-icon-slot,
+.pinned-tile.asleep .tab-icon-slot {
+  opacity: 0.5;
+}
+
 .tab-favicon {
   width: 14px;
   height: 14px;
