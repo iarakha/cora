@@ -57,7 +57,7 @@ These unblock later tasks and can run alongside stage 1.
 |---|---|---|---|---|
 | T-301 | Archived tabs with search and empty state | FR-TAB-16 | T-202 | TC-FR-TAB-16-* pass |
 | T-302 | Task manager | FR-TAB-15 | T-006, T-202 | TC-FR-TAB-15-* pass |
-| T-303 | Top address bar (now the only mode; position setting removed 2026-12-10) and Show full URL | FR-NAV-09, FR-SET-14 | None | TC-FR-NAV-09-*, FR-SET-14-* pass |
+| T-303 | Top address bar (now the only layout, also with the sidebar hidden; position setting removed 2026-12-10) and Show full URL | FR-NAV-09, FR-SET-14 | None | TC-FR-NAV-09-*, FR-SET-14-* pass |
 | T-304 | About links: source, bug report, contribute | FR-SET-13 | T-001 | TC-FR-SET-13-* pass |
 | T-305 | Import progress, success and failure | FR-ONB-02 | T-105 | TC-FR-ONB-02-* pass |
 | T-306 | Downloads settings | FR-SET-11 | None | TC-FR-SET-11-* pass |

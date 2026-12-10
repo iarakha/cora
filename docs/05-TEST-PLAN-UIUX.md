@@ -119,7 +119,7 @@ Conventions:
 
 | TC ID | PRD FR ID | Figma frame | Check | Expected | Tolerance |
 |---|---|---|---|---|---|
-| TC-UI-MAIN-SIDEBAR-COLLAPSED-PEEK-01 | FR-TAB-08 | Main / Sidebar Collapsed + Peek | Collapsed state (D) | Top toolbar only (Back, Forward, Reload, address bar, sidebar toggle); content fills window; no sidebar column | TOL-POS ±1 px |
+| TC-UI-MAIN-SIDEBAR-COLLAPSED-PEEK-01 | FR-TAB-08 | Main / Sidebar Collapsed + Peek | Collapsed state (D) | The content card fills the window with an 8 px inset; its first row is the 48 px toolbar: sidebar toggle, Back, Forward, Reload, address, bookmark, downloads, share, more; no window buttons | TOL-POS ±1 px |
 | TC-UI-MAIN-SIDEBAR-COLLAPSED-PEEK-02 | FR-TAB-08 | Main / Sidebar Collapsed + Peek | Peek state (hover left edge) | Sidebar appears as an overlay with shadow/elevation distinct from docked state; content does not reflow; peek layer ≥ 1 px outline in border/default | TOL-COLOR, visual |
 | TC-UI-MAIN-SIDEBAR-COLLAPSED-PEEK-03 | FR-TAB-08 | Main / Sidebar Collapsed + Peek | Peek vs expanded distinction (GAP-06) | Peek must differ from expanded sidebar: narrower affordances, no docked background seam, dismiss on mouse leave. Floating panel verified in Figma; verify pointer-leave behavior in running app | Visual, manual review |
 | TC-UI-MAIN-SIDEBAR-COLLAPSED-PEEK-04 | FR-TAB-08 | Main / Sidebar Collapsed + Peek | Sidebar toggle focus (F) | Toggle shows focus ring; Cmd+S (revised by Kay 2026-12-09) | TOL-POS ±1 px |
@@ -340,8 +340,8 @@ Common checks for all Settings frames (applied to every case below):
 
 | TC ID | PRD FR ID | Figma frame | Check | Expected | Tolerance |
 |---|---|---|---|---|---|
-| TC-UI-SPLIT-VIEW-01 | FR-ADV-01 | Split view | Two panes at default divider (D) | Panes equal width minus divider; divider 1 px border/default with grab area ≥ 8 px | TOL-POS ±1 px |
-| TC-UI-SPLIT-VIEW-02 | FR-ADV-01 | Split view | Focus ring on active pane (F) | Focus ring around active pane only; inactive has no ring | TOL-COLOR |
+| TC-UI-SPLIT-VIEW-01 | FR-ADV-01 | Split view | Two panes at default ratio (D) | One toolbar for the focused pane; no pane title bars; panes equal width with an 8 px gap | TOL-POS ±1 px |
+| TC-UI-SPLIT-VIEW-02 | FR-ADV-01 | Split view | Focus outline on active pane (F) | 1 px accent outline on the focused pane only | TOL-COLOR |
 | TC-UI-SPLIT-VIEW-03 | FR-ADV-01 | Split view | Divider hover and drag (H, A) | Cursor `col-resize`; divider highlights to text/tertiary-compliant token (§5.2) | Visual |
 | TC-UI-SPLIT-VIEW-04 | FR-ADV-01 | Split view | Minimum pane width (900x600) | Pane min width defined; below min the split is disabled with message | Visual |
 
@@ -485,7 +485,9 @@ Total: 33 frames, 129 visual cases (before 1.0.0). Added in §3.10: 21 frames, 2
 | TC-UI-ARCHIVED-EMPTY-01 | FR-TAB-16 | Archived tabs · Empty | Default state | Title and empty message | TOL-POS, TOL-COLOR, TOL-TYPE |
 | TC-UI-PASSWORDS-01 | FR-SEC-07 | Passwords | Default state | Search, saved logins with masked password, Copy, Edit, Add password | TOL-POS, TOL-COLOR, TOL-TYPE |
 | TC-UI-EDIT-PASSWORD-01 | FR-SEC-07 | Dialog / Edit password | Default state | Site, username, masked password with Show; Delete, Cancel, Save | TOL-POS, TOL-COLOR, TOL-TYPE |
-| TC-UI-TOP-ADDRESS-BAR-01 | FR-NAV-09 | Main / Address Bar on Top | Default state (the only mode; also shown with the sidebar open) | Toolbar above content with full URL and navigation, bookmark, downloads, share, more | TOL-POS, TOL-COLOR, TOL-TYPE |
+| TC-UI-TOP-ADDRESS-BAR-01 | FR-NAV-09 | Main / Address Bar on Top | Default state (the only layout) | Toolbar is the first row of the content card: Back, Forward, Reload, address with full URL, bookmark, downloads, share, more; the sidebar has window buttons, toggle, pins, tabs and the footer only | TOL-POS, TOL-COLOR, TOL-TYPE |
+| TC-UI-TOP-ADDRESS-BAR-02 | FR-NAV-09 | History, Bookmarks, Archived tabs, Task manager, Passwords, Tab overview | Page under the toolbar | The page starts under the toolbar divider; `lethe://` address with the Lethe mark (Tab overview keeps the tab's URL) | TOL-POS ±1 px |
+| TC-UI-TOP-ADDRESS-BAR-03 | FR-NAV-09 | Site info, Permission prompt, Add bookmark, Downloads, Share menu, Page actions | Popover anchor | Top edge 4 px under the toolbar; aligned with the lock icon or the opening button | TOL-POS ±2 px |
 | TC-UI-APPEARANCE-ADDRESS-01 | FR-SET-14 | Settings / Appearance | Default state | Address bar group: Show full URL switch only (no position control) | TOL-POS, TOL-COLOR, TOL-TYPE |
 | TC-UI-CRASH-REPORTS-01 | FR-SEC-08 | Onboarding / 4 Privacy | Default state | One switch for crash reports, off | TOL-POS, TOL-COLOR, TOL-TYPE |
 
