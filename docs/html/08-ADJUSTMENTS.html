@@ -20,7 +20,7 @@ td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 
 @media(max-width:900px){nav{display:none}main{margin:0;padding:24px}}
 </style><nav><div class=brand>LETHE DOCS</div><a class="" href="01-BRD.html">Business Requirements Document (BRD)<br><span style="color:var(--t3);font-size:11px">01-BRD.md</span></a><a class="" href="02-PRD.html">Product Requirements Document (PRD)<br><span style="color:var(--t3);font-size:11px">02-PRD.md</span></a><a class="" href="03-TECH-ARCHITECTURE.html">Lethe Browser: Technical Requirements and Architecture Decisions (TRD)<br><span style="color:var(--t3);font-size:11px">03-TECH-ARCHITECTURE.md</span></a><a class="" href="04-TEST-PLAN-FUNCTIONAL.html">Functional Test Plan<br><span style="color:var(--t3);font-size:11px">04-TEST-PLAN-FUNCTIONAL.md</span></a><a class="" href="05-TEST-PLAN-UIUX.html">UI/UX Test Plan<br><span style="color:var(--t3);font-size:11px">05-TEST-PLAN-UIUX.md</span></a><a class="" href="06-PROGRESS-TRACKER.html">Progress Tracker<br><span style="color:var(--t3);font-size:11px">06-PROGRESS-TRACKER.md</span></a><a class="" href="07-TASK-PLAN.html">Task Plan<br><span style="color:var(--t3);font-size:11px">07-TASK-PLAN.md</span></a><a class="on" href="08-ADJUSTMENTS.html">Lethe Browser: daftar adjust dan enhancement<br><span style="color:var(--t3);font-size:11px">08-ADJUSTMENTS.md</span></a><div class="toc"><a href="#1-temuan-anda">1. Temuan Anda</a><a href="#2-menunggu-keputusan-atau-tindakan-anda">2. Menunggu keputusan atau tindakan Anda</a><a href="#3-ide-setelah-1-0-0">3. Ide setelah 1.0.0</a></div></nav><main><h1>Lethe Browser: daftar adjust dan enhancement</h1>
 <p>Tanggal: 2026-12-11. Versi: 1.0.0. Daftar kerja untuk hal yang <strong>belum selesai</strong>: perlu dibetulkan (adjust), ditingkatkan (enhance) atau dicek. Item yang sudah selesai dihapus dari sini; catatannya ada di <code>06-PROGRESS-TRACKER.md</code> dan riwayat git.</p>
-<p><strong>Cara pakai:</strong> tulis temuan Anda di bagian 1, satu baris per hal, dengan bahasa bebas (nomor berikutnya U-08). Screenshot boleh dikirim lewat chat. Prioritas adalah usulan, silakan diubah.</p>
+<p><strong>Cara pakai:</strong> tulis temuan Anda di bagian 1, satu baris per hal, dengan bahasa bebas (nomor berikutnya U-20). Screenshot boleh dikirim lewat chat. Prioritas adalah usulan, silakan diubah.</p>
 <ul>
 <li><strong>Jenis:</strong> <code>Adjust</code> (sudah ada, perlu dibetulkan), <code>Enhance</code> (ditambah atau ditingkatkan), <code>Cek</code> (belum pasti ada masalah)</li>
 <li><strong>Prioritas:</strong> <code>Tinggi</code>, <code>Sedang</code>, <code>Rendah</code></li>
@@ -41,13 +41,112 @@ td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 
 </thead>
 <tbody>
 <tr>
-<td></td>
-<td></td>
-<td></td>
-<td></td>
-<td></td>
-<td></td>
-<td></td>
+<td>U-08</td>
+<td>Alamat link saat kursor di atas link</td>
+<td>Muncul di bagian atas. Penyebab belum diperiksa</td>
+<td>Tampil di kanan bawah</td>
+<td>Adjust</td>
+<td>Tinggi</td>
+<td>Baru</td>
+</tr>
+<tr>
+<td>U-09</td>
+<td>Notifikasi (toast)</td>
+<td>Masih banyak bug; contoh kasus belum dicatat</td>
+<td>Notifikasi tampil benar di semua keadaan</td>
+<td>Adjust</td>
+<td>Tinggi</td>
+<td>Baru</td>
+</tr>
+<tr>
+<td>U-10</td>
+<td>Halaman Settings</td>
+<td>Tidak bisa di-scroll</td>
+<td>Semua isi Settings bisa dijangkau</td>
+<td>Adjust</td>
+<td>Tinggi</td>
+<td>Baru</td>
+</tr>
+<tr>
+<td>U-11</td>
+<td>Shortcut keyboard</td>
+<td>Daftarnya belum lengkap; mengubah shortcut belum bisa</td>
+<td>Shortcut lebih lengkap</td>
+<td>Enhance</td>
+<td>Rendah</td>
+<td>Baru</td>
+</tr>
+<tr>
+<td>U-12</td>
+<td>Ikon tab yang sedang tidur</td>
+<td>Favicon tidak tampil</td>
+<td>Favicon tetap tampil saat tab tidur</td>
+<td>Adjust</td>
+<td>Tinggi</td>
+<td>Baru</td>
+</tr>
+<tr>
+<td>U-13</td>
+<td>Isi halaman web saat jendela tidak layar penuh</td>
+<td>Halaman tidak responsif</td>
+<td>Halaman menyesuaikan ukuran jendela</td>
+<td>Adjust</td>
+<td>Tinggi</td>
+<td>Baru</td>
+</tr>
+<tr>
+<td>U-14</td>
+<td>Lebar sidebar</td>
+<td>Tetap 260 px (drag 220-360 tercatat P2 di FR-TAB-09)</td>
+<td>Sidebar bisa diubah lebarnya</td>
+<td>Enhance</td>
+<td>Sedang</td>
+<td>Baru</td>
+</tr>
+<tr>
+<td>U-15</td>
+<td>Kelola cache dan riwayat</td>
+<td>Hanya modal, tidak nyaman dipakai</td>
+<td>Halaman tersendiri untuk cache dan riwayat</td>
+<td>Enhance</td>
+<td>Tinggi</td>
+<td>Baru</td>
+</tr>
+<tr>
+<td>U-16</td>
+<td>Picture in Picture</td>
+<td>Ada lewat menu dan ⌥⌘P; tidak muncul sendiri</td>
+<td>Kotak video kecil saat video diputar, seperti frame &quot;Picture in picture&quot; di Figma</td>
+<td>Enhance</td>
+<td>Rendah</td>
+<td>Baru</td>
+</tr>
+<tr>
+<td>U-17</td>
+<td>Developer mode</td>
+<td>Hanya View Source; Web Inspector belum diaktifkan</td>
+<td>Developer mode yang bisa dinyalakan atau dimatikan lewat flag</td>
+<td>Enhance</td>
+<td>Rendah</td>
+<td>Baru</td>
+</tr>
+<tr>
+<td>U-18</td>
+<td>Blokir iklan YouTube</td>
+<td>Pemblokir bawaan sudah ada, iklan YouTube belum tertangani. Iklannya datang dari sumber yang sama dengan video, jadi daftar blokir saja kemungkinan tidak cukup</td>
+<td>Iklan YouTube terblokir</td>
+<td>Enhance</td>
+<td>Rendah</td>
+<td>Baru</td>
+</tr>
+<tr>
+<td>U-19</td>
+<td>Ekstensi, termasuk ekstensi Chrome</td>
+<td>Belum ada. WebKit menyediakan API ekstensi mulai macOS 15.4; banyak ekstensi Chrome mungkin bisa dimuat, tidak semua, dan tidak lewat tombol Chrome Web Store. Perlu uji coba</td>
+<td>Bisa memasang ekstensi</td>
+<td>Cek</td>
+<td>Rendah (usulan)</td>
+<td>Baru</td>
 </tr>
 </tbody>
 </table></div>
@@ -121,7 +220,6 @@ td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 
 <li>Pilihan impor per profil saat onboarding</li>
 <li>Impor password, cookie, tab terbuka dan extension dari browser lain</li>
 <li>Warna dan avatar profil mengikuti browser asal</li>
-<li>Ekstensi</li>
 <li>Sinkronisasi antar perangkat</li>
 <li>Tema terang dan pilihan warna aksen</li>
 <li>Reading mode</li>
