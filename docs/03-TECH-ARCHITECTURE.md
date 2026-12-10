@@ -75,8 +75,8 @@ No. Evidence supports Wry + WKWebView for MVP. Three findings to watch:
 
 | Need | API status | Handling |
 |---|---|---|
-| Download start, progress, completion | wry `with_download_started_handler` / `with_download_completed_handler` [V]; completed-path is empty on macOS [V]; `WKNavigationActionPolicyDownload` and `didBecome download` need macOS 11.3+ [V Apple] | Use wry handlers for MVP; objc2 `WKDownload` delegate for progress (S5) |
-| Download pause / resume | Not confirmed in public API [U] | Cancel + resume data if available; otherwise show "Pause" as unsupported (FR-DL-01 partial, flag in tracker) |
+| Download start, progress, completion | wry's handler only picks the target path; `download_native.rs` is the `WKDownload` delegate (macOS 11.3+) and reads `NSProgress` | Built 2026-12-10 (FR-DL-01, FR-DL-02) |
+| Download pause / resume | Public: `cancel:` returns resume data; `resumeDownloadFromResumeData:` | Built 2026-12-10: Pause = cancel keeping the partial file; resume data saved under the profile's `resume/` folder; without resume data the download restarts |
 | Find in page | `findString:withConfiguration:completionHandler:` macOS 11.0+ [V]; `WKFindResult` exposes `matchFound` [V API diff]; match count not in API [I] | Use WebKit find for navigation; compute "n of m" with injected JS (TreeWalker) (FR-FIND-01) |
 | Find case sensitivity | `WKFindConfiguration.caseSensitive` [V] | Direct |
 | Print | `printOperationWithPrintInfo:` / `printOperation(with:)` macOS 11.0+ [V] | Direct (FR-MENU-01) |
@@ -85,7 +85,7 @@ No. Evidence supports Wry + WKWebView for MVP. Three findings to watch:
 | Private window data | `WKWebsiteDataStore.nonPersistent()` [V] | Direct (FR-SEC-06) |
 | Clear browsing data | `WKWebsiteDataStore` data-removal API [U exact call; class verified] | Verify in S6 / M3 |
 | Favicon URL | No public API [I] | Inject JS to read `link[rel~=icon]`, fall back to `/favicon.ico`; FR-NAV-06 |
-| Tab audio playing / mute | Not confirmed in public API [U] | Use JS `HTMLMediaElement` scan via injected script; mute via JS; FR-TAB-04/05 partial |
+| Tab audio playing / mute | No public API. Private `_isPlayingAudio` and `_setPageMuted:` | Built 2026-12-10 (FR-TAB-04, FR-TAB-05): used only after `respondsToSelector:`; without them, page scripts report sound and mute media as it starts (logged once). Using private selectors rules out the Mac App Store; the owner can switch to scripts only |
 | Current page certificate chain | Not public for loaded page [U] | Capture from authentication challenge at load; FR-SEC-01/FR-NAV-03 partial |
 | Picture-in-picture for video | HTML `requestPictureInPicture` / `webkitSetPresentationMode` exist in WebKit [V Apple, Safari docs]; availability in WKWebView on macOS [U] | Test in S2/M4; FR-ADV-03 yellow |
 | Tab discard | No API [I] | Tear down WKWebView, keep URL + interaction state; FR-TAB-12 (P2) |
@@ -193,6 +193,7 @@ enum Command {
     SettingsGet { key: String },
     SettingsSet { key: String, value: serde_json::Value },
     DownloadAction { id: i64, action: DownloadOp }, // pause, resume, cancel, retry, show, clear
+    PermissionPromptRespond { request_id: u64, decision: String }, // allow, block, ask
 }
 
 // Core -> chrome (evaluate_script): window.lethe.onEvent(<json>)
@@ -545,10 +546,13 @@ form-action 'none';
 Parsing uses the `url` crate [U version] rather than hand-written parsers.
 
 ### 5.4 Permission mediation (FR-SEC-02, FR-SEC-03)
-- Web content asks; WebKit UI delegate callback (media capture, macOS 12+ [U exact name]) routes to Permissions manager.
-- Manager checks `site_permissions` for origin and permission. `allow` returns allow; `block` denies; `ask` shows chrome prompt with device selection (FR-SEC-03), then stores decision if user chooses "remember" [I].
-- Default when no row: `ask`. Notifications: unsupported until verified [U].
-- Revoke from Site info popover (FR-SEC-01) deletes row.
+Built 2026-12-10.
+- Camera and microphone: `permissions.rs` (platform) is the `WKUIDelegate` method `requestMediaCapturePermissionForOrigin:` and forwards every other delegate call to wry's delegate. wry's own delegate grants everything, so it must stay wrapped.
+- Location: WebKit has no public permission callback, so a page script replaces `navigator.geolocation` and CoreLocation (`objc2-core-location`) supplies the position. Main frame of secure pages only; frames are refused. The requesting origin comes from WebKit, never from the page. CoreLocation is stopped when nothing waits. WebKit's private geolocation SPI is not used.
+- Rules are pure code in `lethe-core::permissions`: saved Block denies, saved Allow grants, otherwise ask. An embedded origin is stored as `frame^page`. Private windows keep answers in memory and take only Block from the saved list.
+- The prompt is a chrome dialog; the request waits in a queue and is dropped when the page navigates, sleeps or closes.
+- Developer ID signing needs the camera, audio-input and location entitlements (`scripts/package_release.sh`); `Info.plist` holds the usage descriptions.
+- Revoke from Site info (FR-SEC-01) deletes the row.
 
 ### 5.5 Certificate errors (FR-SEC-05, FR-NAV-03)
 - Default WebKit behavior: invalid certificate fails the navigation. Lethe shows the certificate error page (layout in PRD 13.3) with "Go back" as primary and "Advanced" as ghost (FR-SEC-05).
@@ -572,6 +576,9 @@ One template renders every error page from: title, message, ordered actions, and
 - Certificate detail and network checks are feasible (T-007, §9.2, tracker B-15): the failed navigation's `NSError` carries the peer `SecTrust` under `NSURLErrorFailingURLPeerTrustErrorKey`; `SecTrustEvaluateWithError` gives the reason code, and the chain gives subject, issuer and validity dates [P]. Network checks for FR-ERR-04 need no extra permission: path status and interface type (`NWPathMonitor`), proxy settings (`CFNetworkCopySystemProxySettings`) and a DNS lookup of the failed host (`getaddrinfo`) [P]. The Wi-Fi network name is not shown (it needs Location access).
 - Certificate rows (built, T-103, `cert_trust.rs`): for a certificate error the delegate reads that `SecTrust`, takes its chain and sends a `CertReport` in `Ev::NavigationFailed`. The chain is re-evaluated on new `SecTrust` objects with network fetching off; WebKit's trust decision is never changed. (1) Basic X.509 against the Mac's roots: −67843 means "issuer not trusted". (2) Basic X.509 with the chain's last certificate as anchor: −67818 expired, −67819 not valid yet. (3) TLS policy for the host with the same anchor: −67602 name mismatch. Known limit (seen with test certificates 2026-12-10): when the TLS policy meets another failure first (validity period too long, −67901; wrong key usage, −67609), a name mismatch is not reported and the page shows the certificate's name instead. Uses `objc2-security` and `objc2-core-foundation`, already built through `objc2-web-kit`.
 
+### 5.5b HTTPS first (FR-NAV-07)
+Built 2026-12-10. The navigation delegate cancels a main-frame `http://` load before it is sent (`https_first.rs`) unless the host is local (`lethe-core::https`) or the user chose to continue (in memory, normal and private lists apart). The app then tries `https://` (clicked links) or shows the warning page. A redirect back to HTTP is not a click, so it cannot loop. Known limit: continuing after a blocked form submission loads the address without the form data.
+
 ### 5.6 Content blocking (FR-SEC-04)
 - Bundled JSON rule list in Safari content-blocker syntax, compiled at first launch and cached by `WKContentRuleListStore.default()` [V Apple]. Compiled rule lists are added to content WebView configurations via `WKUserContentController` [V Apple].
 - Per-site exception: add `unless-domain` trigger for the host, or recompile a per-host list cached by host [U, S4]. Chrome WebView is not filtered by content rules; it has no remote content anyway.
@@ -581,7 +588,7 @@ One template renders every error page from: title, message, ordered actions, and
 - Each private window uses `WKWebsiteDataStore.nonPersistent()` [V Apple]; a separate instance per private window so windows don't share cookies.
 - Nothing written to SQLite, settings, or session.
 - Closing the private window drops the store; verify in S6 that no cookies or cache survive on disk.
-- Downloads from private windows are saved to the chosen folder as user files; the banner states this (FR-SEC-06 wording to confirm with PRD owner).
+- Downloads from private windows are saved to the chosen folder as user files. Their list lives in memory, is shown only in private windows and ends with the last one; nothing about them, nor the zoom chosen there, is written to the profile.
 
 ### 5.8 Unsafe Rust (NFR-SEC-01)
 - `lethe-core` and `lethe-app`: `#![forbid(unsafe_code)]`.
@@ -604,7 +611,7 @@ One template renders every error page from: title, message, ordered actions, and
 
 ### 5.10 Telemetry and network (NFR-SEC-02)
 - No analytics SDK and no usage telemetry. Crash reports (FR-SEC-08) are opt-in and off by default. Reports are written locally (in the Lethe data folder); when the switch is on, Lethe offers at the next launch to send one by email: it opens a draft in the user's mail app with the report attached (`NSSharingService` compose-email service) and sends nothing itself (01 OD-17). If the draft cannot be opened, a toast gives the path of the saved report. A server may replace email later. The project address is not set yet (`CRASH_REPORT_EMAIL`). Reports must not contain page addresses, form data or credentials.
-- Only network calls: user navigation, and the opt-in update check (`updates.check_enabled`). Documented in About page.
+- Only network calls: user navigation, and the opt-in update check (`updates.check_enabled`): one request to the latest-release API of the repository named at build time (`LETHE_RELEASE_REPO`), when the button is pressed. Documented in About page.
 
 ---
 

@@ -172,6 +172,7 @@ Conventions:
 | TC-UI-DOWNLOADS-03 | FR-DL-02 | Downloads | Failed row (E) with Retry | Error label in danger; Retry button shows focus ring on keyboard focus | TOL-COLOR |
 | TC-UI-DOWNLOADS-04 | FR-DL-02 | Downloads | Empty state (Em) | Message "No downloads" in Body 13/18 text/secondary; icon 20 px Lucide download in text/secondary; Clear hidden | Visual |
 | TC-UI-DOWNLOADS-05 | FR-DL-03 | Downloads | Long filename (D) | Filename truncates in middle keeping extension visible; tooltip has full name | TOL-POS |
+| TC-UI-DOWNLOADS-06 | FR-DL-01 | Downloads | Paused and private rows | Paused row offers Resume and Cancel; a private download is marked Private; unknown size shows a moving bar | Visual |
 
 #### HISTORY (Figma frame: `History`)
 
@@ -230,9 +231,9 @@ Conventions:
 
 | TC ID | PRD FR ID | Figma frame | Check | Expected | Tolerance |
 |---|---|---|---|---|---|
-| TC-UI-PERMISSION-PROMPT-01 | FR-SEC-03 | Permission prompt | Device selection (D) | Dropdown listing devices; selected device in text/primary | TOL-COLOR |
+| TC-UI-PERMISSION-PROMPT-01 | FR-SEC-03 | Permission prompt | Title (D) | Names the site and what it wants; an embedded site also names the page it sits in; no device list | TOL-TYPE, TOL-COLOR |
 | TC-UI-PERMISSION-PROMPT-02 | FR-SEC-03 | Permission prompt | Allow / Block / Dismiss (H, F) | Allow = primary accent; Block = ghost; Dismiss = text button; focus ring visible; default focus on Block (safe default) | TOL-COLOR |
-| TC-UI-PERMISSION-PROMPT-03 | FR-SEC-03 | Permission prompt | Prompt is not dismissable by focus loss silently (E: device unavailable) | Error line in danger with reason; Allow disabled | TOL-COLOR |
+| TC-UI-PERMISSION-PROMPT-03 | FR-SEC-03 | Permission prompt | Note and closing | One note says the choice is remembered and where to change it; closing the dialog counts as Dismiss | Visual |
 
 #### TOASTS (Figma frame: `Toasts`)
 
@@ -417,6 +418,7 @@ Common checks for all Settings frames (applied to every case below):
 | TC-UI-ERROR-INSECURE-CONNECTION-01 | FR-SEC-05 | Error · Insecure connection | Go back (primary) and Advanced (ghost) | Go back is primary accent; Advanced ghost; order and focus match Figma | TOL-COLOR |
 | TC-UI-ERROR-INSECURE-CONNECTION-02 | FR-SEC-05 | Error · Insecure connection | Title and certificate rows | No warning icon; title in text/primary; failed certificate values in state/danger | TOL-COLOR |
 | TC-UI-ERROR-INSECURE-CONNECTION-03 | FR-NAV-07 | Error · Insecure connection | HTTP-only interstitial text | Copy names the host and states HTTP is unencrypted; no URL color cues only | Visual |
+| TC-UI-ERROR-INSECURE-CONNECTION-04 | FR-NAV-07 | Error · Insecure connection | HTTP warning actions | Title "This connection isn’t secure"; Go back primary; "Continue to site" in the danger style; rows Address and Connection | TOL-COLOR |
 
 ### 3.9 Coverage check
 
@@ -510,7 +512,7 @@ Every surface must be fully operable without a mouse. Test with Full Keyboard Ac
 | Site info | Click lock (or keyboard activation of lock) | Rows → site settings link | Esc | TC-UX-KB-SITE-01 |
 | Share menu | Menu key | Items in order | Esc | TC-UX-KB-SHARE-01 |
 | Page actions | Menu key / button | Items, zoom controls | Esc | TC-UX-KB-PAGE-01 |
-| Permission prompt | Auto-focus on open | Device → Block (default) → Allow → Dismiss | Dismiss | TC-UX-KB-PERM-01 |
+| Permission prompt | Auto-focus on open | Block (default) → Allow → Dismiss | Dismiss | TC-UX-KB-PERM-01 |
 | Toasts | Not focusable by default | Action button of update banner reachable via Tab after toast announced | Dismiss icon | TC-UX-KB-TOAST-01 |
 | Settings window | Cmd+, | Nav list (Up/Down) → content controls → Tab | Cmd+W | TC-UX-KB-SET-01 |
 | Onboarding | Launch | Welcome → Import → Search & Default → Privacy; Skip available at each step | Finish | TC-UX-KB-ONB-01 |

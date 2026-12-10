@@ -55,7 +55,7 @@ Format: ID | Requirement | Priority | Figma frame.
 - FR-NAV-04 | Cmd+L focuses address bar and selects all; Esc restores URL | P0 | Overlay / Command Palette
 - FR-NAV-05 | Inline autocomplete from history/bookmarks/open tabs | P1 | Overlay / Command Palette
 - FR-NAV-06 | Loading indicator for the active tab; title and favicon update after load | P0 | Sidebar / Tab States
-- FR-NAV-07 | HTTPS-first: try https before http when scheme omitted; interstitial before http-only load | P1 | Error · Insecure connection
+- FR-NAV-07 | HTTPS-first: try https before http when scheme omitted; interstitial before http-only load | P1 | Error · Insecure connection. Built 2026-12-10: a host typed without a scheme is tried over HTTPS and, if the connection or certificate fails, the warning (or certificate) page is shown; an address typed with http:// warns at once; a clicked http link is tried over HTTPS first; an https page that redirects to http warns. No warning for local addresses: loopback, private, link-local and carrier-grade NAT addresses, single-label names, and names ending in .localhost, .test, .local or .internal. "Continue to site" lasts per host until Lethe quits; private windows keep their own list
 - FR-NAV-08 | Link hover shows destination URL in status pill | P2 | Main / Sidebar Open
 - FR-NAV-09 | Address bar in the header above the page (always, Kay 10 Dec): back, forward, reload/stop, security icon, full URL, bookmark, downloads, share and page actions above the content; the open sidebar has no address bar or navigation row | P1 | Main / Address Bar on Top
 
@@ -63,8 +63,8 @@ Format: ID | Requirement | Priority | Figma frame.
 - FR-TAB-01 | Open new tab (Cmd+T), close tab (Cmd+W), reopen closed tab (Cmd+Shift+T) | P0 | Main / Sidebar Open
 - FR-TAB-02 | Vertical tab list in sidebar; click to switch; active tab visually distinct (contrast AA) | P0 | Sidebar / Tab States
 - FR-TAB-03 | Pinned tabs grid (one level) above tab list; pin/unpin from context menu or drag | P0 | Sidebar / Tab States
-- FR-TAB-04 | Tab states: loading spinner, audio playing, muted, hover with close button, unread dot on pinned | P1 | Sidebar / Tab States
-- FR-TAB-05 | Tab context menu: Pin/Unpin, Duplicate, Mute/Unmute, Copy link, Move to new window, Close, Close others, Close below | P1 | Sidebar / Tab States
+- FR-TAB-04 | Tab states: loading spinner, audio playing, muted, hover with close button, unread dot on pinned | P1 | Sidebar / Tab States. Built 2026-12-10: the audio icon follows every awake tab, not only the visible one
+- FR-TAB-05 | Tab context menu: Pin/Unpin, Duplicate, Mute/Unmute, Copy link, Move to new window, Close, Close others, Close below | P1 | Sidebar / Tab States. Built 2026-12-10: Mute covers the whole page, including media that starts later
 - FR-TAB-06 | Drag to reorder tabs; drag between pinned and normal area | P1 | Main / Sidebar Open
 - FR-TAB-07 | Cmd+1..9 jump to tab; Cmd+Shift+[ / ] prev/next | P1 | Settings / Shortcuts
 - FR-TAB-08 | Sidebar collapse/expand (Cmd+S or toggle button; Save page is Cmd+Shift+S); collapsed shows top toolbar; hover left edge peeks sidebar as overlay | P0 | Main / Sidebar Collapsed + Peek
@@ -89,8 +89,8 @@ Format: ID | Requirement | Priority | Figma frame.
 - FR-FIND-02 | Case-sensitive toggle | P2 | Overlay / Find in Page
 
 ### 6.5 Downloads (FR-DL)
-- FR-DL-01 | Downloads start from links; progress, pause/resume/cancel; default folder ~/Downloads | P0 | Downloads
-- FR-DL-02 | Downloads popover: active (progress bar), completed, failed with Retry; Show in Finder; Clear | P0 | Downloads
+- FR-DL-01 | Downloads start from links; progress, pause/resume/cancel; default folder ~/Downloads | P0 | Downloads. Built 2026-12-10: Pause keeps the partial file; when the server cannot resume, the item says it will restart. Cancel deletes the partial file. At quit, running downloads are paused
+- FR-DL-02 | Downloads popover: active (progress bar), completed, failed with Retry; Show in Finder; Clear | P0 | Downloads. Built 2026-12-10: progress is real (updated about 4 times a second); a failed resume shows Retry
 - FR-DL-03 | Filename collisions get numeric suffix; no overwrite | P0 | Downloads
 - FR-DL-04 | Warn before opening executables; quarantine attribute set | P1 | Downloads
 
@@ -107,11 +107,11 @@ Format: ID | Requirement | Priority | Figma frame.
 
 ### 6.8 Site info, permissions, security (FR-SEC)
 - FR-SEC-01 | Site info popover: connection secure/not, certificate details, cookies count, site settings link | P0 | Site info
-- FR-SEC-02 | Per-site permissions (camera, microphone, location, notifications): ask/allow/block, persisted, revocable | P1 | Site info
-- FR-SEC-03 | Permission request prompt with device selection and Allow/Block/Dismiss | P1 | Permission prompt
+- FR-SEC-02 | Per-site permissions (camera, microphone, location): ask/allow/block, persisted, revocable | P1 | Site info. Built 2026-12-10: every new site asks; Allow and Block are remembered, so a site is asked once. macOS must also allow Lethe in System Settings. An embedded site is remembered for the page it sits in. Private windows honour saved Block, ignore saved Allow and forget their own answers when the last private window closes. Location works in the main page of secure sites only. Notifications are not available in 1.0.0: WebKit gives apps no supported way to grant them
+- FR-SEC-03 | Permission request prompt with Allow/Block/Dismiss | P1 | Permission prompt. Changed 2026-12-10: no device list (the Mac's default camera and microphone are used) and no "Remember" box; Dismiss refuses once without saving. Camera and microphone asked together share one prompt
 - FR-SEC-04 | Tracker/ad-content blocking default on, per-site toggle | P1 | Settings / Privacy & Security
 - FR-SEC-05 | Certificate error interstitial: Go back (primary), Advanced (ghost); layout in section 13.3 | P0 | Error · Insecure connection
-- FR-SEC-06 | Private window: no history/cookie persistence, distinct banner, closes wipes data | P1 | Private window
+- FR-SEC-06 | Private window: no history/cookie persistence, distinct banner, closes wipes data | P1 | Private window. Built 2026-12-10: downloads from a private window are listed only in private windows, marked Private and never written down; zoom chosen there is not saved; closing the last private window asks before cancelling running downloads. The downloaded files stay in the folder
 - FR-SEC-07 | Password manager with a platform-neutral interface: offer to save, autofill after confirming identity, Passwords page with search, add, edit, delete, copy and reveal. Secrets live in the operating system's secure storage, never in Lethe files or logs | P2 | Passwords; Dialog / Save, Autofill, Edit password. Built 2026-12-10 (T-404): HTTPS sites and local HTTP only; "Offer to save passwords" switch in Privacy & Security (on by default); no save offer in a private window; "Never" sites are listed on the Passwords page and can be removed; one set per profile, removed with the profile; main frame only
 - FR-SEC-08 | Optional crash reports: off by default, switch in onboarding and Privacy & Security; no page addresses, form data or credentials; sent by email: Lethe opens a mail draft with the report attached and the user sends it (01 OD-17) | P1 | Onboarding / 4 Privacy. Built 2026-12-10 (T-308): the project email address is not set yet, so the draft opens without a recipient
 
@@ -130,7 +130,7 @@ Format: ID | Requirement | Priority | Figma frame.
 - FR-SET-04 | Search: default engine list (add custom); default engine is Google. Lethe sends no search suggestions requests in 1.0.0, so there is no toggle (2026-12-10) | P0 | Settings / Search
 - FR-SET-05 | Sidebar and Tabs: auto-hide; a link to another site clicked in a pinned tab opens a new tab (switch, on by default); closing the active tab selects the tab below or above | P1 | Settings / Sidebar & Tabs
 - FR-SET-06 | Shortcuts: view list of shortcuts (P1); remap (P2) | P1 | Settings / Shortcuts
-- FR-SET-07 | About: logo, version, architecture (Rust, Wry, WebKit WKWebView, HTML/CSS interface), check for update | P1 | Settings / About
+- FR-SET-07 | About: logo, version, architecture (Rust, Wry, WebKit WKWebView, HTML/CSS interface), check for update | P1 | Settings / About. Built 2026-12-10: with "Manual update checks" on, the button asks the latest release of the project repository and offers its page; nothing is downloaded or installed. The repository is set when the app is built (`LETHE_RELEASE_REPO`) and is not chosen yet, so current builds say that update checks are not available
 - FR-SET-08 | Settings persisted in a local file; schema versioned | P0 | n/a
 - FR-SET-09 | Performance section: sleep on/off, delay, exceptions, localhost, memory on tab hover, open task manager | P0 | Settings / Performance. Built 2026-12-09: sleep on/off, delay (5 minutes to 4 hours, stored 1 to 1440), Never sleep list, localhost. Memory on tab hover (on by default) and Open task manager built 2026-12-10 (T-302)
 - FR-SET-10 | Profiles: separate cookies, history, passwords and tabs; create, switch, delete with confirmation. Switching is also possible outside Settings: a profile chip (avatar and name) in the sidebar footer opens a switcher with the profile list, New profile and Manage profiles (opens Settings > Profiles), and the same list sits in a Profiles menu in the macOS menu bar | P1 | Settings / Profiles; Main / Profile Chip; Overlay / Profile Switcher; Menu bar / Profiles
