@@ -397,7 +397,7 @@ pub fn push_profiles(
     });
 }
 
-fn backup_toast(app: &App, level: ToastLevel, message: &str, detail: Option<String>) {
+fn toast_all(app: &App, level: ToastLevel, message: &str, detail: Option<String>) {
     for win in app.windows.values() {
         win.push_event(&Event::Toast {
             level,
@@ -1225,7 +1225,7 @@ pub fn handle_m3_m4_command(
                 return Some(Ok(()));
             };
             match export_backup(app, &base) {
-                Ok((dir, count)) => backup_toast(
+                Ok((dir, count)) => toast_all(
                     app,
                     ToastLevel::Success,
                     "Backup saved",
@@ -1234,7 +1234,7 @@ pub fn handle_m3_m4_command(
                         dir.display()
                     )),
                 ),
-                Err(msg) => backup_toast(app, ToastLevel::Error, "Export failed", Some(msg)),
+                Err(msg) => toast_all(app, ToastLevel::Error, "Export failed", Some(msg)),
             }
             return Some(Ok(()));
         }
@@ -1247,9 +1247,9 @@ pub fn handle_m3_m4_command(
                     for win in app.windows.values() {
                         push_bookmarks_data(win, app.store.as_ref(), None, "");
                     }
-                    backup_toast(app, ToastLevel::Success, &message, None);
+                    toast_all(app, ToastLevel::Success, &message, None);
                 }
-                Err(msg) => backup_toast(app, ToastLevel::Error, "Import failed", Some(msg)),
+                Err(msg) => toast_all(app, ToastLevel::Error, "Import failed", Some(msg)),
             }
             return Some(Ok(()));
         }
@@ -1536,6 +1536,19 @@ pub fn handle_m3_m4_command(
             if app.settings_read_only_version.is_none() {
                 apply_settings_patch(&mut app.settings, &patch);
                 let _ = app.settings.save_atomic(&app.settings_path);
+                if patch
+                    .get("general")
+                    .and_then(|g| g.get("home_page"))
+                    .and_then(|v| v.as_str())
+                    .is_some_and(|v| !lethe_core::is_home_page(v))
+                {
+                    toast_all(
+                        app,
+                        ToastLevel::Error,
+                        "Home page not saved",
+                        Some("Enter a web address.".into()),
+                    );
+                }
                 if patch.get("sidebar").is_some() {
                     app.apply_tab_preferences();
                 }
@@ -1832,8 +1845,10 @@ fn apply_settings_patch(s: &mut Settings, patch: &serde_json::Value) {
                 _ => StartupBehavior::Restore,
             };
         }
-        if let Some(v) = g.get("home_page").and_then(|x| x.as_str()) {
-            s.general.home_page = v.to_owned();
+        if let Some(v) = g.get("home_page").and_then(|x| x.as_str())
+            && lethe_core::is_home_page(v)
+        {
+            s.general.home_page = v.trim().to_owned();
         }
         if let Some(v) = g.get("open_links_in").and_then(|x| x.as_str()) {
             s.general.open_links_in = if v == "current_tab" {

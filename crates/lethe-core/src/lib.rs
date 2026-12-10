@@ -67,6 +67,12 @@ fn classify_host_or_search(s: &str) -> Option<Target> {
     Some(Target::Search(s.to_owned()))
 }
 
+/// Whether `input` can be kept as the home page: the Lethe start page or a web address, not words
+/// that would be searched for.
+pub fn is_home_page(input: &str) -> bool {
+    input.trim() == DEFAULT_HOME_URL || matches!(resolve_input(input), Some(Target::Url(_)))
+}
+
 /// Resolve user input directly into a navigable HTTP(S) URL using the given search template.
 pub fn resolve_to_url(input: &str, search_template: &str) -> Option<String> {
     match resolve_input(input)? {
@@ -85,6 +91,16 @@ pub fn resolve_to_url(input: &str, search_template: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn home_page_needs_an_address() {
+        for ok in [DEFAULT_HOME_URL, "example.test", "http://localhost:3000/ok"] {
+            assert!(is_home_page(ok), "{ok}");
+        }
+        for bad in ["", "ht!tp:/bad", "two words", "file:///etc/hosts"] {
+            assert!(!is_home_page(bad), "{bad}");
+        }
+    }
 
     #[test]
     fn classifies_input() {
