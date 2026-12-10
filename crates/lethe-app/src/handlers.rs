@@ -1762,7 +1762,10 @@ pub fn handle_m3_m4_command(
                 if let Some(Ok(count)) = removed {
                     win.push_event(&Event::Toast {
                         level: ToastLevel::Success,
-                        message: format!("Removed {count} empty folders"),
+                        message: format!(
+                            "Removed {count} empty {}",
+                            if count == 1 { "folder" } else { "folders" }
+                        ),
                         detail: None,
                     });
                 }
