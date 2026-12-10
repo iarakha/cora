@@ -25,7 +25,26 @@ Tanggal: 2026-12-11. Versi: 1.0.0. Daftar kerja untuk hal yang **belum selesai**
 | U-18 | Blokir iklan YouTube | Pemblokir bawaan sudah ada, iklan YouTube belum tertangani. Iklannya datang dari sumber yang sama dengan video, jadi daftar blokir saja kemungkinan tidak cukup | Iklan YouTube terblokir | Enhance | Rendah | Baru |
 | U-19 | Ekstensi, termasuk ekstensi Chrome | Belum ada. WebKit menyediakan API ekstensi mulai macOS 15.4; banyak ekstensi Chrome mungkin bisa dimuat, tidak semua, dan tidak lewat tombol Chrome Web Store. Perlu uji coba | Bisa memasang ekstensi | Cek | Rendah (usulan) | Baru |
 
-## 2. Menunggu keputusan atau tindakan Anda
+## 2. Rancangan di Figma (belum dibuat di aplikasi)
+
+Ada di page `lethe`, section **UI · Usulan Adjustment U-08–U-19**, frame bernama `Adjust / U-xx`. Keputusan rancangan dibuat oleh subagent Opus dan masih bisa diubah.
+
+| ID | Rancangan |
+|---|---|
+| U-08 | Pil alamat link di kanan bawah area halaman |
+| U-09 | Toast di kanan bawah, di atas pil alamat; maksimal 3; info dan sukses hilang setelah 5 detik, error menunggu ditutup |
+| U-10 | Navigasi diam, isi bisa di-scroll, judul tetap di atas |
+| U-11 | Daftar lengkap per kelompok. Baru: New Window, Reload Without Cache, Stop, Copy Page Link, Web Inspector. Mengubah shortcut belum termasuk |
+| U-12 | Favicon tetap tampil 50% saat tidur; tanpa favicon dipakai huruf pertama |
+| U-13 | Halaman selalu mengisi kartu; ukuran jendela minimum 900×600 |
+| U-14 | Tarik tepi sidebar, 220 sampai 360; klik dua kali kembali ke 260; di lebar minimum chip profil hanya avatar |
+| U-15 | Halaman `lethe://history` dan `lethe://data` (cache, hapus data, data per situs) menggantikan modal. Ukuran ditampilkan sebagai total; per situs hanya jenis datanya |
+| U-16 | Jendela Picture in Picture bawaan macOS, tombol di address bar, dan pilihan otomatis saat pindah tab. Tampilannya milik macOS, jadi tidak persis sama dengan frame lama. Mode otomatis perlu diuji dulu |
+| U-17 | Switch "Developer mode" di General (bawaan mati), juga lewat flag `--developer` |
+| U-18 | Switch "Block video ads on YouTube" di bawah pemblokir iklan |
+| U-19 | Halaman Extensions: muat dari folder atau .zip, ikon di address bar; macOS 14 menampilkan keterangan tidak didukung |
+
+## 3. Menunggu keputusan atau tindakan Anda
 
 | ID | Yang dibutuhkan | Dampak bila belum ada | Prioritas | Status |
 |---|---|---|---|---|
@@ -37,7 +56,7 @@ Tanggal: 2026-12-11. Versi: 1.0.0. Daftar kerja untuk hal yang **belum selesai**
 | KY-06 | `sudo purge`, sebuah Mac dengan macOS 14, dan pemeriksaan lewat proxy | Cold start, animasi 60 fps, dukungan macOS 14 dan lalu lintas jaringan belum diperiksa penuh | Rendah | Baru |
 | KY-08 | Screenshot sidebar Dia bila ingin pin bisa dikelompokkan seperti di Dia | Grup pin belum dirancang | Rendah | Baru |
 
-## 3. Ide setelah 1.0.0
+## 4. Ide setelah 1.0.0
 
 Sengaja di luar lingkup saat ini (PRD bagian 9). Pindahkan ke bagian 1 bila ingin diprioritaskan.
 

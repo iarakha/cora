@@ -18,7 +18,7 @@ table{border-collapse:collapse;width:100%;font-size:13px}th{position:sticky;top:
 th,td{padding:8px 12px;border-bottom:1px solid var(--b);vertical-align:top}tr:last-child td{border-bottom:0}tr:hover td{background:#1E1E21}
 td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 0;padding:4px 14px;border-left:3px solid var(--b2);color:var(--t2)}
 @media(max-width:900px){nav{display:none}main{margin:0;padding:24px}}
-</style><nav><div class=brand>LETHE DOCS</div><a class="" href="01-BRD.html">Business Requirements Document (BRD)<br><span style="color:var(--t3);font-size:11px">01-BRD.md</span></a><a class="" href="02-PRD.html">Product Requirements Document (PRD)<br><span style="color:var(--t3);font-size:11px">02-PRD.md</span></a><a class="" href="03-TECH-ARCHITECTURE.html">Lethe Browser: Technical Requirements and Architecture Decisions (TRD)<br><span style="color:var(--t3);font-size:11px">03-TECH-ARCHITECTURE.md</span></a><a class="" href="04-TEST-PLAN-FUNCTIONAL.html">Functional Test Plan<br><span style="color:var(--t3);font-size:11px">04-TEST-PLAN-FUNCTIONAL.md</span></a><a class="" href="05-TEST-PLAN-UIUX.html">UI/UX Test Plan<br><span style="color:var(--t3);font-size:11px">05-TEST-PLAN-UIUX.md</span></a><a class="" href="06-PROGRESS-TRACKER.html">Progress Tracker<br><span style="color:var(--t3);font-size:11px">06-PROGRESS-TRACKER.md</span></a><a class="" href="07-TASK-PLAN.html">Task Plan<br><span style="color:var(--t3);font-size:11px">07-TASK-PLAN.md</span></a><a class="on" href="08-ADJUSTMENTS.html">Lethe Browser: daftar adjust dan enhancement<br><span style="color:var(--t3);font-size:11px">08-ADJUSTMENTS.md</span></a><div class="toc"><a href="#1-temuan-anda">1. Temuan Anda</a><a href="#2-menunggu-keputusan-atau-tindakan-anda">2. Menunggu keputusan atau tindakan Anda</a><a href="#3-ide-setelah-1-0-0">3. Ide setelah 1.0.0</a></div></nav><main><h1>Lethe Browser: daftar adjust dan enhancement</h1>
+</style><nav><div class=brand>LETHE DOCS</div><a class="" href="01-BRD.html">Business Requirements Document (BRD)<br><span style="color:var(--t3);font-size:11px">01-BRD.md</span></a><a class="" href="02-PRD.html">Product Requirements Document (PRD)<br><span style="color:var(--t3);font-size:11px">02-PRD.md</span></a><a class="" href="03-TECH-ARCHITECTURE.html">Lethe Browser: Technical Requirements and Architecture Decisions (TRD)<br><span style="color:var(--t3);font-size:11px">03-TECH-ARCHITECTURE.md</span></a><a class="" href="04-TEST-PLAN-FUNCTIONAL.html">Functional Test Plan<br><span style="color:var(--t3);font-size:11px">04-TEST-PLAN-FUNCTIONAL.md</span></a><a class="" href="05-TEST-PLAN-UIUX.html">UI/UX Test Plan<br><span style="color:var(--t3);font-size:11px">05-TEST-PLAN-UIUX.md</span></a><a class="" href="06-PROGRESS-TRACKER.html">Progress Tracker<br><span style="color:var(--t3);font-size:11px">06-PROGRESS-TRACKER.md</span></a><a class="" href="07-TASK-PLAN.html">Task Plan<br><span style="color:var(--t3);font-size:11px">07-TASK-PLAN.md</span></a><a class="on" href="08-ADJUSTMENTS.html">Lethe Browser: daftar adjust dan enhancement<br><span style="color:var(--t3);font-size:11px">08-ADJUSTMENTS.md</span></a><div class="toc"><a href="#1-temuan-anda">1. Temuan Anda</a><a href="#2-rancangan-di-figma-belum-dibuat-di-aplikasi">2. Rancangan di Figma (belum dibuat di aplikasi)</a><a href="#3-menunggu-keputusan-atau-tindakan-anda">3. Menunggu keputusan atau tindakan Anda</a><a href="#4-ide-setelah-1-0-0">4. Ide setelah 1.0.0</a></div></nav><main><h1>Lethe Browser: daftar adjust dan enhancement</h1>
 <p>Tanggal: 2026-12-11. Versi: 1.0.0. Daftar kerja untuk hal yang <strong>belum selesai</strong>: perlu dibetulkan (adjust), ditingkatkan (enhance) atau dicek. Item yang sudah selesai dihapus dari sini; catatannya ada di <code>06-PROGRESS-TRACKER.md</code> dan riwayat git.</p>
 <p><strong>Cara pakai:</strong> tulis temuan Anda di bagian 1, satu baris per hal, dengan bahasa bebas (nomor berikutnya U-20). Screenshot boleh dikirim lewat chat. Prioritas adalah usulan, silakan diubah.</p>
 <ul>
@@ -150,7 +150,67 @@ td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 
 </tr>
 </tbody>
 </table></div>
-<h2 id="2-menunggu-keputusan-atau-tindakan-anda">2. Menunggu keputusan atau tindakan Anda</h2>
+<h2 id="2-rancangan-di-figma-belum-dibuat-di-aplikasi">2. Rancangan di Figma (belum dibuat di aplikasi)</h2>
+<p>Ada di page <code>lethe</code>, section <strong>UI · Usulan Adjustment U-08–U-19</strong>, frame bernama <code>Adjust / U-xx</code>. Keputusan rancangan dibuat oleh subagent Opus dan masih bisa diubah.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Rancangan</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>U-08</td>
+<td>Pil alamat link di kanan bawah area halaman</td>
+</tr>
+<tr>
+<td>U-09</td>
+<td>Toast di kanan bawah, di atas pil alamat; maksimal 3; info dan sukses hilang setelah 5 detik, error menunggu ditutup</td>
+</tr>
+<tr>
+<td>U-10</td>
+<td>Navigasi diam, isi bisa di-scroll, judul tetap di atas</td>
+</tr>
+<tr>
+<td>U-11</td>
+<td>Daftar lengkap per kelompok. Baru: New Window, Reload Without Cache, Stop, Copy Page Link, Web Inspector. Mengubah shortcut belum termasuk</td>
+</tr>
+<tr>
+<td>U-12</td>
+<td>Favicon tetap tampil 50% saat tidur; tanpa favicon dipakai huruf pertama</td>
+</tr>
+<tr>
+<td>U-13</td>
+<td>Halaman selalu mengisi kartu; ukuran jendela minimum 900×600</td>
+</tr>
+<tr>
+<td>U-14</td>
+<td>Tarik tepi sidebar, 220 sampai 360; klik dua kali kembali ke 260; di lebar minimum chip profil hanya avatar</td>
+</tr>
+<tr>
+<td>U-15</td>
+<td>Halaman <code>lethe://history</code> dan <code>lethe://data</code> (cache, hapus data, data per situs) menggantikan modal. Ukuran ditampilkan sebagai total; per situs hanya jenis datanya</td>
+</tr>
+<tr>
+<td>U-16</td>
+<td>Jendela Picture in Picture bawaan macOS, tombol di address bar, dan pilihan otomatis saat pindah tab. Tampilannya milik macOS, jadi tidak persis sama dengan frame lama. Mode otomatis perlu diuji dulu</td>
+</tr>
+<tr>
+<td>U-17</td>
+<td>Switch &quot;Developer mode&quot; di General (bawaan mati), juga lewat flag <code>--developer</code></td>
+</tr>
+<tr>
+<td>U-18</td>
+<td>Switch &quot;Block video ads on YouTube&quot; di bawah pemblokir iklan</td>
+</tr>
+<tr>
+<td>U-19</td>
+<td>Halaman Extensions: muat dari folder atau .zip, ikon di address bar; macOS 14 menampilkan keterangan tidak didukung</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="3-menunggu-keputusan-atau-tindakan-anda">3. Menunggu keputusan atau tindakan Anda</h2>
 <div class="tw"><table>
 <thead>
 <tr>
@@ -213,7 +273,7 @@ td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 
 </tr>
 </tbody>
 </table></div>
-<h2 id="3-ide-setelah-1-0-0">3. Ide setelah 1.0.0</h2>
+<h2 id="4-ide-setelah-1-0-0">4. Ide setelah 1.0.0</h2>
 <p>Sengaja di luar lingkup saat ini (PRD bagian 9). Pindahkan ke bagian 1 bila ingin diprioritaskan.</p>
 <ul>
 <li>Spaces atau folder tab (grup pin)</li>
