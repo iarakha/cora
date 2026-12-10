@@ -102,7 +102,7 @@ Format: ID | Requirement | Priority | Figma frame.
 
 ### 6.7 Bookmarks (FR-BKM)
 - FR-BKM-01 | Add bookmark (Cmd+D) popover with name and folder; Save/Cancel/Remove | P0 | Add bookmark
-- FR-BKM-02 | Bookmarks page: folder list with counts, rows, search, edit/delete | P1 | Bookmarks
+- FR-BKM-02 | Bookmarks page: folder list with counts, rows, search, edit/delete; opened from the Bookmarks button at the bottom of the sidebar, Option+Cmd+B, or the Bookmarks menu | P1 | Bookmarks
 - FR-BKM-03 | Import bookmarks/history during onboarding or from the Bookmarks page, from Chrome, Dia, Brave, Edge, Arc (every profile), Safari, or a bookmarks HTML file. Only browsers with data on this Mac are listed. Bookmarks already saved keep their folder and title. History is a separate checkbox, off by default: last 90 days, at most 10,000 addresses | P2 | Onboarding / 2 Import
 
 ### 6.8 Site info, permissions, security (FR-SEC)

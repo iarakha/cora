@@ -110,7 +110,7 @@ All on branch `feat/lethe-1.0.0`, not pushed. Defects are in 06 section 9.
 | Findings in 08 (technical) | Audio detection checked (`68d0439`), gentler memory pressure rule (`3fe7116`), real Chrome history import tried, harnesses made steadier (`375c411`, `c6ece23`), test data moved to the Trash |
 | Former name | Cora app bundle and data moved to the Trash |
 | Lighter browser | Hovered-link polling only when needed (`b1ea311`), at most four background tabs awake (`272bf0f`), compared with Chrome, Safari and Twig (see 06) |
-| Default browser and import | Import from every browser on the Mac or a file (`3ef17c8`); "Make default" asks macOS, HTML files open (`52744fe`) |
+| Default browser and import | Import from every browser on the Mac or a file (`3ef17c8`); "Make default" asks macOS, HTML files open (`52744fe`); Bookmarks button in the sidebar (`31cfab2`) |
 
 ## Remaining work
 
