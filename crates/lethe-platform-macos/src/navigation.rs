@@ -375,6 +375,23 @@ pub(crate) fn attach_delegate(
     Ok(delegate)
 }
 
+/// Show an HTML file from disk; it may read the files next to it and nothing else.
+pub(crate) fn load_local_page(wv: &WebView, url: &str, folder: &std::path::Path) {
+    if MainThreadMarker::new().is_none() {
+        return;
+    }
+    let (Some(file), Some(folder)) = (
+        NSURL::URLWithString(&NSString::from_str(url)),
+        folder.to_str().map(NSString::from_str),
+    ) else {
+        return;
+    };
+    let folder = NSURL::fileURLWithPath_isDirectory(&folder, true);
+    let wk = wv.webview();
+    // SAFETY: On the main thread; both are valid `file:` URLs.
+    unsafe { wk.loadFileURL_allowingReadAccessToURL(&file, &folder) };
+}
+
 /// Load a local HTML error/interstitial page without touching `window.ipc`.
 pub(crate) fn load_error_html(
     wv: &WebView,

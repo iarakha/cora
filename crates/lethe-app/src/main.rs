@@ -1100,7 +1100,10 @@ impl App {
     /// Open a web address that came from outside Lethe, where "Open links in" says (FR-SET-02).
     /// A private window is used only when there is no other.
     pub(crate) fn open_external_link(&mut self, url: &str) {
-        if !(url.starts_with("http://") || url.starts_with("https://")) {
+        if !(url.starts_with("http://")
+            || url.starts_with("https://")
+            || lethe_platform_macos::is_local_page(url))
+        {
             return;
         }
         let normal = |w: &WindowState| !w.private;

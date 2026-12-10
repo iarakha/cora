@@ -10,7 +10,10 @@ use objc2::{
     runtime::{AnyClass, AnyObject},
     sel,
 };
-use objc2_foundation::{NSArray, NSData, NSDate, NSHTTPCookie, NSSet, NSString, NSURL, NSUUID};
+use objc2_app_kit::NSWorkspace;
+use objc2_foundation::{
+    NSArray, NSBundle, NSData, NSDate, NSHTTPCookie, NSSet, NSString, NSURL, NSUUID,
+};
 use objc2_web_kit::{WKHTTPCookieStore, WKWebsiteDataStore};
 use std::{path::PathBuf, process::Command, ptr::NonNull};
 use tao::event_loop::EventLoopProxy;
@@ -607,6 +610,30 @@ pub fn compose_mail(
     Ok(())
 }
 
+/// Ask macOS to make Lethe the default browser (`FR-SET-02`). macOS shows its own confirmation and
+/// nothing changes unless the person agrees there. `false` when this is not the installed app.
+pub fn request_default_browser() -> bool {
+    if MainThreadMarker::new().is_none() {
+        return false;
+    }
+    let bundle = NSBundle::mainBundle();
+    if bundle
+        .bundleIdentifier()
+        .is_none_or(|id| id.to_string() != BUNDLE_ID)
+    {
+        return false;
+    }
+    NSWorkspace::sharedWorkspace()
+        .setDefaultApplicationAtURL_toOpenURLsWithScheme_completionHandler(
+            &bundle.bundleURL(),
+            &NSString::from_str("http"),
+            None,
+        );
+    true
+}
+
+const BUNDLE_ID: &str = "app.lethebrowser.Lethe";
+
 /// Check macOS LaunchServices default handler for `https://` URLs (`FR-SET-02`).
 pub fn is_default_browser() -> bool {
     if MainThreadMarker::new().is_none() {
@@ -638,7 +665,7 @@ pub fn is_default_browser() -> bool {
             return false;
         };
         let bid: Option<Retained<NSString>> = msg_send![&*target_bundle, bundleIdentifier];
-        bid.is_some_and(|s| s.to_string() == "app.lethebrowser.Lethe")
+        bid.is_some_and(|s| s.to_string() == BUNDLE_ID)
     }
 }
 

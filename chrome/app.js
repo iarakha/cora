@@ -921,6 +921,7 @@
         zoomBtn.setAttribute("aria-label", zoomLabel);
       } else if (ev.type === "window_focus") {
         document.body.dataset.windowActive = ev.active ? "true" : "false";
+        window.LethePanels?.handleEvent(ev);
       } else if (ev.type === "internal_page") {
         internalAddress = ev.address || null;
         renderAddressBar();

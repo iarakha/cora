@@ -69,6 +69,18 @@ cat > "$APP_DIR/Contents/Info.plist" <<'PLIST'
   <key>NSCameraUsageDescription</key><string>Lethe allows websites you authorize to access your camera.</string>
   <key>NSMicrophoneUsageDescription</key><string>Lethe allows websites you authorize to access your microphone.</string>
   <key>NSLocationWhenInUseUsageDescription</key><string>Lethe allows websites you authorize to access your location.</string>
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key><string>HTML document</string>
+      <key>CFBundleTypeRole</key><string>Viewer</string>
+      <key>LSItemContentTypes</key>
+      <array>
+        <string>public.html</string>
+        <string>public.xhtml</string>
+      </array>
+    </dict>
+  </array>
   <key>CFBundleURLTypes</key>
   <array>
     <dict>

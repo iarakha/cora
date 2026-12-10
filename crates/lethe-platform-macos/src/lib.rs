@@ -479,6 +479,43 @@ fn is_allowed_content_url(url: &str) -> bool {
         || url.starts_with("lethe://newtab/")
         || url.starts_with("https://")
         || url.starts_with("http://")
+        || local_page_path(url).is_some_and(|path| {
+            LOCAL_FOLDERS
+                .lock()
+                .is_ok_and(|folders| folders.iter().any(|f| path.starts_with(f)))
+        })
+}
+
+/// Folders of the local pages the app was asked to show, such as an HTML file opened from Finder.
+/// Pages cannot add to this: only an address the app itself loads does (`allow_local_page`).
+static LOCAL_FOLDERS: std::sync::Mutex<Vec<std::path::PathBuf>> = std::sync::Mutex::new(Vec::new());
+
+/// The file behind a `file:` address, for the only kind of local file Lethe shows: a web page.
+fn local_page_path(url: &str) -> Option<std::path::PathBuf> {
+    let url = url::Url::parse(url).ok()?;
+    if url.scheme() != "file" {
+        return None;
+    }
+    let path = url.to_file_path().ok()?;
+    let kind = path.extension()?.to_str()?.to_ascii_lowercase();
+    let page = matches!(kind.as_str(), "html" | "htm" | "xhtml");
+    let climbs = path
+        .components()
+        .any(|part| part == std::path::Component::ParentDir);
+    (page && !climbs).then_some(path)
+}
+
+pub fn is_local_page(url: &str) -> bool {
+    local_page_path(url).is_some()
+}
+
+fn allow_local_page(url: &str) -> Option<std::path::PathBuf> {
+    let folder = local_page_path(url)?.parent()?.to_path_buf();
+    let mut folders = LOCAL_FOLDERS.lock().ok()?;
+    if !folders.contains(&folder) {
+        folders.push(folder.clone());
+    }
+    Some(folder)
 }
 
 fn favicon_asset(path: &str) -> (u16, &'static str, &'static [u8]) {
@@ -657,7 +694,8 @@ fn content_builder(
             })
             .with_navigation_handler(|url| is_allowed_content_url(&url))
             .with_new_window_req_handler(move |url, _features| {
-                if is_allowed_content_url(&url) {
+                // A page may not open a local file in a new tab.
+                if is_allowed_content_url(&url) && !url.starts_with("file:") {
                     let _ = new_win_tx.send_event(Ev::NewWindowRequested {
                         source_tab: tab,
                         url,
@@ -1002,10 +1040,15 @@ impl Views {
             self.update_strip,
         );
         let mut builder = content_builder(tab, incognito, self.t0, self.tx.clone()).with_bounds(r1);
-        if restored_state.is_none() {
+        // Allowed before the view exists, so a restored local page may load too.
+        let local = allow_local_page(url);
+        if restored_state.is_none() && local.is_none() {
             builder = builder.with_url(url);
         }
         let view = builder.build_as_child(window)?;
+        if let Some(folder) = local.filter(|_| restored_state.is_none()) {
+            navigation::load_local_page(&view, url, &folder);
+        }
         appearance::apply_card_style(&view, self.card_corners())?;
         navigation::bring_webview_to_front(&self.sidebar, window)?;
         let delegate = navigation::attach_delegate(
@@ -1453,7 +1496,10 @@ impl Views {
             delegate.set_showing_error(false);
         }
         if let Some(view) = self.tabs.get(&tab) {
-            view.load_url(url)?;
+            match allow_local_page(url) {
+                Some(folder) => navigation::load_local_page(view, url, &folder),
+                None => view.load_url(url)?,
+            }
         }
         Ok(())
     }
@@ -1719,6 +1765,16 @@ mod tests {
         assert!(!is_allowed_content_url("file:///etc/passwd"));
         assert!(!is_allowed_content_url("javascript:alert(1)"));
         assert!(!is_allowed_content_url("data:text/html,hi"));
+        // A local page is allowed only after the app itself opened one from that folder.
+        assert!(!is_allowed_content_url("file:///opened/page.html"));
+        assert!(allow_local_page("file:///opened/page.html").is_some());
+        assert!(is_allowed_content_url("file:///opened/next.html#part"));
+        assert!(!is_allowed_content_url("file:///opened/secret.txt"));
+        assert!(!is_allowed_content_url("file:///elsewhere/page.html"));
+        assert!(!is_allowed_content_url(
+            "file:///opened/..%2Felsewhere/page.html"
+        ));
+        assert!(!is_local_page("https://example.com/page.html"));
     }
 
     #[test]

@@ -25,7 +25,7 @@ block2 = "0.6"
 libc = "0.2"
 objc2 = "0.6.5"
 # Already built as a dependency of wry; used for the print operation (print.rs) and split view.
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSPrintInfo", "NSPrintOperation", "NSResponder", "NSView", "NSWindow"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "NSPrintInfo", "NSPrintOperation", "NSResponder", "NSView", "NSWindow", "NSWorkspace"] }
 # Public CoreLocation, for sites the user allows to see their location (permissions.rs).
 objc2-core-location = { version = "0.3.2", default-features = false, features = ["std", "CLLocation", "CLLocationManager", "CLLocationManagerDelegate"] }
 # Both are already built as dependencies of objc2-web-kit; used to read certificate failures (cert_trust.rs).

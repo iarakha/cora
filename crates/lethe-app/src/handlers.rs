@@ -1960,13 +1960,21 @@ pub fn handle_m3_m4_command(
             return Some(Ok(()));
         }
         Command::SetDefaultBrowser => {
-            let _ = web_ops::open_os_target(
-                "x-apple.systempreferences:com.apple.Desktop-Settings.extension",
-            );
+            let asked = web_ops::request_default_browser();
+            if !asked {
+                // Not the installed app (a development run): the person picks it by hand.
+                let _ = web_ops::open_os_target(
+                    "x-apple.systempreferences:com.apple.Desktop-Settings.extension",
+                );
+            }
             if let Some(win) = app.windows.get(&wid) {
                 win.push_event(&Event::Toast {
                     level: ToastLevel::Info,
-                    message: "Select Lethe in macOS System Settings".into(),
+                    message: if asked {
+                        "Confirm in the macOS dialog".into()
+                    } else {
+                        "Select Lethe in macOS System Settings".into()
+                    },
                     detail: None,
                 });
             }

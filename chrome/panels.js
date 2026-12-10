@@ -2513,6 +2513,12 @@
         if (currentPanel === "onboarding" || currentPanel === "bookmarks") renderCurrentPanel();
         return true;
       }
+      // Coming back from the macOS default-browser dialog: ask again.
+      if (ev.type === "window_focus") {
+        const asks = (currentPanel === "settings" && settingsSection === "general") || currentPanel === "onboarding";
+        if (ev.active && asks) sendFn("settings_query", {});
+        return false;
+      }
       if (ev.type === "import_result") {
         if (ev.cancelled) {
           state.importState = null;
@@ -2587,7 +2593,7 @@
         if (ev.settings && ev.settings.appearance && ev.settings.appearance.density) {
           document.body.dataset.density = ev.settings.appearance.density;
         }
-        if (currentPanel === "settings") renderCurrentPanel();
+        if (currentPanel === "settings" || currentPanel === "onboarding") renderCurrentPanel();
         return true;
       }
       if (ev.type === "permission_prompt_cancel") {
