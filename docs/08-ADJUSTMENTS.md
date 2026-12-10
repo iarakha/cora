@@ -27,7 +27,7 @@ Tanggal: 2026-12-10. Versi: 1.0.0. Daftar kerja untuk hal yang perlu dibetulkan 
 | UI-03 | Tanda untuk tab yang sedang tidur | Ikon diredupkan, label dan tooltip menyebut asleep | Enhance | Sedang | Selesai |
 | UI-04 | Pembukaan pertama command palette lambat | Palette digambar sekali tanpa terlihat setelah start: pembukaan pertama sekitar 40 ms | Enhance | Rendah | Selesai |
 | UI-05 | Tampilan YouTube | Dipotret tanpa layar: YouTube dan Google tampil versi sekarang. Tidak dibandingkan berdampingan dengan Safari | Cek | Tinggi | Selesai |
-| UI-06 | Login akun Google | Halaman login Google tampil normal tanpa peringatan. Login-nya sendiri perlu Anda coba (KY-01); kredensial tidak saya masukkan | Cek | Tinggi | Ditunda |
+| UI-06 | Login akun Google | Login berhasil, dicoba sendiri oleh Anda pada 2026-12-10 | Cek | Tinggi | Selesai |
 | UI-07 | Animasi sidebar | Sidebar yang muncul dari tepi: 60 fps, frame terlama 19 ms (build debug, tanpa layar) | Cek | Rendah | Selesai |
 
 ## 3. Teknis
