@@ -2,7 +2,7 @@
 
 Tanggal: 2026-12-11. Versi: 1.0.0. Daftar kerja untuk hal yang **belum selesai**: perlu dibetulkan (adjust), ditingkatkan (enhance) atau dicek. Item yang sudah selesai dihapus dari sini; catatannya ada di `06-PROGRESS-TRACKER.md` dan riwayat git.
 
-**Cara pakai:** tulis temuan Anda di bagian 1, satu baris per hal, dengan bahasa bebas (nomor berikutnya U-24). Screenshot boleh dikirim lewat chat. Prioritas adalah usulan, silakan diubah.
+**Cara pakai:** tulis temuan Anda di bagian 1, satu baris per hal, dengan bahasa bebas (nomor berikutnya U-28). Screenshot boleh dikirim lewat chat. Prioritas adalah usulan, silakan diubah.
 
 - **Jenis:** `Adjust` (sudah ada, perlu dibetulkan), `Enhance` (ditambah atau ditingkatkan), `Cek` (belum pasti ada masalah)
 - **Prioritas:** `Tinggi`, `Sedang`, `Rendah`
@@ -28,6 +28,10 @@ Tanggal: 2026-12-11. Versi: 1.0.0. Daftar kerja untuk hal yang **belum selesai**
 | U-21 | Sudut jendela saat tidak layar penuh | Radius sudut belum mengikuti jendela macOS Tahoe | Radius sudut aplikasi seperti di macOS Tahoe | Adjust | Sedang (usulan) | Baru |
 | U-22 | Tombol Bookmarks di bawah sidebar | Ada | Dihapus | Adjust | Rendah (usulan) | Baru |
 | U-23 | Tombol Downloads di sebelah address bar | Ada | Dihapus | Adjust | Rendah (usulan) | Baru |
+| U-24 | Ikon profil | Profil hanya ditandai huruf awal namanya | Tiap profil bisa memakai ikon, dengan pilihan ikon yang menarik disediakan | Enhance | Sedang (usulan) | Baru |
+| U-25 | Impor password | Impor hanya bookmark dan history; password hanya bisa ditambah satu per satu atau disimpan saat login | Password bisa diimpor saat onboarding dan dari Settings | Enhance | Sedang (usulan) | Baru |
+| U-26 | Browser yang tidak bisa diimpor | Sebagian browser tidak muncul atau hanya bisa lewat file (rincian di bagian 3) | Dicek ulang; browser yang tidak bisa diimpor diperbaiki atau diberi keterangan | Cek | Sedang (usulan) | Baru |
+| U-27 | Isi Settings | Sebagian pengaturan ada di tempat lain (rincian di bagian 3) | Settings memuat semua pengaturan, tetap sederhana dan mudah dipahami | Enhance | Sedang (usulan) | Baru |
 
 ## 2. Rancangan di Figma (belum dibuat di aplikasi)
 
@@ -52,7 +56,41 @@ Ada di page `lethe`, section **UI · Usulan Adjustment U-08–U-23**, frame bern
 | U-22 | Tombol dihapus. Bookmark Manager tetap lewat menu (⌥⌘B), command palette dan klik kanan judul "Bookmarks" di sidebar |
 | U-23 | Tombol dihapus. Downloads tetap lewat ikon sidebar (dengan cincin progres), menu (⌘⇧J) dan baris baru di Page actions |
 
-## 3. Menunggu keputusan atau tindakan Anda
+## 3. Catatan U-24 sampai U-27 (belum dirancang di Figma)
+
+Isi "usulan" belum diputuskan.
+
+**U-24 Ikon profil, usulan:** 16 ikon (orang, tas kerja, kode, rumah, buku, palet, musik, gamepad, roket, daun, kopi, bintang, hati, globe, kamera, topi wisuda) dengan 8 warna latar, segaya dengan ikon sidebar. Huruf awal tetap menjadi bawaan. Ikon tampil di chip sidebar, daftar profil, mode ikon (U-20) dan Settings.
+
+**U-25 Impor password, usulan:**
+- Dari file CSV hasil export browser asal. Disimpan ke Keychain untuk profil yang aktif; yang sudah ada dilewati.
+- File CSV tidak disalin oleh Lethe. Sesudah impor, pengguna diingatkan menghapusnya karena isinya password yang terbaca.
+- Tempatnya: langkah Import di onboarding, Settings, dan halaman Passwords.
+- Membaca langsung dari data browser lain tanpa CSV perlu izin Keychain macOS dan lebih berisiko; tidak diusulkan untuk tahap pertama.
+- Saat dikerjakan, PRD FR-BKM-05 (password di luar lingkup) ikut diubah.
+
+**U-26 Hasil pemeriksaan impor** (dari kode dan keberadaan file di Mac ini; tombol di aplikasi tidak diklik):
+
+| Browser | Keadaan |
+|---|---|
+| Dia, Brave | Bisa: bookmark dan history |
+| Google Chrome | Di Mac ini hanya history, karena tidak ada file bookmark. Bookmark akun Google bisa tersimpan di file lain (`AccountBookmarks`) yang belum dibaca Lethe; file itu tidak ada di Mac ini, jadi belum diuji |
+| Safari | Tidak bisa langsung: macOS menutup aksesnya. Harus export HTML dari Safari |
+| Safari Technology Preview | Tidak ada di daftar, padahal terpasang di Mac ini |
+| Microsoft Edge, Arc | Didukung, belum diuji dengan data asli |
+| Firefox, Zen dan turunannya | Tidak didukung; hanya lewat file HTML |
+| Vivaldi, Opera, Chromium, Chrome Beta dan Canary | Tidak ada di daftar |
+| Orion dan lainnya | Hanya lewat file HTML |
+
+Onboarding juga belum menawarkan impor per profil.
+
+**U-27 Hasil pemeriksaan Settings:**
+- Belum ada di Settings: impor dari browser lain, izin per situs (kamera, mikrofon, lokasi dan lainnya), pengecualian pemblokir per situs, zoom per situs.
+- Lebar sidebar belum bisa diatur (U-14).
+- Dua pengaturan tersimpan tetapi belum berpengaruh: `language` dan `suggestions`. Jangan ditampilkan sebelum berfungsi.
+- Usulan agar tetap sederhana: satu bagian baru "Import", "Site settings" di bawah Privacy & Security, kotak cari di Settings, satu kalimat penjelasan per pengaturan.
+
+## 4. Menunggu keputusan atau tindakan Anda
 
 | ID | Yang dibutuhkan | Dampak bila belum ada | Prioritas | Status |
 |---|---|---|---|---|
@@ -64,13 +102,13 @@ Ada di page `lethe`, section **UI · Usulan Adjustment U-08–U-23**, frame bern
 | KY-06 | `sudo purge`, sebuah Mac dengan macOS 14, dan pemeriksaan lewat proxy | Cold start, animasi 60 fps, dukungan macOS 14 dan lalu lintas jaringan belum diperiksa penuh | Rendah | Baru |
 | KY-08 | Screenshot sidebar Dia bila ingin pin bisa dikelompokkan seperti di Dia | Grup pin belum dirancang | Rendah | Baru |
 
-## 4. Ide setelah 1.0.0
+## 5. Ide setelah 1.0.0
 
 Sengaja di luar lingkup saat ini (PRD bagian 9). Pindahkan ke bagian 1 bila ingin diprioritaskan.
 
 - Spaces atau folder tab (grup pin)
 - Pilihan impor per profil saat onboarding
-- Impor password, cookie, tab terbuka dan extension dari browser lain
+- Impor cookie, tab terbuka dan extension dari browser lain
 - Warna dan avatar profil mengikuti browser asal
 - Sinkronisasi antar perangkat
 - Tema terang dan pilihan warna aksen
