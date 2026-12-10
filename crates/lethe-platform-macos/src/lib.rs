@@ -42,6 +42,7 @@ mod permissions;
 mod print;
 pub mod process_stats;
 pub mod profile;
+mod split;
 mod update;
 pub mod web_ops;
 pub use cert_error::{ErrorAction, ErrorKind};
@@ -59,7 +60,7 @@ pub fn set_titlebar_hidden(window: &tao::window::Window, hidden: bool) -> Result
 pub use dialogs::{choose_backup_file, choose_export_folder};
 pub use download::{DownloadConfig, DownloadEvent, choose_folder, set_download_config};
 #[cfg(debug_assertions)]
-pub use harness::background_window;
+pub use harness::{Mouse, background_window, post_mouse};
 pub use https_first::{allow_http, forget_private_http, set_https_first};
 pub use web_ops::mute_script;
 
@@ -157,6 +158,17 @@ const NEWTAB_CSP: &str = "default-src 'none'; script-src lethe://newtab; style-s
 /// Events sent from platform WebViews to the app event loop.
 #[derive(Debug, Clone)]
 pub enum Ev {
+    /// The split divider was dragged to `x` (window coordinates), or double-clicked (`None`).
+    SplitDivider {
+        window: WindowId,
+        x: Option<f64>,
+    },
+    /// The mouse went down in a window of this app (window coordinates, from the bottom left).
+    PointerDown {
+        ns_window: usize,
+        x: f64,
+        y: f64,
+    },
     /// A page wants the camera, microphone or location; answer with `Views::answer_permission`.
     PermissionRequest {
         tab: TabId,
@@ -337,6 +349,8 @@ pub struct Views {
     overlay_open: bool,
     page_overlay: bool,
     focused_pane: std::cell::Cell<Option<TabId>>,
+    /// Draggable handle between the split panes; created the first time a split is shown.
+    divider: std::cell::OnceCell<Retained<split::Divider>>,
     t0: Instant,
     tx: EventLoopProxy<Ev>,
 }
@@ -426,11 +440,10 @@ fn content_rects_for_split(
     let total_w = (s.width - origin_x - CARD_INSET).max(0.0);
     let total_h = (s.height - origin_y - CARD_INSET).max(0.0);
     let gap = CARD_INSET;
-    if total_w < 640.0 + gap {
+    if total_w < split::MIN_PANE_W * 2.0 + gap {
         return (base, None);
     }
-    let ratio = f64::from(ratio_pct.clamp(25, 75)) / 100.0;
-    let w1 = ((total_w - gap) * ratio).round();
+    let w1 = split::left_width(total_w - gap, ratio_pct);
     let w2 = (total_w - gap - w1).max(0.0);
     (
         rect(origin_x, origin_y, w1, total_h),
@@ -671,6 +684,7 @@ impl Views {
         bench_mark(t0, "sidebar_webview_built");
         let blocker = blocker::BlockerHandle::default();
         blocker.ensure_compiled();
+        split::watch_mouse_down(tx.clone());
         Ok(Self {
             sidebar,
             toolbar: None,
@@ -690,6 +704,7 @@ impl Views {
             overlay_open: false,
             page_overlay: false,
             focused_pane: std::cell::Cell::new(None),
+            divider: std::cell::OnceCell::new(),
             t0,
             tx,
         })
@@ -721,6 +736,8 @@ impl Views {
         if collapsed_changed || top_before != self.top_active() {
             self.apply_content_bounds(window)?;
             self.restyle_content_cards()?;
+        } else {
+            self.layout_divider(window)?;
         }
         Ok(())
     }
@@ -818,13 +835,112 @@ impl Views {
         if let Some(view) = self.active.and_then(|id| self.tabs.get(&id)) {
             view.set_bounds(r1)?;
         }
-        if let (Some(sec_id), Some(bounds2)) = (self.secondary, r2)
+        if let Some(sec_id) = self.secondary
             && let Some(view2) = self.tabs.get(&sec_id)
         {
-            view2.set_bounds(bounds2)?;
-            view2.set_visible(true)?;
+            match r2 {
+                Some(bounds2) => {
+                    view2.set_bounds(bounds2)?;
+                    view2.set_visible(true)?;
+                }
+                // Too narrow for two panes: only the first one is shown.
+                None if self.active != Some(sec_id) => view2.set_visible(false)?,
+                None => {}
+            }
         }
+        self.layout_divider(window)
+    }
+
+    /// The two pane rectangles, when two panes are on screen.
+    fn pane_rects(&self, window: &Window) -> Option<(Rect, Rect)> {
+        if !(self.split_active && self.secondary.is_some()) {
+            return None;
+        }
+        let (r1, r2) = content_rects_for_split(
+            window,
+            self.sidebar_collapsed,
+            self.top_active(),
+            true,
+            self.split_ratio_pct,
+        );
+        r2.map(|r2| (r1, r2))
+    }
+
+    /// Put the divider in the gap between the panes; hidden without a split or under an overlay.
+    #[cfg(target_os = "macos")]
+    fn layout_divider(&self, window: &Window) -> Result<(), Error> {
+        let rects = self
+            .pane_rects(window)
+            .filter(|_| !self.overlay_open && !self.page_overlay);
+        let Some((r1, _)) = rects else {
+            if let Some(divider) = self.divider.get() {
+                divider.setHidden(true);
+            }
+            return Ok(());
+        };
+        let mtm = objc2::MainThreadMarker::new().ok_or(Error::NotMainThread)?;
+        let divider = self.divider.get_or_init(|| {
+            use tao::platform::macos::WindowExtMacOS;
+            let divider = split::Divider::new(mtm, self.window_id, self.tx.clone());
+            // SAFETY: tao's content view is a live `NSView`; it retains the new subview.
+            unsafe {
+                if let Some(content) = window.ns_view().cast::<objc2_app_kit::NSView>().as_ref() {
+                    content.addSubview(&divider);
+                }
+            }
+            divider
+        });
+        let scale = window.scale_factor();
+        let (at, size) = (
+            r1.position.to_logical::<f64>(scale),
+            r1.size.to_logical::<f64>(scale),
+        );
+        let height = window.inner_size().to_logical::<f64>(scale).height;
+        divider.setFrame(objc2_foundation::NSRect::new(
+            objc2_foundation::NSPoint::new(at.x + size.width, height - at.y - size.height),
+            objc2_foundation::NSSize::new(CARD_INSET, size.height),
+        ));
+        divider.setHidden(false);
         Ok(())
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn layout_divider(&self, _window: &Window) -> Result<(), Error> {
+        Ok(())
+    }
+
+    /// The ratio for the divider dragged to `x` (window coordinates).
+    pub fn divider_ratio(&self, window: &Window, x: f64) -> Option<u16> {
+        let (r1, r2) = self.pane_rects(window)?;
+        let scale = window.scale_factor();
+        let left = r1.position.to_logical::<f64>(scale).x;
+        let room = r1.size.to_logical::<f64>(scale).width + r2.size.to_logical::<f64>(scale).width;
+        Some(split::ratio_for(room, x - left - CARD_INSET / 2.0))
+    }
+
+    /// The split pane at a point of this window (window coordinates, from the bottom left).
+    /// `None` outside the panes, without a split, or while the interface covers the page.
+    pub fn pane_at(&self, window: &Window, x: f64, y_from_bottom: f64) -> Option<TabId> {
+        if self.overlay_open || self.page_overlay {
+            return None;
+        }
+        let (r1, r2) = self.pane_rects(window)?;
+        let scale = window.scale_factor();
+        let y = window.inner_size().to_logical::<f64>(scale).height - y_from_bottom;
+        let holds = |r: &Rect| {
+            let (at, size) = (
+                r.position.to_logical::<f64>(scale),
+                r.size.to_logical::<f64>(scale),
+            );
+            x >= at.x && x < at.x + size.width && y >= at.y && y < at.y + size.height
+        };
+        if holds(&r1) {
+            self.active
+        } else if holds(&r2) {
+            self.secondary
+        } else {
+            None
+        }
     }
 
     pub fn open_tab(&mut self, window: &Window, tab: TabId, url: &str) -> Result<(), Error> {
@@ -1026,7 +1142,7 @@ impl Views {
         }
         self.split_active = active && secondary.is_some();
         self.secondary = if self.split_active { secondary } else { None };
-        self.split_ratio_pct = ratio_pct.clamp(25, 75);
+        self.split_ratio_pct = ratio_pct.clamp(1, 99);
         self.apply_content_bounds(window)
     }
 
@@ -1196,6 +1312,9 @@ impl Views {
         if self.secondary == Some(tab) {
             self.secondary = None;
             self.split_active = false;
+            if let Some(divider) = self.divider.get() {
+                divider.setHidden(true);
+            }
         }
         let permissions = self.permission_delegates.remove(&tab);
         Some(DetachedTab {

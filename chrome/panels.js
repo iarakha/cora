@@ -2398,12 +2398,6 @@
       if (!btn) return;
       if (btn.dataset.pane) {
         sendFn("split_focus_pane", { pane: Number(btn.dataset.pane) });
-      } else if (btn.id === "btn-split-narrow") {
-        sendFn("split_ratio_set", { ratio_pct: Math.max(25, (state.splitState.ratio_pct || 50) - 10) });
-      } else if (btn.id === "btn-split-even") {
-        sendFn("split_ratio_set", { ratio_pct: 50 });
-      } else if (btn.id === "btn-split-wide") {
-        sendFn("split_ratio_set", { ratio_pct: Math.min(75, (state.splitState.ratio_pct || 50) + 10) });
       } else if (btn.id === "btn-split-close") {
         sendFn("split_toggle", {});
       }

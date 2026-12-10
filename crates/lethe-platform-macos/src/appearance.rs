@@ -104,6 +104,11 @@ pub(crate) const TOP_CORNERS: u64 = 1 | 2;
 pub(crate) const BOTTOM_CORNERS: u64 = 4 | 8;
 pub(crate) const ALL_CORNERS: u64 = 15;
 
+/// `accent/default` as an `NSColor`.
+pub(crate) fn accent_color() -> Option<Retained<AnyObject>> {
+    ns_color_srgb(FOCUS_BORDER_RGBA)
+}
+
 /// Recolour a card's 1 px outline to show it is the focused split pane.
 pub(crate) fn apply_focus_outline(wv: &WebView) -> Result<(), Error> {
     MainThreadMarker::new().ok_or(Error::NotMainThread)?;

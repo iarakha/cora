@@ -1384,12 +1384,6 @@ body[data-fullscreen="true"] .win-min svg { display: none !important; }
   white-space: nowrap;
 }
 
-#btn-split-even {
-  width: auto;
-  padding: 0 var(--space-xs);
-  font-size: var(--text-caption-size);
-}
-
 body[data-density="compact"] .tab-item {
   height: 28px;
 }

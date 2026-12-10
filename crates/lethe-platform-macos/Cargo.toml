@@ -24,7 +24,7 @@ rfd = { version = "0.15", default-features = false }
 block2 = "0.6"
 libc = "0.2"
 objc2 = "0.6.5"
-# Already built as a dependency of wry; used for the print operation (print.rs).
+# Already built as a dependency of wry; used for the print operation (print.rs) and split view.
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSPrintInfo", "NSPrintOperation", "NSResponder", "NSView", "NSWindow"] }
 # Public CoreLocation, for sites the user allows to see their location (permissions.rs).
 objc2-core-location = { version = "0.3.2", default-features = false, features = ["std", "CLLocation", "CLLocationManager", "CLLocationManagerDelegate"] }

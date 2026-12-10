@@ -1,10 +1,16 @@
-//! FR-NAV-09: which view takes the click in each layout state. Runs unseen, loads nothing.
+//! FR-NAV-09 and FR-ADV-01: which view takes the click in each layout state, and the split view's
+//! divider and pane focus. Runs unseen, loads nothing.
 #![allow(clippy::unwrap_used)]
 
 use lethe_core::ipc::TabId;
-use lethe_platform_macos::{Ev, Views};
-use std::time::Instant;
-use tao::{dpi::LogicalSize, event_loop::EventLoopBuilder};
+use lethe_platform_macos::{Ev, Mouse, Views, post_mouse};
+use std::time::{Duration, Instant};
+use tao::{
+    dpi::LogicalSize,
+    event::Event,
+    event_loop::{ControlFlow, EventLoopBuilder},
+    platform::run_return::EventLoopExtRunReturn,
+};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut event_loop = EventLoopBuilder::<Ev>::with_user_event().build();
@@ -19,6 +25,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut total = 0;
     let mut passed = 0;
+    let (mut extra_total, mut extra_passed) = (0, 0);
     let mut check = |name: &str, views: &Views, points: &[(f64, f64, &str)]| {
         let seen: Vec<_> = points
             .iter()
@@ -71,6 +78,93 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             (100.0, 400.0, "page"),
         ],
     );
+
+    // Split view (FR-ADV-01): at 1200 pt the panes are 268..726 and 734..1192, 56..792 down.
+    views.set_chrome_layout(&window, false, false)?;
+    views.open_tab(&window, TabId(2), "about:blank")?;
+    views.activate_tab(&window, TabId(1))?;
+    views.set_split_state(&window, true, Some(TabId(2)), 50)?;
+    check(
+        "SPLIT-DIVIDER-IN-THE-GAP",
+        &views,
+        &[
+            (500.0, 400.0, "page"),
+            (730.0, 400.0, "divider"),
+            (900.0, 400.0, "page"),
+        ],
+    );
+    views.set_chrome_layout(&window, false, true)?;
+    check(
+        "SPLIT-DIVIDER-UNDER-OVERLAY",
+        &views,
+        &[(730.0, 400.0, "sidebar")],
+    );
+    views.set_chrome_layout(&window, false, false)?;
+
+    let height = window
+        .inner_size()
+        .to_logical::<f64>(window.scale_factor())
+        .height;
+    let mut report = |name: &str, ok: bool, detail: String| {
+        extra_total += 1;
+        extra_passed += usize::from(ok);
+        println!("LAYOUT_VERIFY check={name} pass={ok} detail={detail}");
+    };
+    let panes: Vec<_> = [500.0, 730.0, 900.0, 100.0]
+        .iter()
+        .map(|&x| views.pane_at(&window, x, height - 400.0))
+        .collect();
+    report(
+        "SPLIT-PANE-AT-POINT",
+        panes == [Some(TabId(1)), None, Some(TabId(2)), None],
+        format!("{panes:?}"),
+    );
+    let ratios = [
+        views.divider_ratio(&window, 600.0),
+        views.divider_ratio(&window, 0.0),
+        views.divider_ratio(&window, 1200.0),
+    ];
+    report(
+        "SPLIT-DRAG-KEEPS-MINIMUM-WIDTH",
+        ratios == [Some(36), Some(35), Some(65)],
+        format!("{ratios:?}"),
+    );
+
+    // A click through the application's event queue, and a drag and double click on the divider.
+    let mut seen: Vec<String> = Vec::new();
+    let mut posted = false;
+    let deadline = Instant::now() + Duration::from_secs(5);
+    event_loop.run_return(|event, _, flow| {
+        *flow = ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(20));
+        if !posted {
+            posted = true;
+            post_mouse(&window, Mouse::Down, 900.0, 400.0, 1);
+            post_mouse(&window, Mouse::Up, 900.0, 400.0, 1);
+            views.mouse_on_divider(&window, Mouse::Down, 730.0, 400.0, 1);
+            views.mouse_on_divider(&window, Mouse::Dragged, 600.0, 400.0, 1);
+            views.mouse_on_divider(&window, Mouse::Up, 600.0, 400.0, 1);
+            views.mouse_on_divider(&window, Mouse::Down, 730.0, 400.0, 2);
+            views.mouse_on_divider(&window, Mouse::Up, 730.0, 400.0, 2);
+        }
+        match event {
+            Event::UserEvent(Ev::PointerDown { x, y, .. }) => {
+                seen.push(format!("pane={:?}", views.pane_at(&window, x, y)));
+            }
+            Event::UserEvent(Ev::SplitDivider { x, .. }) => seen.push(format!("divider={x:?}")),
+            _ => {}
+        }
+        if seen.len() >= 3 || Instant::now() > deadline {
+            *flow = ControlFlow::Exit;
+        }
+    });
+    report(
+        "SPLIT-CLICK-AND-DRAG-EVENTS",
+        // The divider answers at once; the queued click arrives with the event loop.
+        seen == ["divider=Some(600.0)", "divider=None", "pane=Some(TabId(2))"],
+        format!("{seen:?}"),
+    );
+    let total = total + extra_total;
+    let passed = passed + extra_passed;
 
     println!("LAYOUT_VERIFY_SUMMARY total={total} pass={passed}");
     if passed != total {

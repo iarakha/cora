@@ -397,6 +397,23 @@ impl WindowState {
         self.target_tab_id().and_then(|id| self.tabs.get(id))
     }
 
+    /// Move the split divider; the views keep both panes at their minimum width.
+    pub(crate) fn set_split_ratio(&mut self, ratio_pct: u16) {
+        if !self.split_active || ratio_pct == self.split_ratio_pct {
+            return;
+        }
+        self.split_ratio_pct = ratio_pct.clamp(1, 99);
+        if let Err(e) = self.views.set_split_state(
+            &self.window,
+            true,
+            self.split_secondary,
+            self.split_ratio_pct,
+        ) {
+            tracing::warn!(%e, "split resize failed");
+        }
+        self.push_split_state();
+    }
+
     pub(crate) fn push_split_state(&self) {
         if !self.split_active {
             self.push_event(&Event::SplitState {
@@ -958,6 +975,32 @@ impl WindowState {
 }
 
 impl App {
+    /// A click inside a split pane makes it the focused one, so the toolbar follows (FR-ADV-01).
+    fn focus_clicked_pane(&mut self, ns_window: usize, x: f64, y: f64) {
+        let clicked = self
+            .windows
+            .iter_mut()
+            .find(|(_, win)| win.window.ns_window() as usize == ns_window);
+        let Some((wid, win)) = clicked else {
+            return;
+        };
+        let focused = self.focused_window == Some(*wid);
+        let Some(tab) = win.views.pane_at(&win.window, x, y) else {
+            return;
+        };
+        let pane = if win.split_secondary == Some(tab) {
+            2
+        } else {
+            1
+        };
+        if pane == win.split_focused_pane {
+            return;
+        }
+        win.split_focused_pane = pane;
+        win.push_split_state();
+        win.sync_chrome(&self.menu, focused);
+    }
+
     fn window_for_tab(&self, tab: TabId) -> Option<WindowId> {
         self.windows
             .iter()
@@ -1295,6 +1338,21 @@ impl App {
             MenuAction::ToggleSplit => {
                 if let Some(win) = self.windows.get_mut(&wid) {
                     let _ = handlers::toggle_split_view(win, &self.menu, focused);
+                }
+                return;
+            }
+            MenuAction::SplitResize(step) => {
+                if let Some(win) = self.windows.get_mut(&wid)
+                    && win.split_active
+                {
+                    let ratio = match step {
+                        0 => 50,
+                        step => win
+                            .split_ratio_pct
+                            .saturating_add_signed(i16::from(step))
+                            .clamp(25, 75),
+                    };
+                    win.set_split_ratio(ratio);
                 }
                 return;
             }
@@ -2729,6 +2787,21 @@ fn main() -> anyhow::Result<()> {
                         win.handle_navigation_failed(tab, error, &app.menu, focused);
                     }
                 }
+            }
+            TaoEvent::UserEvent(Ev::SplitDivider { window, x }) => {
+                if let Some(win) = app.windows.get_mut(&window) {
+                    let ratio = match x {
+                        Some(x) => win.views.divider_ratio(&win.window, x),
+                        // Double click evens the panes.
+                        None => Some(50),
+                    };
+                    if let Some(ratio) = ratio {
+                        win.set_split_ratio(ratio);
+                    }
+                }
+            }
+            TaoEvent::UserEvent(Ev::PointerDown { ns_window, x, y }) => {
+                app.focus_clicked_pane(ns_window, x, y);
             }
             TaoEvent::UserEvent(Ev::CookieCount { tab, count }) => {
                 if let Some(wid) = app.window_for_tab(tab)

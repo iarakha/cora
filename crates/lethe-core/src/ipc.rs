@@ -274,9 +274,6 @@ pub enum Command {
     SplitFocusPane {
         pane: u8,
     },
-    SplitRatioSet {
-        ratio_pct: u16,
-    },
     PipToggle,
     OnboardingFinish,
     TabDiscard {

@@ -44,6 +44,8 @@ pub enum MenuAction {
     ZoomOut,
     ZoomReset,
     ToggleSplit,
+    /// Resize the split panes without the mouse: `10` and `-10` move the divider, `0` evens them.
+    SplitResize(i8),
     TogglePip,
     /// Index into the profile list (0 based, at most `PROFILE_ITEM_IDS.len()`).
     ProfileSwitch(u8),
@@ -115,6 +117,9 @@ impl MenuAction {
             Self::ZoomOut => "lethe.zoom_out",
             Self::ZoomReset => "lethe.zoom_reset",
             Self::ToggleSplit => "lethe.toggle_split",
+            Self::SplitResize(0) => "lethe.split_even",
+            Self::SplitResize(n) if n > 0 => "lethe.split_widen_left",
+            Self::SplitResize(_) => "lethe.split_widen_right",
             Self::TogglePip => "lethe.toggle_pip",
             Self::ProfileSwitch(n) => {
                 PROFILE_ITEM_IDS[usize::from(n).min(PROFILE_ITEM_IDS.len() - 1)]
@@ -167,6 +172,9 @@ impl MenuAction {
             "lethe.zoom_out" => Some(Self::ZoomOut),
             "lethe.zoom_reset" => Some(Self::ZoomReset),
             "lethe.toggle_split" => Some(Self::ToggleSplit),
+            "lethe.split_even" => Some(Self::SplitResize(0)),
+            "lethe.split_widen_left" => Some(Self::SplitResize(10)),
+            "lethe.split_widen_right" => Some(Self::SplitResize(-10)),
             "lethe.toggle_pip" => Some(Self::TogglePip),
             "lethe.profile_new" => Some(Self::ProfileNew),
             "lethe.profile_manage" => Some(Self::ProfileManage),
@@ -389,6 +397,24 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<(Menu, MenuHandle), muda::
                 "Toggle Split View",
                 Modifiers::META | Modifiers::ALT,
                 Code::KeyS,
+            ),
+            &MenuItem::with_id(
+                MenuAction::SplitResize(10).id_str(),
+                "Split: Widen Left Pane",
+                true,
+                None,
+            ),
+            &MenuItem::with_id(
+                MenuAction::SplitResize(-10).id_str(),
+                "Split: Widen Right Pane",
+                true,
+                None,
+            ),
+            &MenuItem::with_id(
+                MenuAction::SplitResize(0).id_str(),
+                "Split: Equal Panes",
+                true,
+                None,
             ),
             &item(
                 MenuAction::OpenTaskManager,
@@ -658,6 +684,9 @@ mod tests {
             MenuAction::ZoomOut,
             MenuAction::ZoomReset,
             MenuAction::ToggleSplit,
+            MenuAction::SplitResize(10),
+            MenuAction::SplitResize(-10),
+            MenuAction::SplitResize(0),
             MenuAction::TogglePip,
             MenuAction::ProfileSwitch(0),
             MenuAction::ProfileSwitch(15),

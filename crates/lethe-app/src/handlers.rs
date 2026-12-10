@@ -1779,19 +1779,6 @@ pub fn handle_m3_m4_command(
             }
             return Some(Ok(()));
         }
-        Command::SplitRatioSet { ratio_pct } => {
-            if let Some(win) = app.windows.get_mut(&wid) {
-                win.split_ratio_pct = ratio_pct.clamp(25, 75);
-                let _ = win.views.set_split_state(
-                    &win.window,
-                    win.split_active,
-                    win.split_secondary,
-                    win.split_ratio_pct,
-                );
-                win.push_split_state();
-            }
-            return Some(Ok(()));
-        }
         Command::PipToggle => {
             if let Some(win) = app.windows.get(&wid)
                 && let Some(active) = win.target_tab_id()
