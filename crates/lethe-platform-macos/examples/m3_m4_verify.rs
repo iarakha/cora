@@ -378,7 +378,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 && v["qrRendered"] == true
                                 && v["toastVisible"] == true
                                 && saw_cookie_cb;
-                            results.push(("FR-SEC-01/MENU-02/03-QR-TOAST", ok, dom));
+                            results.push(("FR-SEC-01/MENU-02/03-QR-TOAST", ok, dom.clone()));
+                            let new_ui = v["certRows"] == 4
+                                && v["certNames"] == true
+                                && v["fingerprint"] == true
+                                && v["bannerShown"] == true
+                                && v["bannerGone"] == true
+                                && v["historyOff"] == true
+                                && v["splitButtons"] == 3;
+                            results.push(("FR-SEC-01/MENU-03/BKM-03/ADV-01-NEW-UI", new_ui, dom));
                             stage = Stage::VerifySettingsPrivateSplitOnboarding;
                             step_started = Instant::now();
                             dispatched = false;
@@ -429,11 +437,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             let flag = pending.clone();
                             let _ = views.inspect_sidebar_cb(
                                 r#"(() => {
-                                    const zoom125 = document.getElementById('panel-modal').textContent.includes('Zoom (125%)');
+                                    const modal = document.getElementById('panel-modal');
+                                    const zoom125 = modal.textContent.includes('Zoom (125%)');
+                                    // Certificate facts in Site info (FR-SEC-01).
+                                    window.lethe.onEvent({ type: 'site_info', origin: 'https://a.example', host: 'a.example', security: 'secure', cert_summary: 'Verified', certificate: { subject: 'a.example', issuer: 'Fixture CA', valid_from_ms: 1700000000000, valid_until_ms: 1800000000000, names: 3, fingerprint: 'AA:BB' }, cookie_count: 0, zoom_pct: 100, blocker_enabled: true, blocker_exempt: false, permissions: [] });
+                                    const certRows = modal.querySelectorAll('.cert-row').length;
+                                    const certNames = modal.textContent.includes('a.example (+2 more)');
+                                    const showFp = [...modal.querySelectorAll('.cert-block button')].find((b) => b.textContent === 'Show fingerprint');
+                                    showFp?.click();
+                                    const fingerprint = modal.querySelector('.cert-fingerprint')?.textContent === 'SHA-256 AA:BB';
+                                    // Update banner (FR-MENU-03).
+                                    const banner = document.getElementById('update-banner');
+                                    window.lethe.onEvent({ type: 'update_banner', version: 'v9.9.9' });
+                                    const bannerShown = !banner.hidden && banner.getBoundingClientRect().height > 0 && banner.textContent.includes('Lethe v9.9.9 is available');
+                                    window.lethe.onEvent({ type: 'update_banner', version: null });
+                                    const bannerGone = banner.hidden;
+                                    // History import stays off until ticked (FR-BKM-03).
+                                    window.lethe.onEvent({ type: 'open_panel', panel: 'bookmarks' });
+                                    const historyBox = modal.querySelector('.import-history input');
+                                    const historyOff = historyBox !== null && !historyBox.checked;
+                                    // The divider replaced the resize buttons (FR-ADV-01).
+                                    const splitButtons = document.querySelectorAll('#split-bar button').length;
                                     window.lethe.onEvent({ type: 'open_panel', panel: 'share' });
                                     const qrRendered = Boolean(document.querySelector('#panel-modal .qr-svg path'));
                                     const toastVisible = !document.getElementById('toast-stack').hidden;
-                                    return JSON.stringify({ zoom125, qrRendered, toastVisible });
+                                    return JSON.stringify({ zoom125, qrRendered, toastVisible, certRows, certNames, fingerprint, bannerShown, bannerGone, historyOff, splitButtons });
                                 })()"#,
                                 move |res| {
                                     *slot.lock().unwrap() = Some(res);
@@ -474,7 +502,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 && v["topHidesNav"] == true
                                 && v["sidebarShowsNav"] == true
                                 && v["settingsNav"] == 11
-                                && v["perfRows"] == 6
+                                && v["perfRows"] == 7
                                 && v["perfDelay"] == "30"
                                 && v["aboutIconLoaded"] == true
                                 && v["privateBanner"] == true
