@@ -304,7 +304,7 @@ Common checks for all Settings frames (applied to every case below):
 
 | TC ID | PRD FR ID | Figma frame | Check | Expected | Tolerance |
 |---|---|---|---|---|---|
-| TC-UI-SETTINGS-ABOUT-01 | FR-SET-07 | Settings / About | Logo and version (D) | Lethe icon from `Lethe-brand-assets/` after NFR-DIST-02; version in URL style or Body | TOL-POS, visual |
+| TC-UI-SETTINGS-ABOUT-01 | FR-SET-07 | Settings / About | Logo and version (D) | Lethe icon from `Lethe-brand-assets/` after NFR-DIST-02; version in URL style or Body; Open source card ends with "Privacy policy" and "Open source licenses", each with a Read button | TOL-POS, visual |
 | TC-UI-SETTINGS-ABOUT-02 | FR-SET-07 | Settings / About | Check for update button (D, L, E) | Loading spinner; error text in danger ("Could not reach update server"); network call only on click (NFR-SEC-02) | TOL-COLOR |
 | TC-UI-SETTINGS-ABOUT-03 | FR-SET-07 | Settings / About | Short-content layout | No large dead space below content (GAP-04) | Visual |
 

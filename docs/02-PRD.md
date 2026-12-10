@@ -136,7 +136,7 @@ Format: ID | Requirement | Priority | Figma frame.
 - FR-SET-10 | Profiles: separate cookies, history, passwords and tabs; create, switch, delete with confirmation. Switching is also possible outside Settings: a profile chip (avatar and name) in the sidebar footer opens a switcher with the profile list, New profile and Manage profiles (opens Settings > Profiles), and the same list sits in a Profiles menu in the macOS menu bar | P1 | Settings / Profiles; Main / Profile Chip; Overlay / Profile Switcher; Menu bar / Profiles
 - FR-SET-11 | Downloads settings: folder, ask each time, notification, list cleanup (30 days), warn on risky files | P1 | Settings / Downloads
 - FR-SET-12 | Export bookmarks (HTML) and settings; import from a backup file | P2 | Settings / Profiles
-- FR-SET-13 | About shows Source code, Report a bug, Contribute and supported platforms; links open only on click | P1 | Settings / About. Built 2026-12-10 (T-304); the links point to github.com/iarakha/cora
+- FR-SET-13 | About shows Source code, Report a bug, Contribute, supported platforms, the privacy policy and the open source licenses; links open only on click, the two texts open in place | P1 | Settings / About. Built 2026-12-10 (T-304); the links point to github.com/iarakha/cora
 - FR-SET-14 | Appearance: Show full URL (default on). The address bar position setting was removed (the bar is always in the header); an old `address_bar_position = "sidebar"` is read as top | P1 | Settings / Appearance
 
 ### 6.11 Onboarding (FR-ONB)
@@ -168,7 +168,7 @@ Format: ID | Requirement | Priority | Figma frame.
 - NFR-DIST-01 Signed and notarized .app/.dmg for release.
 - NFR-DIST-02 Ship as Lethe. Crates, URL scheme, environment variables, bundle (`Lethe.app`, `Lethe.icns`), menus, UI, CSP, scripts and current documentation use the Lethe name; no code path reads profiles, data, schemes or environment variables of the former name. Profile directory: `~/Library/Application Support/Lethe/`. Bundle identifier: `app.lethebrowser.Lethe` (domain is a placeholder until the repository address, OD-12, is decided). Data stored under the previous identifier (WebKit cookies and logins, Keychain items) is not carried over. Keep the Figma variable collection name and historical records unchanged. The retired crescent brand folder and its zip were deleted with Kay's approval on 2026-12-09. See section 13.5.
 - NFR-PERF-04 Memory with many tabs: footprint with 40 tabs (sleep on) measured on a fixed fixture set. Target (set 2026-12-09 from measurements, release build, Apple Silicon Mac): 40 fixture tabs with 39 asleep and 1 awake use at most 150 MB in total (app process plus all WebKit helpers). Measured: 123 MB median (102 to 124 MB); the same 40 tabs all awake: 1,146 MB. The fixture is 40 light synthetic pages, so this is a floor; real sites use more and the target covers the fixture only.
-- NFR-OSS-01 Public repository has a license, README, contributing guide, and no secrets or personal data.
+- NFR-OSS-01 Public repository has a license, README, contributing guide, and no secrets or personal data. The app ships the license notices of the code and icons it includes (`THIRD_PARTY_LICENSES.txt`, also in the bundle and in About).
 
 ## 8. Design system reference (summary)
 - bg/base #0E0E10, bg/sidebar #141416, bg/surface #1A1A1D, bg/elevated #222226; text primary #F4F4F5; accent #F4F4F5; semantic danger/success/warning.

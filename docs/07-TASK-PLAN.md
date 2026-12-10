@@ -81,7 +81,7 @@ These unblock later tasks and can run alongside stage 1.
 | Task | Work | Refs | Depends on | Done when | Status 2026-12-10 |
 |---|---|---|---|---|---|
 | T-502 | Performance on Apple Silicon and the macOS 14 matrix | NFR-PERF-01..03, NFR-PLAT-01 | Stage 2 | Results in 06 | Partial: warm start, idle memory and UI timing measured. Left: cold start, 60 fps animation, macOS 14 |
-| T-503 | Open-source readiness: license, README, contributing guide, secret and personal data scan | NFR-OSS-01 | T-001, T-501 | Checklist passes | Partial: files in place, no secrets found. Left: git history holds the author email and an old home path |
+| T-503 | Open-source readiness: license, README, contributing guide, secret and personal data scan | NFR-OSS-01 | T-001, T-501 | Checklist passes | Partial: files in place, no secrets found, third-party notices shipped. Left: git history holds the author email and an old home path |
 | T-504 | Security and privacy checks | NFR-SEC-01, NFR-SEC-02 | Stage 3 | `cargo audit` clean; no idle traffic without opt-in | Partial: `cargo audit` clean, no idle socket in 60 s. Left: proxy check TC-NFR-SEC-02-01 |
 | T-505 | VoiceOver, keyboard and manual UI pass | NFR-A11Y-01, 05 | Stages 1 to 3 | No S1 or S2 UI defects open | Partial: control names and contrast checked. Left: VoiceOver, keyboard and manual pass by a person |
 | T-506 | Developer ID signing and notarization | NFR-DIST-01 | T-501 to T-505, T-507 | Clean install on a fresh account | Not started: needs Apple Developer credentials |
@@ -103,6 +103,8 @@ All on branch `feat/lethe-1.0.0`, not pushed. Defects are in 06 section 9.
 | NFR-PERF-02 | Tab switch and palette opening measured with `perf_verify` |
 | Docs and Figma | PRD, architecture, test plans, tracker and the Figma page `lethe` match these changes |
 | Checks at `09f62a6` | 136 unit tests (1 ignored) and 144 harness checks pass; local bundle built |
+| Third-party license notices | In About, in the bundle and checked by `scripts/check.sh` (`d6c4756`) |
+| Version 1.0.0 | Crates and bundle (`c18ca6e`) |
 
 ## Remaining work
 
