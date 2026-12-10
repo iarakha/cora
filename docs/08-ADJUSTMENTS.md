@@ -12,7 +12,7 @@ Tanggal: 2026-12-10. Versi: 1.0.0. Daftar kerja untuk hal yang perlu dibetulkan 
 
 | ID | Halaman atau fitur | Yang terjadi sekarang | Yang diinginkan | Jenis | Prioritas | Status |
 |---|---|---|---|---|---|---|
-| U-01 | | | | | | Baru |
+| U-01 | Alamat internal antarmuka | `lethe://chrome` terbaca seperti Google Chrome | Nama lain: sekarang `lethe://ui` | Adjust | Rendah | Selesai |
 | U-02 | | | | | | Baru |
 | U-03 | | | | | | Baru |
 | U-04 | | | | | | Baru |

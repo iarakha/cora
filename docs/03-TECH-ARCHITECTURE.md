@@ -511,7 +511,7 @@ confirm_close_many   = true
 
 ### 5.2 Chrome WebView
 
-- Loads only from the app's custom scheme (`lethe://chrome/...`) [U API name, verify in S3: wry custom protocol]. No remote content, ever.
+- Loads only from the app's custom scheme (`lethe://ui/...`) [U API name, verify in S3: wry custom protocol]. No remote content, ever.
 - Content-Security-Policy meta tag (also sent as response header from the custom protocol handler):
 
 ```
@@ -529,7 +529,7 @@ form-action 'none';
 
 - `navigation_handler` for chrome allows only `lethe:` URLs; everything else is cancelled.
 - `new_window_req_handler` denies all (chrome never opens windows).
-- IPC accepts only messages whose origin is `lethe://chrome`; the `Request` URL is checked (S3). Messages over 64 KiB rejected. Schema validation per §2.4.1.
+- IPC accepts only messages whose origin is `lethe://ui`; the `Request` URL is checked (S3). Messages over 64 KiB rejected. Schema validation per §2.4.1.
 - No `eval`, no `innerHTML` with data from IPC (use `textContent`), to keep XSS risk at zero even if a bug leaks web data into chrome. Titles and URLs from web pages are untrusted text.
 
 ### 5.3 URL and navigation sanitization
