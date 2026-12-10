@@ -2987,14 +2987,14 @@ fn main() -> anyhow::Result<()> {
                 }
             }
             TaoEvent::UserEvent(Ev::HoverUrlChanged { tab, url }) => {
-                // Told only when it changes: every message wakes the interface.
+                // Every answer is drawn, so the label keeps out of the pointer's way on one link too.
                 if let Some(wid) = app.window_for_tab(tab)
                     && let Some(win) = app.windows.get_mut(&wid)
                     && (win.tabs.active_id() == Some(tab) || win.split_secondary == Some(tab))
-                    && win.hover_url != url
+                    && (url.is_some() || win.hover_url.is_some())
                 {
-                    win.hover_url.clone_from(&url);
-                    win.push_event(&Event::HoverUrl { url });
+                    win.views.show_hover_url(&win.window, tab, url.as_deref());
+                    win.hover_url = url;
                 }
             }
             // `target=_blank`, `window.open`, and links leaving a pinned tab always get a new tab.

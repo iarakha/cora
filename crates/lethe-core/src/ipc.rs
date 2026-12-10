@@ -793,9 +793,6 @@ pub enum Event {
         secondary_url: Option<String>,
         secondary_title: Option<String>,
     },
-    HoverUrl {
-        url: Option<String>,
-    },
     ExecutableDownloadPrompt {
         id: i64,
         filename: String,

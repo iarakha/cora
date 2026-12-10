@@ -510,7 +510,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 && v["licensesShown"] == true
                                 && v["privateBanner"] == true
                                 && v["splitBar"] == true
-                                && v["hoverPill"] == true
                                 && v["sourcePre"] == true
                                 && v["onbVisible"] == true;
                             results.push(("FR-SET/SEC-06/ADV-01/ONB-01/NAV-08", ok, dom));
@@ -553,9 +552,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 focused_pane: 1,
                                 secondary_url: Some(beta_url.clone()),
                                 secondary_title: Some("Beta".into()),
-                            });
-                            let _ = views.push_chrome_event(&Event::HoverUrl {
-                                url: Some("https://example.com/target".into()),
                             });
                         }
                         if dispatched && step_started.elapsed() > Duration::from_millis(160) {
@@ -617,7 +613,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     const dlChoose = Boolean(document.querySelector('#panel-modal button[aria-label="Choose download folder"]'));
                                     const privateBanner = !document.getElementById('private-banner').hidden;
                                     const splitBar = !document.getElementById('split-bar').hidden;
-                                    const hoverPill = !document.getElementById('hover-url-pill').hidden;
                                     window.lethe.onEvent({ type: 'page_source', url: 'https://example.com/', source: '<html></html>' });
                                     const sourcePre = Boolean(document.querySelector('#panel-modal .source-pre'));
                                     window.lethe.onEvent({ type: 'archived_tabs', items: [], total: 0, query: '' });
@@ -704,7 +699,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     delete document.body.dataset.peekLeaving;
                                     document.body.dataset.sidebar = 'open';
                                     document.body.dataset.peek = 'false';
-                                    return JSON.stringify({ peekRects, peekCard, winLights, fsLights, winNoLights, peekNoLights, peekLeave, avatarMenu, backupBtns, chipShown, chipPopover, closeTabsDialog, profRows, profSwitch, profNoDeleteActive, profConfirm, profUnsupported, dlChecks, dlChoose, archEmpty, archRows, archRestore, archNoMatch, appearanceRows, appearanceSelects, appearancePos, topHidesNav, sidebarShowsNav, settingsNav, perfRows, perfDelay, aboutIconLoaded, licensesShown, privateBanner, splitBar, hoverPill, sourcePre, onbVisible });
+                                    return JSON.stringify({ peekRects, peekCard, winLights, fsLights, winNoLights, peekNoLights, peekLeave, avatarMenu, backupBtns, chipShown, chipPopover, closeTabsDialog, profRows, profSwitch, profNoDeleteActive, profConfirm, profUnsupported, dlChecks, dlChoose, archEmpty, archRows, archRestore, archNoMatch, appearanceRows, appearanceSelects, appearancePos, topHidesNav, sidebarShowsNav, settingsNav, perfRows, perfDelay, aboutIconLoaded, licensesShown, privateBanner, splitBar, sourcePre, onbVisible });
                                 })()"#,
                                 move |res| {
                                     *slot.lock().unwrap() = Some(res);

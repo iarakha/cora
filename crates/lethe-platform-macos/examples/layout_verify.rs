@@ -71,6 +71,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &views,
         &[(700.0, 30.0, "toolbar"), (700.0, 400.0, "page")],
     );
+    // The link address (U-08): bottom right of the page, never in the way of a click, and gone
+    // while something covers the page. At 1200x800 the page ends 8 pt from the right and bottom.
+    views.show_hover_url(&window, TabId(1), Some("https://example.com/target"));
+    let shown = views.hover_url_frame();
+    let corner = shown.is_some_and(|[x, y, w, h]| {
+        (x + w - 1184.0).abs() < 1.0 && (y - 16.0).abs() < 1.0 && h > 0.0 && w > 100.0
+    });
+    check(
+        "LINK-ADDRESS-PASSES-CLICKS",
+        &views,
+        &[(1170.0, 773.0, "page")],
+    );
+    views.set_chrome_layout(&window, false, true)?;
+    let covered = views.hover_url_frame().is_none();
+    views.set_chrome_layout(&window, false, false)?;
+    let check_hover_address = corner && covered;
+
     views.set_chrome_layout(&window, true, false)?;
     check(
         "SIDEBAR-HIDDEN-BAR-ON-CARD",
@@ -132,6 +149,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         extra_passed += usize::from(ok);
         println!("LAYOUT_VERIFY check={name} pass={ok} detail={detail}");
     };
+    report(
+        "LINK-ADDRESS-AT-THE-CORNER",
+        check_hover_address,
+        "bottom right of the page, hidden under an overlay".into(),
+    );
     report(
         "SPLIT-NEEDS-ROOM",
         check_split_room,

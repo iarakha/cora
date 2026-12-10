@@ -20,7 +20,7 @@ const CARD_BORDER_RGBA: (f64, f64, f64, f64) = (36.0 / 255.0, 36.0 / 255.0, 40.0
 /// `accent/default` (`#F4F4F5`): outline of the focused pane in a split view.
 const FOCUS_BORDER_RGBA: (f64, f64, f64, f64) = (244.0 / 255.0, 244.0 / 255.0, 245.0 / 255.0, 1.0);
 
-fn ns_color_srgb(rgba: (f64, f64, f64, f64)) -> Option<Retained<AnyObject>> {
+pub(crate) fn ns_color_srgb(rgba: (f64, f64, f64, f64)) -> Option<Retained<AnyObject>> {
     let cls = AnyClass::get(c"NSColor")?;
     // SAFETY: Calling standard `+colorWithSRGBRed:green:blue:alpha:` class constructor on `NSColor`.
     unsafe {

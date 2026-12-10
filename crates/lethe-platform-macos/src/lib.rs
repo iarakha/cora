@@ -35,6 +35,8 @@ mod favicon;
 mod find;
 #[cfg(debug_assertions)]
 mod harness;
+#[cfg(target_os = "macos")]
+mod hover;
 mod https_first;
 pub mod keychain;
 pub mod menu;
@@ -356,6 +358,8 @@ pub struct Views {
     focused_pane: std::cell::Cell<Option<TabId>>,
     /// Draggable handle between the split panes; created the first time a split is shown.
     divider: std::cell::OnceCell<Retained<split::Divider>>,
+    #[cfg(target_os = "macos")]
+    hover_address: std::cell::OnceCell<Option<hover::HoverAddress>>,
     t0: Instant,
     tx: EventLoopProxy<Ev>,
 }
@@ -754,6 +758,8 @@ impl Views {
             update_strip: false,
             focused_pane: std::cell::Cell::new(None),
             divider: std::cell::OnceCell::new(),
+            #[cfg(target_os = "macos")]
+            hover_address: std::cell::OnceCell::new(),
             t0,
             tx,
         })
@@ -765,6 +771,7 @@ impl Views {
         collapsed: bool,
         overlay: bool,
     ) -> Result<(), Error> {
+        self.hide_hover_url();
         let top_before = self.top_active();
         let collapsed_changed = self.sidebar_collapsed != collapsed;
         self.sidebar_collapsed = collapsed;
@@ -794,6 +801,63 @@ impl Views {
     /// Whether the open chrome overlay leaves the toolbar row showing; set before the layout.
     pub fn set_page_overlay(&mut self, on: bool) {
         self.page_overlay = on;
+        self.hide_hover_url();
+    }
+
+    /// Show the address of the link under the pointer on `tab`'s page, or take it away (U-08).
+    #[cfg(target_os = "macos")]
+    pub fn show_hover_url(&self, window: &Window, tab: TabId, url: Option<&str>) {
+        use objc2::{msg_send, runtime::AnyObject};
+        use tao::platform::macos::WindowExtMacOS;
+        use wry::WebViewExtMacOS;
+        let covered = self.overlay_open || self.page_overlay;
+        let on_screen = self.active == Some(tab) || self.secondary == Some(tab);
+        let (Some(url), Some(view), false, true) = (url, self.tabs.get(&tab), covered, on_screen)
+        else {
+            self.hide_hover_url();
+            return;
+        };
+        let Some(mtm) = objc2::MainThreadMarker::new() else {
+            return;
+        };
+        let Some(label) = self
+            .hover_address
+            .get_or_init(|| hover::HoverAddress::new(mtm))
+        else {
+            return;
+        };
+        let page = view.webview();
+        // SAFETY: tao's window and content view are live; `frame` and
+        // `mouseLocationOutsideOfEventStream` are plain getters on the main thread.
+        unsafe {
+            let Some(content) = window.ns_view().cast::<objc2_app_kit::NSView>().as_ref() else {
+                return;
+            };
+            let Some(ns_window) = window.ns_window().cast::<AnyObject>().as_ref() else {
+                return;
+            };
+            let pane: objc2_foundation::NSRect = msg_send![&*page, frame];
+            let pointer: objc2_foundation::NSPoint =
+                msg_send![ns_window, mouseLocationOutsideOfEventStream];
+            label.show(content, pane, url, pointer);
+        }
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    pub fn show_hover_url(&self, _window: &Window, _tab: TabId, _url: Option<&str>) {}
+
+    /// `[x, y from the bottom, width, height]` of the link address while it shows; for harnesses.
+    #[cfg(all(debug_assertions, target_os = "macos"))]
+    pub fn hover_url_frame(&self) -> Option<[f64; 4]> {
+        let at = self.hover_address.get()?.as_ref()?.shown_at()?;
+        Some([at.origin.x, at.origin.y, at.size.width, at.size.height])
+    }
+
+    fn hide_hover_url(&self) {
+        #[cfg(target_os = "macos")]
+        if let Some(Some(label)) = self.hover_address.get() {
+            label.hide();
+        }
     }
 
     /// Make room for the update banner. It only moves the page while the sidebar is hidden.
@@ -1194,6 +1258,7 @@ impl Views {
     }
 
     pub fn activate_tab(&mut self, window: &Window, tab: TabId) -> Result<(), Error> {
+        self.hide_hover_url();
         if self.active == Some(tab) {
             return Ok(());
         }
@@ -1217,6 +1282,7 @@ impl Views {
         secondary: Option<TabId>,
         ratio_pct: u16,
     ) -> Result<(), Error> {
+        self.hide_hover_url();
         if let Some(old_sec) = self.secondary
             && (!active || secondary != Some(old_sec))
             && self.active != Some(old_sec)
@@ -1371,6 +1437,7 @@ impl Views {
     }
 
     pub fn close_tab(&mut self, tab: TabId) -> Result<(), Error> {
+        self.hide_hover_url();
         permissions::forget_tab(tab);
         self.permission_delegates.remove(&tab);
         self.delegates.remove(&tab);
@@ -1721,6 +1788,7 @@ impl Views {
     }
 
     pub fn resize(&self, window: &Window) -> Result<(), Error> {
+        self.hide_hover_url();
         let s = window.inner_size().to_logical::<f64>(window.scale_factor());
         tracing::info!(
             win_w = s.width,

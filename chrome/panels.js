@@ -2,7 +2,6 @@
   const overlay = document.getElementById("panel-overlay");
   const modal = document.getElementById("panel-modal");
   const toastStack = document.getElementById("toast-stack");
-  const hoverPill = document.getElementById("hover-url-pill");
   const privateBanner = document.getElementById("private-banner");
   const splitBar = document.getElementById("split-bar");
   const btnBookmark = document.getElementById("btn-bookmark");
@@ -2793,17 +2792,6 @@
             p2.textContent = ev.secondary_title ? `Pane 2: ${ev.secondary_title}` : "Pane 2";
           }
           if (evBtn) evBtn.textContent = `${ev.ratio_pct || 50}%`;
-        }
-        return true;
-      }
-      if (ev.type === "hover_url") {
-        if (hoverPill) {
-          if (ev.url) {
-            hoverPill.textContent = ev.url;
-            hoverPill.hidden = false;
-          } else {
-            hoverPill.hidden = true;
-          }
         }
         return true;
       }
