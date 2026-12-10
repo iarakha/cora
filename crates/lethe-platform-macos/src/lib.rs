@@ -35,6 +35,7 @@ pub mod keychain;
 pub mod menu;
 mod navigation;
 mod permissions;
+mod print;
 pub mod process_stats;
 pub mod profile;
 pub mod web_ops;
@@ -980,10 +981,20 @@ impl Views {
     }
 
     pub fn print_tab(&self, tab: TabId) -> Result<(), Error> {
-        if let Some(view) = self.tabs.get(&tab) {
-            view.evaluate_script("window.print()")?;
+        if let Some(view) = self.tabs.get(&tab)
+            && !print::print(view)
+        {
+            tracing::warn!("print operation could not start");
         }
         Ok(())
+    }
+
+    /// Test hook: print `tab` to a PDF without the panel. Not part of release builds.
+    #[cfg(debug_assertions)]
+    pub fn print_tab_to_file(&self, tab: TabId, path: &std::path::Path) -> bool {
+        self.tabs
+            .get(&tab)
+            .is_some_and(|view| print::run(view, Some(path)))
     }
 
     pub fn request_pip(&self, tab: TabId) -> Result<(), Error> {
