@@ -67,6 +67,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut release = None;
     let mut step = 0;
     let mut since = Instant::now();
+    let mut polled = Instant::now();
+
+    let answer = |reply: &Mutex<Option<String>>| {
+        reply
+            .lock()
+            .ok()
+            .and_then(|s| s.clone())
+            .unwrap_or_default()
+    };
 
     event_loop.run(move |event, _, flow| {
         *flow = ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(50));
@@ -75,6 +84,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         let waited = since.elapsed() > Duration::from_millis(1500);
         let mut next = false;
+        let ask = |views: &Views, script: &str| {
+            let slot = reply.clone();
+            let _ = views.inspect_tab(newtab, script, move |raw| {
+                if let Ok(mut s) = slot.lock() {
+                    *s = Some(raw);
+                }
+            });
+        };
         match step {
             0 if waited => {
                 results.push((
@@ -87,40 +104,53 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             1 if since.elapsed() > Duration::from_secs(5) => {
                 let bytes = std::fs::read(&pdf).unwrap_or_default();
                 let ok = bytes.starts_with(b"%PDF") && bytes.len() > 1000;
-                results.push(("FR-MENU-01-PRINT-OUTPUT", ok, format!("{} bytes", bytes.len())));
+                results.push((
+                    "FR-MENU-01-PRINT-OUTPUT",
+                    ok,
+                    format!("{} bytes", bytes.len()),
+                ));
                 let _ = std::fs::remove_file(&pdf);
                 let _ = views.open_tab(&window, newtab, DEFAULT_HOME_URL);
                 next = true;
             }
-            2 if waited => {
-                let _ = views.inspect_tab(
-                    newtab,
-                    "(() => { const i = document.getElementById('nt-search-input'); i.value = 'two words'; \
-                     document.getElementById('nt-search-form').requestSubmit(); return 0; })()",
-                    |_| {},
-                );
-                next = true;
+            // The New Tab page takes a while to load on a busy machine, so both steps ask again
+            // until the page answers, with a limit, instead of waiting a fixed time.
+            2 if polled.elapsed() > Duration::from_millis(250) => {
+                polled = Instant::now();
+                if answer(&reply).contains("sent") || since.elapsed() > Duration::from_secs(10) {
+                    next = true;
+                } else {
+                    ask(
+                        &views,
+                        "(() => { const i = document.getElementById('nt-search-input'); \
+                         if (!i || document.readyState !== 'complete') return 'wait'; \
+                         i.value = 'two words'; \
+                         document.getElementById('nt-search-form').requestSubmit(); \
+                         return 'sent'; })()",
+                    );
+                }
             }
-            3 if waited => {
-                let slot = reply.clone();
-                let _ = views.inspect_tab(newtab, "location.href", move |raw| {
-                    if let Ok(mut s) = slot.lock() {
-                        *s = Some(raw);
-                    }
-                });
-                next = true;
-            }
-            4 if waited => {
-                let got = reply.lock().ok().and_then(|s| s.clone()).unwrap_or_default();
+            3 if polled.elapsed() > Duration::from_millis(250) => {
+                polled = Instant::now();
+                let got = answer(&reply);
                 let ok = got.contains("/find?q=two%20words");
-                results.push(("FR-ADV-04-NEWTAB-USES-ENGINE", ok, got));
-                views.fetch_latest_release(&format!("{origin}/latest"));
-                next = true;
+                if ok || since.elapsed() > Duration::from_secs(10) {
+                    results.push(("FR-ADV-04-NEWTAB-USES-ENGINE", ok, got));
+                    views.fetch_latest_release(&format!("{origin}/latest"));
+                    step = 4;
+                    next = true;
+                } else {
+                    ask(&views, "location.href");
+                }
             }
             5 if release.is_some() || since.elapsed() > Duration::from_secs(8) => {
                 let got = release.take().unwrap_or_default();
                 let ok = got.0 == 200 && got.1.contains("v9.9.9");
-                results.push(("FR-SET-07-RELEASE-REQUEST", ok, format!("{} {}", got.0, got.1)));
+                results.push((
+                    "FR-SET-07-RELEASE-REQUEST",
+                    ok,
+                    format!("{} {}", got.0, got.1),
+                ));
                 next = true;
             }
             6 => {
