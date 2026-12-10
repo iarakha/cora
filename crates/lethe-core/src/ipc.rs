@@ -423,6 +423,18 @@ pub struct DownloadProgressView {
     pub total_bytes: Option<i64>,
 }
 
+/// The page's server certificate as Site info lists it (FR-SEC-01).
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct CertificateView {
+    pub subject: String,
+    pub issuer: String,
+    pub valid_from_ms: i64,
+    pub valid_until_ms: i64,
+    /// Host names and addresses the certificate covers.
+    pub names: usize,
+    pub fingerprint: String,
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct SitePermissionView {
     /// Where the choice is stored: the site's origin, or "<embedded>^<top>".
@@ -612,6 +624,7 @@ pub enum Event {
         host: String,
         security: SecurityState,
         cert_summary: String,
+        certificate: Option<CertificateView>,
         cookie_count: usize,
         zoom_pct: u16,
         blocker_enabled: bool,

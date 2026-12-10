@@ -7,8 +7,8 @@ use crate::{
 use lethe_core::{
     DEFAULT_SEARCH_TEMPLATE,
     ipc::{
-        ArchivedTabView, BookmarkView, Command, DownloadView, ErrorInfo, Event, FolderView,
-        HistoryItemView, ProfileView, SearchEngineView, TabId, ToastLevel,
+        ArchivedTabView, BookmarkView, CertificateView, Command, DownloadView, ErrorInfo, Event,
+        FolderView, HistoryItemView, ProfileView, SearchEngineView, TabId, ToastLevel,
     },
     palette::{BookmarkEntry, HistoryEntry, SessionIndex},
     passwords::SecretStore,
@@ -310,17 +310,32 @@ pub fn push_site_info(
     if cookie_count_override.is_none() && !host.is_empty() {
         let _ = win.views.fetch_cookie_count(tab.id, host.clone());
     }
+    let certificate = win.views.page_certificate(tab.id).map(certificate_view);
     win.push_event(&Event::SiteInfo {
         origin,
         host,
         security: tab.security,
         cert_summary,
+        certificate,
         cookie_count: cookie_count_override.unwrap_or(0),
         zoom_pct: (zoom * 100.0).round() as u16,
         blocker_enabled: settings.privacy.content_blocking && !exempt,
         blocker_exempt: exempt,
         permissions: perms,
     });
+}
+
+fn certificate_view(certificate: lethe_platform_macos::PageCertificate) -> CertificateView {
+    let details = certificate.details;
+    let unknown = || "Not stated".to_owned();
+    CertificateView {
+        subject: details.subject.unwrap_or_else(unknown),
+        issuer: details.issuer.unwrap_or_else(unknown),
+        valid_from_ms: details.not_before.saturating_mul(1000),
+        valid_until_ms: details.not_after.saturating_mul(1000),
+        names: details.names,
+        fingerprint: certificate.fingerprint,
+    }
 }
 
 pub fn push_settings_state(

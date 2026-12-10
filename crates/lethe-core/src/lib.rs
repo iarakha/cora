@@ -17,6 +17,7 @@ pub mod tabs;
 pub mod task_stats;
 pub mod ui_prefs;
 pub mod update;
+pub mod x509;
 
 use url::Url;
 

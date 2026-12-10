@@ -26,6 +26,7 @@ pub mod autofill;
 pub mod blocker;
 pub mod cert_error;
 mod cert_trust;
+pub use cert_trust::PageCertificate;
 pub mod diagnose;
 mod dialogs;
 mod download;
@@ -886,6 +887,25 @@ impl Views {
 
     pub fn has_tab_view(&self, tab: TabId) -> bool {
         self.tabs.contains_key(&tab)
+    }
+
+    /// The server certificate of the page in `tab` (FR-SEC-01). `None` for pages that were not
+    /// loaded over TLS, error pages and sleeping tabs.
+    #[cfg(target_os = "macos")]
+    pub fn page_certificate(&self, tab: TabId) -> Option<PageCertificate> {
+        use wry::WebViewExtMacOS;
+        let webview = self.tabs.get(&tab)?.webview();
+        // SAFETY: `-[WKWebView serverTrust]` returns the trust of the loaded page or NULL; the web
+        // view keeps it alive while this borrow is used.
+        let trust: *const objc2_security::SecTrust =
+            unsafe { objc2::msg_send![&*webview, serverTrust] };
+        // SAFETY: checked for NULL by `as_ref`.
+        cert_trust::leaf_certificate(unsafe { trust.as_ref() }?)
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    pub fn page_certificate(&self, _tab: TabId) -> Option<PageCertificate> {
+        None
     }
 
     /// Stop a running download and keep what was received (FR-DL-02).

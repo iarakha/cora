@@ -379,6 +379,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             insecure,
                             format!("loaded {url} insecure_flag={insecure}"),
                         ));
+                        // The facts Site info lists for the certificate on this page.
+                        let certificate = views.page_certificate(t1);
+                        results.push((
+                            "FR-SEC-01-certificate",
+                            certificate.as_ref().is_some_and(|c| {
+                                c.details.not_before < c.details.not_after
+                                    && c.details.subject.is_some()
+                                    && c.fingerprint.len() == 95
+                            }),
+                            format!("{certificate:?}"),
+                        ));
                         stage = Stage::Done;
                     }
                     _ => {}

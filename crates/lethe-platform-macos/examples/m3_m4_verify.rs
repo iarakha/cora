@@ -395,6 +395,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 host: "127.0.0.1".into(),
                                 security: SecurityState::Warning,
                                 cert_summary: "HTTP fixture".into(),
+                                certificate: None,
                                 cookie_count: 1,
                                 zoom_pct: 125,
                                 blocker_enabled: true,

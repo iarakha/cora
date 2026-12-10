@@ -1361,6 +1361,42 @@
     modal.appendChild(list);
   }
 
+  function certificateBlock(cert) {
+    const day = (ms) => new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    const more = cert.names > 1 ? ` (+${cert.names - 1} more)` : "";
+    const block = el("div", "cert-block");
+    for (const [label, value] of [
+      ["Issued to", cert.subject + more],
+      ["Issued by", cert.issuer],
+      ["Valid from", day(cert.valid_from_ms)],
+      ["Valid until", day(cert.valid_until_ms)],
+    ]) {
+      const row = el("div", "cert-row");
+      row.append(el("span", "panel-row-sub", label), el("span", "cert-value", value));
+      block.appendChild(row);
+    }
+    const shown = state.shownFingerprint === cert.fingerprint;
+    const toggle = el("button", "panel-btn ghost sm", shown ? "Hide fingerprint" : "Show fingerprint");
+    toggle.type = "button";
+    toggle.setAttribute("aria-expanded", shown ? "true" : "false");
+    toggle.addEventListener("click", () => {
+      state.shownFingerprint = shown ? null : cert.fingerprint;
+      renderCurrentPanel();
+    });
+    const actions = el("div", "panel-inline-group");
+    actions.appendChild(toggle);
+    block.appendChild(actions);
+    if (shown) {
+      const copy = el("button", "panel-btn ghost sm", "Copy");
+      copy.type = "button";
+      copy.setAttribute("aria-label", "Copy fingerprint");
+      copy.addEventListener("click", () => sendFn("copy_text", { text: cert.fingerprint }));
+      actions.appendChild(copy);
+      block.appendChild(el("div", "cert-fingerprint", `SHA-256 ${cert.fingerprint}`));
+    }
+    return block;
+  }
+
   function renderSiteInfo() {
     modal.appendChild(headerRow("Site info"));
     const info = state.siteInfo;
@@ -1373,6 +1409,7 @@
     const statusRow = el("div", `site-status ${info.security}`);
     statusRow.append(el("span", "panel-row-title", statusText), el("span", "panel-row-sub", info.cert_summary));
     body.appendChild(statusRow);
+    if (info.certificate) body.appendChild(certificateBlock(info.certificate));
     body.appendChild(el("div", "panel-row-sub", `Origin: ${info.origin || "local"} · Cookies: ${info.cookie_count}`));
 
     const zoomRow = el("div", "panel-list-row");

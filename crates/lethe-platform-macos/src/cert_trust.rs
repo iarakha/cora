@@ -1,6 +1,7 @@
-//! Reads why a server certificate failed (FR-SEC-05, docs/03 §5.5a). It only reports facts for
-//! the error page and never changes what WebKit trusts: every check runs on a new `SecTrust` built
-//! from the failed connection's certificates, with network fetching off (NFR-SEC-02).
+//! Reads a server certificate: why it failed (FR-SEC-05, docs/03 §5.5a), and what Site info lists
+//! about the page's certificate (FR-SEC-01). It only reports facts and never changes what WebKit
+//! trusts: every check runs on a new `SecTrust` built from the connection's certificates, with
+//! network fetching off (NFR-SEC-02).
 
 use crate::cert_error::{CertDateProblem, CertReport};
 use objc2::rc::Retained;
@@ -32,6 +33,46 @@ pub(crate) fn report_from_error(error: &NSError, host: &str) -> Option<CertRepor
     let chain: CFRetained<CFArray<SecCertificate>> = unsafe { CFRetained::cast_unchecked(chain) };
     let certificates: Vec<_> = (0..chain.len()).filter_map(|i| chain.get(i)).collect();
     inspect(&certificates, host, None)
+}
+
+/// What Site info shows about the certificate of the page being displayed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PageCertificate {
+    pub details: lethe_core::x509::Certificate,
+    /// SHA-256 of the certificate, as colon-separated hex.
+    pub fingerprint: String,
+}
+
+/// The server's own certificate (the first of the chain) in `trust`.
+pub(crate) fn leaf_certificate(trust: &SecTrust) -> Option<PageCertificate> {
+    // SAFETY: `trust` is the valid trust object of a loaded page.
+    let chain = unsafe { trust.certificate_chain() }?;
+    // SAFETY: `SecTrustCopyCertificateChain` returns an array of `SecCertificate`.
+    let chain: CFRetained<CFArray<SecCertificate>> = unsafe { CFRetained::cast_unchecked(chain) };
+    // SAFETY: a valid certificate reference.
+    let der = unsafe { chain.get(0)?.data() };
+    from_der(&der.to_vec())
+}
+
+fn from_der(der: &[u8]) -> Option<PageCertificate> {
+    unsafe extern "C" {
+        // CommonCrypto, part of libSystem.
+        fn CC_SHA256(data: *const u8, len: u32, digest: *mut u8) -> *mut u8;
+    }
+    let details = lethe_core::x509::describe(der)?;
+    let length = u32::try_from(der.len()).ok()?;
+    let mut digest = [0u8; 32];
+    // SAFETY: `der` holds `length` bytes and `digest` has the 32 bytes SHA-256 writes.
+    unsafe { CC_SHA256(der.as_ptr(), length, digest.as_mut_ptr()) };
+    let fingerprint = digest
+        .iter()
+        .map(|byte| format!("{byte:02X}"))
+        .collect::<Vec<_>>()
+        .join(":");
+    Some(PageCertificate {
+        details,
+        fingerprint,
+    })
 }
 
 /// `certificates` is the server's chain, leaf first. `at` fixes the evaluation date (tests).
@@ -177,6 +218,26 @@ mod tests {
         let at = within_validity();
         let report = inspect(&chain(EXPIRED_CERT), "expired.test", Some(&at)).unwrap();
         assert_eq!(report.date, Some(CertDateProblem::Expired));
+    }
+
+    #[test]
+    fn site_info_facts_and_fingerprint() {
+        let certificate = from_der(SELF_SIGNED).unwrap();
+        assert_eq!(
+            certificate.details.subject.as_deref(),
+            Some("selfsigned.test")
+        );
+        assert_eq!(
+            certificate.details.issuer.as_deref(),
+            Some("selfsigned.test")
+        );
+        assert_eq!(certificate.details.names, 1);
+        // `openssl x509 -fingerprint -sha256` for the same file.
+        assert_eq!(
+            certificate.fingerprint,
+            "94:C0:6E:44:0B:35:26:91:75:51:0F:17:6D:C9:C5:FB:F7:6F:2F:B3:B8:A1:CC:1B:05:E2:06:03:C8:B0:C0:DB"
+        );
+        assert_eq!(from_der(b"not a certificate"), None);
     }
 
     #[test]
