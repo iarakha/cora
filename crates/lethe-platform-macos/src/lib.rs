@@ -44,6 +44,7 @@ pub mod process_stats;
 pub mod profile;
 mod split;
 mod update;
+mod user_agent;
 pub mod web_ops;
 pub use cert_error::{ErrorAction, ErrorKind};
 
@@ -638,6 +639,7 @@ fn content_builder(
     download::with_downloads(
         profile::with_profile_store(WebViewBuilder::new(), incognito)
             .with_incognito(incognito)
+            .with_user_agent(user_agent::safari())
             .with_background_color((14, 14, 16, 255))
             .with_back_forward_navigation_gestures(true)
             .with_custom_protocol("lethe".into(), move |_id, req| {

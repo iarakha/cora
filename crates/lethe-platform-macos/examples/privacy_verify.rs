@@ -1,5 +1,6 @@
 //! Live WKWebView check that Clear browsing data empties the active profile's store and leaves the
-//! default one alone (FR-HIS-03, FR-SET-10). Local page and the harness's own data only.
+//! default one alone (FR-HIS-03, FR-SET-10), and that a page is told the browser is Safari's
+//! WebKit (NFR-COMPAT-01). Local page and the harness's own data only.
 
 use lethe_core::ipc::TabId;
 use lethe_platform_macos::{Ev, Views, remove_profile_data_store, set_profile_data_store};
@@ -88,36 +89,46 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut next = false;
         match step {
             0 if waited => {
-                ask(&views, default_tab, MARK);
+                ask(&views, default_tab, "navigator.userAgent");
                 next = true;
             }
-            1 if waited => {
+            1 => {
+                if let Some(raw) = answer() {
+                    // The reply is JSON, which writes `/` as `\\/`.
+                    let plain = raw.replace('\\', "");
+                    let safari = plain.contains("Version/") && plain.contains("Safari/605.1.15");
+                    results.push(("NFR-COMPAT-01-SAFARI-USER-AGENT", safari, raw));
+                    ask(&views, default_tab, MARK);
+                    next = true;
+                }
+            }
+            2 if waited => {
                 ask(&views, profile_tab, MARK);
                 next = true;
             }
-            2 if waited => {
+            3 if waited => {
                 let _ = views.clear_website_data(0.0, true, true);
                 next = true;
             }
-            3 if cleared && waited => {
+            4 if cleared && waited => {
                 ask(&views, profile_tab, READ);
                 next = true;
             }
-            4 => {
+            5 => {
                 if let Some(raw) = answer() {
                     results.push(("FR-HIS-03-ACTIVE-PROFILE-CLEARED", raw == "\"null\"", raw));
                     ask(&views, default_tab, READ);
                     next = true;
                 }
             }
-            5 => {
+            6 => {
                 if let Some(raw) = answer() {
                     results.push(("FR-HIS-03-DEFAULT-UNTOUCHED", raw == "\"1\"", raw));
                     ask(&views, default_tab, "localStorage.removeItem('mark')");
                     next = true;
                 }
             }
-            6 if waited => {
+            7 if waited => {
                 for (name, ok, detail) in &results {
                     println!("PRIVACY_VERIFY check={name} pass={ok} detail={detail}");
                 }
