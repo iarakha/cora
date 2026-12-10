@@ -2,12 +2,16 @@
 //! `LETHE_SHOW_HARNESS=1` shows it for debugging.
 
 use crate::{Error, Views};
+use block2::RcBlock;
+use lethe_core::ipc::TabId;
 use objc2::{
-    msg_send,
+    MainThreadMarker, msg_send,
     rc::Retained,
-    runtime::{AnyClass, AnyObject},
+    runtime::{AnyClass, AnyObject, NSObjectProtocol},
+    sel,
 };
-use objc2_foundation::NSPoint;
+use objc2_foundation::{NSError, NSPoint, NSString};
+use objc2_web_kit::WKContentWorld;
 use tao::{
     event_loop::EventLoop,
     platform::macos::{ActivationPolicy, EventLoopExtMacOS, WindowExtMacOS},
@@ -89,6 +93,23 @@ pub fn post_mouse(window: &Window, kind: Mouse, x: f64, y: f64, clicks: isize) {
     }
 }
 
+/// Put the window on screen without anyone seeing or touching it: fully transparent, clicks go
+/// through it, and it takes no focus. WebKit draws frames only for a window that is on screen.
+pub fn draw_unseen(window: &Window) {
+    let ns_window = window.ns_window().cast::<AnyObject>();
+    // SAFETY: tao's window is a live `NSWindow` while borrowed; plain `NSWindow` setters.
+    unsafe {
+        let Some(ns_window) = ns_window.as_ref() else {
+            return;
+        };
+        let _: () = msg_send![ns_window, setAlphaValue: 0.0_f64];
+        let _: () = msg_send![ns_window, setIgnoresMouseEvents: true];
+        // NSFloatingWindowLevel, so another window cannot cover it and pause the pages.
+        let _: () = msg_send![ns_window, setLevel: 3_isize];
+        let _: () = msg_send![ns_window, orderFrontRegardless];
+    }
+}
+
 impl Views {
     /// Hand a mouse event to the split divider, as AppKit does with a view that was hit. A window
     /// that is not on screen gets no mouse events of its own.
@@ -106,6 +127,47 @@ impl Views {
                 Mouse::Dragged => msg_send![&**divider, mouseDragged: &*event],
             };
         }
+    }
+
+    /// Run `done` once the view of `tab` (the interface for `None`) has produced two more frames,
+    /// that is after a change to it has been laid out and drawn. Pages are told not to pause
+    /// while their window is not on screen. The result is false when the script failed.
+    pub fn after_next_frame(
+        &self,
+        tab: Option<TabId>,
+        done: impl Fn(bool) + 'static,
+    ) -> Result<(), Error> {
+        let view = match tab {
+            Some(tab) => self.tabs.get(&tab),
+            None => Some(&self.sidebar),
+        };
+        let Some(view) = view else {
+            return Ok(());
+        };
+        let mtm = MainThreadMarker::new().ok_or(Error::NotMainThread)?;
+        let webview = view.webview();
+        let body = NSString::from_str(
+            "await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));",
+        );
+        let handler = RcBlock::new(move |_value: *mut AnyObject, error: *mut NSError| {
+            done(error.is_null());
+        });
+        // SAFETY: a WebKit setting taking a `BOOL`, used only if it exists, then a public WebKit
+        // call on the main thread whose completion block has the documented signature.
+        unsafe {
+            let occlusion = sel!(_setWindowOcclusionDetectionEnabled:);
+            if NSObjectProtocol::respondsToSelector(&*webview, occlusion) {
+                let _: () = msg_send![&webview, _setWindowOcclusionDetectionEnabled: false];
+            }
+            webview.callAsyncJavaScript_arguments_inFrame_inContentWorld_completionHandler(
+                &body,
+                None,
+                None,
+                &WKContentWorld::pageWorld(mtm),
+                Some(&handler),
+            );
+        }
+        Ok(())
     }
 
     /// Which view a click at `(x, y)` (logical, from the top left) would reach, as AppKit sees it.

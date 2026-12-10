@@ -60,7 +60,7 @@ pub fn set_titlebar_hidden(window: &tao::window::Window, hidden: bool) -> Result
 pub use dialogs::{choose_backup_file, choose_export_folder};
 pub use download::{DownloadConfig, DownloadEvent, choose_folder, set_download_config};
 #[cfg(debug_assertions)]
-pub use harness::{Mouse, background_window, post_mouse};
+pub use harness::{Mouse, background_window, draw_unseen, post_mouse};
 pub use https_first::{allow_http, forget_private_http, set_https_first};
 pub use web_ops::mute_script;
 
