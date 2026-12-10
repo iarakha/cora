@@ -725,7 +725,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 ("NFR-A11Y-01-CONTROL-NAMES", &["labelled"][..]),
                                 ("FR-SEC-08-REPORT-DIALOG", &["crashDialog"][..]),
                                 ("FR-SET-13-ABOUT-LINKS", &["aboutLinks"][..]),
-                                ("FR-ONB-02-IMPORT-STATES", &["impRunning", "impFailed", "impDone"][..]),
+                                ("FR-ONB-02-IMPORT-STATES", &["bkmImport", "impRunning", "impFailed", "impDone"][..]),
                                 ("FR-ONB-01-SKIP-PRIVACY", &["onbSkip", "onbPrivacy", "onbPolicy", "settingsPrivacy"][..]),
                             ] {
                                 let ok = keys.iter().all(|k| v[*k] == true);
@@ -787,6 +787,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     const clearDisabled = button('Clear data').disabled === true;
                                     boxes[0].click();
                                     button('Clear data').click();
+
+                                    window.lethe.onEvent({ type: 'open_panel', panel: 'bookmarks' });
+                                    window.lethe.onEvent({ type: 'import_sources', sources: [
+                                        { id: 'dia', name: 'Dia', detail: '86 bookmarks' },
+                                        { id: 'file', name: 'Bookmarks file', detail: 'HTML exported from any browser' } ] });
+                                    const menu = document.querySelector('select[aria-label="Import bookmarks from"]');
+                                    const bkmImport = Array.from(menu?.options || []).map((o) => o.textContent).join('|') === 'Import from…|Dia|Bookmarks file';
+                                    if (menu) { menu.value = 'dia'; menu.dispatchEvent(new Event('change')); }
 
                                     window.lethe.onEvent({ type: 'open_panel', panel: 'onboarding' });
                                     const onbSkip = Boolean(button('Skip')) && Boolean(button('Get started'));
@@ -889,7 +897,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         && choice('Sidebar & Tabs', 'When closing the active tab');
                                     const unnamedControls = Array.from(unnamed).slice(0, 12);
                                     const labelled = unnamed.size === 0;
-                                    return JSON.stringify({ tabChoices, labelled, unnamedControls, pwPage, pwReveal, pwConfirm, pwAdd, pwOffer, pwFill, googleDefault, aboutArch, updateOff, settingsPrivacy, clearRange, clearSwitches, clearDisabled, aboutLinks, onbSkip, onbPrivacy, onbPolicy, impRunning, impFailed, impDone, taskPanel, crashDialog });
+                                    return JSON.stringify({ tabChoices, labelled, unnamedControls, pwPage, pwReveal, pwConfirm, pwAdd, pwOffer, pwFill, googleDefault, aboutArch, updateOff, settingsPrivacy, clearRange, clearSwitches, clearDisabled, aboutLinks, onbSkip, onbPrivacy, onbPolicy, bkmImport, impRunning, impFailed, impDone, taskPanel, crashDialog });
                                 })()"#,
                                 move |res| {
                                     *slot.lock().unwrap() = Some(res);
