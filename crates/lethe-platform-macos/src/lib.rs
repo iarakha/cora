@@ -46,6 +46,7 @@ mod print;
 pub mod process_stats;
 pub mod profile;
 mod split;
+mod toast;
 mod update;
 mod user_agent;
 pub mod web_ops;
@@ -103,6 +104,8 @@ const CHROME_CSS: &str = include_str!("../../../chrome/style.css");
 const CHROME_JS: &str = include_str!("../../../chrome/app.js");
 const CHROME_PANELS_JS: &str = include_str!("../../../chrome/panels.js");
 const CHROME_TREE_JS: &str = include_str!("../../../chrome/tree.js");
+const TOAST_HTML: &str = include_str!("../../../chrome/toast.html");
+const TOAST_JS: &str = include_str!("../../../chrome/toast.js");
 const NEWTAB_HTML: &str = include_str!("../../../chrome/newtab.html");
 const NEWTAB_CSS: &str = include_str!("../../../chrome/newtab.css");
 const NEWTAB_JS: &str = include_str!("../../../chrome/newtab.js");
@@ -358,6 +361,7 @@ pub struct Views {
     focused_pane: std::cell::Cell<Option<TabId>>,
     /// Draggable handle between the split panes; created the first time a split is shown.
     divider: std::cell::OnceCell<Retained<split::Divider>>,
+    toasts: std::cell::RefCell<toast::Toasts>,
     #[cfg(target_os = "macos")]
     hover_address: std::cell::OnceCell<Option<hover::HoverAddress>>,
     t0: Instant,
@@ -566,6 +570,8 @@ fn newtab_asset(path: &str) -> (u16, &'static str, &'static [u8]) {
 fn chrome_asset(path: &str) -> (u16, &'static str, &'static [u8]) {
     match path {
         "/index.html" => (200, "text/html; charset=utf-8", CHROME_HTML.as_bytes()),
+        "/toast.html" => (200, "text/html; charset=utf-8", TOAST_HTML.as_bytes()),
+        "/toast.js" => (200, "text/javascript; charset=utf-8", TOAST_JS.as_bytes()),
         "/tokens.css" => (200, "text/css; charset=utf-8", CHROME_TOKENS_CSS.as_bytes()),
         "/style.css" => (200, "text/css; charset=utf-8", CHROME_CSS.as_bytes()),
         "/app.js" => (200, "text/javascript; charset=utf-8", CHROME_JS.as_bytes()),
@@ -603,11 +609,19 @@ fn chrome_asset(path: &str) -> (u16, &'static str, &'static [u8]) {
     }
 }
 
+/// Which part of the interface a view shows; all are served from `lethe://ui`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ChromeView {
+    Sidebar,
+    Toolbar,
+    Toasts,
+}
+
 fn sidebar_builder(
     window_id: WindowId,
     t0: Instant,
     tx: EventLoopProxy<Ev>,
-    toolbar: bool,
+    kind: ChromeView,
 ) -> WebViewBuilder<'static> {
     let ipc_tx = tx.clone();
     let load_tx = tx;
@@ -654,11 +668,15 @@ fn sidebar_builder(
                 }
                 PageLoadEvent::Finished => {
                     tracing::info!(pane = "sidebar", ms, %url, "page load Finished");
-                    let _ = load_tx.send_event(if toolbar {
-                        Ev::ToolbarFinished(window_id)
-                    } else {
-                        Ev::SidebarFinished(window_id)
-                    });
+                    // The notice view asks for its notices itself (`toast_layout`).
+                    let done = match kind {
+                        ChromeView::Sidebar => Some(Ev::SidebarFinished(window_id)),
+                        ChromeView::Toolbar => Some(Ev::ToolbarFinished(window_id)),
+                        ChromeView::Toasts => None,
+                    };
+                    if let Some(done) = done {
+                        let _ = load_tx.send_event(done);
+                    }
                 }
             }
         })
@@ -729,7 +747,7 @@ impl Views {
     pub fn new(window: &Window, t0: Instant, tx: EventLoopProxy<Ev>) -> Result<Self, Error> {
         appearance::apply_window_appearance(window)?;
         let s = window.inner_size().to_logical::<f64>(window.scale_factor());
-        let sidebar = sidebar_builder(window.id(), t0, tx.clone(), false)
+        let sidebar = sidebar_builder(window.id(), t0, tx.clone(), ChromeView::Sidebar)
             .with_bounds(rect(0.0, 0.0, SIDEBAR_W, s.height))
             .with_url("lethe://ui/index.html")
             .build_as_child(window)?;
@@ -740,6 +758,7 @@ impl Views {
         Ok(Self {
             sidebar,
             toolbar: None,
+            toasts: std::cell::RefCell::default(),
             address_top: false,
             window_id: window.id(),
             tabs: HashMap::new(),
@@ -795,6 +814,7 @@ impl Views {
         } else {
             self.layout_divider(window)?;
         }
+        self.raise_toasts(window)?;
         Ok(())
     }
 
@@ -902,10 +922,15 @@ impl Views {
     fn layout_toolbar(&mut self, window: &Window) -> Result<(), Error> {
         let show = self.top_active();
         if show && self.toolbar.is_none() {
-            let tb = sidebar_builder(self.window_id, self.t0, self.tx.clone(), true)
-                .with_bounds(toolbar_rect(window))
-                .with_url("lethe://ui/index.html?region=toolbar")
-                .build_as_child(window)?;
+            let tb = sidebar_builder(
+                self.window_id,
+                self.t0,
+                self.tx.clone(),
+                ChromeView::Toolbar,
+            )
+            .with_bounds(toolbar_rect(window))
+            .with_url("lethe://ui/index.html?region=toolbar")
+            .build_as_child(window)?;
             appearance::apply_card_style(&tb, appearance::TOP_CORNERS)?;
             appearance::follow_window(&tb, false)?;
             self.toolbar = Some(tb);
@@ -1123,6 +1148,7 @@ impl Views {
         appearance::apply_card_style(&view, self.card_corners())?;
         appearance::follow_window(&view, true)?;
         navigation::bring_webview_to_front(&self.sidebar, window)?;
+        self.raise_toasts(window)?;
         let delegate = navigation::attach_delegate(
             &view,
             tab,
@@ -1493,6 +1519,7 @@ impl Views {
         appearance::apply_card_style(&view, self.card_corners())?;
         appearance::follow_window(&view, true)?;
         navigation::bring_webview_to_front(&self.sidebar, window)?;
+        self.raise_toasts(window)?;
         view.set_bounds(content_rect_for(
             window,
             self.sidebar_collapsed,

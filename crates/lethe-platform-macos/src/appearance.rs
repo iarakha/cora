@@ -141,13 +141,20 @@ pub(crate) fn apply_focus_outline(wv: &WebView) -> Result<(), Error> {
     Ok(())
 }
 
-/// Let AppKit resize a card view together with its window, so it never keeps an old size while the
-/// window is being dragged, tiled or leaving full screen; the app then sets the exact bounds.
-/// `fill` grows with the height as well, otherwise the view stays at the top.
+/// Keep a child view in place while the window resizes: either it grows with the window, or it
+/// keeps its height at the top edge.
 pub(crate) fn follow_window(wv: &WebView, fill: bool) -> Result<(), Error> {
-    MainThreadMarker::new().ok_or(Error::NotMainThread)?;
     // NSViewWidthSizable, then NSViewHeightSizable or NSViewMinYMargin.
-    let mask: usize = 2 | if fill { 16 } else { 8 };
+    set_autoresizing(wv, 2 | if fill { 16 } else { 8 })
+}
+
+/// Keep a view of fixed size at the bottom right (NSViewMinXMargin and NSViewMaxYMargin).
+pub(crate) fn pin_bottom_right(wv: &WebView) -> Result<(), Error> {
+    set_autoresizing(wv, 1 | 32)
+}
+
+fn set_autoresizing(wv: &WebView, mask: usize) -> Result<(), Error> {
+    MainThreadMarker::new().ok_or(Error::NotMainThread)?;
     let wk = wv.webview();
     // SAFETY: `WKWebView` inherits from `NSView`; `setAutoresizingMask:` takes an NSUInteger.
     unsafe {

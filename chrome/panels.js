@@ -1,7 +1,6 @@
 (() => {
   const overlay = document.getElementById("panel-overlay");
   const modal = document.getElementById("panel-modal");
-  const toastStack = document.getElementById("toast-stack");
   const privateBanner = document.getElementById("private-banner");
   const splitBar = document.getElementById("split-bar");
   const btnBookmark = document.getElementById("btn-bookmark");
@@ -72,44 +71,6 @@
       svg.appendChild(p);
     }
     return svg;
-  }
-
-  function showToast(level, message, detail) {
-    toastStack.hidden = false;
-    while (toastStack.children.length >= 3) {
-      toastStack.lastElementChild.remove();
-    }
-    const li = el("li", `toast-item toast-${level || "info"}`);
-    const body = el("div", "toast-body");
-    body.appendChild(el("div", "toast-msg", message));
-    if (detail) {
-      body.appendChild(el("div", "toast-detail", detail));
-    }
-    const closeBtn = el("button", "icon-btn sm", "×");
-    closeBtn.type = "button";
-    closeBtn.setAttribute("aria-label", "Dismiss notification");
-    closeBtn.addEventListener("click", () => {
-      li.remove();
-      if (toastStack.children.length === 0) toastStack.hidden = true;
-    });
-    li.append(body, closeBtn);
-    toastStack.prepend(li);
-
-    if (level === "success" || level === "info") {
-      let timer = setTimeout(() => {
-        li.remove();
-        if (toastStack.children.length === 0) toastStack.hidden = true;
-      }, 4000);
-      li.addEventListener("mouseenter", () => {
-        clearTimeout(timer);
-      });
-      li.addEventListener("mouseleave", () => {
-        timer = setTimeout(() => {
-          li.remove();
-          if (toastStack.children.length === 0) toastStack.hidden = true;
-        }, 2000);
-      });
-    }
   }
 
   function formatDayGroup(epochMs) {
@@ -2763,10 +2724,6 @@
       }
       if (ev.type === "open_panel") {
         openPanel(ev.panel, ev.section || undefined);
-        return true;
-      }
-      if (ev.type === "toast") {
-        showToast(ev.level, ev.message, ev.detail);
         return true;
       }
       if (ev.type === "share_qr_code") {

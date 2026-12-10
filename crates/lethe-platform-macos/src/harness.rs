@@ -255,6 +255,8 @@ impl Views {
             "sidebar"
         } else if self.toolbar.as_ref().is_some_and(inside) {
             "toolbar"
+        } else if self.toasts.borrow().view().is_some_and(inside) {
+            "toast"
         } else if self.tabs.values().any(inside) {
             "page"
         } else if self.divider.get().is_some_and(|divider| {

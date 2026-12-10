@@ -121,6 +121,10 @@ pub enum Command {
     SidebarPeek {
         peeking: bool,
     },
+    /// From the notice view: the height of its stack; zero removes the view.
+    ToastLayout {
+        height: u16,
+    },
     /// Window buttons drawn by the chrome while native full screen hides the system ones (peek card).
     WindowControl {
         action: WindowAction,

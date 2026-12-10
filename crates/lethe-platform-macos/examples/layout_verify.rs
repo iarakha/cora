@@ -188,6 +188,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     lethe_platform_macos::draw_unseen(&window);
     let pixel: Rc<Cell<Option<[f64; 4]>>> = Rc::default();
     let mut asked = false;
+    // A notice (U-09): its own view, bottom right above the page, gone once nothing is left. The
+    // point is 24 pt in from the right and 56 pt up, inside the notice and over the page.
+    views.show_toast(
+        &window,
+        &lethe_core::ipc::Event::Toast {
+            level: lethe_core::ipc::ToastLevel::Error,
+            message: "Could not save the file".into(),
+            detail: Some("The disk is full.".into()),
+        },
+    )?;
+    let corner = (1176.0, height - 56.0);
+    let mut heights = Vec::new();
+    let mut over_notice = "";
     event_loop.run_return(|event, _, flow| {
         *flow = ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(20));
         if !posted {
@@ -212,9 +225,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 seen.push(format!("pane={:?}", views.pane_at(&window, x, y)));
             }
             Event::UserEvent(Ev::SplitDivider { x, .. }) => seen.push(format!("divider={x:?}")),
+            Event::UserEvent(Ev::ChromeRequest {
+                result: Ok(request),
+                ..
+            }) => {
+                if let lethe_core::ipc::Command::ToastLayout { height } = request.cmd {
+                    heights.push(height);
+                    views.toast_layout(&window, height).unwrap();
+                    if height > 0 {
+                        over_notice = views.view_hit_at(&window, corner.0, corner.1).unwrap();
+                    }
+                }
+            }
             _ => {}
         }
-        if seen.len() >= 3 && pixel.get().is_some() || Instant::now() > deadline {
+        if seen.len() >= 3 && pixel.get().is_some() && !over_notice.is_empty()
+            || Instant::now() > deadline
+        {
             *flow = ControlFlow::Exit;
         }
     });
@@ -223,6 +250,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         // The divider answers at once; the queued click arrives with the event loop.
         seen == ["divider=Some(600.0)", "divider=None", "pane=Some(TabId(2))"],
         format!("{seen:?}"),
+    );
+    views.toast_layout(&window, 0)?;
+    let after = views.view_hit_at(&window, corner.0, corner.1)?;
+    report(
+        "NOTICE-AT-THE-CORNER",
+        over_notice == "toast" && after == "page",
+        format!("heights={heights:?} over={over_notice} after={after}"),
     );
     // A page that sets no background of its own must still be on white, not on the dark window:
     // otherwise its text is unreadable and the scrollbar track is a dark strip.

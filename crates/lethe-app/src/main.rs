@@ -577,9 +577,15 @@ impl WindowState {
     }
 
     pub(crate) fn push_event(&self, event: &Event) {
-        if self.chrome_ready
-            && let Err(e) = self.views.push_chrome_event(event)
-        {
+        if !self.chrome_ready {
+            return;
+        }
+        // Notices have their own view above the page.
+        let sent = match event {
+            Event::Toast { .. } => self.views.show_toast(&self.window, event),
+            _ => self.views.push_chrome_event(event),
+        };
+        if let Err(e) = sent {
             tracing::error!(%e, "push chrome event failed");
         }
     }
@@ -1662,6 +1668,15 @@ impl App {
     ) {
         if matches!(req.cmd, Command::ChromeReady { fcp_ms: None }) {
             mark("chrome_ready_ipc");
+        }
+        // The notice view reads no responses.
+        if let Command::ToastLayout { height } = req.cmd {
+            if let Some(win) = self.windows.get(&wid)
+                && let Err(e) = win.views.toast_layout(&win.window, height)
+            {
+                tracing::warn!(%e, "notice layout failed");
+            }
+            return;
         }
         if let Command::TabMoveToNewWindow { tab } = req.cmd {
             let err = self.move_tab_to_new_window(wid, tab, target).err();

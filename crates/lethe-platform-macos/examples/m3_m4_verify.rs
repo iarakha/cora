@@ -7,7 +7,7 @@
 use lethe_core::{
     ipc::{
         BookmarkView, Command, DownloadView, Event, FolderView, HistoryItemView, SearchEngineView,
-        SecurityState, SitePermissionView, TabId, ToastLevel,
+        SecurityState, SitePermissionView, TabId,
     },
     qr,
     settings::Settings,
@@ -378,9 +378,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             let v = parse_dom(&dom);
                             let ok = v["zoom125"] == true
                                 && v["qrRendered"] == true
-                                && v["toastVisible"] == true
                                 && saw_cookie_cb;
-                            results.push(("FR-SEC-01/MENU-02/03-QR-TOAST", ok, dom.clone()));
+                            results.push(("FR-SEC-01/MENU-02/03-QR", ok, dom.clone()));
                             let new_ui = v["certRows"] == 4
                                 && v["certNames"] == true
                                 && v["fingerprint"] == true
@@ -427,11 +426,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 size: mat.size,
                                 path_d: mat.path_d,
                             });
-                            let _ = views.push_chrome_event(&Event::Toast {
-                                level: ToastLevel::Success,
-                                message: "Saved".into(),
-                                detail: None,
-                            });
                         }
                         if dispatched && step_started.elapsed() > Duration::from_millis(200) {
                             pending.store(true, Ordering::SeqCst);
@@ -462,8 +456,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     const splitButtons = document.querySelectorAll('#split-bar button').length;
                                     window.lethe.onEvent({ type: 'open_panel', panel: 'share' });
                                     const qrRendered = Boolean(document.querySelector('#panel-modal .qr-svg path'));
-                                    const toastVisible = !document.getElementById('toast-stack').hidden;
-                                    return JSON.stringify({ zoom125, qrRendered, toastVisible, certRows, certNames, fingerprint, bannerShown, bannerGone, historyOff, splitButtons });
+                                    return JSON.stringify({ zoom125, qrRendered, certRows, certNames, fingerprint, bannerShown, bannerGone, historyOff, splitButtons });
                                 })()"#,
                                 move |res| {
                                     *slot.lock().unwrap() = Some(res);
