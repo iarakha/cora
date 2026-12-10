@@ -1139,6 +1139,7 @@
   if (btnPageActions) {
     btnPageActions.addEventListener("click", () => send("open_panel", { panel: "page_actions" }));
   }
+  document.getElementById("btn-bookmarks")?.addEventListener("click", () => send("open_panel", { panel: "bookmarks" }));
   if (btnHistory) {
     btnHistory.addEventListener("click", () => send("open_panel", { panel: "history" }));
   }

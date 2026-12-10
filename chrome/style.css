@@ -829,6 +829,7 @@ body[data-sidebar="collapsed"] .nav-right > .icon-btn {
   order: 4;
 }
 
+body[data-sidebar="collapsed"]:not([data-peek="true"]) #btn-bookmarks,
 body[data-sidebar="collapsed"]:not([data-peek="true"]) #btn-history,
 body[data-sidebar="collapsed"]:not([data-peek="true"]) #btn-settings {
   display: none;
@@ -2076,6 +2077,7 @@ body[data-region="toolbar"] .pinned-section,
 body[data-region="toolbar"] .tab-scroll,
 body[data-region="toolbar"] .find-bar,
 body[data-region="toolbar"] .split-bar,
+body[data-region="toolbar"] #btn-bookmarks,
 body[data-region="toolbar"] #btn-history,
 body[data-region="toolbar"] #btn-settings,
 body[data-region="toolbar"] #peek-top-strip,
