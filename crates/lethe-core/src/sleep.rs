@@ -17,6 +17,10 @@ use url::{Host, Url};
 
 /// How long a pending page check blocks a second one (a hung page never answers).
 pub const GUARD_TTL: Duration = Duration::from_secs(60);
+/// Timed sleep also keeps the number of awake background tabs small: beyond the most recently used
+/// [`AWAKE_CAP`], a tab sleeps once it is idle for [`CAP_IDLE`], without waiting the full delay.
+pub const AWAKE_CAP: usize = 4;
+pub const CAP_IDLE: Duration = Duration::from_secs(5 * 60);
 /// Memory pressure at the warning level: one tab idle this long, then a pause. macOS can stay at
 /// this level for hours on an 8 GB Mac, so tabs are given up slowly.
 pub const WARNING_IDLE: Duration = Duration::from_secs(10 * 60);
@@ -212,27 +216,42 @@ impl SleepTracker {
         self.saved_state.remove(&id)
     }
 
-    /// Tabs idle for at least `policy.after` that no rule keeps awake. In-use tabs restart their
-    /// clock; tabs seen for the first time start theirs now.
+    /// Tabs idle for at least `policy.after` (or [`CAP_IDLE`] beyond the [`AWAKE_CAP`]) that no
+    /// rule keeps awake. In-use tabs restart their clock; tabs seen for the first time start theirs
+    /// now.
     pub fn due(&mut self, policy: &SleepPolicy, tabs: &[SleepTab<'_>], now: Instant) -> Vec<TabId> {
-        let mut out = Vec::new();
+        let mut awake = Vec::new();
         for t in tabs {
             if t.in_use {
                 self.touch(t.id, now);
                 continue;
             }
             let last = *self.last_active.entry(t.id).or_insert(now);
-            if !policy.enabled || !t.awake || t.audio_playing || policy.exempt(t.url) {
-                continue;
-            }
-            if self.not_before.get(&t.id).is_some_and(|nb| now < *nb) {
-                continue;
-            }
-            if now.saturating_duration_since(last) >= policy.after {
-                out.push(t.id);
+            if t.awake {
+                awake.push((last, t));
             }
         }
-        out
+        if !policy.enabled {
+            return Vec::new();
+        }
+        let mut recent: Vec<(Instant, u64)> = awake.iter().map(|(l, t)| (*l, t.id.0)).collect();
+        recent.sort_unstable_by(|a, b| b.cmp(a));
+        recent.truncate(AWAKE_CAP);
+        awake
+            .into_iter()
+            .filter(|(last, t)| {
+                let wait = if recent.contains(&(*last, t.id.0)) {
+                    policy.after
+                } else {
+                    policy.after.min(CAP_IDLE)
+                };
+                !t.audio_playing
+                    && !policy.exempt(t.url)
+                    && self.not_before.get(&t.id).is_none_or(|nb| now >= *nb)
+                    && now.saturating_duration_since(*last) >= wait
+            })
+            .map(|(_, t)| t.id)
+            .collect()
     }
 
     /// Tabs to sleep because memory is short (FR-TAB-12), least recently used first. The tab
@@ -322,6 +341,31 @@ mod tests {
             in_use: false,
             audio_playing: false,
         }
+    }
+
+    #[test]
+    fn tabs_beyond_the_awake_cap_sleep_sooner() {
+        let start = Instant::now();
+        let mut policy = policy();
+        policy.enabled = true;
+        policy.after = Duration::from_secs(30 * 60);
+        let mut tracker = SleepTracker::default();
+        // Tab 1 was used first, tab 6 last.
+        for id in 1..=6 {
+            tracker.touch(TabId(id), start + Duration::from_secs(id));
+        }
+        let tabs: Vec<SleepTab<'_>> = (1..=6).map(|id| tab(id, "https://a.example/")).collect();
+        let at = |secs| start + Duration::from_secs(secs);
+        assert_eq!(tracker.due(&policy, &tabs, at(299)), Vec::<TabId>::new());
+        // Five minutes on, only the two beyond the cap.
+        assert_eq!(
+            tracker.due(&policy, &tabs, at(310)),
+            vec![TabId(1), TabId(2)]
+        );
+        // The four recent ones wait the full delay.
+        assert_eq!(tracker.due(&policy, &tabs, at(1900)).len(), 6);
+        policy.enabled = false;
+        assert_eq!(tracker.due(&policy, &tabs, at(1900)), Vec::<TabId>::new());
     }
 
     #[test]
