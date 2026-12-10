@@ -99,6 +99,7 @@ All on branch `feat/lethe-1.0.0`, not pushed. Defects are in 06 section 9.
 | DEF-16, DEF-20 | Split view: draggable divider, click to focus a pane, narrow-window message |
 | DEF-17 | Update banner and daily opt-in check (no release repository named yet, so no request is made) |
 | DEF-18 | History import from Chrome, Arc and Safari, off by default |
+| DEF-21 | Sites showed old pages: tabs now send Safari's user agent (reported by Kay) |
 | DEF-19 | Background tabs sleep under memory pressure |
 | NFR-PERF-02 | Tab switch and palette opening measured with `perf_verify` |
 | Docs and Figma | PRD, architecture, test plans, tracker and the Figma page `lethe` match these changes |

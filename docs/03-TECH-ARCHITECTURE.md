@@ -717,6 +717,7 @@ Feasibility: green = standard public API or Cora-owned logic; yellow = works wit
 | NFR-UX-01 | Chrome UI | Tokens to CSS variables; `color-scheme: dark`; SF Pro Rounded via `ui-rounded, system-ui` font stack | green | Page content colors are not controlled by Lethe |
 | NFR-REL-01 | Store, Settings store | WAL, `synchronous=FULL`, atomic rename for TOML, debounced session | green | None |
 | NFR-PLAT-01 | Build | `aarch64-apple-darwin` target; universal P2 | green | None |
+| NFR-COMPAT-01 | WebView host (`user_agent.rs`) | Set Safari's user agent on every content view; version read from the installed Safari, fallback constant | green | Sites that probe features can still differ; the interface views keep the WebKit default |
 | NFR-DIST-01 | Packaging | Developer ID signing, notarytool, stapled DMG (§7.4) | green | Requires Apple Developer account [U: owner/cost not checked] |
 | NFR-PERF-04 | Tab manager, measurement scripts | Sleep inactive tabs; measure footprint | yellow | Depends on ADR-005 |
 | NFR-OSS-01 | Repository | License, guides, secret scan | green | MPL-2.0 chosen; LICENSE file not added yet |

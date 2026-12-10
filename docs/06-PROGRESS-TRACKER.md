@@ -18,8 +18,8 @@ Counts are produced by `docs/tools/tracker_stats.py` (run it; do not edit by han
 | Overall phase | M5 version 1.0.0 scope update: DOING (most new requirements built and checked by the automated suites on 2026-12-09/10). M0–M4 baseline suites pass; manual QA, full test cases and signing pending |
 | Active milestone | M5 (new requirements, rename to Lethe, open-source readiness) |
 | FR rows | 81 (P0 33, P1 38, P2 10); 1 DROPPED (FR-ADV-02), 80 active |
-| NFR rows | 13 |
-| FR DONE | 80; DROPPED 1 (`tracker_stats.py`, 2026-12-10). The 2026-12-10 audit found that many DONE rows were wrong; DEF-02 to DEF-20 are fixed, no defects open (section 9). Rows marked DONE have a code path and PART test status, not a manual test |
+| NFR rows | 14 |
+| FR DONE | 80; DROPPED 1 (`tracker_stats.py`, 2026-12-10). The 2026-12-10 audit found that many DONE rows were wrong; DEF-02 to DEF-21 are fixed, no defects open (section 9). Rows marked DONE have a code path and PART test status, not a manual test |
 | Spikes (M0) | Closed 2026-12-05 with ADR fallbacks in 03 §9.1 |
 | Open blockers and decisions | Developer ID signing and notarization (T-506, needs Apple credentials); cold start, NFR-PERF-02 and the macOS 14 matrix; VoiceOver and manual UI pass (T-505); project email for crash reports; public repository name |
 
@@ -319,6 +319,7 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 | NFR-UX-01 | Dark only; all colors from `Cora` variables; SF Pro Rounded only; Lucide icons 1.5 stroke. | see 04/05 test plans | DONE | PART | `ds_tokens_and_css_conform` + `m2_verify` `DS-TOKENS-COMPUTED` PASS |
 | NFR-REL-01 | Session restore after force-quit; no data loss of bookmarks/history on crash (atomic writes). | see 04/05 test plans | DONE | PART | SQLite WAL + atomic TOML (`settings`) + `cora-store` tests + `s4_kill` 20/20 + `m3_m4_verify` PASS |
 | NFR-PLAT-01 | macOS (Apple Silicon); universal binary P2. | see 04/05 test plans | PART | PART | Verified on macOS dev host (`26.7.1`); macOS 14+ hardware matrix pending |
+| NFR-COMPAT-01 | Websites serve their current pages (Safari user agent). | see 04 test plan | DONE | PART | 2026-12-10 (`798c0ff`): unit tests and `privacy_verify` pass; a live unseen probe got Google's current search page (513 elements; 101 before). Comparison by eye pending (TC-NFR-COMPAT-01-02) |
 | NFR-DIST-01 | Signed and notarized .app/.dmg for release. | see 04/05 test plans | PART | PART | `scripts/package_release.sh` builds ad-hoc signed `Lethe.app` + `Lethe.icns` + `http/https` schemes (`LETHE_BUILD_DMG=1` for ad-hoc DMG); Developer ID `codesign` + `notarytool` require Apple credentials |
 | NFR-PERF-04 | Memory with 40 tabs measured; target set after baseline. | see 04 test plan | PART | PART | Target set 2026-12-09 (T-205): <= 150 MB for 40 fixture tabs, 39 asleep. Measured 122,720,120 bytes median asleep vs 1,146,142,352 awake (about 89% less). Fixture only; real sites and the app's own scan loop not measured. |
 | NFR-DIST-02 | Lethe rebrand | TC-NFR-DIST-02-01..02; TC-UI-LETHE-BRAND-01 | PART | PART | T-501/B-10: profile `Lethe/`, database `lethe.db`, bundle ID `app.lethebrowser.Lethe`; all former-name support removed 2026-12-09. Compiled and tested since (see section 8). Dock/About comparison pending.
@@ -379,6 +380,7 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 | DEF-18 | 2026-12-10 | S4 | FR-BKM-03 | History import not built | FIXED | `b6a31f9` |
 | DEF-19 | 2026-12-10 | S4 | FR-TAB-12 | No discard under memory pressure | FIXED | `836eb38` |
 | DEF-20 | 2026-12-10 | S3 | FR-ADV-01, FR-NAV-09 | Split view: clicking inside a pane does not focus it (only the Pane 1 / Pane 2 buttons in the sidebar do), so the toolbar can show the other pane's address; with the sidebar hidden the focus cannot be changed | FIXED | `d321ac5` |
+| DEF-21 | 2026-12-10 | S2 | NFR-COMPAT-01 | Google and other sites show an old, simple page: tabs sent a user agent without a browser name | FIXED | `798c0ff` |
 
 ## 10. Change log
 
@@ -480,3 +482,4 @@ Append one line per working session: date, what moved, what is next.
 - 2026-12-10: Figma updated for DEF-15..20 (page lethe): certificate rows in Site info; new frames Main / Update banner, Main / Update banner · Sidebar hidden, Split view · Divider hover; split bar in Split view; history checkbox on Onboarding / 2 Import and Bookmarks (with the three import buttons the app has); memory switch in Settings / Performance. Hidden, not deleted: the old "restart to apply" banner in Toasts and the "Add bookmark" button on Bookmarks, neither of which exists in the app (FR-BKM-01 is the Cmd+D popover). This supersedes the earlier "Figma NOT updated" line.
 - 2026-12-10 (Kay: record in the task plan what has been done): 07 now has a status per task, the work done outside the list and the remaining work. Fixed the stale former-name file names in the NFR-DIST-01 row.
 - 2026-12-10 (Kay: do the license notices and version): version 1.0.0 (`c18ca6e`); third-party notices (`d6c4756`). Lucide license text fetched from the lucide-icons repository; the Lethe Hand font is Lethe's own (name table: drawn for the Lethe browser); the blocker rules are Lethe's own list. 12 objc2-family crates publish no license file: listed by name with the MIT text. Not legally reviewed. Figma Settings / About: version line, and the two Read rows as in the app; the old link card is hidden.
+- 2026-12-10 (Kay: why do Google and YouTube look like old HTML): DEF-21 fixed in `798c0ff`, NFR-COMPAT-01 added. Choice by the implementer: send exactly Safari's user agent, no Lethe token. Run: `check.sh` 138 passed, 1 ignored; all 15 harnesses passed (the user agent check was added to `privacy_verify`).
