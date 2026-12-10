@@ -110,6 +110,31 @@ pub fn draw_unseen(window: &Window) {
     }
 }
 
+fn pixel_near_right_edge(image: &AnyObject) -> Option<[f64; 4]> {
+    let reps = AnyClass::get(c"NSBitmapImageRep")?;
+    let spaces = AnyClass::get(c"NSColorSpace")?;
+    // SAFETY: documented AppKit calls on a live image; each result is checked for nil, and the
+    // colour is converted to sRGB before its components are read.
+    unsafe {
+        let data: Option<Retained<AnyObject>> = msg_send![image, TIFFRepresentation];
+        let rep: Option<Retained<AnyObject>> = msg_send![reps, imageRepWithData: &*data?];
+        let rep = rep?;
+        let wide: isize = msg_send![&*rep, pixelsWide];
+        let high: isize = msg_send![&*rep, pixelsHigh];
+        let colour: Option<Retained<AnyObject>> = msg_send![&*rep, colorAtX: wide - 8, y: high / 2];
+        let srgb: Option<Retained<AnyObject>> = msg_send![spaces, sRGBColorSpace];
+        let colour: Option<Retained<AnyObject>> =
+            msg_send![&*colour?, colorUsingColorSpace: &*srgb?];
+        let colour = colour?;
+        Some([
+            msg_send![&*colour, redComponent],
+            msg_send![&*colour, greenComponent],
+            msg_send![&*colour, blueComponent],
+            msg_send![&*colour, alphaComponent],
+        ])
+    }
+}
+
 impl Views {
     /// Hand a mouse event to the split divider, as AppKit does with a view that was hit. A window
     /// that is not on screen gets no mouse events of its own.
@@ -166,6 +191,42 @@ impl Views {
                 &WKContentWorld::pageWorld(mtm),
                 Some(&handler),
             );
+        }
+        Ok(())
+    }
+
+    /// The colour (red, green, blue, alpha from 0 to 1) a page's view draws near its right edge,
+    /// halfway down. An alpha below 1 means whatever is behind the view shows through there.
+    pub fn page_pixel(
+        &self,
+        tab: TabId,
+        done: impl Fn(Option<[f64; 4]>) + 'static,
+    ) -> Result<(), Error> {
+        let Some(view) = self.tabs.get(&tab) else {
+            return Ok(());
+        };
+        MainThreadMarker::new().ok_or(Error::NotMainThread)?;
+        let webview = view.webview();
+        let handler = RcBlock::new(move |image: *mut AnyObject, _error: *mut NSError| {
+            // SAFETY: WebKit hands over a live `NSImage` or null for the length of this call.
+            done(unsafe { image.as_ref() }.and_then(pixel_near_right_edge));
+        });
+        let class = AnyClass::get(c"WKSnapshotConfiguration").ok_or(Error::NotMainThread)?;
+        // SAFETY: documented WebKit calls on the main thread. The snapshot does not wait for the
+        // screen to update, which never happens for a window that cannot be seen.
+        unsafe {
+            let config: Retained<AnyObject> = msg_send![class, new];
+            let _: () = msg_send![&*config, setAfterScreenUpdates: false];
+            // Pages are told not to pause while their window cannot be seen.
+            let occlusion = sel!(_setWindowOcclusionDetectionEnabled:);
+            if NSObjectProtocol::respondsToSelector(&*webview, occlusion) {
+                let _: () = msg_send![&webview, _setWindowOcclusionDetectionEnabled: false];
+            }
+            let _: () = msg_send![
+                &*webview,
+                takeSnapshotWithConfiguration: &*config,
+                completionHandler: &*handler
+            ];
         }
         Ok(())
     }

@@ -166,6 +166,7 @@ define_class!(
         fn did_commit_navigation(&self, web_view: &WKWebView, navigation: Option<&WKNavigation>) {
             // A new document: whatever the old one asked for no longer applies.
             crate::permissions::forget_tab(self.ivars().tab);
+            crate::appearance::draw_page_background(web_view);
             if self.ivars().showing_error.get() {
                 return;
             }

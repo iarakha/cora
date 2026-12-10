@@ -6,6 +6,8 @@ use objc2::{
     rc::Retained,
     runtime::{AnyClass, AnyObject},
 };
+use objc2_foundation::{NSNumber, NSObjectNSKeyValueCoding, ns_string};
+use objc2_web_kit::WKWebView;
 use std::ffi::c_void;
 use tao::{platform::macos::WindowExtMacOS, window::Window};
 use wry::{WebView, WebViewExtMacOS};
@@ -47,6 +49,16 @@ pub(crate) fn apply_window_appearance(window: &Window) -> Result<(), Error> {
         }
     }
     Ok(())
+}
+
+/// Let a page's view paint its own background again. Views start without one so that a new tab
+/// does not flash white; left that way, a page with no background colour of its own is dark text on
+/// the dark window, and the scrollbar track is a dark strip beside every page.
+pub(crate) fn draw_page_background(web_view: &WKWebView) {
+    let yes = NSNumber::numberWithBool(true);
+    // SAFETY: `drawsBackground` is the key wry set to `false` on this view's configuration;
+    // setting it back on the view takes a boolean number, on the main thread.
+    unsafe { web_view.setValue_forKey(Some(&yes), ns_string!("drawsBackground")) };
 }
 
 /// Show or hide the native close, minimize and zoom buttons. With the sidebar hidden they leave the page-top toolbar

@@ -4,7 +4,11 @@
 
 use lethe_core::ipc::TabId;
 use lethe_platform_macos::{Ev, Mouse, Views, post_mouse};
-use std::time::{Duration, Instant};
+use std::{
+    cell::Cell,
+    rc::Rc,
+    time::{Duration, Instant},
+};
 use tao::{
     dpi::LogicalSize,
     event::Event,
@@ -156,7 +160,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // A click through the application's event queue, and a drag and double click on the divider.
     let mut seen: Vec<String> = Vec::new();
     let mut posted = false;
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let started = Instant::now();
+    let deadline = started + Duration::from_secs(8);
+    // The snapshot waits for the blank pages to commit.
+    lethe_platform_macos::draw_unseen(&window);
+    let pixel: Rc<Cell<Option<[f64; 4]>>> = Rc::default();
+    let mut asked = false;
     event_loop.run_return(|event, _, flow| {
         *flow = ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(20));
         if !posted {
@@ -169,6 +178,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             views.mouse_on_divider(&window, Mouse::Down, 730.0, 400.0, 2);
             views.mouse_on_divider(&window, Mouse::Up, 730.0, 400.0, 2);
         }
+        if !asked && started.elapsed() > Duration::from_millis(1500) {
+            asked = true;
+            let slot = pixel.clone();
+            views
+                .page_pixel(TabId(1), move |seen| slot.set(seen))
+                .unwrap();
+        }
         match event {
             Event::UserEvent(Ev::PointerDown { x, y, .. }) => {
                 seen.push(format!("pane={:?}", views.pane_at(&window, x, y)));
@@ -176,7 +192,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Event::UserEvent(Ev::SplitDivider { x, .. }) => seen.push(format!("divider={x:?}")),
             _ => {}
         }
-        if seen.len() >= 3 || Instant::now() > deadline {
+        if seen.len() >= 3 && pixel.get().is_some() || Instant::now() > deadline {
             *flow = ControlFlow::Exit;
         }
     });
@@ -185,6 +201,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         // The divider answers at once; the queued click arrives with the event loop.
         seen == ["divider=Some(600.0)", "divider=None", "pane=Some(TabId(2))"],
         format!("{seen:?}"),
+    );
+    // A page that sets no background of its own must still be on white, not on the dark window:
+    // otherwise its text is unreadable and the scrollbar track is a dark strip.
+    report(
+        "PAGE-HAS-ITS-OWN-BACKGROUND",
+        pixel
+            .get()
+            .is_some_and(|[r, g, b, a]| a > 0.99 && r.min(g).min(b) > 0.99),
+        format!("{:?}", pixel.get()),
     );
     let total = total + extra_total;
     let passed = passed + extra_passed;
