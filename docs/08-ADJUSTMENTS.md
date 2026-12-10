@@ -2,7 +2,7 @@
 
 Tanggal: 2026-12-11. Versi: 1.0.0. Daftar kerja untuk hal yang **belum selesai**: perlu dibetulkan (adjust), ditingkatkan (enhance) atau dicek. Item yang sudah selesai dihapus dari sini; catatannya ada di `06-PROGRESS-TRACKER.md` dan riwayat git.
 
-**Cara pakai:** tulis temuan Anda di bagian 1, satu baris per hal, dengan bahasa bebas (nomor berikutnya U-20). Screenshot boleh dikirim lewat chat. Prioritas adalah usulan, silakan diubah.
+**Cara pakai:** tulis temuan Anda di bagian 1, satu baris per hal, dengan bahasa bebas (nomor berikutnya U-24). Screenshot boleh dikirim lewat chat. Prioritas adalah usulan, silakan diubah.
 
 - **Jenis:** `Adjust` (sudah ada, perlu dibetulkan), `Enhance` (ditambah atau ditingkatkan), `Cek` (belum pasti ada masalah)
 - **Prioritas:** `Tinggi`, `Sedang`, `Rendah`
@@ -24,25 +24,33 @@ Tanggal: 2026-12-11. Versi: 1.0.0. Daftar kerja untuk hal yang **belum selesai**
 | U-17 | Developer mode | Hanya View Source; Web Inspector belum diaktifkan | Developer mode yang bisa dinyalakan atau dimatikan lewat flag | Enhance | Rendah | Baru |
 | U-18 | Blokir iklan YouTube | Pemblokir bawaan sudah ada, iklan YouTube belum tertangani. Iklannya datang dari sumber yang sama dengan video, jadi daftar blokir saja kemungkinan tidak cukup | Iklan YouTube terblokir | Enhance | Rendah | Baru |
 | U-19 | Ekstensi, termasuk ekstensi Chrome | Belum ada. WebKit menyediakan API ekstensi mulai macOS 15.4; banyak ekstensi Chrome mungkin bisa dimuat, tidak semua, dan tidak lewat tombol Chrome Web Store. Perlu uji coba | Bisa memasang ekstensi | Cek | Rendah (usulan) | Baru |
+| U-20 | Sidebar hanya ikon | Sidebar hanya bisa tampil penuh atau disembunyikan | Saat ditarik sampai kecil, sidebar tinggal ikon (acuan: browser Search) | Enhance | Sedang (usulan) | Baru |
+| U-21 | Sudut jendela saat tidak layar penuh | Radius sudut belum mengikuti jendela macOS Tahoe | Radius sudut aplikasi seperti di macOS Tahoe | Adjust | Sedang (usulan) | Baru |
+| U-22 | Tombol Bookmarks di bawah sidebar | Ada | Dihapus | Adjust | Rendah (usulan) | Baru |
+| U-23 | Tombol Downloads di sebelah address bar | Ada | Dihapus | Adjust | Rendah (usulan) | Baru |
 
 ## 2. Rancangan di Figma (belum dibuat di aplikasi)
 
-Ada di page `lethe`, section **UI · Usulan Adjustment U-08–U-19**, frame bernama `Adjust / U-xx`. Keputusan rancangan dibuat oleh subagent Opus dan masih bisa diubah.
+Ada di page `lethe`, section **UI · Usulan Adjustment U-08–U-23**, frame bernama `Adjust / U-xx`. Keputusan rancangan dibuat oleh subagent Opus dan masih bisa diubah.
 
 | ID | Rancangan |
 |---|---|
 | U-08 | Pil alamat link di kanan bawah area halaman |
 | U-09 | Toast di kanan bawah, di atas pil alamat; maksimal 3; info dan sukses hilang setelah 5 detik, error menunggu ditutup |
 | U-10 | Navigasi diam, isi bisa di-scroll, judul tetap di atas |
-| U-11 | Daftar lengkap per kelompok. Baru: New Window, Reload Without Cache, Stop, Copy Page Link, Web Inspector. Mengubah shortcut belum termasuk |
+| U-11 | Daftar lengkap per kelompok. Baru: New Window, Reload Without Cache, Stop, Copy Page Link, Web Inspector, Hide Sidebar (⌃⌘S). Mengubah shortcut belum termasuk |
 | U-12 | Favicon tetap tampil 50% saat tidur; tanpa favicon dipakai huruf pertama |
 | U-13 | Halaman selalu mengisi kartu; ukuran jendela minimum 900×600 |
-| U-14 | Tarik tepi sidebar, 220 sampai 360; klik dua kali kembali ke 260; di lebar minimum chip profil hanya avatar |
+| U-14 | Tarik tepi sidebar, 220 sampai 360; klik dua kali kembali ke 260. Ditarik lebih kecil lagi masuk mode ikon (U-20) |
 | U-15 | Halaman `lethe://history` dan `lethe://data` (cache, hapus data, data per situs) menggantikan modal. Ukuran ditampilkan sebagai total; per situs hanya jenis datanya |
 | U-16 | Jendela Picture in Picture bawaan macOS, tombol di address bar, dan pilihan otomatis saat pindah tab. Tampilannya milik macOS, jadi tidak persis sama dengan frame lama. Mode otomatis perlu diuji dulu |
 | U-17 | Switch "Developer mode" di General (bawaan mati), juga lewat flag `--developer` |
 | U-18 | Switch "Block video ads on YouTube" di bawah pemblokir iklan |
 | U-19 | Halaman Extensions: muat dari folder atau .zip, ikon di address bar; macOS 14 menampilkan keterangan tidak didukung |
+| U-20 | Mode ikon selebar 84: tombol jendela, pin, tab, + , lalu Downloads, History, Settings dan avatar. Bookmarks dan semua teks disembunyikan; nama muncul sebagai tooltip. Tarik di bawah 180 masuk mode ikon, tarik lewat 140 kembali penuh. ⌘S berpindah penuh dan ikon; sembunyikan total pindah ke ⌃⌘S |
+| U-21 | Pakai radius jendela bawaan Tahoe lewat toolbar kosong (perkiraan 26), kartu halaman 18; layar penuh 0 dan 12. Angkanya diukur dulu di aplikasi; bila toolbar kosong bermasalah, tetap radius bawaan (perkiraan 16) dengan kartu 8 |
+| U-22 | Tombol dihapus. Bookmark Manager tetap lewat menu (⌥⌘B), command palette dan klik kanan judul "Bookmarks" di sidebar |
+| U-23 | Tombol dihapus. Downloads tetap lewat ikon sidebar (dengan cincin progres), menu (⌘⇧J) dan baris baru di Page actions |
 
 ## 3. Menunggu keputusan atau tindakan Anda
 

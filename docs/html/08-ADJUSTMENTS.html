@@ -20,7 +20,7 @@ td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 
 @media(max-width:900px){nav{display:none}main{margin:0;padding:24px}}
 </style><nav><div class=brand>LETHE DOCS</div><a class="" href="01-BRD.html">Business Requirements Document (BRD)<br><span style="color:var(--t3);font-size:11px">01-BRD.md</span></a><a class="" href="02-PRD.html">Product Requirements Document (PRD)<br><span style="color:var(--t3);font-size:11px">02-PRD.md</span></a><a class="" href="03-TECH-ARCHITECTURE.html">Lethe Browser: Technical Requirements and Architecture Decisions (TRD)<br><span style="color:var(--t3);font-size:11px">03-TECH-ARCHITECTURE.md</span></a><a class="" href="04-TEST-PLAN-FUNCTIONAL.html">Functional Test Plan<br><span style="color:var(--t3);font-size:11px">04-TEST-PLAN-FUNCTIONAL.md</span></a><a class="" href="05-TEST-PLAN-UIUX.html">UI/UX Test Plan<br><span style="color:var(--t3);font-size:11px">05-TEST-PLAN-UIUX.md</span></a><a class="" href="06-PROGRESS-TRACKER.html">Progress Tracker<br><span style="color:var(--t3);font-size:11px">06-PROGRESS-TRACKER.md</span></a><a class="" href="07-TASK-PLAN.html">Task Plan<br><span style="color:var(--t3);font-size:11px">07-TASK-PLAN.md</span></a><a class="on" href="08-ADJUSTMENTS.html">Lethe Browser: daftar adjust dan enhancement<br><span style="color:var(--t3);font-size:11px">08-ADJUSTMENTS.md</span></a><div class="toc"><a href="#1-temuan-anda">1. Temuan Anda</a><a href="#2-rancangan-di-figma-belum-dibuat-di-aplikasi">2. Rancangan di Figma (belum dibuat di aplikasi)</a><a href="#3-menunggu-keputusan-atau-tindakan-anda">3. Menunggu keputusan atau tindakan Anda</a><a href="#4-ide-setelah-1-0-0">4. Ide setelah 1.0.0</a></div></nav><main><h1>Lethe Browser: daftar adjust dan enhancement</h1>
 <p>Tanggal: 2026-12-11. Versi: 1.0.0. Daftar kerja untuk hal yang <strong>belum selesai</strong>: perlu dibetulkan (adjust), ditingkatkan (enhance) atau dicek. Item yang sudah selesai dihapus dari sini; catatannya ada di <code>06-PROGRESS-TRACKER.md</code> dan riwayat git.</p>
-<p><strong>Cara pakai:</strong> tulis temuan Anda di bagian 1, satu baris per hal, dengan bahasa bebas (nomor berikutnya U-20). Screenshot boleh dikirim lewat chat. Prioritas adalah usulan, silakan diubah.</p>
+<p><strong>Cara pakai:</strong> tulis temuan Anda di bagian 1, satu baris per hal, dengan bahasa bebas (nomor berikutnya U-24). Screenshot boleh dikirim lewat chat. Prioritas adalah usulan, silakan diubah.</p>
 <ul>
 <li><strong>Jenis:</strong> <code>Adjust</code> (sudah ada, perlu dibetulkan), <code>Enhance</code> (ditambah atau ditingkatkan), <code>Cek</code> (belum pasti ada masalah)</li>
 <li><strong>Prioritas:</strong> <code>Tinggi</code>, <code>Sedang</code>, <code>Rendah</code></li>
@@ -148,10 +148,46 @@ td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 
 <td>Rendah (usulan)</td>
 <td>Baru</td>
 </tr>
+<tr>
+<td>U-20</td>
+<td>Sidebar hanya ikon</td>
+<td>Sidebar hanya bisa tampil penuh atau disembunyikan</td>
+<td>Saat ditarik sampai kecil, sidebar tinggal ikon (acuan: browser Search)</td>
+<td>Enhance</td>
+<td>Sedang (usulan)</td>
+<td>Baru</td>
+</tr>
+<tr>
+<td>U-21</td>
+<td>Sudut jendela saat tidak layar penuh</td>
+<td>Radius sudut belum mengikuti jendela macOS Tahoe</td>
+<td>Radius sudut aplikasi seperti di macOS Tahoe</td>
+<td>Adjust</td>
+<td>Sedang (usulan)</td>
+<td>Baru</td>
+</tr>
+<tr>
+<td>U-22</td>
+<td>Tombol Bookmarks di bawah sidebar</td>
+<td>Ada</td>
+<td>Dihapus</td>
+<td>Adjust</td>
+<td>Rendah (usulan)</td>
+<td>Baru</td>
+</tr>
+<tr>
+<td>U-23</td>
+<td>Tombol Downloads di sebelah address bar</td>
+<td>Ada</td>
+<td>Dihapus</td>
+<td>Adjust</td>
+<td>Rendah (usulan)</td>
+<td>Baru</td>
+</tr>
 </tbody>
 </table></div>
 <h2 id="2-rancangan-di-figma-belum-dibuat-di-aplikasi">2. Rancangan di Figma (belum dibuat di aplikasi)</h2>
-<p>Ada di page <code>lethe</code>, section <strong>UI · Usulan Adjustment U-08–U-19</strong>, frame bernama <code>Adjust / U-xx</code>. Keputusan rancangan dibuat oleh subagent Opus dan masih bisa diubah.</p>
+<p>Ada di page <code>lethe</code>, section <strong>UI · Usulan Adjustment U-08–U-23</strong>, frame bernama <code>Adjust / U-xx</code>. Keputusan rancangan dibuat oleh subagent Opus dan masih bisa diubah.</p>
 <div class="tw"><table>
 <thead>
 <tr>
@@ -174,7 +210,7 @@ td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 
 </tr>
 <tr>
 <td>U-11</td>
-<td>Daftar lengkap per kelompok. Baru: New Window, Reload Without Cache, Stop, Copy Page Link, Web Inspector. Mengubah shortcut belum termasuk</td>
+<td>Daftar lengkap per kelompok. Baru: New Window, Reload Without Cache, Stop, Copy Page Link, Web Inspector, Hide Sidebar (⌃⌘S). Mengubah shortcut belum termasuk</td>
 </tr>
 <tr>
 <td>U-12</td>
@@ -186,7 +222,7 @@ td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 
 </tr>
 <tr>
 <td>U-14</td>
-<td>Tarik tepi sidebar, 220 sampai 360; klik dua kali kembali ke 260; di lebar minimum chip profil hanya avatar</td>
+<td>Tarik tepi sidebar, 220 sampai 360; klik dua kali kembali ke 260. Ditarik lebih kecil lagi masuk mode ikon (U-20)</td>
 </tr>
 <tr>
 <td>U-15</td>
@@ -207,6 +243,22 @@ td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 
 <tr>
 <td>U-19</td>
 <td>Halaman Extensions: muat dari folder atau .zip, ikon di address bar; macOS 14 menampilkan keterangan tidak didukung</td>
+</tr>
+<tr>
+<td>U-20</td>
+<td>Mode ikon selebar 84: tombol jendela, pin, tab, + , lalu Downloads, History, Settings dan avatar. Bookmarks dan semua teks disembunyikan; nama muncul sebagai tooltip. Tarik di bawah 180 masuk mode ikon, tarik lewat 140 kembali penuh. ⌘S berpindah penuh dan ikon; sembunyikan total pindah ke ⌃⌘S</td>
+</tr>
+<tr>
+<td>U-21</td>
+<td>Pakai radius jendela bawaan Tahoe lewat toolbar kosong (perkiraan 26), kartu halaman 18; layar penuh 0 dan 12. Angkanya diukur dulu di aplikasi; bila toolbar kosong bermasalah, tetap radius bawaan (perkiraan 16) dengan kartu 8</td>
+</tr>
+<tr>
+<td>U-22</td>
+<td>Tombol dihapus. Bookmark Manager tetap lewat menu (⌥⌘B), command palette dan klik kanan judul &quot;Bookmarks&quot; di sidebar</td>
+</tr>
+<tr>
+<td>U-23</td>
+<td>Tombol dihapus. Downloads tetap lewat ikon sidebar (dengan cincin progres), menu (⌘⇧J) dan baris baru di Page actions</td>
 </tr>
 </tbody>
 </table></div>
