@@ -29,7 +29,7 @@ Tanggal: 2026-12-11. Versi: 1.0.0. Daftar kerja untuk hal yang **belum selesai**
 
 ## 2. Rancangan di Figma (belum dibuat di aplikasi)
 
-Ada di page `lethe`, section **UI · Usulan Adjustment U-08–U-27**, frame bernama `Adjust / U-xx`. Keputusan rancangan dibuat oleh subagent Opus dan masih bisa diubah.
+Ada di page `lethe`, section **UI · Usulan Adjustment U-08–U-27** (nama section menyebut yang sudah dibuat), frame bernama `Adjust / U-xx`. Keputusan rancangan dibuat oleh subagent Opus dan masih bisa diubah.
 
 | ID | Rancangan |
 |---|---|
