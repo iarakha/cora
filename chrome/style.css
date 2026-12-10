@@ -2446,6 +2446,8 @@ body[data-private="true"] .profile-chip {
 .settings-layout {
   display: grid;
   grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  /* Without this the row grows to the height of its content and nothing inside can scroll. */
+  grid-template-rows: minmax(0, 1fr);
   height: 100%;
 }
 
@@ -2534,6 +2536,16 @@ body[data-private="true"] .profile-chip {
   display: flex;
   flex-direction: column;
   gap: var(--space-xs);
+}
+
+/* The title stays put while its section scrolls under it. */
+.settings-column > .settings-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: -16px 0 -8px;
+  padding: 16px 0 8px;
+  background: var(--color-bg-base);
 }
 
 .settings-title {

@@ -1783,6 +1783,7 @@
 
     const inset = el("div", "settings-inset");
     const content = el("div", "settings-content");
+    content.dataset.section = settingsSection;
     const closeBtn = el("button", "icon-btn settings-close", null);
     closeBtn.type = "button";
     closeBtn.setAttribute("aria-label", "Close panel");
@@ -2544,6 +2545,9 @@
 
   function renderCurrentPanel() {
     if (!currentPanel) return;
+    // A changed setting redraws the page; the section stays scrolled where it was.
+    const scrolled = modal.querySelector(".settings-content");
+    const keep = scrolled && scrolled.dataset.section === settingsSection ? scrolled.scrollTop : 0;
     modal.replaceChildren();
     if (currentPanel === "add_bookmark") renderAddBookmark();
     else if (currentPanel === "history") renderHistory();
@@ -2565,6 +2569,8 @@
     else if (currentPanel === "onboarding") renderOnboarding();
     else if (currentPanel === "profile_menu") renderProfileMenuPanel();
     else if (currentPanel === "view_source") renderViewSource();
+    const next = keep && modal.querySelector(".settings-content");
+    if (next) next.scrollTop = keep;
   }
 
   overlay.addEventListener("click", (ev) => {
