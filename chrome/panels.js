@@ -1021,6 +1021,8 @@
       const folder = state.bookmarksData.folders.find((f) => f.id === selectedFolderId);
       heading.textContent = folder ? folder.name : "All bookmarks";
     }
+    const tidy = document.getElementById("bkm-remove-empty");
+    if (tidy) tidy.hidden = emptyFolders(state.bookmarksData.folders).length === 0;
     if (!list) return;
     list.replaceChildren();
     const bkms = state.bookmarksData.bookmarks;
@@ -1150,6 +1152,27 @@
     dlg.card.querySelector("input").focus();
   }
 
+  /** Folders with no bookmark at any depth, apart from the default one. */
+  function emptyFolders(folders) {
+    const used = (f) => f.count > 0 || folders.some((child) => child.parent_id === f.id && used(child));
+    return folders.filter((f) => !used(f) && !(f.parent_id === null && f.name === "Bookmarks"));
+  }
+
+  function showRemoveEmptyDialog(count) {
+    const dlg = showDialog({
+      title: "Remove empty folders?",
+      note: `Remove ${count} empty ${count === 1 ? "folder" : "folders"} from ${state.importCurrent}? Bookmarks are not affected.`,
+      actions: [
+        mkButton("Cancel", "secondary", () => dlg.cancel()),
+        mkButton("Remove", "danger", () => {
+          closeDialog();
+          sendFn("bookmark_folders_remove_empty", {});
+        }),
+      ],
+    });
+    dlg.card.querySelector(".panel-btn").focus();
+  }
+
   /** Off by default: history is more private than bookmarks (FR-BKM-03). */
   function historyChoice() {
     const label = el("label", "import-history");
@@ -1207,6 +1230,12 @@
     col.appendChild(wrap);
     const list = el("div", "page-groups");
     list.id = "bookmarks-rows";
+    const tidy = mkButton("Remove empty folders\u2026", "secondary", () =>
+      showRemoveEmptyDialog(emptyFolders(state.bookmarksData.folders).length),
+    );
+    tidy.id = "bkm-remove-empty";
+    tidy.hidden = emptyFolders(state.bookmarksData.folders).length === 0;
+    col.appendChild(tidy);
     renderBookmarksNavAndRows(nav, list);
     col.appendChild(list);
     scroll.appendChild(col);

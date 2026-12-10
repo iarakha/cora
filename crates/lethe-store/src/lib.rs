@@ -386,6 +386,10 @@ impl Store {
         bookmarks::prune_empty_folders(&self.conn, folders)
     }
 
+    pub fn remove_empty_bookmark_folders(&self) -> Result<usize, Error> {
+        bookmarks::remove_empty_folders(&self.conn)
+    }
+
     /// The names from the top level down to `folder`.
     pub fn bookmark_folder_path(&self, folder: i64) -> Result<Vec<String>, Error> {
         let folders = self.list_bookmark_folders()?;
@@ -939,6 +943,25 @@ mod tests {
             .collect();
         assert!(!names.contains(&"Flat".to_owned()));
         assert!(names.contains(&"Tree".to_owned()));
+        Ok(())
+    }
+
+    #[test]
+    fn removing_empty_folders_keeps_bookmarks_and_the_default() -> Result<(), Error> {
+        let s = Store::open(":memory:")?;
+        let path = |p: &[&str]| p.iter().map(|n| (*n).to_owned()).collect::<Vec<_>>();
+        s.bookmark_folder_for_path(&path(&["Empty", "Inside", "Deeper"]))?;
+        let used = s.bookmark_folder_for_path(&path(&["Used", "Leaf"]))?;
+        s.save_bookmark("https://a.test/", "A", used)?;
+        assert_eq!(s.remove_empty_bookmark_folders()?, 3);
+        assert_eq!(s.remove_empty_bookmark_folders()?, 0);
+        let names: Vec<String> = s
+            .list_bookmark_folders()?
+            .into_iter()
+            .map(|f| f.name)
+            .collect();
+        assert_eq!(names.len(), 3, "{names:?}");
+        assert_eq!(s.list_bookmarks(None, "")?.len(), 1);
         Ok(())
     }
 }

@@ -1754,6 +1754,21 @@ pub fn handle_m3_m4_command(
             import_into_profiles(app, wid, &source, &folders, history);
             return Some(Ok(()));
         }
+        Command::BookmarkFoldersRemoveEmpty => {
+            let removed = app.store.as_ref().map(Store::remove_empty_bookmark_folders);
+            bookmarks_changed(app);
+            if let Some(win) = app.windows.get(&wid) {
+                push_bookmarks_data(win, app.store.as_ref(), None, "");
+                if let Some(Ok(count)) = removed {
+                    win.push_event(&Event::Toast {
+                        level: ToastLevel::Success,
+                        message: format!("Removed {count} empty folders"),
+                        detail: None,
+                    });
+                }
+            }
+            return Some(Ok(()));
+        }
         Command::BookmarksImport {
             source,
             history,

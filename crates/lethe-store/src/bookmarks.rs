@@ -160,6 +160,25 @@ pub fn delete_folder(conn: &Connection, id: i64) -> Result<(), Error> {
     Ok(())
 }
 
+/// Delete every folder with no bookmark at any depth, except the default one. Returns how many.
+pub fn remove_empty_folders(conn: &Connection) -> Result<usize, Error> {
+    let keep = ensure_default_folder(conn)?;
+    let mut removed = 0;
+    loop {
+        // Leaves first; a parent left with nothing is taken by the next round.
+        let round = conn.execute(
+            "DELETE FROM bookmark_folders WHERE id != ?1
+             AND id NOT IN (SELECT folder_id FROM bookmarks WHERE folder_id IS NOT NULL)
+             AND id NOT IN (SELECT parent_id FROM bookmark_folders WHERE parent_id IS NOT NULL)",
+            params![keep],
+        )?;
+        if round == 0 {
+            return Ok(removed);
+        }
+        removed += round;
+    }
+}
+
 /// Put `id` before `before` (or last) and number the siblings in that order.
 fn renumber(
     conn: &Connection,

@@ -196,6 +196,8 @@ pub enum Command {
         #[serde(default)]
         history: bool,
     },
+    /// Delete the folders that hold no bookmark at any depth; asked for on the Bookmarks page.
+    BookmarkFoldersRemoveEmpty,
     /// The whole bookmark tree for the sidebar; answered with `BookmarkTree`.
     BookmarkTreeQuery,
     /// Whether the sidebar section and which folders are open, remembered per profile.

@@ -1825,6 +1825,10 @@ body[data-sidebar="collapsed"] .split-bar {
   margin-top: var(--space-sm);
 }
 
+.panel-btn[hidden] {
+  display: none !important;
+}
+
 .panel-btn {
   display: inline-flex;
   align-items: center;
