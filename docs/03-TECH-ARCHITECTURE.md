@@ -722,7 +722,7 @@ Feasibility: green = standard public API or Cora-owned logic; yellow = works wit
 | NFR-PERF-04 | Tab manager, measurement scripts | Sleep inactive tabs; measure footprint | yellow | Depends on ADR-005 |
 | NFR-OSS-01 | Repository | License, guides, secret scan | green | MPL-2.0 chosen; LICENSE file not added yet |
 
-Coverage check: 65 FR rows and 10 NFR rows, one row per PRD ID.
+Coverage check: 81 FR rows and 14 NFR rows, one row per PRD ID.
 
 ---
 
