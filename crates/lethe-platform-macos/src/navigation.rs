@@ -42,8 +42,10 @@ define_class!(
     #[ivars = LetheNavigationDelegateIvars]
     pub(crate) struct LetheNavigationDelegate;
 
+    // SAFETY: `NSObjectProtocol` has no additional requirements.
     unsafe impl NSObjectProtocol for LetheNavigationDelegate {}
 
+    // SAFETY: the method signatures below match `WKNavigationDelegate`.
     unsafe impl WKNavigationDelegate for LetheNavigationDelegate {
         #[unsafe(method(webView:decidePolicyForNavigationAction:decisionHandler:))]
         fn navigation_policy(

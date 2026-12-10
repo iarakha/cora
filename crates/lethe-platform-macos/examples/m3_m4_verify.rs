@@ -683,6 +683,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 ("FR-SEC-07-PAGE", &["pwPage", "pwAdd", "pwConfirm"][..]),
                                 ("FR-SEC-07-REVEAL-SHOWS-ONE-ROW", &["pwReveal"][..]),
                                 ("FR-SEC-07-DIALOGS", &["pwOffer", "pwFill"][..]),
+                                ("NFR-A11Y-01-CONTROL-NAMES", &["labelled"][..]),
                                 ("FR-SEC-08-REPORT-DIALOG", &["crashDialog"][..]),
                                 ("FR-SET-13-ABOUT-LINKS", &["aboutLinks"][..]),
                                 ("FR-ONB-02-IMPORT-STATES", &["impRunning", "impFailed", "impDone"][..]),
@@ -813,7 +814,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         && modal().querySelectorAll('input[type=radio]').length === 2;
                                     modal().querySelectorAll('input[type=radio]')[1].click();
                                     button('Fill').click();
-                                    return JSON.stringify({ pwPage, pwReveal, pwConfirm, pwAdd, pwOffer, pwFill, googleDefault, aboutArch, updateOff, settingsPrivacy, clearRange, clearSwitches, clearDisabled, aboutLinks, onbSkip, onbPrivacy, onbPolicy, impRunning, impFailed, impDone, taskPanel, crashDialog });
+                                    // Every control needs a name that VoiceOver can read (NFR-A11Y-01).
+                                    const named = (c) => Boolean((c.textContent || '').trim() || c.getAttribute('aria-label')
+                                        || c.getAttribute('title') || c.getAttribute('placeholder')
+                                        || (c.labels && Array.from(c.labels).some((l) => l.textContent.trim())));
+                                    const unnamed = new Set();
+                                    const audit = (where) => document.querySelectorAll('button, input, select, textarea, [role="button"]').forEach((c) => {
+                                        if (!named(c)) unnamed.add(`${where}:${c.tagName}.${c.className}#${c.id}`);
+                                    });
+                                    for (const panel of ['history', 'bookmarks', 'archived_tabs', 'downloads', 'add_bookmark', 'clear_data',
+                                        'page_actions', 'site_info', 'share', 'task_manager', 'onboarding']) {
+                                        open(panel);
+                                        audit(panel);
+                                    }
+                                    open('settings');
+                                    Array.from(modal().querySelectorAll('.panel-nav-item')).map((b) => b.textContent).forEach((label) => {
+                                        nav(label);
+                                        audit(`settings ${label}`);
+                                    });
+                                    const unnamedControls = Array.from(unnamed).slice(0, 12);
+                                    const labelled = unnamed.size === 0;
+                                    return JSON.stringify({ labelled, unnamedControls, pwPage, pwReveal, pwConfirm, pwAdd, pwOffer, pwFill, googleDefault, aboutArch, updateOff, settingsPrivacy, clearRange, clearSwitches, clearDisabled, aboutLinks, onbSkip, onbPrivacy, onbPolicy, impRunning, impFailed, impDone, taskPanel, crashDialog });
                                 })()"#,
                                 move |res| {
                                     *slot.lock().unwrap() = Some(res);
