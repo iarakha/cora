@@ -18,6 +18,7 @@ Tanggal: 2026-12-10. Versi: 1.0.0. Daftar kerja untuk hal yang perlu dibetulkan 
 | U-04 | Browser default | Tombol hanya membuka System Settings | Lethe bisa dijadikan browser default | Perbaikan | Tinggi | Selesai, konfirmasi macOS belum dicoba |
 | U-05 | Bookmark hasil impor | Bookmark tidak terlihat di Lethe: tidak ada tombol menuju halamannya | Bookmark mudah dibuka dari jendela utama | Perbaikan | Tinggi | Selesai |
 | U-06 | Pin dan bookmark seperti Dia | Pin hilang saat ditutup; folder bookmark hasil impor jadi satu tingkat dan tidak ada di sidebar | Folder bertingkat di sidebar; pin tetap ada saat ditutup | Fitur | Tinggi | Selesai |
+| U-07 | Impor profil browser lain | Semua profil Dia tercampur ke satu profil Lethe | Satu profil Lethe per profil Dia, dengan bookmark masing-masing | Fitur | Tinggi | Selesai |
 
 ## 2. Tampilan dan pemakaian
 

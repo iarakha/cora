@@ -1,0 +1,596 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Lethe Browser — Task Plan</title><style>
+:root{--bg:#0E0E10;--side:#141416;--surf:#1A1A1D;--elev:#222226;--b:#242428;--b2:#34343A;--t1:#F4F4F5;--t2:#A1A1AA;--t3:#6C6C75}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--t1);font:14px/1.6 -apple-system,'SF Pro Text',system-ui,sans-serif;display:flex}
+nav{position:fixed;inset:0 auto 0 0;width:260px;background:var(--side);border-right:1px solid var(--b);padding:20px 12px;overflow:auto}
+nav .brand{font-weight:600;letter-spacing:.14em;font-size:13px;padding:4px 10px 16px}
+nav a{display:block;color:var(--t2);text-decoration:none;padding:7px 10px;border-radius:8px;font-size:13px}
+nav a:hover{background:#1E1E21;color:var(--t1)}nav a.on{background:#2A2A2F;color:var(--t1);font-weight:500}
+nav .toc{margin:6px 0 14px 8px;border-left:1px solid var(--b);padding-left:6px}
+nav .toc a{font-size:12px;padding:4px 8px;color:var(--t3)}nav .toc a:hover{color:var(--t1)}
+main{margin-left:260px;max-width:1080px;padding:48px 56px 120px;width:100%}
+h1{font-size:28px;letter-spacing:-.02em;margin:0 0 8px}h2{font-size:20px;margin:48px 0 12px;padding-top:20px;border-top:1px solid var(--b);letter-spacing:-.01em}
+h3{font-size:15px;margin:28px 0 8px}p,li{color:#D4D4D8}a{color:var(--t1)}hr{border:0;border-top:1px solid var(--b);margin:28px 0}
+code{background:var(--elev);padding:1px 6px;border-radius:5px;font:12px ui-monospace,'SF Mono',monospace;color:var(--t1)}
+pre{background:var(--surf);border:1px solid var(--b);border-radius:12px;padding:14px;overflow:auto}pre code{background:none;padding:0}
+.tw{overflow:auto;border:1px solid var(--b);border-radius:12px;margin:14px 0;background:var(--surf)}
+table{border-collapse:collapse;width:100%;font-size:13px}th{position:sticky;top:0;background:var(--elev);text-align:left;font-weight:600;color:var(--t1)}
+th,td{padding:8px 12px;border-bottom:1px solid var(--b);vertical-align:top}tr:last-child td{border-bottom:0}tr:hover td{background:#1E1E21}
+td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 0;padding:4px 14px;border-left:3px solid var(--b2);color:var(--t2)}
+@media(max-width:900px){nav{display:none}main{margin:0;padding:24px}}
+</style><nav><div class=brand>LETHE DOCS</div><a class="" href="01-BRD.html">Business Requirements Document (BRD)<br><span style="color:var(--t3);font-size:11px">01-BRD.md</span></a><a class="" href="02-PRD.html">Product Requirements Document (PRD)<br><span style="color:var(--t3);font-size:11px">02-PRD.md</span></a><a class="" href="03-TECH-ARCHITECTURE.html">Lethe Browser: Technical Requirements and Architecture Decisions (TRD)<br><span style="color:var(--t3);font-size:11px">03-TECH-ARCHITECTURE.md</span></a><a class="" href="04-TEST-PLAN-FUNCTIONAL.html">Functional Test Plan<br><span style="color:var(--t3);font-size:11px">04-TEST-PLAN-FUNCTIONAL.md</span></a><a class="" href="05-TEST-PLAN-UIUX.html">UI/UX Test Plan<br><span style="color:var(--t3);font-size:11px">05-TEST-PLAN-UIUX.md</span></a><a class="" href="06-PROGRESS-TRACKER.html">Progress Tracker<br><span style="color:var(--t3);font-size:11px">06-PROGRESS-TRACKER.md</span></a><a class="on" href="07-TASK-PLAN.html">Task Plan<br><span style="color:var(--t3);font-size:11px">07-TASK-PLAN.md</span></a><div class="toc"><a href="#stage-0-decisions-and-spikes">Stage 0. Decisions and spikes</a><a href="#before-stage-1-lethe-rebrand-and-native-window-controls">Before Stage 1. Lethe rebrand and native window controls</a><a href="#stage-1-rework-of-built-features">Stage 1. Rework of built features</a><a href="#stage-2-light-with-many-tabs-p0">Stage 2. Light with many tabs (P0)</a><a href="#stage-3-p1-features">Stage 3. P1 features</a><a href="#stage-4-p2-features-may-move-after-1-0-0">Stage 4. P2 features (may move after 1.0.0)</a><a href="#stage-5-release-readiness">Stage 5. Release readiness</a><a href="#work-done-outside-the-task-list-2026-12-10">Work done outside the task list (2026-12-10)</a><a href="#remaining-work">Remaining work</a></div><a class="" href="08-ADJUSTMENTS.html">Lethe Browser: daftar adjust dan enhancement<br><span style="color:var(--t3);font-size:11px">08-ADJUSTMENTS.md</span></a></nav><main><h1>Lethe Browser — Task Plan</h1>
+<blockquote>
+<p><strong>Naming:</strong> the product is <strong>Lethe</strong>: <code>lethe-*</code> crates, <code>lethe://</code>, <code>Lethe.app</code> and <code>LETHE_*</code>. The profile lives in <code>Lethe/</code> (database <code>lethe.db</code>); support for profiles, schemes and variables of the former name was removed on 2026-12-09. The bundle identifier is <code>app.lethebrowser.Lethe</code>. The Figma variable collection keeps its original name.</p>
+</blockquote>
+<p>Version: 1.0.0 | Date: 2026-12-10 | Owner: Kay | Status: Stages 0 to 4 built; release readiness (stage 5) open
+Related: 02-PRD.md (requirements), 04 and 05 (test cases), 06-PROGRESS-TRACKER.md (status)</p>
+<p>This plan gives the order of the M5 work. The Status column is a summary asked for by Kay on 2026-12-10; evidence and detail stay in 06. No dates or effort estimates are set. &quot;Done when&quot; always includes: listed test cases in 04/05 pass and the tracker row is updated.</p>
+<p>Status words: <strong>Done</strong> = decision, spike or measurement finished. <strong>Built</strong> = code and automated checks pass, but the manual test cases in 04/05 have not been run, so &quot;Done when&quot; is not yet met. <strong>Partial</strong> = the named part is missing. <strong>Not started</strong> = no work yet.</p>
+<h2 id="stage-0-decisions-and-spikes">Stage 0. Decisions and spikes</h2>
+<p>These unblock later tasks and can run alongside stage 1.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Work</th>
+<th>Refs</th>
+<th>Unblocks</th>
+<th>Done when</th>
+<th>Status 2026-12-10</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T-001</td>
+<td>Choose license and public repository</td>
+<td>B-09, OD-11, OD-12</td>
+<td>T-304, T-503</td>
+<td>Both recorded in 01</td>
+<td>Done: MPL-2.0, GitHub under Kay's account (address not set)</td>
+</tr>
+<tr>
+<td>T-002</td>
+<td>Write the privacy policy or remove the acceptance sentence</td>
+<td>B-16, OD-18, DD-22</td>
+<td>T-105</td>
+<td>Figma and 01 match the choice</td>
+<td>Done: <code>PRIVACY.md</code> written, not legally reviewed</td>
+</tr>
+<tr>
+<td>T-003</td>
+<td>Decide crash report destination</td>
+<td>B-13, OD-17</td>
+<td>T-308</td>
+<td>Recorded in 01</td>
+<td>Done: by email</td>
+</tr>
+<tr>
+<td>T-004</td>
+<td>Decide 404 behaviour and main brand message</td>
+<td>B-12, OD-13, OD-15</td>
+<td>T-104</td>
+<td>Recorded in 01</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>T-005</td>
+<td>Decide the &quot;Automatically update Lethe&quot; default; add Skip to Welcome</td>
+<td>DD-17, DD-21</td>
+<td>T-105, T-108</td>
+<td>Figma updated; GAP-22, GAP-25 closed</td>
+<td>Done</td>
+</tr>
+<tr>
+<td>T-006</td>
+<td>Spike: per-tab memory and CPU</td>
+<td>B-11</td>
+<td>T-302</td>
+<td>Feasibility written in 03</td>
+<td>Done (macOS 14 not run)</td>
+</tr>
+<tr>
+<td>T-007</td>
+<td>Spike: certificate detail and network checks</td>
+<td>B-15</td>
+<td>T-103, T-403</td>
+<td>Feasibility written in 03 §5.5a</td>
+<td>Done (macOS 14 not run)</td>
+</tr>
+<tr>
+<td>T-008</td>
+<td>Spike: password save and autofill</td>
+<td>B-14</td>
+<td>T-404</td>
+<td>Feasibility written in 03</td>
+<td>Done (macOS 14 not run)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="before-stage-1-lethe-rebrand-and-native-window-controls">Before Stage 1. Lethe rebrand and native window controls</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Work</th>
+<th>Refs</th>
+<th>Depends on</th>
+<th>Done when</th>
+<th>Status 2026-12-10</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T-501</td>
+<td>Rename code and assets to Lethe and remove all support for the former name (profile directory, database, scheme, environment variables). Bundle identifier <code>app.lethebrowser.Lethe</code>.</td>
+<td>NFR-DIST-02, B-10</td>
+<td>Baseline approval</td>
+<td>Identity and brand tests in 04/05 pass</td>
+<td>Built. Left: repository still named <code>cora</code>, old <code>Cora</code> data folder kept, Dock/About comparison</td>
+</tr>
+<tr>
+<td>T-507</td>
+<td>Native macOS window controls. Closing the last window quits Lethe at once (B-17 decided 2026-12-10: keep the built behavior; no code change, no Dock reopen). Align again with the top address bar when T-303 ships.</td>
+<td>FR-MENU-06, B-17</td>
+<td>T-501 phase approval</td>
+<td>Native functional/UI tests in 04/05 pass; the Dock reopen case TC-FR-MENU-06-04 is N/A (B-17)</td>
+<td>Built. Manual cases not run</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="stage-1-rework-of-built-features">Stage 1. Rework of built features</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Work</th>
+<th>Refs</th>
+<th>Depends on</th>
+<th>Done when</th>
+<th>Status 2026-12-10</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T-101</td>
+<td>Shared error page template: text column and detail rows</td>
+<td>PRD 13.3, 03 §5.5a</td>
+<td>None</td>
+<td>TC-UI-ERROR-LAYOUT-01..03 pass</td>
+<td>Built. Manual cases not run</td>
+</tr>
+<tr>
+<td>T-102</td>
+<td>Offline and crashed-tab pages on the template</td>
+<td>FR-ERR-01, FR-ERR-03</td>
+<td>T-101</td>
+<td>TC-FR-ERR-01-<em>, -03-</em> pass</td>
+<td>Built. Manual cases not run</td>
+</tr>
+<tr>
+<td>T-103</td>
+<td>Certificate page on the template</td>
+<td>FR-SEC-05</td>
+<td>T-101, T-007</td>
+<td>TC-FR-SEC-05-* pass</td>
+<td>Built. Manual cases not run</td>
+</tr>
+<tr>
+<td>T-104</td>
+<td>Unreachable and not-found pages; Search instead</td>
+<td>FR-ERR-02</td>
+<td>T-101, T-004</td>
+<td>TC-FR-ERR-02-* pass</td>
+<td>Built. Manual cases not run</td>
+</tr>
+<tr>
+<td>T-105</td>
+<td>Onboarding Privacy step</td>
+<td>FR-ONB-01</td>
+<td>T-002, T-005</td>
+<td>TC-FR-ONB-01-* pass</td>
+<td>Built. Manual cases not run</td>
+</tr>
+<tr>
+<td>T-106</td>
+<td>Sidebar Cmd+S; Save page Cmd+Shift+S</td>
+<td>FR-TAB-08</td>
+<td>None</td>
+<td>TC-FR-TAB-08-* pass</td>
+<td>Built. Manual cases not run</td>
+</tr>
+<tr>
+<td>T-107</td>
+<td>Clear data dialog with time range</td>
+<td>FR-HIS-03</td>
+<td>None</td>
+<td>TC-FR-HIS-03-* pass</td>
+<td>Built. Manual cases not run</td>
+</tr>
+<tr>
+<td>T-108</td>
+<td>Google as default engine; About shows the Rust architecture</td>
+<td>FR-SET-04, FR-SET-07</td>
+<td>T-005</td>
+<td>TC-FR-SET-04-<em>, -07-</em> pass</td>
+<td>Built. Manual cases not run</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="stage-2-light-with-many-tabs-p0">Stage 2. Light with many tabs (P0)</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Work</th>
+<th>Refs</th>
+<th>Depends on</th>
+<th>Done when</th>
+<th>Status 2026-12-10</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T-201</td>
+<td>Record the memory baseline with 40 tabs, before tab sleep</td>
+<td>NFR-PERF-04</td>
+<td>None</td>
+<td>Numbers written in 06</td>
+<td>Done: about 1.06 GiB with 40 fixture tabs</td>
+</tr>
+<tr>
+<td>T-202</td>
+<td>Time-based tab sleep, never losing form input</td>
+<td>FR-TAB-13</td>
+<td>T-201</td>
+<td>TC-FR-TAB-13-* pass</td>
+<td>Built. Manual cases not run</td>
+</tr>
+<tr>
+<td>T-203</td>
+<td>Sleep exceptions and localhost</td>
+<td>FR-TAB-14</td>
+<td>T-202</td>
+<td>TC-FR-TAB-14-* pass</td>
+<td>Built. Manual cases not run</td>
+</tr>
+<tr>
+<td>T-204</td>
+<td>Performance settings</td>
+<td>FR-SET-09</td>
+<td>T-202, T-203</td>
+<td>TC-FR-SET-09-* pass</td>
+<td>Built. Manual cases not run</td>
+</tr>
+<tr>
+<td>T-205</td>
+<td>Measure again and set the memory target</td>
+<td>NFR-PERF-04</td>
+<td>T-204</td>
+<td>Target recorded in 02 and 06</td>
+<td>Done: target &lt;= 150 MB, measured about 123 MB; fixtures only</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="stage-3-p1-features">Stage 3. P1 features</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Work</th>
+<th>Refs</th>
+<th>Depends on</th>
+<th>Done when</th>
+<th>Status 2026-12-10</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T-301</td>
+<td>Archived tabs with search and empty state</td>
+<td>FR-TAB-16</td>
+<td>T-202</td>
+<td>TC-FR-TAB-16-* pass</td>
+<td>Built. Manual cases not run</td>
+</tr>
+<tr>
+<td>T-302</td>
+<td>Task manager</td>
+<td>FR-TAB-15</td>
+<td>T-006, T-202</td>
+<td>TC-FR-TAB-15-* pass</td>
+<td>Built. Manual cases not run; current window only</td>
+</tr>
+<tr>
+<td>T-303</td>
+<td>Top address bar (now the only layout, also with the sidebar hidden; position setting removed 2026-12-10) and Show full URL</td>
+<td>FR-NAV-09, FR-SET-14</td>
+<td>None</td>
+<td>TC-FR-NAV-09-<em>, FR-SET-14-</em> pass</td>
+<td>Built. Manual cases not run</td>
+</tr>
+<tr>
+<td>T-304</td>
+<td>About links: source, bug report, contribute</td>
+<td>FR-SET-13</td>
+<td>T-001</td>
+<td>TC-FR-SET-13-* pass</td>
+<td>Built. Manual cases not run; repository address to confirm</td>
+</tr>
+<tr>
+<td>T-305</td>
+<td>Import progress, success and failure</td>
+<td>FR-ONB-02</td>
+<td>T-105</td>
+<td>TC-FR-ONB-02-* pass</td>
+<td>Built. Manual cases not run; no Cancel button</td>
+</tr>
+<tr>
+<td>T-306</td>
+<td>Downloads settings</td>
+<td>FR-SET-11</td>
+<td>None</td>
+<td>TC-FR-SET-11-* pass</td>
+<td>Built. Manual cases not run</td>
+</tr>
+<tr>
+<td>T-307</td>
+<td>Profiles</td>
+<td>FR-SET-10</td>
+<td>None</td>
+<td>TC-FR-SET-10-* pass</td>
+<td>Built. Manual cases not run</td>
+</tr>
+<tr>
+<td>T-308</td>
+<td>Opt-in crash reports</td>
+<td>FR-SEC-08</td>
+<td>T-003</td>
+<td>TC-FR-SEC-08-* pass</td>
+<td>Partial: project email address not set, so the draft has no recipient</td>
+</tr>
+<tr>
+<td>T-309</td>
+<td>Profile switcher outside Settings: footer chip with popover, Profiles menu in the menu bar</td>
+<td>FR-SET-10</td>
+<td>T-307</td>
+<td>TC-FR-SET-10-04 passes</td>
+<td>Built. Manual cases not run</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="stage-4-p2-features-may-move-after-1-0-0">Stage 4. P2 features (may move after 1.0.0)</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Work</th>
+<th>Refs</th>
+<th>Depends on</th>
+<th>Done when</th>
+<th>Status 2026-12-10</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T-401</td>
+<td>Confirm before closing many tabs</td>
+<td>FR-TAB-17</td>
+<td>None</td>
+<td>TC-FR-TAB-17-* pass</td>
+<td>Built. Manual cases not run</td>
+</tr>
+<tr>
+<td>T-402</td>
+<td>Export and import backup</td>
+<td>FR-SET-12</td>
+<td>None</td>
+<td>TC-FR-SET-12-* pass</td>
+<td>Built. Manual cases not run</td>
+</tr>
+<tr>
+<td>T-403</td>
+<td>Network diagnosis</td>
+<td>FR-ERR-04</td>
+<td>T-007, T-102</td>
+<td>TC-FR-ERR-04-* pass</td>
+<td>Built. Manual cases not run (needs the network off)</td>
+</tr>
+<tr>
+<td>T-404</td>
+<td>Password manager</td>
+<td>FR-SEC-07</td>
+<td>T-008, T-307</td>
+<td>TC-FR-SEC-07-* pass</td>
+<td>Built. Manual cases not run</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="stage-5-release-readiness">Stage 5. Release readiness</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Work</th>
+<th>Refs</th>
+<th>Depends on</th>
+<th>Done when</th>
+<th>Status 2026-12-10</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T-502</td>
+<td>Performance on Apple Silicon and the macOS 14 matrix</td>
+<td>NFR-PERF-01..03, NFR-PLAT-01</td>
+<td>Stage 2</td>
+<td>Results in 06</td>
+<td>Partial: warm start, idle memory and UI timing measured. Left: cold start, 60 fps animation, macOS 14</td>
+</tr>
+<tr>
+<td>T-503</td>
+<td>Open-source readiness: license, README, contributing guide, secret and personal data scan</td>
+<td>NFR-OSS-01</td>
+<td>T-001, T-501</td>
+<td>Checklist passes</td>
+<td>Partial: files in place, no secrets found, third-party notices shipped. Left: git history holds the author email and an old home path</td>
+</tr>
+<tr>
+<td>T-504</td>
+<td>Security and privacy checks</td>
+<td>NFR-SEC-01, NFR-SEC-02</td>
+<td>Stage 3</td>
+<td><code>cargo audit</code> clean; no idle traffic without opt-in</td>
+<td>Partial: <code>cargo audit</code> clean, no idle socket in 60 s. Left: proxy check TC-NFR-SEC-02-01</td>
+</tr>
+<tr>
+<td>T-505</td>
+<td>VoiceOver, keyboard and manual UI pass</td>
+<td>NFR-A11Y-01, 05</td>
+<td>Stages 1 to 3</td>
+<td>No S1 or S2 UI defects open</td>
+<td>Partial: control names and contrast checked. Left: VoiceOver, keyboard and manual pass by a person</td>
+</tr>
+<tr>
+<td>T-506</td>
+<td>Developer ID signing and notarization</td>
+<td>NFR-DIST-01</td>
+<td>T-501 to T-505, T-507</td>
+<td>Clean install on a fresh account</td>
+<td>Not started: needs Apple Developer credentials</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="work-done-outside-the-task-list-2026-12-10">Work done outside the task list (2026-12-10)</h2>
+<p>All on branch <code>feat/lethe-1.0.0</code>, not pushed. Defects are in 06 section 9.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Work</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Requirement audit against the code</td>
+<td>Found rows marked done that were not; recorded as DEF-02 to DEF-20</td>
+</tr>
+<tr>
+<td>DEF-02 to DEF-04 (S1)</td>
+<td>Camera, microphone and location prompts; Block works; Clear data uses the active profile</td>
+</tr>
+<tr>
+<td>DEF-05 to DEF-14 (S2)</td>
+<td>Real downloads, update check, search engine on New Tab, HTTP warning, private window traces, print, speaker icon, sleep after audio, mute</td>
+</tr>
+<tr>
+<td>One address layout everywhere</td>
+<td>Toolbar on the content card, also with the sidebar hidden (<code>a2fd1c9</code>)</td>
+</tr>
+<tr>
+<td>DEF-15</td>
+<td>Certificate details in Site info</td>
+</tr>
+<tr>
+<td>DEF-16, DEF-20</td>
+<td>Split view: draggable divider, click to focus a pane, narrow-window message</td>
+</tr>
+<tr>
+<td>DEF-17</td>
+<td>Update banner and daily opt-in check (no release repository named yet, so no request is made)</td>
+</tr>
+<tr>
+<td>DEF-18</td>
+<td>History import from Chrome, Arc and Safari, off by default</td>
+</tr>
+<tr>
+<td>DEF-21</td>
+<td>Sites showed old pages: tabs now send Safari's user agent (reported by Kay)</td>
+</tr>
+<tr>
+<td>DEF-19</td>
+<td>Background tabs sleep under memory pressure</td>
+</tr>
+<tr>
+<td>NFR-PERF-02</td>
+<td>Tab switch and palette opening measured with <code>perf_verify</code></td>
+</tr>
+<tr>
+<td>Docs and Figma</td>
+<td>PRD, architecture, test plans, tracker and the Figma page <code>lethe</code> match these changes</td>
+</tr>
+<tr>
+<td>Checks at <code>09f62a6</code></td>
+<td>136 unit tests (1 ignored) and 144 harness checks pass; local bundle built</td>
+</tr>
+<tr>
+<td>Third-party license notices</td>
+<td>In About, in the bundle and checked by <code>scripts/check.sh</code> (<code>d6c4756</code>)</td>
+</tr>
+<tr>
+<td>Version 1.0.0</td>
+<td>Crates and bundle (<code>c18ca6e</code>)</td>
+</tr>
+<tr>
+<td>Findings in 08 (display and use)</td>
+<td>Saved site icons (<code>f95d2da</code>), white page background (<code>3942f71</code>), sleeping tab mark (<code>a1f7b39</code>), faster first palette (<code>a22b465</code>), sidebar frames measured (<code>0535719</code>)</td>
+</tr>
+<tr>
+<td>Findings in 08 (technical)</td>
+<td>Audio detection checked (<code>68d0439</code>), gentler memory pressure rule (<code>3fe7116</code>), real Chrome history import tried, harnesses made steadier (<code>375c411</code>, <code>c6ece23</code>), test data moved to the Trash</td>
+</tr>
+<tr>
+<td>Former name</td>
+<td>Cora app bundle and data moved to the Trash</td>
+</tr>
+<tr>
+<td>Lighter browser</td>
+<td>Hovered-link polling only when needed (<code>b1ea311</code>), at most four background tabs awake (<code>272bf0f</code>), compared with Chrome, Safari and Twig (see 06)</td>
+</tr>
+<tr>
+<td>Default browser and import</td>
+<td>Import from every browser on the Mac or a file (<code>3ef17c8</code>); &quot;Make default&quot; asks macOS, HTML files open (<code>52744fe</code>); Bookmarks button in the sidebar (<code>31cfab2</code>)</td>
+</tr>
+<tr>
+<td>Bookmarks and pins</td>
+<td>Nested folders and a restore choice (<code>0722b1a</code>, <code>f6fc8c5</code>), bookmark tree in the sidebar (<code>e8b2718</code>), pins that survive closing (<code>b3d9f4d</code>), import by browser profile (<code>898c5da</code>), remove empty folders (<code>14cf11d</code>)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="remaining-work">Remaining work</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Order</th>
+<th>Work</th>
+<th>Who</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Run the manual test cases in 04 and 05 on the local bundle, including VoiceOver and keyboard (T-505)</td>
+<td>Kay</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Name the public repository and set <code>LETHE_RELEASE_REPO</code>; give the project email address for crash reports (T-304, T-308)</td>
+<td>Kay, then implementer</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Decide what to do with the author email and old home path in git history, then push (T-503)</td>
+<td>Kay</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Measure cold start and macOS 14; run the proxy check (T-502, T-504)</td>
+<td>Kay for <code>sudo purge</code> and a macOS 14 machine</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Developer ID signing and notarization (T-506)</td>
+<td>Kay (Apple credentials)</td>
+</tr>
+</tbody>
+</table></div>
+</main>

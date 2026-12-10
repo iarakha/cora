@@ -1,0 +1,4008 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Cora Browser — UI/UX Test Plan</title><style>
+:root{--bg:#0E0E10;--side:#141416;--surf:#1A1A1D;--elev:#222226;--b:#242428;--b2:#34343A;--t1:#F4F4F5;--t2:#A1A1AA;--t3:#6C6C75}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--t1);font:14px/1.6 -apple-system,'SF Pro Text',system-ui,sans-serif;display:flex}
+nav{position:fixed;inset:0 auto 0 0;width:260px;background:var(--side);border-right:1px solid var(--b);padding:20px 12px;overflow:auto}
+nav .brand{font-weight:600;letter-spacing:.14em;font-size:13px;padding:4px 10px 16px}
+nav a{display:block;color:var(--t2);text-decoration:none;padding:7px 10px;border-radius:8px;font-size:13px}
+nav a:hover{background:#1E1E21;color:var(--t1)}nav a.on{background:#2A2A2F;color:var(--t1);font-weight:500}
+nav .toc{margin:6px 0 14px 8px;border-left:1px solid var(--b);padding-left:6px}
+nav .toc a{font-size:12px;padding:4px 8px;color:var(--t3)}nav .toc a:hover{color:var(--t1)}
+main{margin-left:260px;max-width:1080px;padding:48px 56px 120px;width:100%}
+h1{font-size:28px;letter-spacing:-.02em;margin:0 0 8px}h2{font-size:20px;margin:48px 0 12px;padding-top:20px;border-top:1px solid var(--b);letter-spacing:-.01em}
+h3{font-size:15px;margin:28px 0 8px}p,li{color:#D4D4D8}a{color:var(--t1)}hr{border:0;border-top:1px solid var(--b);margin:28px 0}
+code{background:var(--elev);padding:1px 6px;border-radius:5px;font:12px ui-monospace,'SF Mono',monospace;color:var(--t1)}
+pre{background:var(--surf);border:1px solid var(--b);border-radius:12px;padding:14px;overflow:auto}pre code{background:none;padding:0}
+.tw{overflow:auto;border:1px solid var(--b);border-radius:12px;margin:14px 0;background:var(--surf)}
+table{border-collapse:collapse;width:100%;font-size:13px}th{position:sticky;top:0;background:var(--elev);text-align:left;font-weight:600;color:var(--t1)}
+th,td{padding:8px 12px;border-bottom:1px solid var(--b);vertical-align:top}tr:last-child td{border-bottom:0}tr:hover td{background:#1E1E21}
+td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 0;padding:4px 14px;border-left:3px solid var(--b2);color:var(--t2)}
+@media(max-width:900px){nav{display:none}main{margin:0;padding:24px}}
+</style><nav><div class=brand>CORA DOCS</div><a class="" href="01-BRD.html">Business Requirements Document (BRD)<br><span style="color:var(--t3);font-size:11px">01-BRD.md</span></a><a class="" href="02-PRD.html">Product Requirements Document (PRD)<br><span style="color:var(--t3);font-size:11px">02-PRD.md</span></a><a class="" href="03-TECH-ARCHITECTURE.html">Cora Browser: Technical Requirements and Architecture Decisions (TRD)<br><span style="color:var(--t3);font-size:11px">03-TECH-ARCHITECTURE.md</span></a><a class="" href="04-TEST-PLAN-FUNCTIONAL.html">Functional Test Plan<br><span style="color:var(--t3);font-size:11px">04-TEST-PLAN-FUNCTIONAL.md</span></a><a class="on" href="05-TEST-PLAN-UIUX.html">UI/UX Test Plan<br><span style="color:var(--t3);font-size:11px">05-TEST-PLAN-UIUX.md</span></a><div class="toc"><a href="#1-scope-and-approach">1. Scope and approach</a><a href="#2-design-system-conformance-checklist">2. Design-system conformance checklist</a><a href="#3-screen-by-screen-visual-test-cases">3. Screen-by-screen visual test cases</a><a href="#4-interaction-and-ux-tests">4. Interaction and UX tests</a><a href="#5-accessibility-nfr-a11y-01">5. Accessibility (NFR-A11Y-01)</a><a href="#6-usability-test-script">6. Usability test script</a><a href="#7-known-design-gaps-must-fix-before-build-sign-off">7. Known design gaps (must fix before build sign-off)</a><a href="#8-ui-defect-severity-and-result-log">8. UI defect severity and result log</a><a href="#appendix-a-fr-coverage-index">Appendix A. FR coverage index</a></div><a class="" href="06-PROGRESS-TRACKER.html">Progress Tracker<br><span style="color:var(--t3);font-size:11px">06-PROGRESS-TRACKER.md</span></a></nav><main><h1>Cora Browser — UI/UX Test Plan</h1>
+<p>Version: 0.1 (draft) | Date: 2026-12-03 | Owner: Kay | Status: Draft for review
+Related: 02-PRD.md (source of truth), 04-TEST-PLAN-FUNCTIONAL.md, 06-PROGRESS-TRACKER.md
+Design source of truth: Figma file <code>o58WEkUowypEyP3zud1UU5</code>, page <code>Design System</code>, sections <code>UI · Core</code>, <code>UI · Panels</code>, <code>UI · Advanced</code>, <code>UI · Settings</code>, variable collection <code>Cora</code> (32 variables).</p>
+<p>Scope of this document: visual fidelity against Figma, design-system conformance, interaction and UX behavior, accessibility (NFR-A11Y-01), and a usability test script. Functional behavior (what a feature does) is covered in 04-TEST-PLAN-FUNCTIONAL.md; this plan only references FR IDs for traceability.</p>
+<hr />
+<h2 id="1-scope-and-approach">1. Scope and approach</h2>
+<h3>1.1 Design-to-build fidelity</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reference frames</td>
+<td>33 Figma frames (listed in §3). Frame size 1512x982 unless noted.</td>
+</tr>
+<tr>
+<td>Reference states</td>
+<td>Each frame is the design reference for its default state. Hover, active, focus, disabled, loading, error and empty states are checked against the component states in the same section of Figma; where a state has no Figma frame, it is a <strong>design gap</strong> (§7) and the test is blocked until designed.</td>
+</tr>
+<tr>
+<td>Token source</td>
+<td>Only the <code>Cora</code> variable collection. Build reads tokens from a generated <code>tokens.json</code> exported from Figma; hand-typed hex values are a defect (DS-03).</td>
+</tr>
+<tr>
+<td>Fidelity target</td>
+<td>Build screenshots match Figma within the tolerances in §1.3. Anything outside tolerance is a defect unless logged as an approved deviation with a Figma update.</td>
+</tr>
+</tbody>
+</table></div>
+<h3>1.2 Tooling</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Tool</th>
+<th>Output</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Export Figma reference</td>
+<td>Figma REST API <code>GET /v1/images/o58WEkUowypEyP3zud1UU5?ids=&lt;frame-node-ids&gt;&amp;scale=1</code> and <code>scale=2</code> (personal access token stored in local env, never committed)</td>
+<td><code>ref/1x/&lt;frame&gt;.png</code>, <code>ref/2x/&lt;frame&gt;.png</code></td>
+</tr>
+<tr>
+<td>Capture app window</td>
+<td><code>screencapture -x -o -l &lt;windowid&gt; &lt;file&gt;.png</code> (<code>-x</code> silent, <code>-o</code> no shadow). Window ID from Quartz: <code>python3 -c &quot;import Quartz;...&quot;</code> using <code>CGWindowListCopyWindowInfo</code>, filter by owner name <code>Cora</code></td>
+<td><code>app/1x/&lt;case&gt;.png</code>, <code>app/2x/&lt;case&gt;.png</code> (2x via Retina display or <code>--scale 2</code> setting on a Retina host)</td>
+</tr>
+<tr>
+<td>Normalize</td>
+<td>Crop to frame bounds; scale app capture to Figma frame size if DPR differs; strip dynamic regions (clock on New Tab, download progress, cursor) via a mask file per frame</td>
+<td><code>norm/</code></td>
+</tr>
+<tr>
+<td>Pixel diff</td>
+<td>Python 3 + Pillow + NumPy: per-pixel ΔE (CIE76 is sufficient for this check) and SSIM (scikit-image). Pass if §1.3 thresholds hold</td>
+<td><code>diff/&lt;case&gt;.json</code>, <code>diff/&lt;case&gt;-heat.png</code></td>
+</tr>
+<tr>
+<td>Manual review</td>
+<td>Side-by-side overlay at 2x for anything that fails auto-diff; reviewer signs off in the result log (§8)</td>
+<td>Log entry</td>
+</tr>
+</tbody>
+</table></div>
+<p>Rule: the pixel-diff script is a test artifact; it lives with the test code and runs in CI on <code>ui-snapshot</code> jobs once M2 ships.</p>
+<h3>1.3 Tolerances</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Tolerance ID</th>
+<th>Applies to</th>
+<th>Threshold</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TOL-COLOR</td>
+<td>Fills, borders, text colors</td>
+<td>Exact hex for token-bound fills. ΔE (CIE76) ≤ 2.0 for anti-aliased text edges.</td>
+</tr>
+<tr>
+<td>TOL-POS</td>
+<td>Element position and size</td>
+<td>±1 px at 1x, ±2 px at 2x.</td>
+</tr>
+<tr>
+<td>TOL-TYPE</td>
+<td>Font family, size, weight, line height</td>
+<td>Family, size and weight exact. Line height ±1 px.</td>
+</tr>
+<tr>
+<td>TOL-PIXEL</td>
+<td>Whole-frame diff after masking</td>
+<td>≤ 0.5 % of pixels with ΔE &gt; 2.0; SSIM ≥ 0.98.</td>
+</tr>
+<tr>
+<td>TOL-ANIM</td>
+<td>Timing of transitions</td>
+<td>150–250 ms target; measured duration within ±30 ms of spec.</td>
+</tr>
+<tr>
+<td>TOL-FPS</td>
+<td>Animation frame rate</td>
+<td>≥ 58 fps average, no frame &gt; 33 ms during sidebar collapse/peek.</td>
+</tr>
+</tbody>
+</table></div>
+<h3>1.4 Out of scope for this plan</h3>
+<ul>
+<li>Native macOS menu bar rendering (verified in FR-MENU-05 functional tests).</li>
+<li>Web page content rendering (owned by WKWebView; only chrome around it is tested).</li>
+<li>Light theme, accent colors, Windows/Linux (non-goals per PRD §2).</li>
+<li>Zoom/Dynamic Type scaling (see §5.6).</li>
+</ul>
+<hr />
+<h2 id="2-design-system-conformance-checklist">2. Design-system conformance checklist</h2>
+<p>Each DS item is checked once per build candidate (M2 onward) by an automated token audit plus a manual spot check.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Method</th>
+<th>Priority</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DS-01</td>
+<td>Color tokens present</td>
+<td>All 13 color variables in <code>Cora</code> used by the build: bg/base <code>#0E0E10</code>, bg/sidebar <code>#141416</code>, bg/surface <code>#1A1A1D</code>, bg/elevated <code>#222226</code>, text/primary <code>#F4F4F5</code>, text/secondary <code>#A1A1AA</code>, text/tertiary <code>#96969F</code>, accent <code>#F4F4F5</code>, border/subtle <code>#242428</code>, border/default <code>#34343A</code>, danger <code>#FF6B6B</code>, success <code>#5BD98A</code>, warning <code>#F2B84B</code></td>
+<td>Token audit: compare <code>tokens.json</code> to Figma export; grep build for each hex</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>DS-02</td>
+<td>Token-to-code mapping</td>
+<td>Every color in code references a named token (e.g. <code>color.bg.base</code>), not a literal</td>
+<td>Lint rule on <code>ui/</code> sources (CSS custom properties or Rust constants)</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>DS-03</td>
+<td>No hard-coded colors</td>
+<td>Zero hex/rgb/hsl literals outside <code>tokens.*</code>; zero <code>rgba()</code> tints not derived from a token</td>
+<td>Grep CI gate: <code>#[0-9A-Fa-f]{3,8}</code> and <code>rgb(</code> outside token file = fail</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>DS-04</td>
+<td>Spacing scale</td>
+<td>Only 2, 4, 8, 12, 16, 24, 32 px for padding, margin, gap</td>
+<td>Token audit; computed-style sweep on Main, Settings, Downloads</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>DS-05</td>
+<td>Radius scale</td>
+<td>Only 4, 6, 8, 12, 16, full (999 px)</td>
+<td>Token audit + computed-style sweep</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>DS-06</td>
+<td>Content card</td>
+<td>Content card uses radius 12 (<code>radius/lg</code>), resolved in GAP-09 (Figma updated 2026-12-04). Card inset 8 px from window edges and sidebar</td>
+<td>Measure card bounds against Figma at 1x</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>DS-07</td>
+<td>Sidebar width</td>
+<td>260 px at default; 260 px ± 0 at 900x600 through 2560x1440</td>
+<td><code>DOM.getBoundingClientRect</code> / AX frame</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>DS-08</td>
+<td>Type styles</td>
+<td>Only the 6 text styles: Cora/Title 20/28 Semibold, Heading 15/20 Semibold, Body 13/18 Regular, Body Medium 13/18 Medium, Caption 11/14 Medium, URL 13/18 Regular</td>
+<td>Computed-style sweep: font-size, weight, line-height tuples must match one of the six</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>DS-09</td>
+<td>SF Pro Rounded only</td>
+<td><code>font-family</code> resolves to SF Pro Rounded (<code>ui-rounded</code> generic, fallback <code>system-ui</code>). No web fonts bundled for UI. Monospace only in code blocks in Settings/About if any</td>
+<td>Computed-style sweep; font-file manifest check in build</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>DS-10</td>
+<td>Dark only</td>
+<td>No <code>prefers-color-scheme: light</code> branch; the app ignores system light mode for chrome. Window appearance forced <code>NSAppearance.darkAqua</code></td>
+<td>Set macOS to Light, launch, screenshot Main and Settings: must match dark reference</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>DS-11</td>
+<td>Icon set and stroke</td>
+<td>Lucide icons only; stroke width 1.5 px at 16 px and 20 px sizes; no filled variants except active state explicitly designed</td>
+<td>SVG audit: <code>stroke-width=&quot;1.5&quot;</code>; no icons from other sets in bundle</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>DS-12</td>
+<td>Sidebar and card geometry</td>
+<td>Sidebar 260 px; content card radius 14 px per PRD §8 (see DS-06), inset 8 px</td>
+<td>Pixel measurement against Figma 1x</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>DS-13</td>
+<td>Accent use</td>
+<td>Accent <code>#F4F4F5</code> is used only for primary button fill, focus ring, active indicator; no other accent colors</td>
+<td>Token usage report</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>DS-14</td>
+<td>Semantic colors</td>
+<td>danger/success/warning used only for their semantic meaning (errors, success toasts, warnings)</td>
+<td>Code review checklist; visual check on Toasts and Downloads</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>DS-15</td>
+<td>Shadows and elevation</td>
+<td>Elevation expressed by bg/elevated and border/subtle; no drop shadows beyond the single popover shadow defined in Figma (if any); token must exist</td>
+<td>Token audit</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>DS-16</td>
+<td>Logo asset</td>
+<td>App uses only the user-supplied <code>cora-crescent</code> assets (symbol, wordmark, app icon, favicon); no other logo variant anywhere</td>
+<td>Asset checksum vs files in <code>cora-crescent/</code></td>
+<td>P2 (blocked, GAP-08)</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="3-screen-by-screen-visual-test-cases">3. Screen-by-screen visual test cases</h2>
+<p>Conventions:</p>
+<ul>
+<li>ID format <code>TC-UI-&lt;SCREEN&gt;-&lt;nn&gt;</code>. Screen slugs in §3 headings.</li>
+<li>&quot;Figma frame&quot; is the exact frame name in Figma.</li>
+<li>States: D = default, H = hover, A = active/pressed, F = focus (keyboard), Dis = disabled, L = loading, E = error, Em = empty. Cases marked <code>n/a</code> for a state mean the state does not exist on that surface.</li>
+<li>Every case checks TOL-POS, TOL-COLOR and TOL-TYPE unless stated otherwise. Unless a row says otherwise, &quot;Expected&quot; means &quot;matches Figma frame&quot;.</li>
+<li>Figma frame names match PRD frame column. One mismatch is logged as GAP-05.</li>
+</ul>
+<h3>3.1 Main window</h3>
+<h4>MAIN-SIDEBAR-OPEN (Figma frame: <code>Main / Sidebar Open</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-MAIN-SIDEBAR-OPEN-01</td>
+<td>FR-NAV-02</td>
+<td>Main / Sidebar Open</td>
+<td>Back, Forward, Reload toolbar state (D/Dis)</td>
+<td>Back disabled at first page and Forward disabled with no forward history use text/tertiary; enabled use text/secondary; Reload shows as Stop while loading</td>
+<td>TOL-COLOR, TOL-POS</td>
+</tr>
+<tr>
+<td>TC-UI-MAIN-SIDEBAR-OPEN-02</td>
+<td>FR-NAV-03</td>
+<td>Main / Sidebar Open</td>
+<td>Address bar security icon (HTTPS / HTTP / invalid cert)</td>
+<td>HTTPS shows lock; HTTP and invalid cert show warning in warning token; icon Lucide 1.5 px stroke</td>
+<td>TOL-COLOR, TOL-POS</td>
+</tr>
+<tr>
+<td>TC-UI-MAIN-SIDEBAR-OPEN-03</td>
+<td>FR-NAV-01</td>
+<td>Main / Sidebar Open</td>
+<td>Address bar focus (F)</td>
+<td>2 px focus ring in accent with 2 px offset; no layout shift</td>
+<td>TOL-POS ±1 px</td>
+</tr>
+<tr>
+<td>TC-UI-MAIN-SIDEBAR-OPEN-04</td>
+<td>FR-TAB-02</td>
+<td>Main / Sidebar Open</td>
+<td>Active tab row (A) vs inactive row (D)</td>
+<td>Active row shows bg/elevated fill and an accent indicator bar (2 px); title in text/primary. Inactive row title in text/secondary. Contrast ≥ 3:1 between active and inactive row boundary (see §5.2)</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-MAIN-SIDEBAR-OPEN-05</td>
+<td>FR-TAB-03</td>
+<td>Main / Sidebar Open</td>
+<td>Pinned tab grid above tab list</td>
+<td>Grid of square tiles with favicon, 8 px gap; no empty squares (GAP-01 must be closed)</td>
+<td>TOL-POS, visual</td>
+</tr>
+<tr>
+<td>TC-UI-MAIN-SIDEBAR-OPEN-06</td>
+<td>FR-TAB-04</td>
+<td>Main / Sidebar Open</td>
+<td>Tab row loading (L), audio (playing), muted, hover with close button (H)</td>
+<td>Loading spinner 11 px in text/secondary; audio icon; muted icon; close button appears only on hover/focus</td>
+<td>TOL-POS ±1 px</td>
+</tr>
+<tr>
+<td>TC-UI-MAIN-SIDEBAR-OPEN-07</td>
+<td>FR-TAB-09</td>
+<td>Main / Sidebar Open</td>
+<td>Sidebar width</td>
+<td>Exactly 260 px; content card inset 8 px; card radius per DS-06</td>
+<td>TOL-POS ±1 px</td>
+</tr>
+<tr>
+<td>TC-UI-MAIN-SIDEBAR-OPEN-08</td>
+<td>FR-NAV-06</td>
+<td>Main / Sidebar Open</td>
+<td>Tab title and favicon after load</td>
+<td>Title replaces URL in row; favicon updates; no flash of empty tile</td>
+<td>Visual</td>
+</tr>
+<tr>
+<td>TC-UI-MAIN-SIDEBAR-OPEN-09</td>
+<td>FR-NAV-08</td>
+<td>Main / Sidebar Open</td>
+<td>Link hover status pill (P2)</td>
+<td>Pill at bottom-left of content card, bg/elevated, Caption 11/14 text/secondary, URL truncated with ellipsis</td>
+<td>TOL-POS, visual</td>
+</tr>
+<tr>
+<td>TC-UI-MAIN-SIDEBAR-OPEN-10</td>
+<td>FR-TAB-06</td>
+<td>Main / Sidebar Open</td>
+<td>Drag preview (A)</td>
+<td>Dragged tile/row shows elevated preview; drop indicator is a 2 px accent line</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-MAIN-SIDEBAR-OPEN-11</td>
+<td>FR-NAV-01</td>
+<td>Main / Sidebar Open</td>
+<td>Address bar with long URL (D)</td>
+<td>URL in URL style 13/18; host visible, path truncated end; no wrapping onto a second line (GAP-02)</td>
+<td>TOL-TYPE</td>
+</tr>
+<tr>
+<td>TC-UI-MAIN-SIDEBAR-OPEN-12</td>
+<td>FR-TAB-01</td>
+<td>Main / Sidebar Open</td>
+<td>New tab control (D, H)</td>
+<td>Icon-only button with tooltip; hover fill bg/elevated</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-MAIN-SIDEBAR-OPEN-13</td>
+<td>FR-TAB-01</td>
+<td>Main / Sidebar Open</td>
+<td>Empty tab list (Em)</td>
+<td>Tab list area shows Caption text in text/tertiary only if contrast passes (see §5.2; currently fails, use text/secondary)</td>
+<td>TOL-COLOR</td>
+</tr>
+</tbody>
+</table></div>
+<h4>MAIN-SIDEBAR-COLLAPSED-PEEK (Figma frame: <code>Main / Sidebar Collapsed + Peek</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-MAIN-SIDEBAR-COLLAPSED-PEEK-01</td>
+<td>FR-TAB-08</td>
+<td>Main / Sidebar Collapsed + Peek</td>
+<td>Collapsed state (D)</td>
+<td>Top toolbar only (Back, Forward, Reload, address bar, sidebar toggle); content fills window; no sidebar column</td>
+<td>TOL-POS ±1 px</td>
+</tr>
+<tr>
+<td>TC-UI-MAIN-SIDEBAR-COLLAPSED-PEEK-02</td>
+<td>FR-TAB-08</td>
+<td>Main / Sidebar Collapsed + Peek</td>
+<td>Peek state (hover left edge)</td>
+<td>Sidebar appears as an overlay with shadow/elevation distinct from docked state; content does not reflow; peek layer ≥ 1 px outline in border/default</td>
+<td>TOL-COLOR, visual</td>
+</tr>
+<tr>
+<td>TC-UI-MAIN-SIDEBAR-COLLAPSED-PEEK-03</td>
+<td>FR-TAB-08</td>
+<td>Main / Sidebar Collapsed + Peek</td>
+<td>Peek vs expanded distinction (GAP-06)</td>
+<td>Peek must differ from expanded sidebar: narrower affordances, no docked background seam, dismiss on mouse leave. Floating panel verified in Figma; verify pointer-leave behavior in running app</td>
+<td>Visual, manual review</td>
+</tr>
+<tr>
+<td>TC-UI-MAIN-SIDEBAR-COLLAPSED-PEEK-04</td>
+<td>FR-TAB-08</td>
+<td>Main / Sidebar Collapsed + Peek</td>
+<td>Sidebar toggle focus (F)</td>
+<td>Toggle shows focus ring; Cmd+Shift+S (GAP-10 closed 2026-12-03)</td>
+<td>TOL-POS ±1 px</td>
+</tr>
+</tbody>
+</table></div>
+<h3>3.2 Overlays</h3>
+<h4>OVERLAY-COMMAND-PALETTE (Figma frame: <code>Overlay / Command Palette</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-OVERLAY-COMMAND-PALETTE-01</td>
+<td>FR-CMD-01</td>
+<td>Overlay / Command Palette</td>
+<td>Scrim over content (D)</td>
+<td>Scrim covers content area only; scrim color uses a token (no literal black with alpha, DS-03); palette centred horizontally, top offset per Figma</td>
+<td>TOL-POS ±2 px, TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-OVERLAY-COMMAND-PALETTE-02</td>
+<td>FR-CMD-02</td>
+<td>Overlay / Command Palette</td>
+<td>Result groups (Search, Open tabs, History, Bookmarks, Commands)</td>
+<td>Group headers in Caption 11/14 text/tertiary (fails contrast, see §5.2: use text/secondary); group order matches PRD; max rows per group per Figma</td>
+<td>TOL-TYPE, TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-OVERLAY-COMMAND-PALETTE-03</td>
+<td>FR-CMD-02</td>
+<td>Overlay / Command Palette</td>
+<td>Highlighted row (A via keyboard)</td>
+<td>Row fill bg/elevated; text/primary; right-aligned shortcut hint in text/secondary</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-OVERLAY-COMMAND-PALETTE-04</td>
+<td>FR-CMD-03</td>
+<td>Overlay / Command Palette</td>
+<td>Command rows show shortcut hints</td>
+<td>Hint text right aligned, URL style or Caption; key glyphs (⌘, ⇧) match macOS glyphs</td>
+<td>TOL-TYPE</td>
+</tr>
+<tr>
+<td>TC-UI-OVERLAY-COMMAND-PALETTE-05</td>
+<td>FR-NAV-05</td>
+<td>Overlay / Command Palette</td>
+<td>Inline autocomplete (P1)</td>
+<td>Completed suffix shown in text/tertiary and selected-text style; Tab or End accepts</td>
+<td>TOL-COLOR (see §5.2)</td>
+</tr>
+<tr>
+<td>TC-UI-OVERLAY-COMMAND-PALETTE-06</td>
+<td>FR-CMD-02</td>
+<td>Overlay / Command Palette</td>
+<td>Empty result (Em)</td>
+<td>Single line &quot;No results&quot; in Body 13/18 text/secondary; no blank panel</td>
+<td>Visual</td>
+</tr>
+<tr>
+<td>TC-UI-OVERLAY-COMMAND-PALETTE-07</td>
+<td>FR-CMD-02</td>
+<td>Overlay / Command Palette</td>
+<td>Long title in results (D)</td>
+<td>Title truncates with ellipsis at one line; full title in tooltip</td>
+<td>TOL-POS</td>
+</tr>
+</tbody>
+</table></div>
+<h4>OVERLAY-FIND-IN-PAGE (Figma frame: <code>Overlay / Find in Page</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-OVERLAY-FIND-IN-PAGE-01</td>
+<td>FR-FIND-01</td>
+<td>Overlay / Find in Page</td>
+<td>Find bar (D)</td>
+<td>Field, &quot;n of m&quot; count in Caption 11/14, prev/next and close icon buttons 1.5 px stroke</td>
+<td>TOL-POS ±1 px, TOL-TYPE</td>
+</tr>
+<tr>
+<td>TC-UI-OVERLAY-FIND-IN-PAGE-02</td>
+<td>FR-FIND-01</td>
+<td>Overlay / Find in Page</td>
+<td>No matches (E)</td>
+<td>Field border switches to danger; count reads &quot;0 of 0&quot;; text in danger only if contrast passes (6.26:1 on surface)</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-OVERLAY-FIND-IN-PAGE-03</td>
+<td>FR-FIND-02</td>
+<td>Overlay / Find in Page</td>
+<td>Case-sensitive toggle (P2)</td>
+<td>Toggle on: accent fill; off: outline; focus ring visible</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-OVERLAY-FIND-IN-PAGE-04</td>
+<td>FR-FIND-01</td>
+<td>Overlay / Find in Page</td>
+<td>Empty query (Em)</td>
+<td>Count hidden; prev/next disabled (text/tertiary fails, use Dis token with equal reduced contrast marked as exempt for disabled, §5.2)</td>
+<td>TOL-COLOR</td>
+</tr>
+</tbody>
+</table></div>
+<h3>3.3 Sidebar states</h3>
+<h4>SIDEBAR-TAB-CONTEXT-MENU-STATES (Figma frame: <code>Sidebar / Tab Context Menu + States</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-SIDEBAR-TAB-CONTEXT-MENU-STATES-01</td>
+<td>FR-TAB-05</td>
+<td>Sidebar / Tab Context Menu + States</td>
+<td>Menu items: Pin/Unpin, Duplicate, Mute/Unmute, Copy link, Move to new window, Close, Close others, Close below</td>
+<td>Eight items in order; separators per Figma; Close in danger only if Figma says so (otherwise text/primary)</td>
+<td>Visual</td>
+</tr>
+<tr>
+<td>TC-UI-SIDEBAR-TAB-CONTEXT-MENU-STATES-02</td>
+<td>FR-TAB-05</td>
+<td>Sidebar / Tab Context Menu + States</td>
+<td>Item hover (H) and keyboard highlight (F)</td>
+<td>Fill bg/elevated; focus ring on keyboard highlight</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-SIDEBAR-TAB-CONTEXT-MENU-STATES-03</td>
+<td>FR-TAB-05</td>
+<td>Sidebar / Tab Context Menu + States</td>
+<td>Disabled item (Dis), e.g. Close below on last tab</td>
+<td>Text tertiary is not sufficient (3.05:1 on elevated); use disabled token per §5.2 with exemption note</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-SIDEBAR-TAB-CONTEXT-MENU-STATES-04</td>
+<td>FR-TAB-02</td>
+<td>Sidebar / Tab Context Menu + States</td>
+<td>Tab row states: D, H, A, F, Loading, Muted, Pinned unread dot</td>
+<td>Each state matches its Figma variant; active indicator ≥ 3:1 (§5.2)</td>
+<td>TOL-COLOR, TOL-POS</td>
+</tr>
+<tr>
+<td>TC-UI-SIDEBAR-TAB-CONTEXT-MENU-STATES-05</td>
+<td>FR-TAB-04</td>
+<td>Sidebar / Tab Context Menu + States</td>
+<td>Unread dot on pinned tile (P1)</td>
+<td>6 px dot, success or accent per Figma; visible at 3:1 against tile</td>
+<td>TOL-COLOR, TOL-POS</td>
+</tr>
+<tr>
+<td>TC-UI-SIDEBAR-TAB-CONTEXT-MENU-STATES-06</td>
+<td>FR-NAV-06</td>
+<td>Sidebar / Tab Context Menu + States</td>
+<td>Loading tab (L)</td>
+<td>Spinner replaces favicon; spinner 1.5 px stroke; spin at 60 fps (TOL-FPS)</td>
+<td>TOL-FPS</td>
+</tr>
+<tr>
+<td>TC-UI-SIDEBAR-TAB-CONTEXT-MENU-STATES-07</td>
+<td>FR-TAB-03</td>
+<td>Sidebar / Tab Context Menu + States</td>
+<td>Pinned tile with no favicon (E)</td>
+<td>Fallback is a Lucide globe glyph in text/secondary on bg/elevated; never an empty square (GAP-01)</td>
+<td>Visual</td>
+</tr>
+</tbody>
+</table></div>
+<h3>3.4 Panels and utilities</h3>
+<h4>DOWNLOADS (Figma frame: <code>Downloads</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-DOWNLOADS-01</td>
+<td>FR-DL-02</td>
+<td>Downloads</td>
+<td>Active download row (L)</td>
+<td>Progress bar 2 px, accent fill on bg/elevated track; pause/cancel icon buttons 1.5 px stroke</td>
+<td>TOL-POS ±1 px, TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-DOWNLOADS-02</td>
+<td>FR-DL-02</td>
+<td>Downloads</td>
+<td>Completed row (D) with Show in Finder</td>
+<td>Show in Finder as text button, Caption/Body Medium; no progress bar</td>
+<td>TOL-TYPE</td>
+</tr>
+<tr>
+<td>TC-UI-DOWNLOADS-03</td>
+<td>FR-DL-02</td>
+<td>Downloads</td>
+<td>Failed row (E) with Retry</td>
+<td>Error label in danger; Retry button shows focus ring on keyboard focus</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-DOWNLOADS-04</td>
+<td>FR-DL-02</td>
+<td>Downloads</td>
+<td>Empty state (Em)</td>
+<td>Message &quot;No downloads&quot; in Body 13/18 text/secondary; icon 20 px Lucide download in text/secondary; Clear hidden</td>
+<td>Visual</td>
+</tr>
+<tr>
+<td>TC-UI-DOWNLOADS-05</td>
+<td>FR-DL-03</td>
+<td>Downloads</td>
+<td>Long filename (D)</td>
+<td>Filename truncates in middle keeping extension visible; tooltip has full name</td>
+<td>TOL-POS</td>
+</tr>
+</tbody>
+</table></div>
+<h4>HISTORY (Figma frame: <code>History</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-HISTORY-01</td>
+<td>FR-HIS-02</td>
+<td>History</td>
+<td>Group headers Today / Yesterday / date</td>
+<td>Headings in Heading 15/20 Semibold or Caption per Figma; ordering as PRD</td>
+<td>TOL-TYPE</td>
+</tr>
+<tr>
+<td>TC-UI-HISTORY-02</td>
+<td>FR-HIS-02</td>
+<td>History</td>
+<td>Row hover shows remove action (H)</td>
+<td>Remove icon appears; icon 1.5 px stroke; button has accessible label</td>
+<td>TOL-POS</td>
+</tr>
+<tr>
+<td>TC-UI-HISTORY-03</td>
+<td>FR-HIS-02</td>
+<td>History</td>
+<td>Search field (F)</td>
+<td>Focus ring visible; placeholder in text/tertiary fails contrast (§5.2); use text/secondary</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-HISTORY-04</td>
+<td>FR-HIS-02</td>
+<td>History</td>
+<td>Empty result (Em)</td>
+<td>&quot;No matching history&quot; message; no broken table layout</td>
+<td>Visual</td>
+</tr>
+<tr>
+<td>TC-UI-HISTORY-05</td>
+<td>FR-HIS-01</td>
+<td>History</td>
+<td>URL column (D)</td>
+<td>URL style 13/18 Regular, truncated with ellipsis, title in Body Medium</td>
+<td>TOL-TYPE</td>
+</tr>
+</tbody>
+</table></div>
+<h4>BOOKMARKS (Figma frame: <code>Bookmarks</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-BOOKMARKS-01</td>
+<td>FR-BKM-02</td>
+<td>Bookmarks</td>
+<td>Folder list with counts (D, A)</td>
+<td>Active folder row bg/elevated with indicator; count in Caption text/secondary</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-BOOKMARKS-02</td>
+<td>FR-BKM-02</td>
+<td>Bookmarks</td>
+<td>Bookmark row hover and edit/delete (H, F)</td>
+<td>Edit and delete icon buttons visible on hover and focus; delete uses danger on hover</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-BOOKMARKS-03</td>
+<td>FR-BKM-02</td>
+<td>Bookmarks</td>
+<td>Empty folder (Em)</td>
+<td>Empty-state copy and icon; no blank list</td>
+<td>Visual</td>
+</tr>
+<tr>
+<td>TC-UI-BOOKMARKS-04</td>
+<td>FR-BKM-02</td>
+<td>Bookmarks</td>
+<td>Search with no result (E)</td>
+<td>Message in Body text/secondary; no danger color (not an error)</td>
+<td>TOL-COLOR</td>
+</tr>
+</tbody>
+</table></div>
+<h4>ADD-BOOKMARK (Figma frame: <code>Add bookmark</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-ADD-BOOKMARK-01</td>
+<td>FR-BKM-01</td>
+<td>Add bookmark</td>
+<td>Popover layout (D)</td>
+<td>Name field, folder select, buttons Save (primary accent), Cancel (ghost), Remove (danger text, only when editing)</td>
+<td>TOL-POS ±1 px</td>
+</tr>
+<tr>
+<td>TC-UI-ADD-BOOKMARK-02</td>
+<td>FR-BKM-01</td>
+<td>Add bookmark</td>
+<td>Focus order and focus ring (F)</td>
+<td>Name field autofocused on open; ring visible on each control</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-ADD-BOOKMARK-03</td>
+<td>FR-BKM-01</td>
+<td>Add bookmark</td>
+<td>Save disabled while name empty (Dis)</td>
+<td>Save uses disabled token; contrast exemption per §5.2</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-ADD-BOOKMARK-04</td>
+<td>FR-BKM-01</td>
+<td>Add bookmark</td>
+<td>Long name (D)</td>
+<td>Field scrolls, no overflow beyond popover</td>
+<td>TOL-POS</td>
+</tr>
+</tbody>
+</table></div>
+<h4>SITE-INFO (Figma frame: <code>Site info</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-SITE-INFO-01</td>
+<td>FR-SEC-01</td>
+<td>Site info</td>
+<td>Secure connection row (D)</td>
+<td>Lock icon in success; label &quot;Connection is secure&quot;; certificate row</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-SITE-INFO-02</td>
+<td>FR-SEC-01</td>
+<td>Site info</td>
+<td>Not secure row (E)</td>
+<td>Warning icon in warning; label in text/primary</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-SITE-INFO-03</td>
+<td>FR-SEC-02</td>
+<td>Site info</td>
+<td>Site settings link (H, F)</td>
+<td>Link focus ring; opens Permissions list</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-SITE-INFO-04</td>
+<td>FR-SEC-02</td>
+<td>Site info</td>
+<td>Permission row states ask/allow/block</td>
+<td>Segmented or select control per Figma; selected state in accent</td>
+<td>TOL-COLOR</td>
+</tr>
+</tbody>
+</table></div>
+<h4>SHARE-MENU (Figma frame: <code>Share menu</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-SHARE-MENU-01</td>
+<td>FR-MENU-02</td>
+<td>Share menu</td>
+<td>Items in order: Copy link, Copy as Markdown link, AirDrop, Mail, Messages, Print, QR code</td>
+<td>Seven items, icons 1.5 px stroke, shortcut hints where defined</td>
+<td>TOL-POS, TOL-TYPE</td>
+</tr>
+<tr>
+<td>TC-UI-SHARE-MENU-02</td>
+<td>FR-MENU-02</td>
+<td>Share menu</td>
+<td>QR code preview (D)</td>
+<td>QR image on bg/surface, quiet zone present, module colors are literal black/white for scannability (documented exception to DS-03)</td>
+<td>Visual</td>
+</tr>
+<tr>
+<td>TC-UI-SHARE-MENU-03</td>
+<td>FR-MENU-02</td>
+<td>Share menu</td>
+<td>Keyboard highlight (F)</td>
+<td>Focus ring and fill bg/elevated</td>
+<td>TOL-COLOR</td>
+</tr>
+</tbody>
+</table></div>
+<h4>PAGE-ACTIONS (Figma frame: <code>Page actions</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-PAGE-ACTIONS-01</td>
+<td>FR-MENU-01</td>
+<td>Page actions</td>
+<td>Items with shortcuts (D)</td>
+<td>Zoom, print, save, view source, etc.; shortcut right aligned</td>
+<td>TOL-TYPE</td>
+</tr>
+<tr>
+<td>TC-UI-PAGE-ACTIONS-02</td>
+<td>FR-MENU-04</td>
+<td>Page actions</td>
+<td>Zoom control (D, A)</td>
+<td>Zoom percentage in Body Medium, +/− icon buttons 1.5 px stroke, reset on 100 % shows disabled reset</td>
+<td>TOL-POS, TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-PAGE-ACTIONS-03</td>
+<td>FR-MENU-01</td>
+<td>Page actions</td>
+<td>Disabled item (Dis), e.g. View source on internal page</td>
+<td>Disabled token; contrast exemption per §5.2</td>
+<td>TOL-COLOR</td>
+</tr>
+</tbody>
+</table></div>
+<h4>PERMISSION-PROMPT (Figma frame: <code>Permission prompt</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-PERMISSION-PROMPT-01</td>
+<td>FR-SEC-03</td>
+<td>Permission prompt</td>
+<td>Device selection (D)</td>
+<td>Dropdown listing devices; selected device in text/primary</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-PERMISSION-PROMPT-02</td>
+<td>FR-SEC-03</td>
+<td>Permission prompt</td>
+<td>Allow / Block / Dismiss (H, F)</td>
+<td>Allow = primary accent; Block = ghost; Dismiss = text button; focus ring visible; default focus on Block (safe default)</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-PERMISSION-PROMPT-03</td>
+<td>FR-SEC-03</td>
+<td>Permission prompt</td>
+<td>Prompt is not dismissable by focus loss silently (E: device unavailable)</td>
+<td>Error line in danger with reason; Allow disabled</td>
+<td>TOL-COLOR</td>
+</tr>
+</tbody>
+</table></div>
+<h4>TOASTS (Figma frame: <code>Toasts</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-TOASTS-01</td>
+<td>FR-MENU-03</td>
+<td>Toasts</td>
+<td>Four variants: success, info, warning, error</td>
+<td>Icon and left accent in success, text/secondary, warning, danger respectively; text in text/primary</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-TOASTS-02</td>
+<td>FR-MENU-03</td>
+<td>Toasts</td>
+<td>Update banner (P1)</td>
+<td>Banner full width of content card, Body text, action button, dismiss icon</td>
+<td>TOL-POS</td>
+</tr>
+<tr>
+<td>TC-UI-TOASTS-03</td>
+<td>FR-MENU-03</td>
+<td>Toasts</td>
+<td>Auto-dismiss timing</td>
+<td>Success/info auto-dismiss after 4 s; warning/error persist until dismissed; hover pauses timer</td>
+<td>Functional with visual check</td>
+</tr>
+<tr>
+<td>TC-UI-TOASTS-04</td>
+<td>FR-MENU-03</td>
+<td>Toasts</td>
+<td>Stacked toasts (3 at once)</td>
+<td>Stack gap 8 px; newest on top; max 3 visible</td>
+<td>TOL-POS ±1 px</td>
+</tr>
+</tbody>
+</table></div>
+<h3>3.5 Settings window</h3>
+<p>Common checks for all Settings frames (applied to every case below):</p>
+<ul>
+<li>Nav width and item states (D, H, A, F) match Settings nav in <code>UI · Settings</code>.</li>
+<li>Content column has a max width per Figma; on short content there is no large dead space (GAP-04).</li>
+<li>Dark only, no light-mode fallback (DS-10).</li>
+</ul>
+<h4>SETTINGS-GENERAL (Figma frame: <code>Settings / General</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-SETTINGS-GENERAL-01</td>
+<td>FR-SET-02</td>
+<td>Settings / General</td>
+<td>Row layout (D): default browser, startup behavior, home page, open links in, language, spellcheck, translate</td>
+<td>Label left, control right, row separators border/subtle; 8 px row padding multiples</td>
+<td>TOL-POS ±1 px, TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-SETTINGS-GENERAL-02</td>
+<td>FR-SET-02</td>
+<td>Settings / General</td>
+<td>Set-as-default button (D, F)</td>
+<td>Primary button; focus ring visible</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-SETTINGS-GENERAL-03</td>
+<td>FR-TAB-10</td>
+<td>Settings / General</td>
+<td>Startup behavior control (restore last session)</td>
+<td>Radio or select; explanatory Caption in text/secondary</td>
+<td>TOL-TYPE</td>
+</tr>
+<tr>
+<td>TC-UI-SETTINGS-GENERAL-04</td>
+<td>FR-SET-02</td>
+<td>Settings / General</td>
+<td>Language row disabled state (Dis)</td>
+<td>Disabled token; exemption per §5.2</td>
+<td>TOL-COLOR</td>
+</tr>
+</tbody>
+</table></div>
+<h4>SETTINGS-APPEARANCE (Figma frame: <code>Settings / Appearance</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-SETTINGS-APPEARANCE-01</td>
+<td>FR-SET-03</td>
+<td>Settings / Appearance</td>
+<td>Dark-only note</td>
+<td>Note in Caption text/secondary; no theme switcher present; accent not selectable (no swatches)</td>
+<td>Visual</td>
+</tr>
+<tr>
+<td>TC-UI-SETTINGS-APPEARANCE-02</td>
+<td>FR-TAB-09</td>
+<td>Settings / Appearance</td>
+<td>Sidebar width display</td>
+<td>Shows 260 px; read-only in MVP (resizable only P2)</td>
+<td>TOL-TYPE</td>
+</tr>
+<tr>
+<td>TC-UI-SETTINGS-APPEARANCE-03</td>
+<td>FR-SET-03</td>
+<td>Settings / Appearance</td>
+<td>Density control (D, A)</td>
+<td>Segmented control; selected segment bg/elevated with text/primary</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-SETTINGS-APPEARANCE-04</td>
+<td>FR-SET-03</td>
+<td>Settings / Appearance</td>
+<td>Sidebar position control (left/right)</td>
+<td>Preview thumbnail uses tokens only; selected state in accent outline</td>
+<td>TOL-COLOR</td>
+</tr>
+</tbody>
+</table></div>
+<h4>SETTINGS-PRIVACY-SECURITY (Figma frame: <code>Settings / Privacy &amp; Security</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-SETTINGS-PRIVACY-SECURITY-01</td>
+<td>FR-SEC-04</td>
+<td>Settings / Privacy &amp; Security</td>
+<td>Tracker blocking toggle (on, off)</td>
+<td>Toggle on: accent track; off: border/default track; knob contrast ≥ 3:1 against track</td>
+<td>TOL-COLOR, TOL-POS</td>
+</tr>
+<tr>
+<td>TC-UI-SETTINGS-PRIVACY-SECURITY-02</td>
+<td>FR-HIS-03</td>
+<td>Settings / Privacy &amp; Security</td>
+<td>Clear browsing data: range segmented (hour/day/week/all) and types</td>
+<td>Segments and checkboxes per Figma; destructive Clear button in danger with confirmation</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-SETTINGS-PRIVACY-SECURITY-03</td>
+<td>FR-SEC-07</td>
+<td>Settings / Privacy &amp; Security</td>
+<td>Saved passwords row (P2)</td>
+<td>Row labelled Keychain; disabled or &quot;Soon&quot; state marked</td>
+<td>Visual</td>
+</tr>
+<tr>
+<td>TC-UI-SETTINGS-PRIVACY-SECURITY-04</td>
+<td>FR-SEC-04</td>
+<td>Settings / Privacy &amp; Security</td>
+<td>Empty per-site exceptions list (Em)</td>
+<td>Empty message, no empty table</td>
+<td>Visual</td>
+</tr>
+</tbody>
+</table></div>
+<h4>SETTINGS-SEARCH (Figma frame: <code>Settings / Search</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-SETTINGS-SEARCH-01</td>
+<td>FR-SET-04</td>
+<td>Settings / Search</td>
+<td>Default engine list with radio (D, A)</td>
+<td>Selected engine accent radio; names Body Medium; URL style for template</td>
+<td>TOL-COLOR, TOL-TYPE</td>
+</tr>
+<tr>
+<td>TC-UI-SETTINGS-SEARCH-02</td>
+<td>FR-SET-04</td>
+<td>Settings / Search</td>
+<td>Add custom engine form (F, E)</td>
+<td>Validation error in danger below field; Save disabled until valid</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-SETTINGS-SEARCH-03</td>
+<td>FR-SET-04</td>
+<td>Settings / Search</td>
+<td>Suggestions toggle</td>
+<td>Toggle per §3.5 common rules</td>
+<td>TOL-COLOR</td>
+</tr>
+</tbody>
+</table></div>
+<h4>SETTINGS-SIDEBAR-TABS (Figma frame: <code>Settings / Sidebar &amp; Tabs</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-SETTINGS-SIDEBAR-TABS-01</td>
+<td>FR-SET-05</td>
+<td>Settings / Sidebar &amp; Tabs</td>
+<td>Auto-hide option set (D)</td>
+<td>Options: Never, On hover, Always; selected in accent</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-SETTINGS-SIDEBAR-TABS-02</td>
+<td>FR-SET-05</td>
+<td>Settings / Sidebar &amp; Tabs</td>
+<td>Pinned behavior and tab close behavior</td>
+<td>Labels and helper Captions readable (text/secondary)</td>
+<td>TOL-TYPE</td>
+</tr>
+</tbody>
+</table></div>
+<h4>SETTINGS-SHORTCUTS (Figma frame: <code>Settings / Shortcuts</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-SETTINGS-SHORTCUTS-01</td>
+<td>FR-SET-06</td>
+<td>Settings / Shortcuts</td>
+<td>Shortcut list (D)</td>
+<td>Two columns: action (Body), key combo (URL style or Caption); glyphs ⌘ ⇧ ⌥ render in SF</td>
+<td>TOL-TYPE</td>
+</tr>
+<tr>
+<td>TC-UI-SETTINGS-SHORTCUTS-02</td>
+<td>FR-TAB-07</td>
+<td>Settings / Shortcuts</td>
+<td>Cmd+1..9 and Cmd+Shift+[ / ] rows present</td>
+<td>Rows exist and match PRD; no duplicate combos (GAP-10 closed 2026-12-03)</td>
+<td>Visual</td>
+</tr>
+<tr>
+<td>TC-UI-SETTINGS-SHORTCUTS-03</td>
+<td>FR-SET-06</td>
+<td>Settings / Shortcuts</td>
+<td>Remap control (P2)</td>
+<td>Hidden or disabled with &quot;Soon&quot; label in MVP</td>
+<td>Visual</td>
+</tr>
+</tbody>
+</table></div>
+<h4>SETTINGS-ABOUT (Figma frame: <code>Settings / About</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-SETTINGS-ABOUT-01</td>
+<td>FR-SET-07</td>
+<td>Settings / About</td>
+<td>Logo and version (D)</td>
+<td>Brand/AppIcon instance from <code>cora-crescent</code> (GAP-08 closed); version in URL style or Body</td>
+<td>TOL-POS, visual</td>
+</tr>
+<tr>
+<td>TC-UI-SETTINGS-ABOUT-02</td>
+<td>FR-SET-07</td>
+<td>Settings / About</td>
+<td>Check for update button (D, L, E)</td>
+<td>Loading spinner; error text in danger (&quot;Could not reach update server&quot;); network call only on click (NFR-SEC-02)</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-SETTINGS-ABOUT-03</td>
+<td>FR-SET-07</td>
+<td>Settings / About</td>
+<td>Short-content layout</td>
+<td>No large dead space below content (GAP-04)</td>
+<td>Visual</td>
+</tr>
+</tbody>
+</table></div>
+<h3>3.6 Onboarding</h3>
+<h4>ONBOARDING-1-WELCOME (Figma frame: <code>Onboarding / 1 Welcome</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-ONBOARDING-1-WELCOME-01</td>
+<td>FR-ONB-01</td>
+<td>Onboarding / 1 Welcome</td>
+<td>Tagline and primary action (D)</td>
+<td>Tagline &quot;Browser, quietly.&quot;; primary Continue; Skip as ghost button</td>
+<td>TOL-TYPE, TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-ONBOARDING-1-WELCOME-02</td>
+<td>FR-ONB-01</td>
+<td>Onboarding / 1 Welcome</td>
+<td>Hero image region</td>
+<td>Hero is real artwork, not placeholder (GAP-03)</td>
+<td>Visual, manual</td>
+</tr>
+<tr>
+<td>TC-UI-ONBOARDING-1-WELCOME-03</td>
+<td>FR-ONB-01</td>
+<td>Onboarding / 1 Welcome</td>
+<td>Skip is reachable by keyboard (F)</td>
+<td>Focus order: Skip, Continue; focus ring visible</td>
+<td>TOL-COLOR</td>
+</tr>
+</tbody>
+</table></div>
+<h4>ONBOARDING-2-IMPORT (Figma frame: <code>Onboarding / 2 Import</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-ONBOARDING-2-IMPORT-01</td>
+<td>FR-BKM-03</td>
+<td>Onboarding / 2 Import</td>
+<td>Source list: Chrome, Safari, Arc (D, A, Dis)</td>
+<td>Checkbox list; unavailable source disabled with reason Caption</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-ONBOARDING-2-IMPORT-02</td>
+<td>FR-ONB-01</td>
+<td>Onboarding / 2 Import</td>
+<td>Importing state (L)</td>
+<td>Progress indicator and copy; Continue disabled while importing</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-ONBOARDING-2-IMPORT-03</td>
+<td>FR-ONB-01</td>
+<td>Onboarding / 2 Import</td>
+<td>Import error (E)</td>
+<td>Error in danger with Retry and Skip</td>
+<td>TOL-COLOR</td>
+</tr>
+</tbody>
+</table></div>
+<h4>ONBOARDING-3-SEARCH-DEFAULT (Figma frame: <code>Onboarding / 3 Search &amp; Default</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-ONBOARDING-3-SEARCH-DEFAULT-01</td>
+<td>FR-ONB-01</td>
+<td>Onboarding / 3 Search &amp; Default</td>
+<td>Search engine selection (D, A)</td>
+<td>Radio list; default first option selected</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-ONBOARDING-3-SEARCH-DEFAULT-02</td>
+<td>FR-ONB-01</td>
+<td>Onboarding / 3 Search &amp; Default</td>
+<td>Set as default browser (D, F, E)</td>
+<td>Primary button; if macOS call fails, error in danger and flow continues</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-ONBOARDING-3-SEARCH-DEFAULT-03</td>
+<td>FR-ONB-01</td>
+<td>Onboarding / 3 Search &amp; Default</td>
+<td>Finish button and step dots</td>
+<td>Step indicator 3 of 3; Finish primary</td>
+<td>TOL-POS</td>
+</tr>
+</tbody>
+</table></div>
+<h3>3.7 Advanced</h3>
+<h4>SPLIT-VIEW (Figma frame: <code>Split view</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-SPLIT-VIEW-01</td>
+<td>FR-ADV-01</td>
+<td>Split view</td>
+<td>Two panes at default divider (D)</td>
+<td>Panes equal width minus divider; divider 1 px border/default with grab area ≥ 8 px</td>
+<td>TOL-POS ±1 px</td>
+</tr>
+<tr>
+<td>TC-UI-SPLIT-VIEW-02</td>
+<td>FR-ADV-01</td>
+<td>Split view</td>
+<td>Focus ring on active pane (F)</td>
+<td>Focus ring around active pane only; inactive has no ring</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-SPLIT-VIEW-03</td>
+<td>FR-ADV-01</td>
+<td>Split view</td>
+<td>Divider hover and drag (H, A)</td>
+<td>Cursor <code>col-resize</code>; divider highlights to text/tertiary-compliant token (§5.2)</td>
+<td>Visual</td>
+</tr>
+<tr>
+<td>TC-UI-SPLIT-VIEW-04</td>
+<td>FR-ADV-01</td>
+<td>Split view</td>
+<td>Minimum pane width (900x600)</td>
+<td>Pane min width defined; below min the split is disabled with message</td>
+<td>Visual</td>
+</tr>
+</tbody>
+</table></div>
+<h4>N/A (dropped) AI-ASSISTANT-PANEL (Figma frame <code>AI assistant panel</code>: remove, DD-09)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-AI-ASSISTANT-PANEL-01</td>
+<td>FR-ADV-02</td>
+<td>AI assistant panel</td>
+<td>N/A (dropped): summary chip (D, H)</td>
+<td>Chip in bg/elevated with text/secondary; hover accent text (no longer built)</td>
+<td>N/A</td>
+</tr>
+<tr>
+<td>TC-UI-AI-ASSISTANT-PANEL-02</td>
+<td>FR-ADV-02</td>
+<td>AI assistant panel</td>
+<td>N/A (dropped): chat input and attach (D, F, Dis)</td>
+<td>Attach icon 1.5 px stroke; send disabled when empty (no longer built)</td>
+<td>N/A</td>
+</tr>
+<tr>
+<td>TC-UI-AI-ASSISTANT-PANEL-03</td>
+<td>FR-ADV-02</td>
+<td>AI assistant panel</td>
+<td>N/A (dropped): not configured (Em)</td>
+<td>DROPPED 2026-12-03: do not build UI; remove frame (DD-09)</td>
+<td>N/A</td>
+</tr>
+</tbody>
+</table></div>
+<h4>PICTURE-IN-PICTURE (Figma frame: <code>Picture in picture</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-PICTURE-IN-PICTURE-01</td>
+<td>FR-ADV-03</td>
+<td>Picture in picture</td>
+<td>Floating window controls on hover (H)</td>
+<td>Play/pause, close, return buttons 1.5 px stroke on scrim-free overlay; controls hidden when idle</td>
+<td>TOL-POS, TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-PICTURE-IN-PICTURE-02</td>
+<td>FR-ADV-03</td>
+<td>Picture in picture</td>
+<td>Default corner and size</td>
+<td>Bottom-right, 16 px margin from window edge; size per Figma</td>
+<td>TOL-POS ±1 px</td>
+</tr>
+<tr>
+<td>TC-UI-PICTURE-IN-PICTURE-03</td>
+<td>FR-ADV-03</td>
+<td>Picture in picture</td>
+<td>Focus on close</td>
+<td>Focus ring; VoiceOver label &quot;Close picture in picture&quot;</td>
+<td>TOL-COLOR</td>
+</tr>
+</tbody>
+</table></div>
+<h4>TAB-OVERVIEW (Figma frame: <code>Tab overview</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-TAB-OVERVIEW-01</td>
+<td>FR-TAB-11</td>
+<td>Tab overview</td>
+<td>Grid of tab cards (D)</td>
+<td>Card radius 12; inset 8; title Caption/Body Medium truncated</td>
+<td>TOL-POS ±1 px, TOL-TYPE</td>
+</tr>
+<tr>
+<td>TC-UI-TAB-OVERVIEW-02</td>
+<td>FR-TAB-11</td>
+<td>Tab overview</td>
+<td>Search field (F) and filtered result (A)</td>
+<td>Matched text highlighted with accent underline, not background color that breaks contrast</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-TAB-OVERVIEW-03</td>
+<td>FR-TAB-11</td>
+<td>Tab overview</td>
+<td>No match (Em)</td>
+<td>Message in text/secondary</td>
+<td>Visual</td>
+</tr>
+</tbody>
+</table></div>
+<h4>NEW-TAB-PAGE (Figma frame: <code>New Tab page</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-NEW-TAB-PAGE-01</td>
+<td>FR-ADV-04</td>
+<td>New Tab page</td>
+<td>Clock and greeting (D)</td>
+<td>Clock Title 20/28 Semibold or Heading per Figma; dynamic; masked in diff</td>
+<td>TOL-TYPE</td>
+</tr>
+<tr>
+<td>TC-UI-NEW-TAB-PAGE-02</td>
+<td>FR-ADV-04</td>
+<td>New Tab page</td>
+<td>Six favorite tiles (D, H, F)</td>
+<td>Six tiles; each has an icon or favicon (GAP-07 must be closed); hover fill bg/elevated; focus ring</td>
+<td>TOL-COLOR, visual</td>
+</tr>
+<tr>
+<td>TC-UI-NEW-TAB-PAGE-03</td>
+<td>FR-ADV-04</td>
+<td>New Tab page</td>
+<td>Empty favorites (Em)</td>
+<td>Add-favorite tile shown with Lucide plus icon and label &quot;Add favorite&quot;</td>
+<td>Visual</td>
+</tr>
+<tr>
+<td>TC-UI-NEW-TAB-PAGE-04</td>
+<td>FR-ADV-04</td>
+<td>New Tab page</td>
+<td>Search field (F)</td>
+<td>Focus ring; placeholder contrast per §5.2</td>
+<td>TOL-COLOR</td>
+</tr>
+</tbody>
+</table></div>
+<h3>3.8 Private window and errors</h3>
+<h4>PRIVATE-WINDOW (Figma frame: <code>Private window</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-PRIVATE-WINDOW-01</td>
+<td>FR-SEC-06</td>
+<td>Private window</td>
+<td>Distinct banner (D)</td>
+<td>Banner visible, distinct from normal window; text in text/primary; not color alone (includes text label &quot;Private&quot;)</td>
+<td>TOL-COLOR, TOL-POS</td>
+</tr>
+<tr>
+<td>TC-UI-PRIVATE-WINDOW-02</td>
+<td>FR-SEC-06</td>
+<td>Private window</td>
+<td>Sidebar and address bar match normal window except banner</td>
+<td>Only the banner and private indicator differ</td>
+<td>TOL-PIXEL</td>
+</tr>
+<tr>
+<td>TC-UI-PRIVATE-WINDOW-03</td>
+<td>FR-SEC-06</td>
+<td>Private window</td>
+<td>Close-window confirmation or data-wipe message (F)</td>
+<td>Copy states data is wiped on close</td>
+<td>Visual</td>
+</tr>
+</tbody>
+</table></div>
+<h4>ERROR-NO-INTERNET (Figma frame: <code>Error · No internet</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-ERROR-NO-INTERNET-01</td>
+<td>FR-ERR-01</td>
+<td>Error · No internet</td>
+<td>Illustration/icon and title (D)</td>
+<td>Icon in text/secondary stroke 1.5; title Heading 15/20 Semibold</td>
+<td>TOL-TYPE, TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-ERROR-NO-INTERNET-02</td>
+<td>FR-ERR-01</td>
+<td>Error · No internet</td>
+<td>Retry button (D, H, F, L)</td>
+<td>Primary; loading shows spinner and disabled label</td>
+<td>TOL-COLOR</td>
+</tr>
+</tbody>
+</table></div>
+<h4>ERROR-PAGE-NOT-FOUND (Figma frame: <code>Error · Page not found</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-ERROR-PAGE-NOT-FOUND-01</td>
+<td>FR-ERR-02</td>
+<td>Error · Page not found</td>
+<td>Retry and Go back buttons (D, F)</td>
+<td>Retry primary, Go back ghost; order per Figma; focus visible</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-ERROR-PAGE-NOT-FOUND-02</td>
+<td>FR-ERR-02</td>
+<td>Error · Page not found</td>
+<td>Unreachable host message with long host name</td>
+<td>Host truncates with ellipsis; no overflow</td>
+<td>TOL-POS</td>
+</tr>
+</tbody>
+</table></div>
+<h4>ERROR-INSECURE-CONNECTION (Figma frame: <code>Error · Insecure connection</code>)</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UI-ERROR-INSECURE-CONNECTION-01</td>
+<td>FR-SEC-05</td>
+<td>Error · Insecure connection</td>
+<td>Go back (primary) and Advanced (ghost)</td>
+<td>Go back is primary accent; Advanced ghost; order and focus match Figma</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-ERROR-INSECURE-CONNECTION-02</td>
+<td>FR-SEC-05</td>
+<td>Error · Insecure connection</td>
+<td>Warning icon and title</td>
+<td>Icon in warning or danger per Figma; text/primary title</td>
+<td>TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UI-ERROR-INSECURE-CONNECTION-03</td>
+<td>FR-NAV-07</td>
+<td>Error · Insecure connection</td>
+<td>HTTP-only interstitial text</td>
+<td>Copy names the host and states HTTP is unencrypted; no URL color cues only</td>
+<td>Visual</td>
+</tr>
+</tbody>
+</table></div>
+<h3>3.9 Coverage check</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Figma frame</th>
+<th>Cases</th>
+<th>Covered states</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Main / Sidebar Open</td>
+<td>13</td>
+<td>D, H, A, F, L, Em</td>
+</tr>
+<tr>
+<td>Main / Sidebar Collapsed + Peek</td>
+<td>4</td>
+<td>D, H (peek), F</td>
+</tr>
+<tr>
+<td>Overlay / Command Palette</td>
+<td>7</td>
+<td>D, A, Em</td>
+</tr>
+<tr>
+<td>Overlay / Find in Page</td>
+<td>4</td>
+<td>D, E, Dis/Em</td>
+</tr>
+<tr>
+<td>Sidebar / Tab Context Menu + States</td>
+<td>7</td>
+<td>D, H, F, A, Dis, L, E</td>
+</tr>
+<tr>
+<td>Downloads</td>
+<td>5</td>
+<td>D, L, E, Em</td>
+</tr>
+<tr>
+<td>History</td>
+<td>5</td>
+<td>D, H, F, Em</td>
+</tr>
+<tr>
+<td>Bookmarks</td>
+<td>4</td>
+<td>D, A, H, F, Em, E</td>
+</tr>
+<tr>
+<td>Add bookmark</td>
+<td>4</td>
+<td>D, F, Dis (no error state in Figma, GAP-11)</td>
+</tr>
+<tr>
+<td>Site info</td>
+<td>4</td>
+<td>D, E, H, F</td>
+</tr>
+<tr>
+<td>Share menu</td>
+<td>3</td>
+<td>D, F</td>
+</tr>
+<tr>
+<td>Page actions</td>
+<td>3</td>
+<td>D, A, Dis</td>
+</tr>
+<tr>
+<td>Permission prompt</td>
+<td>3</td>
+<td>D, H, F, E</td>
+</tr>
+<tr>
+<td>Toasts</td>
+<td>4</td>
+<td>success, info, warning, error, stacked</td>
+</tr>
+<tr>
+<td>Settings / General</td>
+<td>4</td>
+<td>D, F, Dis</td>
+</tr>
+<tr>
+<td>Settings / Appearance</td>
+<td>4</td>
+<td>D, A</td>
+</tr>
+<tr>
+<td>Settings / Privacy &amp; Security</td>
+<td>4</td>
+<td>D, E, Em</td>
+</tr>
+<tr>
+<td>Settings / Search</td>
+<td>3</td>
+<td>D, A, F, E</td>
+</tr>
+<tr>
+<td>Settings / Sidebar &amp; Tabs</td>
+<td>2</td>
+<td>D, A</td>
+</tr>
+<tr>
+<td>Settings / Shortcuts</td>
+<td>3</td>
+<td>D, Visual (P2)</td>
+</tr>
+<tr>
+<td>Settings / About</td>
+<td>3</td>
+<td>D, L, E</td>
+</tr>
+<tr>
+<td>Onboarding / 1 Welcome</td>
+<td>3</td>
+<td>D, F</td>
+</tr>
+<tr>
+<td>Onboarding / 2 Import</td>
+<td>3</td>
+<td>D, A, Dis, L, E</td>
+</tr>
+<tr>
+<td>Onboarding / 3 Search &amp; Default</td>
+<td>3</td>
+<td>D, A, F, E</td>
+</tr>
+<tr>
+<td>Split view</td>
+<td>4</td>
+<td>D, F, H, A</td>
+</tr>
+<tr>
+<td>AI assistant panel (dropped, DD-09)</td>
+<td>3</td>
+<td>D, H, F, Dis, Em</td>
+</tr>
+<tr>
+<td>Picture in picture</td>
+<td>3</td>
+<td>H, D, F</td>
+</tr>
+<tr>
+<td>Tab overview</td>
+<td>3</td>
+<td>D, F, A, Em</td>
+</tr>
+<tr>
+<td>New Tab page</td>
+<td>4</td>
+<td>D, H, F, Em</td>
+</tr>
+<tr>
+<td>Private window</td>
+<td>3</td>
+<td>D, F</td>
+</tr>
+<tr>
+<td>Error · No internet</td>
+<td>2</td>
+<td>D, H, F, L</td>
+</tr>
+<tr>
+<td>Error · Page not found</td>
+<td>2</td>
+<td>D, F</td>
+</tr>
+<tr>
+<td>Error · Insecure connection</td>
+<td>3</td>
+<td>D, F</td>
+</tr>
+</tbody>
+</table></div>
+<p>Total: 33 frames, 129 visual cases (verified by count of TC-UI rows). Frames with a state missing from Figma (e.g. error on Add bookmark) are marked GAP and not counted as passed.</p>
+<hr />
+<h2 id="4-interaction-and-ux-tests">4. Interaction and UX tests</h2>
+<h3>4.1 Keyboard-only navigation per surface</h3>
+<p>Every surface must be fully operable without a mouse. Test with Full Keyboard Access on (System Settings › Keyboard › Keyboard navigation).</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Surface</th>
+<th>Entry key</th>
+<th>Required keyboard path</th>
+<th>Exit</th>
+<th>Test ID</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Main window</td>
+<td>Cmd+L</td>
+<td>Address bar → Back → Forward → Reload → tab list → pinned tiles → new tab → content</td>
+<td>Esc returns focus to content</td>
+<td>TC-UX-KB-MAIN-01</td>
+</tr>
+<tr>
+<td>Sidebar (expanded)</td>
+<td>Cmd+Shift+S (GAP-10 closed 2026-12-03)</td>
+<td>Toggle → address bar → pinned → tab list (Up/Down)</td>
+<td>Esc returns to content</td>
+<td>TC-UX-KB-SIDEBAR-01</td>
+</tr>
+<tr>
+<td>Sidebar (peek)</td>
+<td>Keyboard reveal shortcut (to define)</td>
+<td>Peek reachable without pointer; Tab enters sidebar</td>
+<td>Esc or leaving focus collapses peek</td>
+<td>TC-UX-KB-PEEK-01</td>
+</tr>
+<tr>
+<td>Command palette</td>
+<td>Cmd+K</td>
+<td>Input → results (Up/Down) → Enter / Cmd+Enter → Esc</td>
+<td>Esc closes; focus returns to prior element</td>
+<td>TC-UX-KB-PALETTE-01</td>
+</tr>
+<tr>
+<td>Tab context menu</td>
+<td>Keyboard menu key or Shift+F10 on tab row</td>
+<td>Up/Down, Enter, Esc</td>
+<td>Focus returns to tab row</td>
+<td>TC-UX-KB-CTX-01</td>
+</tr>
+<tr>
+<td>Find in page</td>
+<td>Cmd+F</td>
+<td>Field → Shift+Tab to prev/next → close</td>
+<td>Esc closes, focus to content</td>
+<td>TC-UX-KB-FIND-01</td>
+</tr>
+<tr>
+<td>Downloads popover</td>
+<td>Keyboard shortcut (to define) or toolbar button</td>
+<td>Rows → action buttons (Retry, Show in Finder, Clear)</td>
+<td>Esc</td>
+<td>TC-UX-KB-DL-01</td>
+</tr>
+<tr>
+<td>History page</td>
+<td>Cmd+Y (P2)</td>
+<td>Search → list rows → remove</td>
+<td>Cmd+W closes tab</td>
+<td>TC-UX-KB-HIS-01</td>
+</tr>
+<tr>
+<td>Bookmarks page</td>
+<td>Settings or menu</td>
+<td>Folder list → rows → edit/delete</td>
+<td>Esc / close</td>
+<td>TC-UX-KB-BKM-01</td>
+</tr>
+<tr>
+<td>Add bookmark popover</td>
+<td>Cmd+D</td>
+<td>Name → folder → Save / Cancel / Remove</td>
+<td>Esc cancels</td>
+<td>TC-UX-KB-ADDBKM-01</td>
+</tr>
+<tr>
+<td>Site info</td>
+<td>Click lock (or keyboard activation of lock)</td>
+<td>Rows → site settings link</td>
+<td>Esc</td>
+<td>TC-UX-KB-SITE-01</td>
+</tr>
+<tr>
+<td>Share menu</td>
+<td>Menu key</td>
+<td>Items in order</td>
+<td>Esc</td>
+<td>TC-UX-KB-SHARE-01</td>
+</tr>
+<tr>
+<td>Page actions</td>
+<td>Menu key / button</td>
+<td>Items, zoom controls</td>
+<td>Esc</td>
+<td>TC-UX-KB-PAGE-01</td>
+</tr>
+<tr>
+<td>Permission prompt</td>
+<td>Auto-focus on open</td>
+<td>Device → Block (default) → Allow → Dismiss</td>
+<td>Dismiss</td>
+<td>TC-UX-KB-PERM-01</td>
+</tr>
+<tr>
+<td>Toasts</td>
+<td>Not focusable by default</td>
+<td>Action button of update banner reachable via Tab after toast announced</td>
+<td>Dismiss icon</td>
+<td>TC-UX-KB-TOAST-01</td>
+</tr>
+<tr>
+<td>Settings window</td>
+<td>Cmd+,</td>
+<td>Nav list (Up/Down) → content controls → Tab</td>
+<td>Cmd+W</td>
+<td>TC-UX-KB-SET-01</td>
+</tr>
+<tr>
+<td>Onboarding</td>
+<td>Launch</td>
+<td>Welcome → Import → Search &amp; Default; Skip available at each step</td>
+<td>Finish</td>
+<td>TC-UX-KB-ONB-01</td>
+</tr>
+<tr>
+<td>Split view</td>
+<td>Shortcut (to define)</td>
+<td>Focus pane A → pane B → divider (Left/Right arrows move divider)</td>
+<td>Exit split</td>
+<td>TC-UX-KB-SPLIT-01</td>
+</tr>
+<tr>
+<td>AI assistant panel (DROPPED, N/A)</td>
+<td>N/A</td>
+<td>N/A</td>
+<td>N/A</td>
+<td>TC-UX-KB-AI-01 (N/A)</td>
+</tr>
+<tr>
+<td>PiP</td>
+<td>Button</td>
+<td>Play/pause → close → return</td>
+<td>Esc (to define)</td>
+<td>TC-UX-KB-PIP-01</td>
+</tr>
+<tr>
+<td>Tab overview</td>
+<td>Cmd+Shift+A</td>
+<td>Search → cards (arrow keys grid) → Enter</td>
+<td>Esc</td>
+<td>TC-UX-KB-TABOV-01</td>
+</tr>
+<tr>
+<td>New Tab page</td>
+<td>Cmd+T</td>
+<td>Address/search field → tiles (arrow keys) → Enter</td>
+<td>Cmd+L</td>
+<td>TC-UX-KB-NTP-01</td>
+</tr>
+<tr>
+<td>Error pages</td>
+<td>Load</td>
+<td>Retry → Go back / Advanced</td>
+<td>—</td>
+<td>TC-UX-KB-ERR-01</td>
+</tr>
+</tbody>
+</table></div>
+<p>Pass criteria: every row reaches and operates every control with keyboard alone; no focus trap except modal popovers (which trap intentionally and release on Esc).</p>
+<h3>4.2 Focus order and focus ring visibility</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Test ID</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Tolerance / method</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UX-FOCUS-01</td>
+<td>Focus ring presence on all focusable controls</td>
+<td>2 px accent (<code>#F4F4F5</code>) outline, 2 px offset; contrast vs bg/base 17.54:1, vs bg/elevated 14.42:1 (pass 3:1)</td>
+<td>Pixel sample at ring pixels; TOL-COLOR</td>
+</tr>
+<tr>
+<td>TC-UX-FOCUS-02</td>
+<td>Focus ring on text input</td>
+<td>Ring replaces border (no double ring)</td>
+<td>Visual</td>
+</tr>
+<tr>
+<td>TC-UX-FOCUS-03</td>
+<td>Focus order in each modal</td>
+<td>DOM order equals visual order (top-left to bottom-right)</td>
+<td>Tab-order dump via AX tree (<code>Accessibility.getFullAXTree</code>)</td>
+</tr>
+<tr>
+<td>TC-UX-FOCUS-04</td>
+<td>Focus restore</td>
+<td>After closing palette, popover, menu, focus returns to trigger</td>
+<td>Scripted test</td>
+</tr>
+<tr>
+<td>TC-UX-FOCUS-05</td>
+<td>Focus not hidden by sidebar peek</td>
+<td>Focus moving into peek reveals peek; leaving collapses</td>
+<td>Scripted</td>
+</tr>
+<tr>
+<td>TC-UX-FOCUS-06</td>
+<td>Focus ring not clipped by overflow</td>
+<td>Ring visible at card edges and tile edges</td>
+<td>Visual at 2x</td>
+</tr>
+</tbody>
+</table></div>
+<h3>4.3 Shortcut discoverability</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Test ID</th>
+<th>Check</th>
+<th>Expected</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UX-SC-01</td>
+<td>Every shortcut in PRD appears in native menu bar (FR-MENU-05)</td>
+<td>Menu item shows shortcut glyph</td>
+</tr>
+<tr>
+<td>TC-UX-SC-02</td>
+<td>Command palette shows hints for commands with shortcuts (FR-CMD-03)</td>
+<td>Right-aligned hint text</td>
+</tr>
+<tr>
+<td>TC-UX-SC-03</td>
+<td>Settings › Shortcuts lists all shortcuts</td>
+<td>Match count with menu (diff script)</td>
+</tr>
+<tr>
+<td>TC-UX-SC-04</td>
+<td>Tooltips on icon-only controls show shortcut when one exists</td>
+<td>e.g. New tab shows &quot;New tab ⌘T&quot;</td>
+</tr>
+<tr>
+<td>TC-UX-SC-05</td>
+<td>Conflicts</td>
+<td>No two actions share a shortcut; GAP-10 closed 2026-12-03 (palette = Cmd+K, sidebar = Cmd+Shift+S)</td>
+</tr>
+</tbody>
+</table></div>
+<h3>4.4 Animation</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Test ID</th>
+<th>Check</th>
+<th>Expected</th>
+<th>Method</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UX-ANIM-01</td>
+<td>Sidebar collapse duration</td>
+<td>150–250 ms (target 200 ms), ease-out</td>
+<td>Record at 240 fps (<code>screencapture -V</code> or Instruments Core Animation)</td>
+</tr>
+<tr>
+<td>TC-UX-ANIM-02</td>
+<td>Sidebar peek in/out</td>
+<td>150–250 ms each direction; peek out delay ≤ 150 ms after pointer leaves</td>
+<td>Timed capture</td>
+</tr>
+<tr>
+<td>TC-UX-ANIM-03</td>
+<td>Frame rate during collapse/peek</td>
+<td>≥ 58 fps average; no frame &gt; 33 ms (TOL-FPS)</td>
+<td>Instruments Animation Hitches</td>
+</tr>
+<tr>
+<td>TC-UX-ANIM-04</td>
+<td>Palette open</td>
+<td>Visible ≤ 100 ms after shortcut (NFR-PERF-02); animation ≤ 150 ms</td>
+<td>Timed capture</td>
+</tr>
+<tr>
+<td>TC-UX-ANIM-05</td>
+<td>Tab switch feedback</td>
+<td>≤ 100 ms to visual change (NFR-PERF-02)</td>
+<td>Timed capture</td>
+</tr>
+<tr>
+<td>TC-UX-ANIM-06</td>
+<td>Spinner</td>
+<td>Continuous, no stutter at 60 fps</td>
+<td>Visual</td>
+</tr>
+<tr>
+<td>TC-UX-ANIM-07</td>
+<td>No animation on Find-in-page highlight updates (immediate)</td>
+<td>Immediate update, no flicker</td>
+<td>Visual</td>
+</tr>
+</tbody>
+</table></div>
+<h3>4.5 Drag and drop</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Test ID</th>
+<th>Check</th>
+<th>Expected</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UX-DND-01</td>
+<td>Reorder tabs within list (FR-TAB-06)</td>
+<td>Drop indicator 2 px accent line; order persists after relaunch (FR-TAB-10)</td>
+</tr>
+<tr>
+<td>TC-UX-DND-02</td>
+<td>Drag normal → pinned area</td>
+<td>Tile appears in pinned grid; pinned state set</td>
+</tr>
+<tr>
+<td>TC-UX-DND-03</td>
+<td>Drag pinned → normal area</td>
+<td>Unpins; appears at drop position</td>
+</tr>
+<tr>
+<td>TC-UX-DND-04</td>
+<td>Drag cancel (Esc or drop outside)</td>
+<td>Original order restored; no state change</td>
+</tr>
+<tr>
+<td>TC-UX-DND-05</td>
+<td>Drag link from page to tab list</td>
+<td>Opens new tab at drop position (if specified; otherwise to define)</td>
+</tr>
+<tr>
+<td>TC-UX-DND-06</td>
+<td>Reduced motion</td>
+<td>Drag still works; no spring animation (§5.5)</td>
+</tr>
+</tbody>
+</table></div>
+<h3>4.6 Resize behavior</h3>
+<p>Each window size is tested in normal and collapsed sidebar mode, light/dark-independent (dark only).</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Window size</th>
+<th>Sidebar</th>
+<th>Test IDs</th>
+<th>Expected</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>900x600 (minimum)</td>
+<td>Open</td>
+<td>TC-UX-RESIZE-900-01</td>
+<td>Sidebar 260 px; content ≥ 640 px; no horizontal scroll; address bar URL truncates; tab titles truncate</td>
+</tr>
+<tr>
+<td>900x600</td>
+<td>Collapsed</td>
+<td>TC-UX-RESIZE-900-02</td>
+<td>Toolbar fits; no clipped controls</td>
+</tr>
+<tr>
+<td>1280x800</td>
+<td>Open</td>
+<td>TC-UX-RESIZE-1280-01</td>
+<td>Matches Figma scale with no layout shift</td>
+</tr>
+<tr>
+<td>1512x982 (Figma frame size)</td>
+<td>Open</td>
+<td>TC-UX-RESIZE-1512-01</td>
+<td>Pixel match to Figma frame (TOL-PIXEL)</td>
+</tr>
+<tr>
+<td>2560x1440</td>
+<td>Open</td>
+<td>TC-UX-RESIZE-2560-01</td>
+<td>Sidebar stays 260 px; content grows; no stretched text</td>
+</tr>
+<tr>
+<td>All sizes</td>
+<td>Resize drag</td>
+<td>TC-UX-RESIZE-ALL-01</td>
+<td>No flicker; content reflows within one frame; sidebar width constant</td>
+</tr>
+</tbody>
+</table></div>
+<p>Minimum window 900x600 is a proposal; confirm with Kay (not in PRD). Track as open decision in 06-PROGRESS-TRACKER.md.</p>
+<h3>4.7 Truncation and ellipsis</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Test ID</th>
+<th>Element</th>
+<th>Input</th>
+<th>Expected</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UX-TRUNC-01</td>
+<td>Tab title</td>
+<td>200-char title</td>
+<td>One line, ellipsis at end, tooltip full title</td>
+</tr>
+<tr>
+<td>TC-UX-TRUNC-02</td>
+<td>URL in address bar</td>
+<td>300-char URL with long path</td>
+<td>One line; host always visible; path truncated end; no wrap (GAP-02)</td>
+</tr>
+<tr>
+<td>TC-UX-TRUNC-03</td>
+<td>Pinned tile title</td>
+<td>Long title</td>
+<td>Tile shows favicon only; title in tooltip; no overflow</td>
+</tr>
+<tr>
+<td>TC-UX-TRUNC-04</td>
+<td>Download filename</td>
+<td>180-char name</td>
+<td>Middle truncation keeps extension (<code>very-long…name.pdf</code>)</td>
+</tr>
+<tr>
+<td>TC-UX-TRUNC-05</td>
+<td>Bookmark name</td>
+<td>120 chars</td>
+<td>Single line, ellipsis</td>
+</tr>
+<tr>
+<td>TC-UX-TRUNC-06</td>
+<td>Host in error page</td>
+<td>63-char label</td>
+<td>Ellipsis; no overflow past card</td>
+</tr>
+<tr>
+<td>TC-UX-TRUNC-07</td>
+<td>Palette result</td>
+<td>Long URL + title</td>
+<td>Title one line; URL truncated end</td>
+</tr>
+</tbody>
+</table></div>
+<h3>4.8 RTL and long Unicode titles</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Test ID</th>
+<th>Input</th>
+<th>Expected</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-UX-I18N-01</td>
+<td>Arabic title (RTL)</td>
+<td>Title aligned right in RTL context; ellipsis at logical end; no broken bidi punctuation</td>
+</tr>
+<tr>
+<td>TC-UX-I18N-02</td>
+<td>Hebrew mixed with Latin URL</td>
+<td>URL remains LTR inside RTL title; no reordering in host</td>
+</tr>
+<tr>
+<td>TC-UX-I18N-03</td>
+<td>CJK title (no spaces)</td>
+<td>Breaks at character boundaries when truncating; no overflow</td>
+</tr>
+<tr>
+<td>TC-UX-I18N-04</td>
+<td>Combining marks / zero-width joiner emoji</td>
+<td>No visual glitch; truncation does not split grapheme clusters</td>
+</tr>
+<tr>
+<td>TC-UX-I18N-05</td>
+<td>Emoji in title</td>
+<td>Renders with system emoji font; line height unchanged (Body 13/18)</td>
+</tr>
+<tr>
+<td>TC-UX-I18N-06</td>
+<td>Layout mirroring</td>
+<td>Sidebar stays on left in LTR UI; RTL UI language mirroring is out of MVP scope unless language setting lists RTL; mark result as N/A if no RTL UI language exists</td>
+</tr>
+</tbody>
+</table></div>
+<h3>4.9 Empty states</h3>
+<p>Empty state summary (each must have an icon-free or 20 px Lucide icon, one line of Body text/secondary, and optional action):</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Surface</th>
+<th>Empty state</th>
+<th>Test ID</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tab list (no tabs, edge case during session restore)</td>
+<td>&quot;No tabs open&quot; plus New tab action</td>
+<td>TC-UX-EMPTY-01</td>
+</tr>
+<tr>
+<td>Pinned area</td>
+<td>Hidden when empty (no placeholder tile)</td>
+<td>TC-UX-EMPTY-02</td>
+</tr>
+<tr>
+<td>Downloads</td>
+<td>&quot;No downloads&quot;</td>
+<td>TC-UX-EMPTY-03</td>
+</tr>
+<tr>
+<td>History search</td>
+<td>&quot;No matching history&quot;</td>
+<td>TC-UX-EMPTY-04</td>
+</tr>
+<tr>
+<td>Bookmarks folder</td>
+<td>&quot;No bookmarks in this folder&quot;</td>
+<td>TC-UX-EMPTY-05</td>
+</tr>
+<tr>
+<td>Palette</td>
+<td>&quot;No results&quot;</td>
+<td>TC-UX-EMPTY-06</td>
+</tr>
+<tr>
+<td>New Tab favorites</td>
+<td>&quot;Add favorite&quot; tile</td>
+<td>TC-UX-EMPTY-07</td>
+</tr>
+<tr>
+<td>Tab overview no match</td>
+<td>&quot;No tabs match&quot;</td>
+<td>TC-UX-EMPTY-08</td>
+</tr>
+<tr>
+<td>Site exceptions</td>
+<td>&quot;No site exceptions&quot;</td>
+<td>TC-UX-EMPTY-09</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="5-accessibility-nfr-a11y-01">5. Accessibility (NFR-A11Y-01)</h2>
+<p>NFR-A11Y-01: full keyboard operation; VoiceOver labels on all icon-only controls; contrast WCAG 2.2 AA (text 4.5:1, UI 3:1).</p>
+<h3>5.1 VoiceOver labels for icon-only controls</h3>
+<p>Test: each control has accessible name, role and (if stateful) value. Verify with VoiceOver (VO+Arrow) and <code>Accessibility.getFullAXTree</code> in the chrome WebView.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Control</th>
+<th>Surface</th>
+<th>Required label (AXLabel)</th>
+<th>Role</th>
+<th>State/value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Back</td>
+<td>Main toolbar</td>
+<td>&quot;Back&quot;</td>
+<td>button</td>
+<td>disabled when no history</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Forward</td>
+<td>Main toolbar</td>
+<td>&quot;Forward&quot;</td>
+<td>button</td>
+<td>disabled when no forward</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Reload / Stop</td>
+<td>Main toolbar</td>
+<td>&quot;Reload&quot; / &quot;Stop loading&quot;</td>
+<td>button</td>
+<td>label switches with loading state</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Sidebar toggle</td>
+<td>Main toolbar</td>
+<td>&quot;Show sidebar&quot; / &quot;Hide sidebar&quot;</td>
+<td>button</td>
+<td>expanded/collapsed</td>
+</tr>
+<tr>
+<td>5</td>
+<td>New tab</td>
+<td>Sidebar</td>
+<td>&quot;New tab&quot;</td>
+<td>button</td>
+<td>—</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Tab close (hover)</td>
+<td>Tab row</td>
+<td>&quot;Close tab &lt;title&gt;&quot;</td>
+<td>button</td>
+<td>—</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Security indicator</td>
+<td>Address bar</td>
+<td>&quot;Connection secure&quot; / &quot;Connection not secure&quot; / &quot;Certificate invalid&quot;</td>
+<td>button (opens site info)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Pin/unpin tile</td>
+<td>Pinned grid</td>
+<td>&quot;&lt;title&gt;, pinned tab&quot;</td>
+<td>button</td>
+<td>&quot;Muted&quot;/&quot;Playing audio&quot; as value</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Muted indicator</td>
+<td>Tab row</td>
+<td>&quot;Muted&quot; (or part of tab label)</td>
+<td>image or button</td>
+<td>—</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Audio indicator</td>
+<td>Tab row</td>
+<td>&quot;Playing audio&quot;</td>
+<td>image</td>
+<td>—</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Loading spinner</td>
+<td>Tab row</td>
+<td>&quot;Loading&quot; (live region on change)</td>
+<td>progress indicator</td>
+<td>—</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Unread dot</td>
+<td>Pinned tile</td>
+<td>&quot;Unread&quot;</td>
+<td>image</td>
+<td>—</td>
+</tr>
+<tr>
+<td>13</td>
+<td>Find: previous</td>
+<td>Find bar</td>
+<td>&quot;Previous match&quot;</td>
+<td>button</td>
+<td>—</td>
+</tr>
+<tr>
+<td>14</td>
+<td>Find: next</td>
+<td>Find bar</td>
+<td>&quot;Next match&quot;</td>
+<td>button</td>
+<td>—</td>
+</tr>
+<tr>
+<td>15</td>
+<td>Find: close</td>
+<td>Find bar</td>
+<td>&quot;Close find&quot;</td>
+<td>button</td>
+<td>—</td>
+</tr>
+<tr>
+<td>16</td>
+<td>Find: case-sensitive toggle</td>
+<td>Find bar</td>
+<td>&quot;Match case&quot;</td>
+<td>toggle button</td>
+<td>pressed state</td>
+</tr>
+<tr>
+<td>17</td>
+<td>Download row: pause</td>
+<td>Downloads</td>
+<td>&quot;Pause &lt;filename&gt;&quot;</td>
+<td>button</td>
+<td>—</td>
+</tr>
+<tr>
+<td>18</td>
+<td>Download row: resume</td>
+<td>Downloads</td>
+<td>&quot;Resume &lt;filename&gt;&quot;</td>
+<td>button</td>
+<td>—</td>
+</tr>
+<tr>
+<td>19</td>
+<td>Download row: cancel</td>
+<td>Downloads</td>
+<td>&quot;Cancel &lt;filename&gt;&quot;</td>
+<td>button</td>
+<td>—</td>
+</tr>
+<tr>
+<td>20</td>
+<td>Download row: retry</td>
+<td>Downloads</td>
+<td>&quot;Retry &lt;filename&gt;&quot;</td>
+<td>button</td>
+<td>—</td>
+</tr>
+<tr>
+<td>21</td>
+<td>Downloads button</td>
+<td>Toolbar</td>
+<td>&quot;Downloads&quot;</td>
+<td>button</td>
+<td>count of active downloads</td>
+</tr>
+<tr>
+<td>22</td>
+<td>Page actions</td>
+<td>Toolbar</td>
+<td>&quot;Page actions&quot;</td>
+<td>button</td>
+<td>—</td>
+</tr>
+<tr>
+<td>23</td>
+<td>Bookmark (star)</td>
+<td>Address bar</td>
+<td>&quot;Bookmark this page&quot; / &quot;Edit bookmark&quot;</td>
+<td>toggle</td>
+<td>bookmarked state</td>
+</tr>
+<tr>
+<td>24</td>
+<td>Share</td>
+<td>Toolbar</td>
+<td>&quot;Share&quot;</td>
+<td>button</td>
+<td>—</td>
+</tr>
+<tr>
+<td>25</td>
+<td>Remove history entry</td>
+<td>History row</td>
+<td>&quot;Remove &lt;title&gt; from history&quot;</td>
+<td>button</td>
+<td>—</td>
+</tr>
+<tr>
+<td>26</td>
+<td>Bookmark edit</td>
+<td>Bookmarks row</td>
+<td>&quot;Edit &lt;name&gt;&quot;</td>
+<td>button</td>
+<td>—</td>
+</tr>
+<tr>
+<td>27</td>
+<td>Bookmark delete</td>
+<td>Bookmarks row</td>
+<td>&quot;Delete &lt;name&gt;&quot;</td>
+<td>button</td>
+<td>—</td>
+</tr>
+<tr>
+<td>28</td>
+<td>Permission Allow / Block / Dismiss</td>
+<td>Permission prompt</td>
+<td>Visible text labels (no icon-only)</td>
+<td>button</td>
+<td>—</td>
+</tr>
+<tr>
+<td>29</td>
+<td>Toast dismiss</td>
+<td>Toast</td>
+<td>&quot;Dismiss notification&quot;</td>
+<td>button</td>
+<td>—</td>
+</tr>
+<tr>
+<td>30</td>
+<td>Split divider</td>
+<td>Split view</td>
+<td>&quot;Split divider&quot;</td>
+<td>slider or separator</td>
+<td>value = pane ratio</td>
+</tr>
+<tr>
+<td>31</td>
+<td>PiP play/pause</td>
+<td>PiP</td>
+<td>&quot;Play&quot; / &quot;Pause&quot;</td>
+<td>button</td>
+<td>state</td>
+</tr>
+<tr>
+<td>32</td>
+<td>PiP close</td>
+<td>PiP</td>
+<td>&quot;Close picture in picture&quot;</td>
+<td>button</td>
+<td>—</td>
+</tr>
+<tr>
+<td>33</td>
+<td>PiP return</td>
+<td>PiP</td>
+<td>&quot;Return to tab&quot;</td>
+<td>button</td>
+<td>—</td>
+</tr>
+<tr>
+<td>34</td>
+<td>Tile favicon fallback (New Tab)</td>
+<td>New Tab</td>
+<td>&quot;&lt;site name&gt;&quot; (not &quot;image&quot;)</td>
+<td>button</td>
+<td>—</td>
+</tr>
+<tr>
+<td>35</td>
+<td>Add favorite tile</td>
+<td>New Tab</td>
+<td>&quot;Add favorite&quot;</td>
+<td>button</td>
+<td>—</td>
+</tr>
+<tr>
+<td>36</td>
+<td>Tab overview close card</td>
+<td>Tab overview</td>
+<td>&quot;Close &lt;title&gt;&quot;</td>
+<td>button</td>
+<td>—</td>
+</tr>
+<tr>
+<td>37</td>
+<td>Zoom out / in / reset</td>
+<td>Page actions</td>
+<td>&quot;Zoom out&quot; / &quot;Zoom in&quot; / &quot;Reset zoom&quot;</td>
+<td>button</td>
+<td>zoom percent as value</td>
+</tr>
+<tr>
+<td>38</td>
+<td>Sidebar peek handle</td>
+<td>Peek</td>
+<td>&quot;Sidebar&quot;</td>
+<td>region</td>
+<td>expanded/collapsed</td>
+</tr>
+<tr>
+<td>39</td>
+<td>Clear data (Settings)</td>
+<td>Settings</td>
+<td>Visible text label</td>
+<td>button</td>
+<td>—</td>
+</tr>
+<tr>
+<td>40</td>
+<td>Logo</td>
+<td>About</td>
+<td>&quot;Cora&quot; (decorative: hidden)</td>
+<td>image</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p>Pass: each row has a non-empty AXLabel matching the table within wording tolerance, role matches, and VoiceOver announces the state.</p>
+<h3>5.2 Contrast checks</h3>
+<p>Method: WCAG 2.x relative luminance, <code>L = 0.2126 R + 0.7152 G + 0.0722 B</code> on linearized sRGB; ratio = (L1 + 0.05) / (L2 + 0.05). Computed with a Python script on the Cora tokens (values below are real outputs, rounded to 2 dp). AA: normal text 4.5:1; UI component boundaries and focus indicators 3:1 (WCAG 1.4.11). Decorative borders are exempt.</p>
+<p><strong>Text pairs</strong></p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Foreground</th>
+<th>Background</th>
+<th>Ratio</th>
+<th>Requirement</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>text/primary #F4F4F5</td>
+<td>bg/base #0E0E10</td>
+<td>17.54:1</td>
+<td>4.5:1</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>text/primary #F4F4F5</td>
+<td>bg/sidebar #141416</td>
+<td>16.74:1</td>
+<td>4.5:1</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>text/primary #F4F4F5</td>
+<td>bg/surface #1A1A1D</td>
+<td>15.80:1</td>
+<td>4.5:1</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>text/primary #F4F4F5</td>
+<td>bg/elevated #222226</td>
+<td>14.42:1</td>
+<td>4.5:1</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>text/secondary #A1A1AA</td>
+<td>bg/base #0E0E10</td>
+<td>7.52:1</td>
+<td>4.5:1</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>text/secondary #A1A1AA</td>
+<td>bg/sidebar #141416</td>
+<td>7.18:1</td>
+<td>4.5:1</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>text/secondary #A1A1AA</td>
+<td>bg/surface #1A1A1D</td>
+<td>6.77:1</td>
+<td>4.5:1</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>text/secondary #A1A1AA</td>
+<td>bg/elevated #222226</td>
+<td>6.18:1</td>
+<td>4.5:1</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>text/tertiary #96969F</td>
+<td>bg/base #0E0E10</td>
+<td>6.58:1</td>
+<td>4.5:1</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>text/tertiary #96969F</td>
+<td>bg/sidebar #141416</td>
+<td>6.27:1</td>
+<td>4.5:1</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>text/tertiary #96969F</td>
+<td>bg/surface #1A1A1D</td>
+<td>5.92:1</td>
+<td>4.5:1</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>text/tertiary #96969F</td>
+<td>bg/elevated #222226</td>
+<td>5.40:1</td>
+<td>4.5:1</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>text/tertiary #96969F</td>
+<td>bg/active #2A2A2F</td>
+<td>4.87:1</td>
+<td>4.5:1</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>danger #FF6B6B</td>
+<td>bg/base #0E0E10</td>
+<td>6.95:1</td>
+<td>4.5:1</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>danger #FF6B6B</td>
+<td>bg/sidebar #141416</td>
+<td>6.63:1</td>
+<td>4.5:1</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>danger #FF6B6B</td>
+<td>bg/surface #1A1A1D</td>
+<td>6.26:1</td>
+<td>4.5:1</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>danger #FF6B6B</td>
+<td>bg/elevated #222226</td>
+<td>5.71:1</td>
+<td>4.5:1</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>success #5BD98A</td>
+<td>bg/base #0E0E10</td>
+<td>10.78:1</td>
+<td>4.5:1</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>success #5BD98A</td>
+<td>bg/sidebar #141416</td>
+<td>10.28:1</td>
+<td>4.5:1</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>success #5BD98A</td>
+<td>bg/surface #1A1A1D</td>
+<td>9.70:1</td>
+<td>4.5:1</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>success #5BD98A</td>
+<td>bg/elevated #222226</td>
+<td>8.86:1</td>
+<td>4.5:1</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>warning #F2B84B</td>
+<td>bg/base #0E0E10</td>
+<td>10.77:1</td>
+<td>4.5:1</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>warning #F2B84B</td>
+<td>bg/sidebar #141416</td>
+<td>10.28:1</td>
+<td>4.5:1</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>warning #F2B84B</td>
+<td>bg/surface #1A1A1D</td>
+<td>9.70:1</td>
+<td>4.5:1</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>warning #F2B84B</td>
+<td>bg/elevated #222226</td>
+<td>8.86:1</td>
+<td>4.5:1</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>Button label bg/base #0E0E10</td>
+<td>accent fill #F4F4F5</td>
+<td>17.54:1</td>
+<td>4.5:1</td>
+<td>PASS</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>UI component pairs (3:1)</strong></p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Foreground</th>
+<th>Background</th>
+<th>Ratio</th>
+<th>Requirement</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>accent #F4F4F5 (focus ring)</td>
+<td>bg/base #0E0E10</td>
+<td>17.54:1</td>
+<td>3:1</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>accent #F4F4F5 (focus ring)</td>
+<td>bg/elevated #222226</td>
+<td>14.42:1</td>
+<td>3:1</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>accent #F4F4F5 (active indicator)</td>
+<td>bg/sidebar #141416</td>
+<td>16.74:1</td>
+<td>3:1</td>
+<td>PASS</td>
+</tr>
+<tr>
+<td>border/default #34343A (input/control boundary)</td>
+<td>bg/base #0E0E10</td>
+<td>1.56:1</td>
+<td>3:1</td>
+<td><strong>FAIL</strong></td>
+</tr>
+<tr>
+<td>border/default #34343A</td>
+<td>bg/sidebar #141416</td>
+<td>1.49:1</td>
+<td>3:1</td>
+<td><strong>FAIL</strong></td>
+</tr>
+<tr>
+<td>border/default #34343A</td>
+<td>bg/surface #1A1A1D</td>
+<td>1.40:1</td>
+<td>3:1</td>
+<td><strong>FAIL</strong></td>
+</tr>
+<tr>
+<td>border/default #34343A</td>
+<td>bg/elevated #222226</td>
+<td>1.28:1</td>
+<td>3:1</td>
+<td><strong>FAIL</strong></td>
+</tr>
+<tr>
+<td>border/subtle #242428</td>
+<td>any bg</td>
+<td>1.03–1.25:1</td>
+<td>exempt (decorative)</td>
+<td>N/A</td>
+</tr>
+<tr>
+<td>Active tab fill bg/elevated #222226</td>
+<td>bg/surface #1A1A1D</td>
+<td>1.10:1</td>
+<td>3:1 for state identification</td>
+<td><strong>FAIL</strong> (state relies on fill alone; add accent indicator)</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Not in token set (disabled text)</strong></p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Foreground</th>
+<th>Background</th>
+<th>Ratio</th>
+<th>Requirement</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>text/disabled #46464D (not a Cora variable; referenced in brief)</td>
+<td>bg/base #0E0E10</td>
+<td>2.06:1</td>
+<td>exempt under WCAG 1.4.3 (inactive UI)</td>
+<td>Exempt, but verify text is not the only way to read the state</td>
+</tr>
+<tr>
+<td>text/disabled #46464D</td>
+<td>bg/sidebar #141416</td>
+<td>1.97:1</td>
+<td>exempt</td>
+<td>Exempt</td>
+</tr>
+<tr>
+<td>text/disabled #46464D</td>
+<td>bg/surface #1A1A1D</td>
+<td>1.86:1</td>
+<td>exempt</td>
+<td>Exempt</td>
+</tr>
+<tr>
+<td>text/disabled #46464D</td>
+<td>bg/elevated #222226</td>
+<td>1.69:1</td>
+<td>exempt</td>
+<td>Exempt</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Failing pairs and fixes (honest result)</strong></p>
+<p>Four pairs fail AA as currently designed. Required actions:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Failing pair</th>
+<th>Where used</th>
+<th>Proposed fix</th>
+<th>Re-computed ratio (proposal)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>text/tertiary #96969F</td>
+<td>Captions, group headers, placeholders, empty-state text</td>
+<td>Updated in Figma; verify app uses current token</td>
+<td>4.87:1 minimum on the five tested backgrounds</td>
+</tr>
+<tr>
+<td>border/default #34343A as control boundary</td>
+<td>Input fields, checkbox/toggle outlines, segmented controls</td>
+<td>Use <code>#6C6C70</code> for control boundaries (keep <code>#34343A</code> for decorative dividers), or add 2 px focus/selected state</td>
+<td>#6C6C70: 3.69 (base), 3.52 (sidebar), 3.32 (surface), 3.03 (elevated): all ≥ 3:1</td>
+</tr>
+<tr>
+<td>bg/elevated active-tab fill vs surface</td>
+<td>Active tab row</td>
+<td>Add 2 px accent indicator bar (accent vs sidebar 16.74:1) and text/primary label</td>
+<td>Indicator passes 3:1</td>
+</tr>
+<tr>
+<td>text/disabled #46464D</td>
+<td>Disabled controls</td>
+<td>Exempt by WCAG, but flag: disabled state must be distinguishable by more than color (e.g. reduced opacity plus disabled cursor and aria-disabled)</td>
+<td>Exempt</td>
+</tr>
+</tbody>
+</table></div>
+<p>Rule: no build sign-off while any text/tertiary usage remains for essential content. Decorative use of tertiary is allowed only if the text is redundant to another label.</p>
+<h3>5.3 Reduced motion</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Test ID</th>
+<th>Setting</th>
+<th>Expected</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-A11Y-MOTION-01</td>
+<td>System &quot;Reduce motion&quot; on (<code>NSWorkspace.accessibilityDisplayShouldReduceMotion</code>)</td>
+<td>Sidebar collapse/peek cross-fade (≤ 100 ms) instead of slide; no spring; spinner still animates (indicates progress; continuous but slowed, 1 rev/s)</td>
+</tr>
+<tr>
+<td>TC-A11Y-MOTION-02</td>
+<td>Reduce motion on</td>
+<td>Palette opens without scale transform; toasts fade only</td>
+</tr>
+<tr>
+<td>TC-A11Y-MOTION-03</td>
+<td>Reduce motion off</td>
+<td>Timings per TC-UX-ANIM-01..05</td>
+</tr>
+</tbody>
+</table></div>
+<h3>5.4 Increased contrast</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Test ID</th>
+<th>Setting</th>
+<th>Expected</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-A11Y-CONTRAST-01</td>
+<td>System &quot;Increase contrast&quot; on (<code>accessibilityDisplayShouldIncreaseContrast</code>)</td>
+<td>Border/default and border/subtle promoted to <code>#6C6C70</code> (control boundary) and <code>#34343A</code> (dividers); text/tertiary promoted to text/secondary. Token set for increased contrast must be defined in Figma (GAP-12). Tokens defined in Figma as <code>color/hc/*</code> (2026-12-04); verify in app.</td>
+</tr>
+<tr>
+<td>TC-A11Y-CONTRAST-02</td>
+<td>Increase contrast on</td>
+<td>Focus ring stays 2 px accent; no reduction in ring width</td>
+</tr>
+</tbody>
+</table></div>
+<h3>5.5 Keyboard, pointer and other</h3>
+<ul>
+<li>Pointer targets: minimum 24x24 pt for icon buttons (WCAG 2.5.8 target size minimum 24x24 CSS px): TC-A11Y-TARGET-01.</li>
+<li>Status messages (download done, update found, import done) announced via live region at polite priority: TC-A11Y-LIVE-01.</li>
+<li>Color is not the only indicator: unread dot has also an accessible label; error states have text; security indicator has icon and label.</li>
+<li>Timing: no auto-dismiss for error toasts (WCAG 2.2.1): TC-A11Y-TIME-01 (cross-reference TC-UI-TOASTS-03).</li>
+</ul>
+<h3>5.6 Zoom and Dynamic Type</h3>
+<ul>
+<li>Dynamic Type: not applicable. macOS apps do not use Dynamic Type; text sizes are fixed by the 6 Cora text styles (DS-08). Note recorded in the log.</li>
+<li>Page zoom (FR-MENU-04) applies to page content only; chrome zoom is out of MVP scope. Verify chrome does not scale with page zoom: TC-A11Y-ZOOM-01.</li>
+<li>macOS display scaling (&quot;Larger text&quot; not applicable): verify chrome at Default and &quot;More space&quot; scaling for 1512x982 with no clipped controls: TC-A11Y-ZOOM-02.</li>
+</ul>
+<hr />
+<h2 id="6-usability-test-script">6. Usability test script</h2>
+<h3>6.1 Participants and setup</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Participant</th>
+<th>Profile</th>
+<th>Session</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P1</td>
+<td>Kay</td>
+<td>Product owner; knows the design</td>
+<td>Dry run only; excluded from SUS average</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>Participant 2</td>
+<td>Knowledge worker on Mac</td>
+<td>To recruit</td>
+</tr>
+<tr>
+<td>P3</td>
+<td>Participant 3</td>
+<td>Designer on Mac</td>
+<td>To recruit</td>
+</tr>
+<tr>
+<td>P4</td>
+<td>Participant 4</td>
+<td>Developer on Mac</td>
+<td>To recruit</td>
+</tr>
+<tr>
+<td>P5</td>
+<td>Participant 5</td>
+<td>Arc/Dia user (U2)</td>
+<td>To recruit</td>
+</tr>
+</tbody>
+</table></div>
+<p>Target: 5 participants total (Kay + 4). Kay's session is a pilot; results are reported separately. No results are recorded in this document; §8 log is empty.</p>
+<p>Setup: build candidate at M2+ on a Mac (Apple Silicon, macOS 14+), default profile, Cora with no imported data, screen recording with consent, think-aloud protocol. Facilitator reads the task text verbatim and does not help unless the participant is stuck for 60 s.</p>
+<h3>6.2 Tasks</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Task (verbatim to participant)</th>
+<th>Success criteria</th>
+<th>Time target</th>
+<th>Measures</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T1</td>
+<td>&quot;Open the site example.com.&quot;</td>
+<td>Page loads in the active tab; address bar shows the URL; no error</td>
+<td>≤ 20 s</td>
+<td>Success, time, errors</td>
+</tr>
+<tr>
+<td>T2</td>
+<td>&quot;Pin this tab so it stays in the sidebar.&quot;</td>
+<td>Tab appears in the pinned grid; still pinned after switching tabs</td>
+<td>≤ 30 s</td>
+<td>Success, time, method (context menu vs drag)</td>
+</tr>
+<tr>
+<td>T3</td>
+<td>&quot;Find the word 'install' on this page.&quot;</td>
+<td>Find bar opens; match count shown; next/prev moves to a match; closed with Esc</td>
+<td>≤ 30 s</td>
+<td>Success, time, shortcut used or not</td>
+</tr>
+<tr>
+<td>T4</td>
+<td>&quot;Download the file in this page and show it in Finder.&quot;</td>
+<td>Download completes to ~/Downloads; Show in Finder opens Finder at the file</td>
+<td>≤ 90 s</td>
+<td>Success, time, time to find downloads UI</td>
+</tr>
+<tr>
+<td>T5</td>
+<td>&quot;Change the search engine to DuckDuckGo.&quot;</td>
+<td>Settings › Search shows DuckDuckGo as default; a search from the address bar uses it</td>
+<td>≤ 60 s</td>
+<td>Success, time, navigation path</td>
+</tr>
+</tbody>
+</table></div>
+<p>Task environment notes: T1–T5 use neutral test pages prepared by the facilitator (a test page with a download link and a long body of text). Pages must not require login.</p>
+<p>Scoring: task success = 1 (completed unaided), 0.5 (completed with a hint), 0 (not completed in 2x time target). Report success rate, median time per task, and error count.</p>
+<h3>6.3 Post-task questionnaire</h3>
+<p>Post-session SUS (System Usability Scale) questionnaire, 10 items, 5-point Likert (1 strongly disagree, 5 strongly agree). Standard SUS scoring: odd items (1,3,5,7,9) score minus 1; even items (2,4,6,8,10) score 5 minus response; sum × 2.5 gives 0–100.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Item</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Q1</td>
+<td>I think that I would like to use this browser frequently.</td>
+</tr>
+<tr>
+<td>Q2</td>
+<td>I found the browser unnecessarily complex.</td>
+</tr>
+<tr>
+<td>Q3</td>
+<td>I thought the browser was easy to use.</td>
+</tr>
+<tr>
+<td>Q4</td>
+<td>I think that I would need the support of a technical person to be able to use this browser.</td>
+</tr>
+<tr>
+<td>Q5</td>
+<td>I found the various functions in this browser were well integrated.</td>
+</tr>
+<tr>
+<td>Q6</td>
+<td>I thought there was too much inconsistency in this browser.</td>
+</tr>
+<tr>
+<td>Q7</td>
+<td>I would imagine that most people would learn to use this browser very quickly.</td>
+</tr>
+<tr>
+<td>Q8</td>
+<td>I found the browser very cumbersome to use.</td>
+</tr>
+<tr>
+<td>Q9</td>
+<td>I felt very confident using the browser.</td>
+</tr>
+<tr>
+<td>Q10</td>
+<td>I needed to learn a lot of things before I could get going with this browser.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Additional open questions (after SUS): (a) What was the hardest thing? (b) Did the sidebar feel docked or floating? (c) Did you notice the security indicator and what did you think it meant?</p>
+<p>Results: none recorded. Scores, quotes and times are filled in §8 only after the sessions.</p>
+<hr />
+<h2 id="7-known-design-gaps-must-fix-before-build-sign-off">7. Known design gaps (must fix before build sign-off)</h2>
+<p>Found in design audit. Each is a blocker for the related test cases. Status: open.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>GAP ID</th>
+<th>Gap</th>
+<th>Where (Figma frame)</th>
+<th>Affected FR</th>
+<th>Required fix</th>
+<th>Blocks TC</th>
+<th>Severity</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GAP-01</td>
+<td>CLOSED in Figma &amp; M1/M2 chrome: empty-square favicons and tiles use Lucide <code>globe</code> fallback</td>
+<td>Sidebar / Tab Context Menu + States; Main / Sidebar Open</td>
+<td>FR-TAB-03, FR-NAV-06</td>
+<td>Fallback glyph (Lucide <code>globe</code>, 1.5 px stroke, text/secondary on bg/elevated) for missing favicon; same for New Tab tiles</td>
+<td>TC-UI-MAIN-SIDEBAR-OPEN-05, TC-UI-SIDEBAR-TAB-CONTEXT-MENU-STATES-07</td>
+<td>S2 (closed)</td>
+</tr>
+<tr>
+<td>GAP-02</td>
+<td>CLOSED in Figma &amp; M2 chrome (<code>4437281</code>): address bar single-line end ellipsis + tooltip</td>
+<td>Main / Sidebar Open</td>
+<td>FR-NAV-01, FR-NAV-03</td>
+<td>Single line URL style 13/18; host visible; path truncated end (<code>#address-input:not(:focus)</code> ellipsis + title tooltip)</td>
+<td>TC-UI-MAIN-SIDEBAR-OPEN-11, TC-UX-TRUNC-02</td>
+<td>S2 (closed)</td>
+</tr>
+<tr>
+<td>GAP-03</td>
+<td>Broken-looking hero in Main frames; Onboarding uses the centered app icon</td>
+<td>Onboarding / 1 Welcome</td>
+<td>FR-ONB-01</td>
+<td>Replace with final artwork or neutral vector mark on bg/surface; no broken-image glyph</td>
+<td>TC-UI-ONBOARDING-1-WELCOME-02</td>
+<td>S3</td>
+</tr>
+<tr>
+<td>GAP-04</td>
+<td>Large dead space on short Settings screens (About, General, Sidebar &amp; Tabs)</td>
+<td>Settings / *</td>
+<td>FR-SET-01, FR-SET-07</td>
+<td>Define min content height or group short screens; anchor footer; no stretched rows</td>
+<td>TC-UI-SETTINGS-ABOUT-03</td>
+<td>S3</td>
+</tr>
+<tr>
+<td>GAP-05</td>
+<td>CLOSED in Figma &amp; M1/M2 chrome: 2 px accent indicator + text/primary label added on active tab</td>
+<td>Sidebar / Tab Context Menu + States; Main / Sidebar Open</td>
+<td>FR-TAB-02 (requires AA contrast)</td>
+<td>Add 2 px accent indicator and text/primary label; keep fill as secondary cue (frame naming note remains)</td>
+<td>TC-UI-MAIN-SIDEBAR-OPEN-04, TC-UI-SIDEBAR-TAB-CONTEXT-MENU-STATES-04</td>
+<td>S1 (closed in app; frame rename minor)</td>
+</tr>
+<tr>
+<td>GAP-06</td>
+<td>CLOSED in Figma &amp; M2 chrome (<code>4437281</code>): collapsed peek floating card with <code>--shadow-popover</code>, <code>border/default</code>, dismiss on leave/backdrop</td>
+<td>Main / Sidebar Collapsed + Peek</td>
+<td>FR-TAB-08</td>
+<td>Peek uses overlay elevation and shadow token, no docked seam, narrower affordances; dismiss on pointer leave</td>
+<td>TC-UI-MAIN-SIDEBAR-COLLAPSED-PEEK-03</td>
+<td>S2 (closed)</td>
+</tr>
+<tr>
+<td>GAP-07</td>
+<td>CLOSED in Figma &amp; M2 chrome (<code>c28ff9b</code>, <code>4437281</code>): New Tab tiles show 6 distinct Lucide icons &amp; VoiceOver labels</td>
+<td>New Tab page</td>
+<td>FR-ADV-04</td>
+<td>Add favicon or fallback glyph per tile; VoiceOver labels per §5.1 #34</td>
+<td>TC-UI-NEW-TAB-PAGE-02</td>
+<td>S2 (closed)</td>
+</tr>
+<tr>
+<td>GAP-08</td>
+<td>CLOSED 2026-12-03: final logo <code>cora-crescent</code> applied in Figma (was: logo not final, A6)</td>
+<td>Settings / About; app icon; Onboarding</td>
+<td>FR-SET-07</td>
+<td>Final logo = cora-crescent set; checksum vs files in cora-crescent/</td>
+<td>TC-UI-SETTINGS-ABOUT-01, DS-16</td>
+<td>S3 (closed)</td>
+</tr>
+<tr>
+<td>GAP-09</td>
+<td>Content card radius 14 in PRD §8 is not a token (radius scale 4/6/8/12/16/full)</td>
+<td>All Main frames</td>
+<td>FR-NAV, DS-06, DS-12</td>
+<td>RESOLVED 2026-12-04: radius 12 (<code>radius/lg</code>) applied in Figma (recommended default); PRD §8 to be updated</td>
+<td>DS-06, DS-12</td>
+<td>S2</td>
+</tr>
+<tr>
+<td>GAP-10</td>
+<td>CLOSED 2026-12-03 (Kay confirmed B-07): palette Cmd+K, sidebar Cmd+Shift+S, Cmd+T new tab, Cmd+S Save page. Original conflict: Cmd+T opens new tab (FR-TAB-01) and also opens command palette (FR-CMD-01); Cmd+S toggled sidebar (FR-TAB-08) and Save page exists in page actions (FR-MENU-01)</td>
+<td>Settings / Shortcuts; Overlay / Command Palette; Main</td>
+<td>FR-CMD-01, FR-TAB-01, FR-TAB-08, FR-MENU-01</td>
+<td>Decide one binding per action; palette on Cmd+K only; sidebar toggle on another key (e.g. Cmd+Shift+S, or Cmd+\ ); keep Cmd+S for Save</td>
+<td>TC-UI-OVERLAY-COMMAND-PALETTE-01, TC-UI-SETTINGS-SHORTCUTS-02, TC-UX-SC-05</td>
+<td>S1</td>
+</tr>
+<tr>
+<td>GAP-11</td>
+<td>Missing error and loading states in several frames (Add bookmark, Site info loading, Downloads popover offline)</td>
+<td>Add bookmark; Site info</td>
+<td>FR-BKM-01, FR-SEC-01</td>
+<td>Design states or mark n/a in Figma</td>
+<td>TC-UI-ADD-BOOKMARK-03</td>
+<td>S3</td>
+</tr>
+<tr>
+<td>GAP-12</td>
+<td>CLOSED in Figma &amp; app (<code>4437281</code>): <code>color/border/control</code> (<code>#6C6C70</code>) applied across controls/buttons/error pages + <code>prefers-contrast: more</code> &amp; <code>prefers-reduced-motion: reduce</code></td>
+<td>Design System variables</td>
+<td>NFR-A11Y-01</td>
+<td>APPLIED in Figma &amp; chrome: <code>--color-border-control</code>, <code>--color-focus-ring</code>, <code>@media (prefers-contrast: more)</code></td>
+<td>§5.2, TC-A11Y-CONTRAST-01</td>
+<td>S1 (closed)</td>
+</tr>
+<tr>
+<td>GAP-13</td>
+<td>No Figma frames for FR-ERR-03 (crashed tab) and FR-TAB-12 (tab discard) and FR-MENU-05 (native menu)</td>
+<td>—</td>
+<td>FR-ERR-03, FR-TAB-12, FR-MENU-05</td>
+<td>Design crashed-tab page (FR-ERR-03 P1) before M1 exit; FR-TAB-12 and FR-MENU-05 need no frame but need reference</td>
+<td>TC-UI for FR-ERR-03 (to add)</td>
+<td>S2</td>
+</tr>
+<tr>
+<td>GAP-14</td>
+<td>Frame list in PRD sets FR-NAV-07 frame to &quot;Error · Insecure connection&quot;, but HTTPS-first try is not a screen</td>
+<td>FR-NAV-07</td>
+<td>—</td>
+<td>Keep frame reference; add a note that FR-NAV-07 is behavioral</td>
+<td>TC-UI-ERROR-INSECURE-CONNECTION-03</td>
+<td>S3</td>
+</tr>
+</tbody>
+</table></div>
+<p>Severity scale used in this table: S1 blocks sign-off (accessibility or shortcut conflict), S2 must fix before release candidate, S3 fix before final polish.</p>
+<hr />
+<h2 id="8-ui-defect-severity-and-result-log">8. UI defect severity and result log</h2>
+<h3>8.1 Severity</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Severity</th>
+<th>Definition</th>
+<th>Examples</th>
+<th>Sign-off impact</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S1 Critical</td>
+<td>Blocks use, causes data loss, fails WCAG A/AA on essential content, or keyboard cannot reach a control</td>
+<td>Focus trapped in palette; Save button unreachable; text/tertiary on essential label</td>
+<td>Blocks release</td>
+</tr>
+<tr>
+<td>S2 Major</td>
+<td>Visible design-system break, wrong state, wrong token, clipped content at a supported window size</td>
+<td>Hard-coded hex; URL wraps in address bar; empty favicon square</td>
+<td>Blocks RC</td>
+</tr>
+<tr>
+<td>S3 Minor</td>
+<td>Small pixel or spacing deviation within tolerance boundary, cosmetic copy</td>
+<td>2 px offset outside TOL-POS; inconsistent empty-state copy</td>
+<td>Fix before final polish</td>
+</tr>
+<tr>
+<td>S4 Trivial</td>
+<td>Cosmetic, no user impact</td>
+<td>Anti-alias difference inside TOL-COLOR</td>
+<td>Backlog</td>
+</tr>
+</tbody>
+</table></div>
+<h3>8.2 Result log template</h3>
+<p>Empty. Fill in during execution. One row per execution of a test case.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Build (commit / version)</th>
+<th>Test ID</th>
+<th>PRD FR ID</th>
+<th>Figma frame</th>
+<th>Result (Pass / Fail / Blocked / N/A)</th>
+<th>Measured value (ratio, px, ms, fps)</th>
+<th>Tolerance applied</th>
+<th>Severity (if fail)</th>
+<th>Defect ID</th>
+<th>Screenshot / evidence path</th>
+<th>Tester</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p>Defect ID format: <code>UI-&lt;nnn&gt;</code> (e.g. UI-001), tracked in the issue tracker and linked from 06-PROGRESS-TRACKER.md.</p>
+<p>Usability session log (fill per participant, after sessions):</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Participant</th>
+<th>Date</th>
+<th>T1 success / time</th>
+<th>T2</th>
+<th>T3</th>
+<th>T4</th>
+<th>T5</th>
+<th>SUS score</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P1 (Kay, pilot)</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>P2</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>P3</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>P4</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>P5</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="appendix-a-fr-coverage-index">Appendix A. FR coverage index</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>FR ID</th>
+<th>Covered by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-NAV-01..03</td>
+<td>§3.1 Main; TC-UX-TRUNC-02</td>
+</tr>
+<tr>
+<td>FR-NAV-04</td>
+<td>§4.1 TC-UX-KB-MAIN-01; TC-UI-OVERLAY-COMMAND-PALETTE-01</td>
+</tr>
+<tr>
+<td>FR-NAV-05</td>
+<td>TC-UI-OVERLAY-COMMAND-PALETTE-05</td>
+</tr>
+<tr>
+<td>FR-NAV-06</td>
+<td>TC-UI-MAIN-SIDEBAR-OPEN-08; TC-UI-SIDEBAR-TAB-CONTEXT-MENU-STATES-06</td>
+</tr>
+<tr>
+<td>FR-NAV-07</td>
+<td>TC-UI-ERROR-INSECURE-CONNECTION-03</td>
+</tr>
+<tr>
+<td>FR-NAV-08</td>
+<td>TC-UI-MAIN-SIDEBAR-OPEN-09</td>
+</tr>
+<tr>
+<td>FR-TAB-01</td>
+<td>TC-UI-MAIN-SIDEBAR-OPEN-12, -13; GAP-10</td>
+</tr>
+<tr>
+<td>FR-TAB-02</td>
+<td>TC-UI-MAIN-SIDEBAR-OPEN-04; TC-UI-SIDEBAR-TAB-CONTEXT-MENU-STATES-04</td>
+</tr>
+<tr>
+<td>FR-TAB-03</td>
+<td>TC-UI-MAIN-SIDEBAR-OPEN-05; TC-UI-SIDEBAR-TAB-CONTEXT-MENU-STATES-07</td>
+</tr>
+<tr>
+<td>FR-TAB-04</td>
+<td>TC-UI-MAIN-SIDEBAR-OPEN-06; TC-UI-SIDEBAR-TAB-CONTEXT-MENU-STATES-05</td>
+</tr>
+<tr>
+<td>FR-TAB-05</td>
+<td>TC-UI-SIDEBAR-TAB-CONTEXT-MENU-STATES-01..03</td>
+</tr>
+<tr>
+<td>FR-TAB-06</td>
+<td>TC-UI-MAIN-SIDEBAR-OPEN-10; TC-UX-DND-01..04</td>
+</tr>
+<tr>
+<td>FR-TAB-07</td>
+<td>TC-UI-SETTINGS-SHORTCUTS-02</td>
+</tr>
+<tr>
+<td>FR-TAB-08</td>
+<td>§3.1 Collapsed/Peek 01..04; §4.4</td>
+</tr>
+<tr>
+<td>FR-TAB-09</td>
+<td>TC-UI-MAIN-SIDEBAR-OPEN-07; TC-UI-SETTINGS-APPEARANCE-02</td>
+</tr>
+<tr>
+<td>FR-TAB-10</td>
+<td>TC-UI-SETTINGS-GENERAL-03; TC-UX-DND-01</td>
+</tr>
+<tr>
+<td>FR-TAB-11</td>
+<td>§3.7 TAB-OVERVIEW 01..03</td>
+</tr>
+<tr>
+<td>FR-TAB-12</td>
+<td>GAP-13 (no frame)</td>
+</tr>
+<tr>
+<td>FR-CMD-01..04</td>
+<td>§3.2 COMMAND-PALETTE 01..07; TC-UX-SC-02</td>
+</tr>
+<tr>
+<td>FR-FIND-01..02</td>
+<td>§3.2 FIND-IN-PAGE 01..04</td>
+</tr>
+<tr>
+<td>FR-DL-01..04</td>
+<td>§3.4 DOWNLOADS 01..05; TC-UI-DOWNLOADS-*</td>
+</tr>
+<tr>
+<td>FR-HIS-01..04</td>
+<td>§3.4 HISTORY 01..05; TC-UI-SETTINGS-PRIVACY-SECURITY-02</td>
+</tr>
+<tr>
+<td>FR-BKM-01..03</td>
+<td>§3.4 ADD-BOOKMARK, BOOKMARKS; TC-UI-ONBOARDING-2-IMPORT-01</td>
+</tr>
+<tr>
+<td>FR-SEC-01..02</td>
+<td>§3.4 SITE-INFO 01..04</td>
+</tr>
+<tr>
+<td>FR-SEC-03</td>
+<td>§3.4 PERMISSION-PROMPT 01..03</td>
+</tr>
+<tr>
+<td>FR-SEC-04</td>
+<td>TC-UI-SETTINGS-PRIVACY-SECURITY-01, -04</td>
+</tr>
+<tr>
+<td>FR-SEC-05</td>
+<td>TC-UI-ERROR-INSECURE-CONNECTION-01..02</td>
+</tr>
+<tr>
+<td>FR-SEC-06</td>
+<td>§3.8 PRIVATE-WINDOW 01..03</td>
+</tr>
+<tr>
+<td>FR-SEC-07</td>
+<td>TC-UI-SETTINGS-PRIVACY-SECURITY-03</td>
+</tr>
+<tr>
+<td>FR-MENU-01</td>
+<td>TC-UI-PAGE-ACTIONS-01, -03</td>
+</tr>
+<tr>
+<td>FR-MENU-02</td>
+<td>§3.4 SHARE-MENU 01..03</td>
+</tr>
+<tr>
+<td>FR-MENU-03</td>
+<td>§3.4 TOASTS 01..04</td>
+</tr>
+<tr>
+<td>FR-MENU-04</td>
+<td>TC-UI-PAGE-ACTIONS-02</td>
+</tr>
+<tr>
+<td>FR-MENU-05</td>
+<td>§1.4 (verified in functional plan); GAP-13</td>
+</tr>
+<tr>
+<td>FR-SET-01</td>
+<td>§3.5 (all Settings cases)</td>
+</tr>
+<tr>
+<td>FR-SET-02</td>
+<td>TC-UI-SETTINGS-GENERAL-01, -02, -04</td>
+</tr>
+<tr>
+<td>FR-SET-03</td>
+<td>TC-UI-SETTINGS-APPEARANCE-01, -03, -04</td>
+</tr>
+<tr>
+<td>FR-SET-04</td>
+<td>TC-UI-SETTINGS-SEARCH-01..03; TC-UI-ONBOARDING-3-SEARCH-DEFAULT-01</td>
+</tr>
+<tr>
+<td>FR-SET-05</td>
+<td>TC-UI-SETTINGS-SIDEBAR-TABS-01..02</td>
+</tr>
+<tr>
+<td>FR-SET-06</td>
+<td>TC-UI-SETTINGS-SHORTCUTS-01, -03</td>
+</tr>
+<tr>
+<td>FR-SET-07</td>
+<td>TC-UI-SETTINGS-ABOUT-01..03</td>
+</tr>
+<tr>
+<td>FR-SET-08</td>
+<td>Functional plan (no UI frame)</td>
+</tr>
+<tr>
+<td>FR-ONB-01</td>
+<td>§3.6 ONBOARDING 1..3</td>
+</tr>
+<tr>
+<td>FR-ADV-01</td>
+<td>§3.7 SPLIT-VIEW 01..04; TC-UX-DND-06</td>
+</tr>
+<tr>
+<td>FR-ADV-02</td>
+<td>§3.7 AI-ASSISTANT-PANEL 01..03 (N/A, DROPPED 2026-12-03)</td>
+</tr>
+<tr>
+<td>FR-ADV-03</td>
+<td>§3.7 PICTURE-IN-PICTURE 01..03</td>
+</tr>
+<tr>
+<td>FR-ADV-04</td>
+<td>§3.7 NEW-TAB-PAGE 01..04; TC-UX-EMPTY-07</td>
+</tr>
+<tr>
+<td>FR-ERR-01</td>
+<td>TC-UI-ERROR-NO-INTERNET-01..02</td>
+</tr>
+<tr>
+<td>FR-ERR-02</td>
+<td>TC-UI-ERROR-PAGE-NOT-FOUND-01..02</td>
+</tr>
+<tr>
+<td>FR-ERR-03</td>
+<td>Frame <code>Error · Tab crashed</code> (Design System, UI · Advanced)</td>
+</tr>
+<tr>
+<td>NFR-A11Y-01</td>
+<td>§5</td>
+</tr>
+<tr>
+<td>NFR-UX-01</td>
+<td>§2 (DS-01..DS-11)</td>
+</tr>
+<tr>
+<td>NFR-PERF-02</td>
+<td>TC-UX-ANIM-04, -05</td>
+</tr>
+<tr>
+<td>NFR-SEC-02</td>
+<td>TC-UI-SETTINGS-ABOUT-02</td>
+</tr>
+</tbody>
+</table></div>
+<p>Open questions for Kay (not decided in PRD):</p>
+<ol>
+<li>Minimum window size (900x600 used here as proposal).</li>
+<li>Content card radius: RESOLVED 12 (GAP-09).</li>
+<li>Sidebar toggle shortcut: CLOSED (Cmd+Shift+S, Kay 2026-12-03; GAP-10).</li>
+<li>GAP-12 applied in Figma: <code>border/control</code> <code>#6C6C70</code> on form controls, <code>color/hc/*</code> variables for increased contrast (Starter plan allows one mode). Tertiary text <code>#96969F</code>.</li>
+</ol>
+</main>

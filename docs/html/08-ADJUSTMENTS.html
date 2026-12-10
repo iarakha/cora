@@ -1,0 +1,309 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Lethe Browser: daftar adjust dan enhancement</title><style>
+:root{--bg:#0E0E10;--side:#141416;--surf:#1A1A1D;--elev:#222226;--b:#242428;--b2:#34343A;--t1:#F4F4F5;--t2:#A1A1AA;--t3:#6C6C75}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--t1);font:14px/1.6 -apple-system,'SF Pro Text',system-ui,sans-serif;display:flex}
+nav{position:fixed;inset:0 auto 0 0;width:260px;background:var(--side);border-right:1px solid var(--b);padding:20px 12px;overflow:auto}
+nav .brand{font-weight:600;letter-spacing:.14em;font-size:13px;padding:4px 10px 16px}
+nav a{display:block;color:var(--t2);text-decoration:none;padding:7px 10px;border-radius:8px;font-size:13px}
+nav a:hover{background:#1E1E21;color:var(--t1)}nav a.on{background:#2A2A2F;color:var(--t1);font-weight:500}
+nav .toc{margin:6px 0 14px 8px;border-left:1px solid var(--b);padding-left:6px}
+nav .toc a{font-size:12px;padding:4px 8px;color:var(--t3)}nav .toc a:hover{color:var(--t1)}
+main{margin-left:260px;max-width:1080px;padding:48px 56px 120px;width:100%}
+h1{font-size:28px;letter-spacing:-.02em;margin:0 0 8px}h2{font-size:20px;margin:48px 0 12px;padding-top:20px;border-top:1px solid var(--b);letter-spacing:-.01em}
+h3{font-size:15px;margin:28px 0 8px}p,li{color:#D4D4D8}a{color:var(--t1)}hr{border:0;border-top:1px solid var(--b);margin:28px 0}
+code{background:var(--elev);padding:1px 6px;border-radius:5px;font:12px ui-monospace,'SF Mono',monospace;color:var(--t1)}
+pre{background:var(--surf);border:1px solid var(--b);border-radius:12px;padding:14px;overflow:auto}pre code{background:none;padding:0}
+.tw{overflow:auto;border:1px solid var(--b);border-radius:12px;margin:14px 0;background:var(--surf)}
+table{border-collapse:collapse;width:100%;font-size:13px}th{position:sticky;top:0;background:var(--elev);text-align:left;font-weight:600;color:var(--t1)}
+th,td{padding:8px 12px;border-bottom:1px solid var(--b);vertical-align:top}tr:last-child td{border-bottom:0}tr:hover td{background:#1E1E21}
+td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 0;padding:4px 14px;border-left:3px solid var(--b2);color:var(--t2)}
+@media(max-width:900px){nav{display:none}main{margin:0;padding:24px}}
+</style><nav><div class=brand>LETHE DOCS</div><a class="" href="01-BRD.html">Business Requirements Document (BRD)<br><span style="color:var(--t3);font-size:11px">01-BRD.md</span></a><a class="" href="02-PRD.html">Product Requirements Document (PRD)<br><span style="color:var(--t3);font-size:11px">02-PRD.md</span></a><a class="" href="03-TECH-ARCHITECTURE.html">Lethe Browser: Technical Requirements and Architecture Decisions (TRD)<br><span style="color:var(--t3);font-size:11px">03-TECH-ARCHITECTURE.md</span></a><a class="" href="04-TEST-PLAN-FUNCTIONAL.html">Functional Test Plan<br><span style="color:var(--t3);font-size:11px">04-TEST-PLAN-FUNCTIONAL.md</span></a><a class="" href="05-TEST-PLAN-UIUX.html">UI/UX Test Plan<br><span style="color:var(--t3);font-size:11px">05-TEST-PLAN-UIUX.md</span></a><a class="" href="06-PROGRESS-TRACKER.html">Progress Tracker<br><span style="color:var(--t3);font-size:11px">06-PROGRESS-TRACKER.md</span></a><a class="" href="07-TASK-PLAN.html">Task Plan<br><span style="color:var(--t3);font-size:11px">07-TASK-PLAN.md</span></a><a class="on" href="08-ADJUSTMENTS.html">Lethe Browser: daftar adjust dan enhancement<br><span style="color:var(--t3);font-size:11px">08-ADJUSTMENTS.md</span></a><div class="toc"><a href="#1-temuan-anda">1. Temuan Anda</a><a href="#2-tampilan-dan-pemakaian">2. Tampilan dan pemakaian</a><a href="#3-teknis">3. Teknis</a><a href="#4-menunggu-keputusan-atau-tindakan-anda">4. Menunggu keputusan atau tindakan Anda</a><a href="#5-ide-setelah-1-0-0">5. Ide setelah 1.0.0</a></div></nav><main><h1>Lethe Browser: daftar adjust dan enhancement</h1>
+<p>Tanggal: 2026-12-10. Versi: 1.0.0. Daftar kerja untuk hal yang perlu dibetulkan (adjust), ditingkatkan (enhance) atau dicek. Status resmi persyaratan dan defect tetap di <code>06-PROGRESS-TRACKER.md</code>.</p>
+<p><strong>Cara pakai:</strong> tulis temuan Anda di bagian 1, satu baris per hal, dengan bahasa bebas. Screenshot boleh dikirim lewat chat. Prioritas di bagian 2 sampai 4 adalah usulan, silakan diubah.</p>
+<ul>
+<li><strong>Jenis:</strong> <code>Adjust</code> (sudah ada, perlu dibetulkan), <code>Enhance</code> (ditambah atau ditingkatkan), <code>Cek</code> (belum pasti ada masalah)</li>
+<li><strong>Prioritas:</strong> <code>Tinggi</code>, <code>Sedang</code>, <code>Rendah</code></li>
+<li><strong>Status:</strong> <code>Baru</code>, <code>Dikerjakan</code>, <code>Selesai</code>, <code>Ditunda</code></li>
+</ul>
+<h2 id="1-temuan-anda">1. Temuan Anda</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Halaman atau fitur</th>
+<th>Yang terjadi sekarang</th>
+<th>Yang diinginkan</th>
+<th>Jenis</th>
+<th>Prioritas</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>U-01</td>
+<td>Alamat internal antarmuka</td>
+<td><code>lethe://chrome</code> terbaca seperti Google Chrome</td>
+<td>Nama lain: sekarang <code>lethe://ui</code></td>
+<td>Adjust</td>
+<td>Rendah</td>
+<td>Selesai</td>
+</tr>
+<tr>
+<td>U-02</td>
+<td>Berat saat dipakai</td>
+<td>CPU tidak tenang saat diam; semua tab tetap aktif 30 menit</td>
+<td>Lebih ringan: CPU diam turun, maksimal 4 tab latar aktif (8 situs: 1.066 menjadi 553 MB setelah 7 menit)</td>
+<td>Enhance</td>
+<td>Sedang</td>
+<td>Selesai</td>
+</tr>
+<tr>
+<td>U-03</td>
+<td>Impor dari browser lain</td>
+<td>Tidak ada yang terimpor: Dia dan Brave tidak ada di pilihan, Safari ditolak macOS</td>
+<td>Semua browser di Mac ini bisa dipilih, atau dari file HTML</td>
+<td>Perbaikan</td>
+<td>Tinggi</td>
+<td>Selesai</td>
+</tr>
+<tr>
+<td>U-04</td>
+<td>Browser default</td>
+<td>Tombol hanya membuka System Settings</td>
+<td>Lethe bisa dijadikan browser default</td>
+<td>Perbaikan</td>
+<td>Tinggi</td>
+<td>Selesai, konfirmasi macOS belum dicoba</td>
+</tr>
+<tr>
+<td>U-05</td>
+<td>Bookmark hasil impor</td>
+<td>Bookmark tidak terlihat di Lethe: tidak ada tombol menuju halamannya</td>
+<td>Bookmark mudah dibuka dari jendela utama</td>
+<td>Perbaikan</td>
+<td>Tinggi</td>
+<td>Selesai</td>
+</tr>
+<tr>
+<td>U-06</td>
+<td>Pin dan bookmark seperti Dia</td>
+<td>Pin hilang saat ditutup; folder bookmark hasil impor jadi satu tingkat dan tidak ada di sidebar</td>
+<td>Folder bertingkat di sidebar; pin tetap ada saat ditutup</td>
+<td>Fitur</td>
+<td>Tinggi</td>
+<td>Selesai</td>
+</tr>
+<tr>
+<td>U-07</td>
+<td>Impor profil browser lain</td>
+<td>Semua profil Dia tercampur ke satu profil Lethe</td>
+<td>Satu profil Lethe per profil Dia, dengan bookmark masing-masing</td>
+<td>Fitur</td>
+<td>Tinggi</td>
+<td>Selesai</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="2-tampilan-dan-pemakaian">2. Tampilan dan pemakaian</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Item</th>
+<th>Keterangan</th>
+<th>Jenis</th>
+<th>Prioritas</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>UI-01</td>
+<td>Ikon situs pada tab yang dipulihkan</td>
+<td>Ikon diunduh tanpa cookie, disimpan bersama sesi, tidak disimpan untuk jendela privat</td>
+<td>Enhance</td>
+<td>Sedang</td>
+<td>Selesai</td>
+</tr>
+<tr>
+<td>UI-02</td>
+<td>Strip gelap di sisi kanan halaman terang</td>
+<td>Penyebab: halaman tanpa latar sendiri menampilkan warna gelap jendela. Sekarang putih</td>
+<td>Cek</td>
+<td>Sedang</td>
+<td>Selesai</td>
+</tr>
+<tr>
+<td>UI-03</td>
+<td>Tanda untuk tab yang sedang tidur</td>
+<td>Ikon diredupkan, label dan tooltip menyebut asleep</td>
+<td>Enhance</td>
+<td>Sedang</td>
+<td>Selesai</td>
+</tr>
+<tr>
+<td>UI-04</td>
+<td>Pembukaan pertama command palette lambat</td>
+<td>Palette digambar sekali tanpa terlihat setelah start: pembukaan pertama sekitar 40 ms</td>
+<td>Enhance</td>
+<td>Rendah</td>
+<td>Selesai</td>
+</tr>
+<tr>
+<td>UI-05</td>
+<td>Tampilan YouTube</td>
+<td>Dipotret tanpa layar: YouTube dan Google tampil versi sekarang. Tidak dibandingkan berdampingan dengan Safari</td>
+<td>Cek</td>
+<td>Tinggi</td>
+<td>Selesai</td>
+</tr>
+<tr>
+<td>UI-06</td>
+<td>Login akun Google</td>
+<td>Login berhasil, dicoba sendiri oleh Anda pada 2026-12-10</td>
+<td>Cek</td>
+<td>Tinggi</td>
+<td>Selesai</td>
+</tr>
+<tr>
+<td>UI-07</td>
+<td>Animasi sidebar</td>
+<td>Sidebar yang muncul dari tepi: 60 fps, frame terlama 19 ms (build debug, tanpa layar)</td>
+<td>Cek</td>
+<td>Rendah</td>
+<td>Selesai</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="3-teknis">3. Teknis</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Item</th>
+<th>Keterangan</th>
+<th>Jenis</th>
+<th>Prioritas</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TK-01</td>
+<td>Suara yang tidak terdeteksi</td>
+<td>Diuji: Web Audio dan frame situs lain ternyata terdeteksi. Catatan lama di dokumen salah</td>
+<td>Enhance</td>
+<td>Sedang</td>
+<td>Selesai</td>
+</tr>
+<tr>
+<td>TK-02</td>
+<td>Tidur tab saat memori sempit</td>
+<td>Mac ini sering di level warning. Aturan diperlunak agar tab tidak langsung ditidurkan semua; perubahan level tidak bisa dipicu (butuh root)</td>
+<td>Cek</td>
+<td>Rendah</td>
+<td>Selesai</td>
+</tr>
+<tr>
+<td>TK-03</td>
+<td>Impor riwayat dari browser lain</td>
+<td>Chrome asli: 15 dari 17 alamat (2 terlalu panjang). Arc tidak punya riwayat di Mac ini; Safari butuh Full Disk Access</td>
+<td>Cek</td>
+<td>Sedang</td>
+<td>Selesai</td>
+</tr>
+<tr>
+<td>TK-04</td>
+<td>Uji <code>menu_verify</code> kadang gagal</td>
+<td>Uji sekarang menunggu halaman siap, bukan jeda tetap</td>
+<td>Adjust</td>
+<td>Rendah</td>
+<td>Selesai</td>
+</tr>
+<tr>
+<td>TK-05</td>
+<td>Data sisa uji otomatis</td>
+<td>41 MB dipindah ke Trash (folder Lethe-test-data-2026-12-10). Akan muncul lagi bila uji dijalankan</td>
+<td>Adjust</td>
+<td>Rendah</td>
+<td>Selesai</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="4-menunggu-keputusan-atau-tindakan-anda">4. Menunggu keputusan atau tindakan Anda</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Yang dibutuhkan</th>
+<th>Dampak bila belum ada</th>
+<th>Prioritas</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>KY-01</td>
+<td>Uji manual aplikasi, termasuk keyboard dan VoiceOver</td>
+<td>Bug yang hanya terlihat mata belum tertangkap</td>
+<td>Tinggi</td>
+<td>Baru</td>
+</tr>
+<tr>
+<td>KY-02</td>
+<td>Nama repository publik (<code>LETHE_RELEASE_REPO</code>)</td>
+<td>Pengecekan update tidak aktif</td>
+<td>Sedang</td>
+<td>Baru</td>
+</tr>
+<tr>
+<td>KY-03</td>
+<td>Alamat email proyek untuk laporan crash</td>
+<td>Draf laporan crash tanpa penerima</td>
+<td>Sedang</td>
+<td>Baru</td>
+</tr>
+<tr>
+<td>KY-04</td>
+<td>Keputusan soal email penulis dan path lama di riwayat git, lalu push</td>
+<td>Kode belum bisa dipublikasikan</td>
+<td>Sedang</td>
+<td>Baru</td>
+</tr>
+<tr>
+<td>KY-05</td>
+<td>Akun Apple Developer untuk tanda tangan dan notarisasi</td>
+<td>Aplikasi belum bisa dibagikan ke Mac lain tanpa peringatan</td>
+<td>Sedang</td>
+<td>Baru</td>
+</tr>
+<tr>
+<td>KY-06</td>
+<td><code>sudo purge</code> dan sebuah Mac dengan macOS 14</td>
+<td>Cold start dan dukungan macOS 14 belum diukur</td>
+<td>Rendah</td>
+<td>Baru</td>
+</tr>
+<tr>
+<td>KY-07</td>
+<td>Hapus Cora (sudah diizinkan)</td>
+<td>Selesai: aplikasi dan data dipindah ke Trash (folder Cora-2026-12-10), masih bisa dikembalikan</td>
+<td>Rendah</td>
+<td>Selesai</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="5-ide-setelah-1-0-0">5. Ide setelah 1.0.0</h2>
+<p>Sengaja di luar lingkup saat ini (PRD bagian 9). Pindahkan ke bagian 1 bila ingin diprioritaskan.</p>
+<ul>
+<li>Spaces atau folder tab (grup pin)</li>
+<li>Ekstensi</li>
+<li>Sinkronisasi antar perangkat</li>
+<li>Tema terang dan pilihan warna aksen</li>
+<li>Reading mode</li>
+<li>Terjemahan halaman</li>
+<li>Pengaturan daftar filter pemblokir iklan</li>
+<li>Windows dan Linux</li>
+</ul>
+</main>

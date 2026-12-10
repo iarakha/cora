@@ -1,0 +1,198 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Cora Browser — Product Requirements Document (PRD)</title><style>
+:root{--bg:#0E0E10;--side:#141416;--surf:#1A1A1D;--elev:#222226;--b:#242428;--b2:#34343A;--t1:#F4F4F5;--t2:#A1A1AA;--t3:#6C6C75}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--t1);font:14px/1.6 -apple-system,'SF Pro Text',system-ui,sans-serif;display:flex}
+nav{position:fixed;inset:0 auto 0 0;width:260px;background:var(--side);border-right:1px solid var(--b);padding:20px 12px;overflow:auto}
+nav .brand{font-weight:600;letter-spacing:.14em;font-size:13px;padding:4px 10px 16px}
+nav a{display:block;color:var(--t2);text-decoration:none;padding:7px 10px;border-radius:8px;font-size:13px}
+nav a:hover{background:#1E1E21;color:var(--t1)}nav a.on{background:#2A2A2F;color:var(--t1);font-weight:500}
+nav .toc{margin:6px 0 14px 8px;border-left:1px solid var(--b);padding-left:6px}
+nav .toc a{font-size:12px;padding:4px 8px;color:var(--t3)}nav .toc a:hover{color:var(--t1)}
+main{margin-left:260px;max-width:1080px;padding:48px 56px 120px;width:100%}
+h1{font-size:28px;letter-spacing:-.02em;margin:0 0 8px}h2{font-size:20px;margin:48px 0 12px;padding-top:20px;border-top:1px solid var(--b);letter-spacing:-.01em}
+h3{font-size:15px;margin:28px 0 8px}p,li{color:#D4D4D8}a{color:var(--t1)}hr{border:0;border-top:1px solid var(--b);margin:28px 0}
+code{background:var(--elev);padding:1px 6px;border-radius:5px;font:12px ui-monospace,'SF Mono',monospace;color:var(--t1)}
+pre{background:var(--surf);border:1px solid var(--b);border-radius:12px;padding:14px;overflow:auto}pre code{background:none;padding:0}
+.tw{overflow:auto;border:1px solid var(--b);border-radius:12px;margin:14px 0;background:var(--surf)}
+table{border-collapse:collapse;width:100%;font-size:13px}th{position:sticky;top:0;background:var(--elev);text-align:left;font-weight:600;color:var(--t1)}
+th,td{padding:8px 12px;border-bottom:1px solid var(--b);vertical-align:top}tr:last-child td{border-bottom:0}tr:hover td{background:#1E1E21}
+td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 0;padding:4px 14px;border-left:3px solid var(--b2);color:var(--t2)}
+@media(max-width:900px){nav{display:none}main{margin:0;padding:24px}}
+</style><nav><div class=brand>CORA DOCS</div><a class="" href="01-BRD.html">Business Requirements Document (BRD)<br><span style="color:var(--t3);font-size:11px">01-BRD.md</span></a><a class="on" href="02-PRD.html">Product Requirements Document (PRD)<br><span style="color:var(--t3);font-size:11px">02-PRD.md</span></a><div class="toc"><a href="#1-product-summary">1. Product summary</a><a href="#2-goals-non-goals">2. Goals / non-goals</a><a href="#3-target-users">3. Target users</a><a href="#4-assumptions-and-open-decisions">4. Assumptions and open decisions</a><a href="#5-priorities-and-milestones">5. Priorities and milestones</a><a href="#6-functional-requirements">6. Functional requirements</a><a href="#7-non-functional-requirements">7. Non-functional requirements</a><a href="#8-design-system-reference-summary">8. Design system reference (summary)</a><a href="#9-out-of-scope-mvp-and-deferred">9. Out of scope (MVP) and deferred</a><a href="#10-risks-summary-full-list-in-01-brd-md-and-03-tech-architecture-md">10. Risks (summary; full list in 01-BRD.md and 03-TECH-ARCHITECTURE.md)</a><a href="#11-acceptance">11. Acceptance</a><a href="#12-traceability">12. Traceability</a></div><a class="" href="03-TECH-ARCHITECTURE.html">Cora Browser: Technical Requirements and Architecture Decisions (TRD)<br><span style="color:var(--t3);font-size:11px">03-TECH-ARCHITECTURE.md</span></a><a class="" href="04-TEST-PLAN-FUNCTIONAL.html">Functional Test Plan<br><span style="color:var(--t3);font-size:11px">04-TEST-PLAN-FUNCTIONAL.md</span></a><a class="" href="05-TEST-PLAN-UIUX.html">UI/UX Test Plan<br><span style="color:var(--t3);font-size:11px">05-TEST-PLAN-UIUX.md</span></a><a class="" href="06-PROGRESS-TRACKER.html">Progress Tracker<br><span style="color:var(--t3);font-size:11px">06-PROGRESS-TRACKER.md</span></a></nav><main><h1>Cora Browser — Product Requirements Document (PRD)</h1>
+<p>Version: 0.1 (draft) | Date: 2026-12-03 | Owner: Kay | Status: Draft for approval
+Related: 01-BRD.md, 03-TECH-ARCHITECTURE.md, 04-TEST-PLAN-FUNCTIONAL.md, 05-TEST-PLAN-UIUX.md, 06-PROGRESS-TRACKER.md
+Design source of truth: Figma file <code>o58WEkUowypEyP3zud1UU5</code>, page <code>Design System</code> (sections <code>UI · Core</code>, <code>UI · Panels</code>, <code>UI · Advanced</code>, <code>UI · Settings</code>; variable collection <code>Cora</code>).</p>
+<h2 id="1-product-summary">1. Product summary</h2>
+<p>Cora is a minimal, dark-only desktop web browser for macOS, built in Rust, with a vertical sidebar (Dia/Arc style) holding address bar, pinned tabs and tab list. Tagline: &quot;Browser, quietly.&quot;</p>
+<h2 id="2-goals-non-goals">2. Goals / non-goals</h2>
+<p>Goals</p>
+<ul>
+<li>G1 Daily-driver browsing on macOS with fast, quiet UI.</li>
+<li>G2 Vertical sidebar as the single navigation surface (address bar, pinned tabs, tabs).</li>
+<li>G3 Consistent design system: dark only, neutral grey, near-white accent <code>#F4F4F5</code>, SF Pro Rounded only (matches the logo wordmark), Lucide icons.</li>
+<li>G4 Privacy by default (tracker blocking, HTTPS-first, no telemetry in MVP).
+Non-goals (MVP)</li>
+<li>Windows/Linux builds, mobile, extensions ecosystem, sync accounts, Spaces/folders in sidebar, light theme, custom accent colors, AI assistant/features.</li>
+</ul>
+<h2 id="3-target-users">3. Target users</h2>
+<ul>
+<li>U1 Focused knowledge worker / designer / developer on Mac who wants fewer UI distractions.</li>
+<li>U2 Arc/Dia-curious user who wants vertical tabs without AI-first lock-in.</li>
+</ul>
+<h2 id="4-assumptions-and-open-decisions">4. Assumptions and open decisions</h2>
+<ul>
+<li>A1 Engine: Rust + Wry (WKWebView) for MVP (recommended, not yet confirmed). Alternatives: CEF, Servo. Decision record in 03-TECH-ARCHITECTURE.md.</li>
+<li>A2 Chrome UI (sidebar, overlays) rendered as HTML/CSS in a WebView layer vs native: undecided, see TRD.</li>
+<li>A3 macOS 14+ on Apple Silicon is the minimum target. CONFIRMED by Kay 2026-12-03 (recommendation accepted).</li>
+<li>A4 Rust toolchain not yet installed on dev machine (blocker for M0).</li>
+<li>A5 CLOSED (Kay, 2026-12-03): AI assistant panel dropped. No AI features in product. FR-ADV-02 kept as DROPPED for ID traceability.</li>
+<li>A6 Logo final: user-supplied <code>cora-crescent</code> set (crescent symbol, wordmark, app icon, favicon). Figma components <code>Brand/Symbol</code>, <code>Brand/Wordmark</code>, <code>Brand/Logo</code>, <code>Brand/AppIcon</code>. Wordmark is outlined vector, not a font.</li>
+</ul>
+<h2 id="5-priorities-and-milestones">5. Priorities and milestones</h2>
+<p>P0 = MVP must-have, P1 = MVP should-have, P2 = post-MVP.</p>
+<ul>
+<li>M0 Foundation: toolchain, repo, window + WebView, CI.</li>
+<li>M1 Core browsing: FR-NAV, FR-TAB (basic), FR-FIND, FR-ERR.</li>
+<li>M2 Sidebar complete: pinned, context menu, collapsed/peek, FR-CMD, new tab page.</li>
+<li>M3 Data + privacy: FR-HIS, FR-BKM, FR-DL, FR-SEC, session restore, FR-SET.</li>
+<li>M4 Polish + release: FR-ONB, private window, split view, tab overview, PiP, a11y, packaging/signing.</li>
+</ul>
+<h2 id="6-functional-requirements">6. Functional requirements</h2>
+<p>Format: ID | Requirement | Priority | Figma frame.</p>
+<h3>6.1 Navigation and address bar (FR-NAV)</h3>
+<ul>
+<li>FR-NAV-01 | Enter URL or search text in address bar; Enter navigates; invalid URL falls back to default search engine | P0 | Main / Sidebar Open</li>
+<li>FR-NAV-02 | Back, Forward, Reload (Stop while loading) controls with correct enabled/disabled state | P0 | Main / Sidebar Open</li>
+<li>FR-NAV-03 | Address bar shows lock icon for HTTPS, warning for HTTP/invalid cert; click opens site info (FR-SEC-01) | P0 | Main / Sidebar Open</li>
+<li>FR-NAV-04 | Cmd+L focuses address bar and selects all; Esc restores URL | P0 | Overlay / Command Palette</li>
+<li>FR-NAV-05 | Inline autocomplete from history/bookmarks/open tabs | P1 | Overlay / Command Palette</li>
+<li>FR-NAV-06 | Loading indicator for the active tab; title and favicon update after load | P0 | Sidebar / Tab States</li>
+<li>FR-NAV-07 | HTTPS-first: try https before http when scheme omitted; interstitial before http-only load | P1 | Error · Insecure connection</li>
+<li>FR-NAV-08 | Link hover shows destination URL in status pill | P2 | Main / Sidebar Open</li>
+</ul>
+<h3>6.2 Tabs and sidebar (FR-TAB)</h3>
+<ul>
+<li>FR-TAB-01 | Open new tab (Cmd+T), close tab (Cmd+W), reopen closed tab (Cmd+Shift+T) | P0 | Main / Sidebar Open</li>
+<li>FR-TAB-02 | Vertical tab list in sidebar; click to switch; active tab visually distinct (contrast AA) | P0 | Sidebar / Tab States</li>
+<li>FR-TAB-03 | Pinned tabs grid (one level) above tab list; pin/unpin from context menu or drag | P0 | Sidebar / Tab States</li>
+<li>FR-TAB-04 | Tab states: loading spinner, audio playing, muted, hover with close button, unread dot on pinned | P1 | Sidebar / Tab States</li>
+<li>FR-TAB-05 | Tab context menu: Pin/Unpin, Duplicate, Mute/Unmute, Copy link, Move to new window, Close, Close others, Close below | P1 | Sidebar / Tab States</li>
+<li>FR-TAB-06 | Drag to reorder tabs; drag between pinned and normal area | P1 | Main / Sidebar Open</li>
+<li>FR-TAB-07 | Cmd+1..9 jump to tab; Cmd+Shift+[ / ] prev/next | P1 | Settings / Shortcuts</li>
+<li>FR-TAB-08 | Sidebar collapse/expand (Cmd+Shift+S or toggle button; Cmd+S stays reserved for Save page); collapsed shows top toolbar; hover left edge peeks sidebar as overlay | P0 | Main / Sidebar Collapsed + Peek</li>
+<li>FR-TAB-09 | Sidebar width fixed 260px (resizable 220-360 in P2); persisted | P1 | Settings / Appearance</li>
+<li>FR-TAB-10 | Session restore: reopen last tabs, pinned tabs, order, active tab after quit/crash | P0 | Settings / General</li>
+<li>FR-TAB-11 | Tab overview grid with search (Cmd+Shift+A) | P1 | Tab overview</li>
+<li>FR-TAB-12 | Tab discard of inactive tabs under memory pressure (setting) | P2 | n/a</li>
+</ul>
+<h3>6.3 Command palette (FR-CMD)</h3>
+<ul>
+<li>FR-CMD-01 | Cmd+K opens palette over scrim (Cmd+T opens a new tab, then focuses the palette in new-tab mode); Esc closes | P0 | Overlay / Command Palette</li>
+<li>FR-CMD-02 | Result groups: Search, Open tabs, History, Bookmarks, Commands, ranked, keyboard navigable (Up/Down/Enter/Cmd+Enter) | P0 | Overlay / Command Palette</li>
+<li>FR-CMD-03 | Commands: toggle sidebar, open settings, clear data, toggle private window, etc. with shortcut hints | P1 | Overlay / Command Palette</li>
+<li>FR-CMD-04 | Enter on tab result switches to the tab instead of opening a duplicate | P1 | Overlay / Command Palette</li>
+</ul>
+<h3>6.4 Find in page (FR-FIND)</h3>
+<ul>
+<li>FR-FIND-01 | Cmd+F opens find bar; incremental match highlight; count &quot;n of m&quot;; Enter/Shift+Enter next/prev; Esc closes | P0 | Overlay / Find in Page</li>
+<li>FR-FIND-02 | Case-sensitive toggle | P2 | Overlay / Find in Page</li>
+</ul>
+<h3>6.5 Downloads (FR-DL)</h3>
+<ul>
+<li>FR-DL-01 | Downloads start from links; progress, pause/resume/cancel; default folder ~/Downloads | P0 | Downloads</li>
+<li>FR-DL-02 | Downloads popover: active (progress bar), completed, failed with Retry; Show in Finder; Clear | P0 | Downloads</li>
+<li>FR-DL-03 | Filename collisions get numeric suffix; no overwrite | P0 | Downloads</li>
+<li>FR-DL-04 | Warn before opening executables; quarantine attribute set | P1 | Downloads</li>
+</ul>
+<h3>6.6 History (FR-HIS)</h3>
+<ul>
+<li>FR-HIS-01 | Record visited pages (title, URL, time) except private window | P0 | History</li>
+<li>FR-HIS-02 | History page: search, group by Today/Yesterday/date, remove single entry | P0 | History</li>
+<li>FR-HIS-03 | Clear browsing data: range (hour/day/week/all) and types (history, cache, cookies) | P0 | Settings / Privacy &amp; Security</li>
+<li>FR-HIS-04 | Cmd+Y opens history | P2 | History</li>
+</ul>
+<h3>6.7 Bookmarks (FR-BKM)</h3>
+<ul>
+<li>FR-BKM-01 | Add bookmark (Cmd+D) popover with name and folder; Save/Cancel/Remove | P0 | Add bookmark</li>
+<li>FR-BKM-02 | Bookmarks page: folder list with counts, rows, search, edit/delete | P1 | Bookmarks</li>
+<li>FR-BKM-03 | Import bookmarks/history from Chrome/Safari/Arc during onboarding or settings | P2 | Onboarding / 2 Import</li>
+</ul>
+<h3>6.8 Site info, permissions, security (FR-SEC)</h3>
+<ul>
+<li>FR-SEC-01 | Site info popover: connection secure/not, certificate details, cookies count, site settings link | P0 | Site info</li>
+<li>FR-SEC-02 | Per-site permissions (camera, microphone, location, notifications): ask/allow/block, persisted, revocable | P1 | Site info</li>
+<li>FR-SEC-03 | Permission request prompt with device selection and Allow/Block/Dismiss | P1 | Permission prompt</li>
+<li>FR-SEC-04 | Tracker/ad-content blocking default on, per-site toggle | P1 | Settings / Privacy &amp; Security</li>
+<li>FR-SEC-05 | Certificate error interstitial: Go back (primary), Advanced (ghost) | P0 | Error · Insecure connection</li>
+<li>FR-SEC-06 | Private window: no history/cookie persistence, distinct banner, closes wipes data | P1 | Private window</li>
+<li>FR-SEC-07 | Saved passwords via macOS Keychain (autofill) | P2 | Settings / Privacy &amp; Security</li>
+</ul>
+<h3>6.9 Menus, sharing, notifications (FR-MENU)</h3>
+<ul>
+<li>FR-MENU-01 | Page actions (...) menu with items and shortcuts (zoom, print, save, view source, etc.) | P1 | Page actions</li>
+<li>FR-MENU-02 | Share menu: Copy link, Copy as Markdown link, AirDrop, Mail, Messages, Print, QR code | P1 | Share menu</li>
+<li>FR-MENU-03 | Toasts (success, info, warning, error) and update banner; auto-dismiss rules | P1 | Toasts</li>
+<li>FR-MENU-04 | Page zoom (Cmd +/-/0) persisted per site | P1 | Page actions</li>
+<li>FR-MENU-05 | Native macOS menu bar with all shortcuts | P0 | n/a</li>
+</ul>
+<h3>6.10 Settings (FR-SET)</h3>
+<ul>
+<li>FR-SET-01 | Settings window with nav: General, Appearance, Privacy &amp; Security, Search, Sidebar &amp; Tabs, Shortcuts, Profiles, Downloads, Extensions (Soon), About | P0 | Settings / *</li>
+<li>FR-SET-02 | General: default browser, startup behavior, home page, open links in, language, spellcheck, translate | P0 | Settings / General</li>
+<li>FR-SET-03 | Appearance: dark-only note, sidebar width/position, density; accent not selectable | P1 | Settings / Appearance</li>
+<li>FR-SET-04 | Search: default engine list (add custom), suggestions toggle | P0 | Settings / Search</li>
+<li>FR-SET-05 | Sidebar and Tabs: auto-hide, pinned behavior, tab close behavior | P1 | Settings / Sidebar &amp; Tabs</li>
+<li>FR-SET-06 | Shortcuts: view list of shortcuts (P1); remap (P2) | P1 | Settings / Shortcuts</li>
+<li>FR-SET-07 | About: logo, version, check for update | P1 | Settings / About</li>
+<li>FR-SET-08 | Settings persisted in a local file; schema versioned | P0 | n/a</li>
+</ul>
+<h3>6.11 Onboarding (FR-ONB)</h3>
+<ul>
+<li>FR-ONB-01 | First-run flow: Welcome, Import, Choose search engine + set default browser; skippable | P1 | Onboarding / 1-3</li>
+</ul>
+<h3>6.12 Advanced (FR-ADV)</h3>
+<ul>
+<li>FR-ADV-01 | Split view: two pages side by side, draggable divider, focus ring on active pane | P1 | Split view</li>
+<li>FR-ADV-02 | DROPPED (Kay, 2026-12-03): no AI features. Former scope: AI assistant side panel (summary chip, chat, attach) | P2 (dropped, see A5) | n/a (Figma frame to be removed, DD-09)</li>
+<li>FR-ADV-03 | Picture-in-picture for video | P1 | Picture in picture</li>
+<li>FR-ADV-04 | New tab page: clock, greeting, search field, 6 favorite tiles (editable) | P1 | New Tab page</li>
+</ul>
+<h3>6.13 Error pages (FR-ERR)</h3>
+<ul>
+<li>FR-ERR-01 | No internet page with Retry | P0 | Error · No internet</li>
+<li>FR-ERR-02 | 404 / unreachable host page with Retry and Go back | P0 | Error · Page not found</li>
+<li>FR-ERR-03 | Crashed-tab page with Reload | P1 | Figma <code>Error · Tab crashed</code></li>
+</ul>
+<h2 id="7-non-functional-requirements">7. Non-functional requirements</h2>
+<ul>
+<li>NFR-PERF-01 Cold start to interactive window &lt;= 1.0 s on Apple Silicon (M-series), warm &lt;= 0.5 s.</li>
+<li>NFR-PERF-02 UI interaction (tab switch, palette open) &lt;= 100 ms; 60 fps sidebar animation.</li>
+<li>NFR-PERF-03 Browser shell idle RAM &lt;= 250 MB with 1 tab (measured, excluding page content); target set after M1 baseline.</li>
+<li>NFR-SEC-01 No unsafe Rust in app code without <code>// SAFETY:</code> justification; cargo audit clean at release.</li>
+<li>NFR-SEC-02 No telemetry in MVP; any network call besides user navigation (update check) is opt-in and documented.</li>
+<li>NFR-A11Y-01 Full keyboard operation; VoiceOver labels on all icon-only controls; contrast WCAG 2.2 AA (text 4.5:1, UI 3:1).</li>
+<li>NFR-UX-01 Dark only; all colors from <code>Cora</code> variables; SF Pro Rounded only (CSS <code>ui-rounded</code> / system rounded UI font); Lucide icons 1.5 stroke.</li>
+<li>NFR-REL-01 Session restore after force-quit; no data loss of bookmarks/history on crash (atomic writes).</li>
+<li>NFR-PLAT-01 macOS (Apple Silicon); universal binary P2.</li>
+<li>NFR-DIST-01 Signed and notarized .app/.dmg for release.</li>
+</ul>
+<h2 id="8-design-system-reference-summary">8. Design system reference (summary)</h2>
+<ul>
+<li>bg/base #0E0E10, bg/sidebar #141416, bg/surface #1A1A1D, bg/elevated #222226; text primary #F4F4F5; accent #F4F4F5; semantic danger/success/warning.</li>
+<li>Spacing 2/4/8/12/16/24/32; radius 4/6/8/12/16/full; text styles Title, Heading, Body, Body Medium, Caption, URL.</li>
+<li>Sidebar 260px; content card radius 12 (<code>radius/lg</code>) inset 8px; frame 1512x982.</li>
+</ul>
+<h2 id="9-out-of-scope-mvp-and-deferred">9. Out of scope (MVP) and deferred</h2>
+<p>AI assistant/features (FR-ADV-02 dropped), Spaces/folders, extensions, sync, light theme, accent colors, Windows/Linux, DevTools UI beyond engine inspector, reading mode, translation engine, ad-blocking filter list management UI.</p>
+<h2 id="10-risks-summary-full-list-in-01-brd-md-and-03-tech-architecture-md">10. Risks (summary; full list in 01-BRD.md and 03-TECH-ARCHITECTURE.md)</h2>
+<ul>
+<li>R1 WKWebView limits (extensions, download API, content blocking) vs Chromium engines.</li>
+<li>R2 Rust GUI/WebView integration complexity for custom sidebar chrome.</li>
+<li>R3 Scope creep: Figma designs cover post-MVP features (split view, PiP; AI panel dropped, A5).</li>
+<li>R4 Solo capacity: milestone dates not set until M0 spike done.</li>
+</ul>
+<h2 id="11-acceptance">11. Acceptance</h2>
+<p>MVP accepted when all P0 FRs pass in 04-TEST-PLAN-FUNCTIONAL.md and 05-TEST-PLAN-UIUX.md, NFR-PERF/SEC/A11Y targets verified, and release build is signed and notarized.</p>
+<h2 id="12-traceability">12. Traceability</h2>
+<p>Every FR has: Figma frame (above), test cases (TC-&lt;FR-ID&gt;-nn) in docs 04/05, and a tracker row in 06-PROGRESS-TRACKER.md.</p>
+</main>

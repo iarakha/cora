@@ -1,0 +1,1965 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Cora Browser: Technical Requirements and Architecture Decisions (TRD)</title><style>
+:root{--bg:#0E0E10;--side:#141416;--surf:#1A1A1D;--elev:#222226;--b:#242428;--b2:#34343A;--t1:#F4F4F5;--t2:#A1A1AA;--t3:#6C6C75}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--t1);font:14px/1.6 -apple-system,'SF Pro Text',system-ui,sans-serif;display:flex}
+nav{position:fixed;inset:0 auto 0 0;width:260px;background:var(--side);border-right:1px solid var(--b);padding:20px 12px;overflow:auto}
+nav .brand{font-weight:600;letter-spacing:.14em;font-size:13px;padding:4px 10px 16px}
+nav a{display:block;color:var(--t2);text-decoration:none;padding:7px 10px;border-radius:8px;font-size:13px}
+nav a:hover{background:#1E1E21;color:var(--t1)}nav a.on{background:#2A2A2F;color:var(--t1);font-weight:500}
+nav .toc{margin:6px 0 14px 8px;border-left:1px solid var(--b);padding-left:6px}
+nav .toc a{font-size:12px;padding:4px 8px;color:var(--t3)}nav .toc a:hover{color:var(--t1)}
+main{margin-left:260px;max-width:1080px;padding:48px 56px 120px;width:100%}
+h1{font-size:28px;letter-spacing:-.02em;margin:0 0 8px}h2{font-size:20px;margin:48px 0 12px;padding-top:20px;border-top:1px solid var(--b);letter-spacing:-.01em}
+h3{font-size:15px;margin:28px 0 8px}p,li{color:#D4D4D8}a{color:var(--t1)}hr{border:0;border-top:1px solid var(--b);margin:28px 0}
+code{background:var(--elev);padding:1px 6px;border-radius:5px;font:12px ui-monospace,'SF Mono',monospace;color:var(--t1)}
+pre{background:var(--surf);border:1px solid var(--b);border-radius:12px;padding:14px;overflow:auto}pre code{background:none;padding:0}
+.tw{overflow:auto;border:1px solid var(--b);border-radius:12px;margin:14px 0;background:var(--surf)}
+table{border-collapse:collapse;width:100%;font-size:13px}th{position:sticky;top:0;background:var(--elev);text-align:left;font-weight:600;color:var(--t1)}
+th,td{padding:8px 12px;border-bottom:1px solid var(--b);vertical-align:top}tr:last-child td{border-bottom:0}tr:hover td{background:#1E1E21}
+td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 0;padding:4px 14px;border-left:3px solid var(--b2);color:var(--t2)}
+@media(max-width:900px){nav{display:none}main{margin:0;padding:24px}}
+</style><nav><div class=brand>CORA DOCS</div><a class="" href="01-BRD.html">Business Requirements Document (BRD)<br><span style="color:var(--t3);font-size:11px">01-BRD.md</span></a><a class="" href="02-PRD.html">Product Requirements Document (PRD)<br><span style="color:var(--t3);font-size:11px">02-PRD.md</span></a><a class="on" href="03-TECH-ARCHITECTURE.html">Cora Browser: Technical Requirements and Architecture Decisions (TRD)<br><span style="color:var(--t3);font-size:11px">03-TECH-ARCHITECTURE.md</span></a><div class="toc"><a href="#1-context-and-goals">1 Context and goals</a><a href="#2-decision-records">2 Decision records</a><a href="#3-component-diagram">3 Component diagram</a><a href="#4-data-model">4 Data model</a><a href="#5-security-model">5 Security model</a><a href="#6-mapping-prd-requirements-to-components-and-feasibility">6 Mapping: PRD requirements to components and feasibility</a><a href="#7-project-structure-standards-ci-build">7 Project structure, standards, CI, build</a><a href="#8-dev-environment-setup-steps-listed-not-executed">8 Dev environment setup (steps listed, NOT executed)</a><a href="#9-spike-plan-m0">9 Spike plan (M0)</a><a href="#10-performance-and-memory-measurement-nfr-perf">10 Performance and memory measurement (NFR-PERF)</a><a href="#11-risks">11 Risks</a><a href="#appendix-a-sources-accessed-2026-12-03">Appendix A Sources (accessed 2026-12-03)</a><a href="#appendix-b-open-items-unverified-to-resolve-in-spikes-or-before-m1">Appendix B Open items (unverified, to resolve in spikes or before M1)</a><a href="#appendix-c-checks-performed-on-this-document">Appendix C Checks performed on this document</a></div><a class="" href="04-TEST-PLAN-FUNCTIONAL.html">Functional Test Plan<br><span style="color:var(--t3);font-size:11px">04-TEST-PLAN-FUNCTIONAL.md</span></a><a class="" href="05-TEST-PLAN-UIUX.html">UI/UX Test Plan<br><span style="color:var(--t3);font-size:11px">05-TEST-PLAN-UIUX.md</span></a><a class="" href="06-PROGRESS-TRACKER.html">Progress Tracker<br><span style="color:var(--t3);font-size:11px">06-PROGRESS-TRACKER.md</span></a></nav><main><h1>Cora Browser: Technical Requirements and Architecture Decisions (TRD)</h1>
+<p>Version: 0.1 (draft) | Date: 2026-12-03 | Owner: Kay | Status: Draft for approval
+Source of truth for requirements: <code>02-PRD.md</code> (v0.1). Every FR/NFR ID cited here exists in that file.
+Research date: 2026-12-03. Versions quoted from crates.io, docs.rs, lib.rs, Apple docs and project changelogs found via web search/extract on this date.</p>
+<p>Legend</p>
+<ul>
+<li>[V] verified in a source read during this research (URL in Appendix A).</li>
+<li>[U] unverified: not confirmed; must be checked in the named spike before it is relied on.</li>
+<li>[I] inference from verified facts.</li>
+</ul>
+<hr />
+<h2 id="1-context-and-goals">1 Context and goals</h2>
+<h3>1.1 Scope</h3>
+<ul>
+<li>Architecture covers MVP milestones M0 to M4 (PRD §5). Post-MVP items (FR-SEC-07, FR-BKM-03 import, FR-TAB-12 discard) are designed for, not built. FR-ADV-02 (AI panel) dropped 2026-12-03: no AI features, no provider client.</li>
+<li>Platform: macOS 14+ on Apple Silicon (A3, confirmed by Kay 2026-12-03). Universal binary is P2 (NFR-PLAT-01).</li>
+<li>Team: one developer (R4). Architecture favors few dependencies and few moving parts.</li>
+<li>Dev machine: Apple Silicon, macOS 26.7.1, Homebrew present, Rust toolchain not installed (A4, blocker for M0).</li>
+</ul>
+<h3>1.2 Technical goals derived from PRD</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Goal</th>
+<th>Source</th>
+<th>Architectural implication</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cold start &lt;= 1.0 s, warm &lt;= 0.5 s</td>
+<td>NFR-PERF-01</td>
+<td>Lazy-create content WebViews; chrome WebView first; no blocking I/O before first paint</td>
+</tr>
+<tr>
+<td>Tab switch / palette open &lt;= 100 ms; 60 fps sidebar</td>
+<td>NFR-PERF-02</td>
+<td>Sidebar animations are CSS transform only; IPC round-trip budget 5 ms</td>
+</tr>
+<tr>
+<td>Shell idle RAM &lt;= 250 MB with 1 tab (excl. page content)</td>
+<td>NFR-PERF-03</td>
+<td>Measure chrome WebView + WebKit helper share; see §10</td>
+</tr>
+<tr>
+<td>No unsafe without SAFETY note; cargo audit clean</td>
+<td>NFR-SEC-01</td>
+<td><code>unsafe</code> confined to one platform crate (§7.2)</td>
+</tr>
+<tr>
+<td>No telemetry; update check opt-in</td>
+<td>NFR-SEC-02</td>
+<td>No analytics crate; Updater off by default</td>
+</tr>
+<tr>
+<td>Full keyboard, VoiceOver labels, WCAG 2.2 AA</td>
+<td>NFR-A11Y-01</td>
+<td>Chrome in HTML: ARIA roles, focus order, system colors checked by contrast tooling</td>
+</tr>
+<tr>
+<td>Dark only, Cora variables, SF Pro Rounded, Lucide</td>
+<td>NFR-UX-01</td>
+<td>Design tokens exported to one CSS file; no light-mode code path</td>
+</tr>
+<tr>
+<td>Session restore after force-quit; atomic writes</td>
+<td>NFR-REL-01, FR-TAB-10, FR-SET-08</td>
+<td>SQLite WAL for data; temp-file + rename for settings (ADR-003)</td>
+</tr>
+<tr>
+<td>Signed + notarized .app/.dmg</td>
+<td>NFR-DIST-01</td>
+<td>Hardened runtime; Developer ID; no Mac App Store (§7.4)</td>
+</tr>
+</tbody>
+</table></div>
+<h3>1.3 Non-goals (architecture)</h3>
+<ul>
+<li>No extension host, no sync server, no accounts, no Windows/Linux abstraction layer (PRD §9). Platform code is macOS-only; no <code>cfg</code> shims for other OSes.</li>
+</ul>
+<hr />
+<h2 id="2-decision-records">2 Decision records</h2>
+<h3>ADR-001 Browser engine</h3>
+<p>Status: Confirmed by Kay for M1+ (Wry + WKWebView). M0 spikes completed with accepted fallbacks/deferrals recorded in §9.1.
+Decision: Wry (tauri-apps) on WKWebView for MVP. CEF and Servo rejected for MVP.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Criterion</th>
+<th>Wry + WKWebView</th>
+<th>CEF (<code>cef</code> crate)</th>
+<th>Servo (embedding)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Latest version</td>
+<td>wry 0.57.3 [V]. Minor releases in 2026: 0.55.0 (Mar 23), 0.56.0 (Jul 30), 0.57.1 (Oct 23), 0.57.3 (Nov) [V lib.rs]. Pre-1.0: expect breaking minors [I]</td>
+<td><code>cef</code> 156.7.0+156.0.31, Nov 19 2026 [V lib.rs]</td>
+<td>servo 0.1.0 on crates.io, Apr 13 2026 [V servo.org]</td>
+</tr>
+<tr>
+<td>Effort to MVP</td>
+<td>Low. Native window + WebView in a few hundred lines [I]</td>
+<td>High. C++ wrapper build, helper app bundling, 5 helper apps, custom process model [V Tauri CEF docs]</td>
+<td>High. Embedding API exists [V docs.rs/Servo]; daily-driver feature set (downloads, PiP, print, find) unverified [U]</td>
+</tr>
+<tr>
+<td>Feature coverage vs PRD</td>
+<td>Gaps listed in 2.1.1; most P0 items reachable via public API or objc2</td>
+<td>Full Chromium: most features available; some need CEF API work</td>
+<td>Unverified [U]; not assessed deeper because of maturity</td>
+</tr>
+<tr>
+<td>Security updates</td>
+<td>Shipped with macOS (WebKit patched by OS updates) [I]</td>
+<td>Cora must ship Chromium updates itself; cadence burden [I]</td>
+<td>Pre-1.0; no security process evidence reviewed [U]</td>
+</tr>
+<tr>
+<td>Binary / install size</td>
+<td>Small app binary; uses OS WebKit [I]</td>
+<td>~1 GB binary distribution download per platform at build time [V Tauri docs]; third-party wrymium reports a 257 MB bundle for a CEF app [V, third-party, not reproduced]</td>
+<td>Unverified [U]</td>
+</tr>
+<tr>
+<td>Maintenance</td>
+<td>Tauri org, active 2026 releases [V]</td>
+<td>tauri-apps/cef-rs and CEF upstream, active [V]</td>
+<td>Servo project, active [V]</td>
+</tr>
+<tr>
+<td>Extension support</td>
+<td>None (WKWebView) [I]</td>
+<td>Partial/limited depending on runtime [U]</td>
+<td>None expected [I]</td>
+</tr>
+<tr>
+<td>Process/memory</td>
+<td>WebKit WebContent + Networking processes; multiple views share processes [U]</td>
+<td>Chromium multi-process; higher baseline [I]</td>
+<td>Unverified [U]</td>
+</tr>
+<tr>
+<td>Known blockers</td>
+<td>Missing public APIs (2.1.1)</td>
+<td>Allocator shim aborts host on single allocation &gt; ~2 GiB on macOS (CEF issue #4260, CEF 150, macOS 26.2) [V]; this affects any Rust <code>Vec</code> growth in the Cora process</td>
+<td>Maturity</td>
+</tr>
+</tbody>
+</table></div>
+<p>Consequences of choosing Wry + WKWebView:</p>
+<ul>
+<li>Engine updates arrive with macOS; Cora does not carry a Chromium update treadmill [I].</li>
+<li>Parity gaps must be handled by workarounds or deferred (2.1.1).</li>
+<li>Engine swap later is possible only behind a <code>WebViewHost</code> trait in <code>cora-core</code> if the boundary is kept thin. Do not build the trait now (YAGNI); keep wry calls inside <code>cora-platform-macos</code>.</li>
+</ul>
+<h4>2.1 Research contradicts the recommendation?</h4>
+<p>No. Evidence supports Wry + WKWebView for MVP. Three findings to watch:</p>
+<ul>
+<li>Wry's <code>build_as_child</code> works on macOS [V docs.rs], so multi-WebView layout is possible; multi-tab use of many child WebViews is not explicitly documented [U, S2].</li>
+<li>WKWebView gaps are real and shape the plan (2.1.1).</li>
+<li>tao and wry move fast; pin exact versions in <code>Cargo.lock</code> and review changelogs before each bump.</li>
+</ul>
+<h4>2.1.1 WKWebView gaps and handling</h4>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Need</th>
+<th>API status</th>
+<th>Handling</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Download start, progress, completion</td>
+<td>wry <code>with_download_started_handler</code> / <code>with_download_completed_handler</code> [V]; completed-path is empty on macOS [V]; <code>WKNavigationActionPolicyDownload</code> and <code>didBecome download</code> need macOS 11.3+ [V Apple]</td>
+<td>Use wry handlers for MVP; objc2 <code>WKDownload</code> delegate for progress (S5)</td>
+</tr>
+<tr>
+<td>Download pause / resume</td>
+<td>Not confirmed in public API [U]</td>
+<td>Cancel + resume data if available; otherwise show &quot;Pause&quot; as unsupported (FR-DL-01 partial, flag in tracker)</td>
+</tr>
+<tr>
+<td>Find in page</td>
+<td><code>findString:withConfiguration:completionHandler:</code> macOS 11.0+ [V]; <code>WKFindResult</code> exposes <code>matchFound</code> [V API diff]; match count not in API [I]</td>
+<td>Use WebKit find for navigation; compute &quot;n of m&quot; with injected JS (TreeWalker) (FR-FIND-01)</td>
+</tr>
+<tr>
+<td>Find case sensitivity</td>
+<td><code>WKFindConfiguration.caseSensitive</code> [V]</td>
+<td>Direct</td>
+</tr>
+<tr>
+<td>Print</td>
+<td><code>printOperationWithPrintInfo:</code> / <code>printOperation(with:)</code> macOS 11.0+ [V]</td>
+<td>Direct (FR-MENU-01)</td>
+</tr>
+<tr>
+<td>Zoom per site</td>
+<td><code>WKWebView.pageZoom</code> macOS 11.0+ [V]</td>
+<td>Direct (FR-MENU-04)</td>
+</tr>
+<tr>
+<td>Content blocking</td>
+<td><code>WKContentRuleListStore</code> + <code>WKUserContentController.add(_:)</code>; macOS 10.13+ [V Apple]; <code>if-frame-url</code> supported [V WWDC22]</td>
+<td>Compile bundled JSON rule list (FR-SEC-04)</td>
+</tr>
+<tr>
+<td>Private window data</td>
+<td><code>WKWebsiteDataStore.nonPersistent()</code> [V]</td>
+<td>Direct (FR-SEC-06)</td>
+</tr>
+<tr>
+<td>Clear browsing data</td>
+<td><code>WKWebsiteDataStore</code> data-removal API [U exact call; class verified]</td>
+<td>Verify in S6 / M3</td>
+</tr>
+<tr>
+<td>Favicon URL</td>
+<td>No public API [I]</td>
+<td>Inject JS to read <code>link[rel~=icon]</code>, fall back to <code>/favicon.ico</code>; FR-NAV-06</td>
+</tr>
+<tr>
+<td>Tab audio playing / mute</td>
+<td>Not confirmed in public API [U]</td>
+<td>Use JS <code>HTMLMediaElement</code> scan via injected script; mute via JS; FR-TAB-04/05 partial</td>
+</tr>
+<tr>
+<td>Current page certificate chain</td>
+<td>Not public for loaded page [U]</td>
+<td>Capture from authentication challenge at load; FR-SEC-01/FR-NAV-03 partial</td>
+</tr>
+<tr>
+<td>Picture-in-picture for video</td>
+<td>HTML <code>requestPictureInPicture</code> / <code>webkitSetPresentationMode</code> exist in WebKit [V Apple, Safari docs]; availability in WKWebView on macOS [U]</td>
+<td>Test in S2/M4; FR-ADV-03 yellow</td>
+</tr>
+<tr>
+<td>Tab discard</td>
+<td>No API [I]</td>
+<td>Tear down WKWebView, keep URL + interaction state; FR-TAB-12 (P2)</td>
+</tr>
+<tr>
+<td>Web notifications</td>
+<td>Not confirmed [U]</td>
+<td>Treat FR-SEC-02 notifications as unsupported until verified</td>
+</tr>
+<tr>
+<td>Translation engine</td>
+<td>None in WebKit public API [I]</td>
+<td>Out of scope; FR-SET-02 &quot;translate&quot; toggle stays disabled or hidden</td>
+</tr>
+<tr>
+<td>Extensions</td>
+<td>None [I]</td>
+<td>Out of scope (PRD §9)</td>
+</tr>
+</tbody>
+</table></div>
+<h3>ADR-002 Chrome UI rendering</h3>
+<p>Options:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Criterion</th>
+<th>A. HTML/CSS in dedicated chrome WKWebView</th>
+<th>B. Native AppKit via objc2</th>
+<th>C. Rust GUI toolkit (egui, iced, slint, etc.)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Matches Figma tokens (Cora variables, radius, spacing)</td>
+<td>Direct: CSS custom properties from tokens [I]</td>
+<td>Manual mapping to NSColor/NSView [I]</td>
+<td>Custom theme; SF Pro Rounded text rendering uncertain [I]</td>
+</tr>
+<tr>
+<td>SF Pro Rounded + Lucide 1.5 stroke</td>
+<td>Lucide as inline SVG; SF Pro Rounded via CSS <code>font-family: ui-rounded, system-ui</code> (WebKit generic; verify in spike S3) [U]</td>
+<td>SF Pro Rounded native via <code>NSFontDescriptor</code> rounded design; Lucide as images/paths [I]</td>
+<td>Lucide via SVG only if toolkit supports it [U]</td>
+</tr>
+<tr>
+<td>60 fps sidebar animation</td>
+<td>CSS transforms on compositor; validate in S3 [U]</td>
+<td>Core Animation, strong [I]</td>
+<td>Depends on toolkit [U]</td>
+</tr>
+<tr>
+<td>Overlay over content (palette, popovers)</td>
+<td>Chrome view above content view; expand bounds while overlay open (2.2.1)</td>
+<td>NSPopover / sheets native [I]</td>
+<td>Second window or custom layers [I]</td>
+</tr>
+<tr>
+<td>Accessibility (VoiceOver)</td>
+<td>ARIA on web content; WKWebView exposes it to AX [I]</td>
+<td>Native AX, strongest [I]</td>
+<td>Toolkit-dependent, often weak [I]</td>
+</tr>
+<tr>
+<td>Unsafe code (NFR-SEC-01)</td>
+<td>None in UI layer</td>
+<td>Heavy objc2 use; many calls are <code>unsafe fn</code> [V objc2-web-kit docs]; adds unsafe surface</td>
+<td>Usually none, but toolkit-internal</td>
+</tr>
+<tr>
+<td>Iteration speed for a solo dev</td>
+<td>Fast: hot reload of HTML/CSS/JS from disk in debug [I]</td>
+<td>Slow: each view is Swift-like code in Rust</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>Extra memory</td>
+<td>One extra WebKit WebContent process for chrome [I]</td>
+<td>Lowest</td>
+<td>Low to medium</td>
+</tr>
+<tr>
+<td>Engine coupling</td>
+<td>Uses the same IPC channel as content</td>
+<td>None</td>
+<td>None</td>
+</tr>
+</tbody>
+</table></div>
+<p>Decision: Confirmed A (HTML/CSS in a dedicated chrome WKWebView) for M1+. Keep one chrome WebView per window and lazy-create content WebViews; do not instantiate all restored tabs at startup. Verify §10 budgets before claiming a lightweight browser. Report cold-baseline RSS and warmed-cycle RSS separately.
+Reasons:</p>
+<ul>
+<li>Fastest path to the Figma design; design tokens convert to CSS variables directly (NFR-UX-01).</li>
+<li>Command palette, find bar, popovers, and settings pages are web-like UI; one renderer covers them.</li>
+<li>Keeps <code>unsafe</code> out of the UI layer (NFR-SEC-01).</li>
+<li>Risk: memory of the extra WebKit process and overlay hit-testing. Both are validated by spike S3 and measured in §10.</li>
+</ul>
+<p>Fallback: if S3 fails on latency or overlay hit-testing, build the sidebar natively (B) and keep HTML for palette and settings.</p>
+<h4>2.2.1 Layout model</h4>
+<ul>
+<li>Window content view contains two child WKWebViews:
+<ul>
+<li>Content WebView: right of sidebar (or full width when collapsed), inset 8 px, radius 14 (PRD §8). Only the active tab's view is attached; others are hidden or detached (S2).</li>
+<li>Chrome WebView: sidebar region (260 px) by default. When an overlay (FR-CMD-01, FR-FIND-01, popovers) is open, its bounds expand to cover the window, with the scrim drawn in HTML. Clicks on transparent parts of a WKWebView are not passed through, so bounds must be resized rather than relying on transparency. Validated in S3.</li>
+</ul>
+</li>
+<li>Chrome WebView sits above content WebView in z-order.</li>
+</ul>
+<h3>ADR-003 Persistence</h3>
+<p>Decision:</p>
+<ul>
+<li>SQLite via <code>rusqlite</code> 0.43.0 with <code>bundled</code> feature (bundles SQLite 3.54.1) [V crates.io, rusqlite 0.43.0 Nov 15 2026]. Used for history, bookmarks, downloads, permissions, zoom, session, favorites, search engines.</li>
+<li>Settings: TOML file (<code>settings.toml</code>), with <code>schema_version</code> integer, validated on load (FR-SET-08). TOML chosen over JSON for hand-editable config; crate <code>toml</code> version [U].</li>
+<li>Paths: <code>~/Library/Application Support/Cora/</code> for <code>cora.sqlite</code> and <code>settings.toml</code>; default downloads <code>~/Downloads</code> (FR-DL-01). Path resolution via <code>directories</code> crate [U version] or <code>dirs</code>-equivalent stdlib-free code (3 lines using <code>$HOME</code>); prefer the latter (lazy).</li>
+</ul>
+<p>Rules:</p>
+<ul>
+<li>SQLite: <code>PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON;</code> Single writer thread owns the write connection (ADR-004). Schema migrations in numbered SQL strings; <code>PRAGMA user_version</code> tracks version.</li>
+<li>Atomic writes for files (settings, exports): write to <code>settings.toml.tmp</code> in the same directory, <code>sync_all()</code>, <code>rename()</code> over target, then fsync the directory. Stdlib only.</li>
+<li>Session: saved on tab/navigation change, debounced 500 ms, in one transaction that replaces the session rows (NFR-REL-01).</li>
+<li>Private window: no writes to any table; in-memory state only (FR-SEC-06).</li>
+<li>Closed-tab stack (FR-TAB-01 reopen): in-memory, capped at 25 entries, also persisted in session so it survives crash [I].</li>
+</ul>
+<p>Rejected: Core Data (heavy, Apple-specific, weak Rust story), sled/redb (no SQL, extra format to maintain), JSON for history (no indexes, rewrites on change).</p>
+<h3>ADR-004 Process and threading model</h3>
+<p>Decision:</p>
+<ul>
+<li>Single Cora process. WebKit spawns its own WebContent and Networking processes; Cora does not manage them directly.</li>
+<li>Main thread: tao event loop, all WKWebView/AppKit objects, all <code>MainThreadMarker</code> work, the entire tab manager and permissions manager state. No locks needed for UI state.</li>
+<li>Store thread: one <code>std::thread</code> owns the rusqlite write connection; receives commands via <code>std::sync::mpsc</code>; posts results back via tao <code>EventLoopProxy::send_event</code> [V tao changelog mentions <code>EventLoopProxy::send_event</code>].</li>
+<li>Async runtime: none for MVP. Use blocking std I/O on the store thread and a download worker only if needed. Add <code>tokio</code> only if the update check (FR-SET-07) or another dependency requires it [I]. Tokio is not added speculatively.</li>
+<li>Logging: <code>tracing</code> 0.1.44 [V crates.io] with <code>tracing-subscriber</code> writing to <code>~/Library/Logs/Cora/</code>. No network export (NFR-SEC-02).</li>
+</ul>
+<p>Threading rules:</p>
+<ul>
+<li>Every WebKit or AppKit call happens on the main thread.</li>
+<li>Background threads send only plain data (<code>Send</code>) to the main thread.</li>
+<li>Store calls are fire-and-forget for writes; reads needed for UI (palette, history page) are request/response with a correlation ID.</li>
+</ul>
+<h4>2.4.1 Chrome &lt;-&gt; core IPC</h4>
+<p>Transport:</p>
+<ul>
+<li>Chrome to core: <code>window.ipc.postMessage(String)</code> handled by wry <code>with_ipc_handler</code>. S3 observed the callback on the main thread on macOS 26.7.1 with wry 0.58.2.</li>
+<li>Core to chrome: <code>WebView::evaluate_script(js)</code>; payload is <code>serde_json::to_string(&amp;event)</code> embedded as a JSON literal. Never build JS by string concatenation of user data.</li>
+<li>Only the chrome WebView gets the IPC handler. S3 found <code>window.ipc</code> and <code>window.webkit.messageHandlers.ipc</code> undefined in its content WebView without a handler. Its URI guard accepted <code>cora://chrome/index.html</code> and rejected the loopback HTTP fixture; this is not a general proof of sender isolation.</li>
+</ul>
+<p>Schema (sketch, Rust serde types in <code>cora-core::ipc</code>):</p>
+<pre><code class="language-rust">// Chrome -&gt; core. Max body 64 KiB; larger is rejected.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Request {
+    v: u8,                     // protocol version, must be 1
+    id: u64,                   // correlation id chosen by chrome
+    #[serde(flatten)]
+    cmd: Command,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = &quot;cmd&quot;, content = &quot;args&quot;, rename_all = &quot;snake_case&quot;)]
+enum Command {
+    TabNew { url: Option&lt;String&gt; },
+    TabActivate { tab: TabId },
+    TabClose { tab: TabId },
+    TabPin { tab: TabId, pinned: bool },
+    TabMove { tab: TabId, index: u32, pinned: bool },
+    Navigate { input: String },            // address bar text; core decides URL vs search (FR-NAV-01)
+    NavBack, NavForward, Reload, Stop,
+    SidebarSet { collapsed: bool },
+    PaletteQuery { query: String },        // FR-CMD-02
+    FindStart { query: String, case_sensitive: bool },
+    FindStep { forward: bool },
+    HistoryList { query: Option&lt;String&gt;, limit: u32 },
+    BookmarkAdd { url: String, title: String, folder: Option&lt;i64&gt; },
+    SettingsGet { key: String },
+    SettingsSet { key: String, value: serde_json::Value },
+    DownloadAction { id: i64, action: DownloadOp }, // pause, resume, cancel, retry, show, clear
+}
+
+// Core -&gt; chrome (evaluate_script): window.cora.onEvent(&lt;json&gt;)
+#[derive(Serialize)]
+#[serde(tag = &quot;type&quot;, rename_all = &quot;snake_case&quot;)]
+enum Event {
+    Response { id: u64, ok: bool, data: Option&lt;serde_json::Value&gt;, error: Option&lt;ErrorInfo&gt; },
+    TabsChanged { tabs: Vec&lt;TabView&gt;, active: TabId },
+    NavState { tab: TabId, url: String, title: String, loading: bool, can_back: bool, can_forward: bool },
+    DownloadProgress { id: i64, received: u64, total: Option&lt;u64&gt; },
+    Toast { level: ToastLevel, message: String },
+}
+</code></pre>
+<p>Validation:</p>
+<ul>
+<li><code>v != 1</code> or unknown fields: reject with <code>ok: false, error.code = &quot;bad_request&quot;</code>.</li>
+<li><code>TabId</code> is an integer newtype, never a string path.</li>
+<li>URL inputs parsed with the <code>url</code> crate [U version] before use; see §5.3.</li>
+</ul>
+<hr />
+<h2 id="3-component-diagram">3 Component diagram</h2>
+<pre><code class="language-mermaid">flowchart TB
+  subgraph Main[&quot;Main thread (tao event loop)&quot;]
+    WIN[&quot;Window / Event loop&quot;]
+    TABS[&quot;Tab manager&quot;]
+    WVH[&quot;WebView host (wry)&quot;]
+    CHROME[&quot;Chrome UI (chrome WKWebView, HTML/CSS/JS)&quot;]
+    PAL[&quot;Command palette service&quot;]
+    PERM[&quot;Permissions manager&quot;]
+    BLK[&quot;Content blocker&quot;]
+    DLM[&quot;Download manager (WKDownload glue)&quot;]
+    IPC[&quot;IPC router&quot;]
+  end
+  subgraph Store[&quot;Store thread&quot;]
+    DB[(&quot;SQLite: history, bookmarks, downloads, sessions, permissions&quot;)]
+    SET[(&quot;settings.toml&quot;)]
+    HB[&quot;History/Bookmarks store&quot;]
+    SS[&quot;Settings store&quot;]
+  end
+  UPD[&quot;Updater (opt-in, later)&quot;]
+
+  CHROME &lt;--&gt;|&quot;ipc postMessage / evaluate_script&quot;| IPC
+  IPC --&gt; TABS
+  IPC --&gt; PAL
+  IPC --&gt; SS
+  WIN --&gt; TABS
+  TABS --&gt; WVH
+  WVH --&gt; PERM
+  WVH --&gt; BLK
+  WVH --&gt; DLM
+  WVH --&gt; HB
+  PAL --&gt; HB
+  DLM --&gt; HB
+  HB --&gt; DB
+  SS --&gt; SET
+  BLK -. &quot;compiled rule list&quot; .-&gt; WVH
+  UPD -. &quot;opt-in, off by default&quot; .-&gt; SS
+</code></pre>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Responsibility</th>
+<th>Owns</th>
+<th>Thread</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Window / Event loop</td>
+<td>tao window, resize, layout of two child WebViews, menu bar (FR-MENU-05), accelerators</td>
+<td>NSWindow, layout rects</td>
+<td>Main</td>
+</tr>
+<tr>
+<td>Tab manager</td>
+<td>Tab list, pin state, order, active tab, closed stack, session snapshot</td>
+<td>Tab state (plain structs), WebView handles</td>
+<td>Main</td>
+</tr>
+<tr>
+<td>WebView host</td>
+<td>Creates content WKWebViews (normal or nonPersistent store), navigation policy, error pages, JS injection (favicon, hover URL, media state), zoom, find</td>
+<td>wry WebView objects, delegates</td>
+<td>Main</td>
+</tr>
+<tr>
+<td>Chrome UI</td>
+<td>Sidebar, overlays, settings pages, history page, new tab page; renders from events</td>
+<td>HTML/CSS/JS assets (<code>chrome/</code>)</td>
+<td>WebKit (own process)</td>
+</tr>
+<tr>
+<td>Command palette service</td>
+<td>Ranks results over tabs, history, bookmarks, commands (FR-CMD-02/04); returns groups</td>
+<td>Stateless logic</td>
+<td>Main (queries store)</td>
+</tr>
+<tr>
+<td>History / Bookmarks store</td>
+<td>Writes visits and bookmarks, search queries, clear data</td>
+<td>SQLite</td>
+<td>Store thread</td>
+</tr>
+<tr>
+<td>Download manager</td>
+<td>Maps WK download events to DownloadProgress; path collision, quarantine; state in store</td>
+<td>Download table rows, WKDownload refs</td>
+<td>Main (delegate), Store (rows)</td>
+</tr>
+<tr>
+<td>Permissions manager</td>
+<td>Per-site decisions, prompt routing, persistence (FR-SEC-02/03)</td>
+<td><code>site_permissions</code> rows, in-memory pending requests</td>
+<td>Main</td>
+</tr>
+<tr>
+<td>Content blocker</td>
+<td>Compile bundled rule list via <code>WKContentRuleListStore</code>; attach to content configs; per-site exceptions</td>
+<td>Compiled rule list, exception table</td>
+<td>Main</td>
+</tr>
+<tr>
+<td>Settings store</td>
+<td>Load, validate, migrate, atomic save of <code>settings.toml</code>; change events</td>
+<td>Settings struct</td>
+<td>Store</td>
+</tr>
+<tr>
+<td>Updater</td>
+<td>Opt-in version check, About page banner (FR-MENU-03, FR-SET-07); no auto-install in MVP</td>
+<td>Last-check timestamp</td>
+<td>Background, later</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="4-data-model">4 Data model</h2>
+<h3>4.1 SQLite schema (version 1)</h3>
+<p>All timestamps: INTEGER Unix epoch milliseconds (UTC). Text is UTF-8. Booleans: INTEGER 0/1 with CHECK.</p>
+<pre><code class="language-sql">CREATE TABLE history (
+  id          INTEGER PRIMARY KEY,
+  url         TEXT    NOT NULL CHECK (length(url) &lt;= 2048),
+  title       TEXT    NOT NULL DEFAULT '',
+  visited_at  INTEGER NOT NULL,
+  visit_count INTEGER NOT NULL DEFAULT 1 CHECK (visit_count &gt;= 1)
+);
+CREATE INDEX history_visited ON history(visited_at DESC);
+CREATE INDEX history_url ON history(url);           -- autocomplete (FR-NAV-05)
+
+CREATE TABLE bookmark_folders (
+  id        INTEGER PRIMARY KEY,
+  name      TEXT    NOT NULL CHECK (length(name) BETWEEN 1 AND 200),
+  parent_id INTEGER REFERENCES bookmark_folders(id) ON DELETE CASCADE,
+  position  INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE bookmarks (
+  id         INTEGER PRIMARY KEY,
+  folder_id  INTEGER REFERENCES bookmark_folders(id) ON DELETE SET NULL,
+  title      TEXT    NOT NULL DEFAULT '',
+  url        TEXT    NOT NULL CHECK (length(url) &lt;= 2048),
+  position   INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX bookmarks_folder ON bookmarks(folder_id, position);
+
+CREATE TABLE downloads (
+  id             INTEGER PRIMARY KEY,
+  source_url     TEXT    NOT NULL,
+  target_path    TEXT    NOT NULL,                 -- absolute, unique after suffixing (FR-DL-03)
+  filename       TEXT    NOT NULL,
+  total_bytes    INTEGER,
+  received_bytes INTEGER NOT NULL DEFAULT 0,
+  state          TEXT    NOT NULL CHECK (state IN ('active','paused','completed','failed','cancelled')),
+  error          TEXT,
+  resume_data    BLOB,                             -- if WebKit provides it [U]
+  started_at     INTEGER NOT NULL,
+  finished_at    INTEGER
+);
+
+CREATE TABLE site_permissions (
+  origin     TEXT    NOT NULL,                     -- scheme://host:port
+  permission TEXT    NOT NULL CHECK (permission IN ('camera','microphone','location','notifications')),
+  decision   TEXT    NOT NULL CHECK (decision IN ('ask','allow','block')),
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (origin, permission)
+);
+
+CREATE TABLE site_zoom (
+  origin TEXT PRIMARY KEY,
+  zoom   REAL NOT NULL CHECK (zoom BETWEEN 0.25 AND 5.0)
+);
+
+CREATE TABLE session_tabs (                        -- replaced atomically on each save (NFR-REL-01)
+  position          INTEGER NOT NULL,
+  pinned            INTEGER NOT NULL DEFAULT 0 CHECK (pinned IN (0,1)),
+  is_active         INTEGER NOT NULL DEFAULT 0 CHECK (is_active IN (0,1)),
+  url               TEXT    NOT NULL,
+  title             TEXT    NOT NULL DEFAULT '',
+  interaction_state BLOB,                          -- WKWebView interactionState [U exact API]
+  id                INTEGER NOT NULL UNIQUE,       -- added in spike S4: callers address tabs; duplicate ids roll the save back
+  PRIMARY KEY (position)
+);
+
+CREATE TABLE closed_tabs (                         -- reopen stack, cap 25 (FR-TAB-01)
+  id        INTEGER PRIMARY KEY,
+  url       TEXT    NOT NULL,
+  title     TEXT    NOT NULL DEFAULT '',
+  closed_at INTEGER NOT NULL
+);
+
+CREATE TABLE search_engines (
+  id           INTEGER PRIMARY KEY,
+  name         TEXT    NOT NULL,
+  keyword      TEXT    UNIQUE,
+  url_template TEXT    NOT NULL CHECK (url_template LIKE 'https://%' AND instr(url_template, '{searchTerms}') &gt; 0),
+  is_default   INTEGER NOT NULL DEFAULT 0 CHECK (is_default IN (0,1))
+);
+
+CREATE TABLE favorites (                           -- new tab page tiles (FR-ADV-04), 6 max by app rule
+  id       INTEGER PRIMARY KEY,
+  title    TEXT    NOT NULL,
+  url      TEXT    NOT NULL,
+  position INTEGER NOT NULL
+);
+
+CREATE TABLE content_block_exceptions (            -- per-site toggle (FR-SEC-04)
+  host TEXT PRIMARY KEY
+);
+
+CREATE TABLE schema_meta (                         -- optional; prefer PRAGMA user_version
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+</code></pre>
+<p>Notes:</p>
+<ul>
+<li>Private window writes nothing to these tables (FR-SEC-06).</li>
+<li>Keychain-stored passwords (FR-SEC-07, P2) are not in SQLite.</li>
+<li>Cookies and cache belong to WebKit's <code>WKWebsiteDataStore</code>, not to Cora's DB. FR-HIS-03 clears them through the data store API, and deletes matching <code>history</code> rows in SQL.</li>
+<li>Migration <code>user_version = 1</code> is this schema.</li>
+</ul>
+<h3>4.2 Settings schema (<code>settings.toml</code>, schema_version = 1)</h3>
+<pre><code class="language-toml">schema_version = 1
+
+[general]
+startup        = &quot;restore&quot;        # restore | newtab | home   (FR-TAB-10, FR-SET-02)
+home_page      = &quot;cora://newtab&quot;  # https URL or cora://newtab
+open_links_in = &quot;new_tab&quot;          # new_tab | current_tab
+spellcheck     = true
+language       = &quot;system&quot;          # BCP 47 tag or &quot;system&quot;
+
+[search]
+default_engine = &quot;duckduckgo&quot;      # keyword in search_engines table (FR-SET-04)
+suggestions    = true
+
+[appearance]
+sidebar_width  = 260               # 220..=360; only 260 honored until P2 (FR-TAB-09)
+sidebar_collapsed = false
+density        = &quot;comfortable&quot;     # comfortable | compact (FR-SET-03)
+
+[sidebar]
+auto_hide      = false             # FR-SET-05
+close_behavior = &quot;next&quot;            # next | previous | none
+
+[privacy]
+content_blocking = true            # FR-SEC-04
+https_first      = true            # FR-NAV-07
+
+[downloads]
+directory      = &quot;~/Downloads&quot;     # FR-DL-01
+warn_executables = true            # FR-DL-04
+
+[updates]
+check_enabled  = false             # NFR-SEC-02: opt-in only
+</code></pre>
+<p>Validation on load:</p>
+<ul>
+<li>Unknown key in known section: warn and ignore. Unknown <code>schema_version</code>: refuse to overwrite; open in read-only defaults and show a Toast (FR-MENU-03).</li>
+<li>Values outside range: replace with default and log a <code>tracing::warn!</code>.</li>
+<li>Migrations are pure functions <code>v(n) -&gt; v(n+1)</code> applied in order, then atomic write.</li>
+</ul>
+<hr />
+<h2 id="5-security-model">5 Security model</h2>
+<h3>5.1 Process isolation and app hardening</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Design</th>
+<th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Web content isolation</td>
+<td>WebKit multi-process sandbox (WebContent, Networking) provided by WebKit</td>
+<td>Cora does not configure it [I]</td>
+</tr>
+<tr>
+<td>App hardened runtime</td>
+<td><code>codesign --options runtime</code> for release</td>
+<td>Required for notarization (§7.4)</td>
+</tr>
+<tr>
+<td>App entitlements</td>
+<td>None required for WKWebView in Developer ID distribution [I]; add <code>com.apple.security.network.client</code> only if sandbox is adopted</td>
+<td>Keep minimal</td>
+</tr>
+<tr>
+<td>App sandbox</td>
+<td>Not in MVP (Developer ID). Re-evaluate for Mac App Store, which is not a goal</td>
+<td>[I]</td>
+</tr>
+<tr>
+<td>JIT entitlements</td>
+<td>Not needed (no CEF). If CEF were chosen, <code>allow-jit</code> etc. would be required [V Tauri CEF docs]</td>
+<td>Another reason ADR-001 favors WKWebView</td>
+</tr>
+</tbody>
+</table></div>
+<h3>5.2 Chrome WebView</h3>
+<ul>
+<li>Loads only from the app's custom scheme (<code>cora://chrome/...</code>) [U API name, verify in S3: wry custom protocol]. No remote content, ever.</li>
+<li>Content-Security-Policy meta tag (also sent as response header from the custom protocol handler):</li>
+</ul>
+<pre><code>default-src 'none';
+script-src 'self';
+style-src 'self';
+img-src 'self' data: cora:;
+font-src 'self';
+connect-src 'none';
+frame-src 'none';
+object-src 'none';
+base-uri 'none';
+form-action 'none';
+</code></pre>
+<ul>
+<li><code>navigation_handler</code> for chrome allows only <code>cora:</code> URLs; everything else is cancelled.</li>
+<li><code>new_window_req_handler</code> denies all (chrome never opens windows).</li>
+<li>IPC accepts only messages whose origin is <code>cora://chrome</code>; the <code>Request</code> URL is checked (S3). Messages over 64 KiB rejected. Schema validation per §2.4.1.</li>
+<li>No <code>eval</code>, no <code>innerHTML</code> with data from IPC (use <code>textContent</code>), to keep XSS risk at zero even if a bug leaks web data into chrome. Titles and URLs from web pages are untrusted text.</li>
+</ul>
+<h3>5.3 URL and navigation sanitization</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Input</th>
+<th>Rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Address bar text (FR-NAV-01)</td>
+<td>Trim; reject &gt; 2048 chars; if it parses as absolute URL with allowed scheme, navigate; if it looks like a host (contains a dot, no spaces), add <code>https://</code>; else search with default engine (percent-encoded)</td>
+</tr>
+<tr>
+<td>Top-level scheme allow-list</td>
+<td><code>https</code>, <code>http</code> (upgraded to https when <code>https_first</code>), <code>about:blank</code>, <code>cora</code> (internal pages only)</td>
+</tr>
+<tr>
+<td>Blocked from web content</td>
+<td><code>javascript:</code> and <code>data:</code> top-level navigations, <code>file:</code>, <code>cora:</code> (chrome only)</td>
+</tr>
+<tr>
+<td>External schemes (<code>mailto:</code>, <code>tel:</code>, others)</td>
+<td>Ask via chrome prompt, then <code>NSWorkspace.open</code>; never auto-launch</td>
+</tr>
+<tr>
+<td>Link targets with <code>target=_blank</code> / <code>window.open</code> (wry <code>new_window_req_handler</code>)</td>
+<td>Open as new tab (FR-TAB-01), deny popups without user gesture [U exact WebKit behavior]</td>
+</tr>
+<tr>
+<td>Downloads</td>
+<td>Filename sanitized: strip <code>/</code>, control chars, leading dots; max 255 bytes; collision suffix <code>name (2).ext</code> (FR-DL-03)</td>
+</tr>
+<tr>
+<td>Hover URL (FR-NAV-08)</td>
+<td>Displayed as text only</td>
+</tr>
+</tbody>
+</table></div>
+<p>Parsing uses the <code>url</code> crate [U version] rather than hand-written parsers.</p>
+<h3>5.4 Permission mediation (FR-SEC-02, FR-SEC-03)</h3>
+<ul>
+<li>Web content asks; WebKit UI delegate callback (media capture, macOS 12+ [U exact name]) routes to Permissions manager.</li>
+<li>Manager checks <code>site_permissions</code> for origin and permission. <code>allow</code> returns allow; <code>block</code> denies; <code>ask</code> shows chrome prompt with device selection (FR-SEC-03), then stores decision if user chooses &quot;remember&quot; [I].</li>
+<li>Default when no row: <code>ask</code>. Notifications: unsupported until verified [U].</li>
+<li>Revoke from Site info popover (FR-SEC-01) deletes row.</li>
+</ul>
+<h3>5.5 Certificate errors (FR-SEC-05, FR-NAV-03)</h3>
+<ul>
+<li>Default WebKit behavior: invalid certificate fails the navigation. Cora shows the FR-ERR error page with &quot;Go back&quot; as primary and &quot;Advanced&quot; as ghost (FR-SEC-05).</li>
+<li>&quot;Advanced &gt; proceed&quot; is a per-host, in-memory allow entry, applied in the authentication challenge handler (objc2 delegate) [U exact flow], reset on quit, never persisted, never applied to HSTS-preloaded hosts [U, verify in S6]. If this is not feasible in M1, ship &quot;Go back&quot; only and flag FR-SEC-05 partial.</li>
+<li>Address bar lock state derived from scheme and load-time trust result (FR-NAV-03).</li>
+</ul>
+<h3>5.6 Content blocking (FR-SEC-04)</h3>
+<ul>
+<li>Bundled JSON rule list in Safari content-blocker syntax, compiled at first launch and cached by <code>WKContentRuleListStore.default()</code> [V Apple]. Compiled rule lists are added to content WebView configurations via <code>WKUserContentController</code> [V Apple].</li>
+<li>Per-site exception: add <code>unless-domain</code> trigger for the host, or recompile a per-host list cached by host [U, S4]. Chrome WebView is not filtered by content rules; it has no remote content anyway.</li>
+<li>Rule list updates ship with app releases in MVP. No downloadable filter lists (PRD §9).</li>
+</ul>
+<h3>5.7 Private window (FR-SEC-06)</h3>
+<ul>
+<li>Each private window uses <code>WKWebsiteDataStore.nonPersistent()</code> [V Apple]; a separate instance per private window so windows don't share cookies.</li>
+<li>Nothing written to SQLite, settings, or session.</li>
+<li>Closing the private window drops the store; verify in S6 that no cookies or cache survive on disk.</li>
+<li>Downloads from private windows are saved to the chosen folder as user files; the banner states this (FR-SEC-06 wording to confirm with PRD owner).</li>
+</ul>
+<h3>5.8 Unsafe Rust (NFR-SEC-01)</h3>
+<ul>
+<li><code>cora-core</code> and <code>cora-app</code>: <code>#![forbid(unsafe_code)]</code>.</li>
+<li><code>cora-platform-macos</code>: <code>#![deny(unsafe_code)]</code> at crate root; each <code>unsafe</code> block carries <code>// SAFETY:</code> and <code>#[allow(unsafe_code)]</code> on that block. Many objc2 WebKit/AppKit methods are <code>unsafe fn</code> [V objc2-web-kit docs], so this crate will have real unsafe code. Keep it small (target &lt; 300 lines).</li>
+<li>Dependencies may contain unsafe; <code>cargo audit</code> covers advisories, not unsafe usage.</li>
+</ul>
+<h3>5.9 Supply chain</h3>
+<ul>
+<li>Commit <code>Cargo.lock</code> (binary crate). Pin wry/tao/objc2 minor versions with <code>=</code> in workspace <code>Cargo.toml</code> after S1.</li>
+<li><code>cargo audit</code> in CI (§7.3) on every push and before release (NFR-SEC-01).</li>
+<li>Later (P2): <code>cargo vet</code> to record reviews. Motivation: 2026 supply-chain incidents on crates.io were reported in search results [V thehackernews 2026-08, safeguard.sh 2026-11]; treat new crates as needing justification.</li>
+</ul>
+<h3>5.10 Telemetry and network (NFR-SEC-02)</h3>
+<ul>
+<li>No analytics or crash-reporting SDK. Crash diagnostics stay local (<code>~/Library/Logs/Cora/</code>).</li>
+<li>Only network calls: user navigation, and the opt-in update check (<code>updates.check_enabled</code>). Documented in About page.</li>
+</ul>
+<hr />
+<h2 id="6-mapping-prd-requirements-to-components-and-feasibility">6 Mapping: PRD requirements to components and feasibility</h2>
+<p>Feasibility: green = standard public API or Cora-owned logic; yellow = works with workaround or needs spike; red = not reachable in MVP without major work or a missing API.</p>
+<h3>6.1 Functional requirements</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>FR-ID</th>
+<th>Component</th>
+<th>Technical approach</th>
+<th>Feasibility</th>
+<th>WKWebView limitation / note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-NAV-01</td>
+<td>Palette/Navigate command, Tab manager</td>
+<td><code>Navigate{input}</code> to <code>url</code> parse + search URL; load via WebView host</td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>FR-NAV-02</td>
+<td>WebView host</td>
+<td><code>goBack</code>/<code>goForward</code>/<code>reload</code>/<code>stopLoading</code>; <code>canGoBack</code>/<code>canGoForward</code> via KVO</td>
+<td>green</td>
+<td>Needs objc2 KVO or wry extension; KVO is standard</td>
+</tr>
+<tr>
+<td>FR-NAV-03</td>
+<td>WebView host, Chrome</td>
+<td>Scheme-based lock; load-time trust from challenge</td>
+<td>yellow</td>
+<td>Current-page cert chain not public [U]</td>
+</tr>
+<tr>
+<td>FR-NAV-04</td>
+<td>Window (menu accelerator), Chrome</td>
+<td>Cmd+L accelerator to chrome focus + select all</td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>FR-NAV-05</td>
+<td>Palette service, History store</td>
+<td>Prefix query on <code>history.url</code>/<code>title</code> + bookmarks + open tabs</td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>FR-NAV-06</td>
+<td>WebView host (title KVO, JS injection for favicon)</td>
+<td>Title from <code>WKWebView.title</code> KVO; favicon via injected script</td>
+<td>yellow</td>
+<td>No public favicon API [I]</td>
+</tr>
+<tr>
+<td>FR-NAV-07</td>
+<td>WebView host navigation policy</td>
+<td>Rewrite <code>http</code> to <code>https</code> on first try; interstitial on failure</td>
+<td>green</td>
+<td>Cancel-and-retry logic in delegate</td>
+</tr>
+<tr>
+<td>FR-NAV-08</td>
+<td>WebView host</td>
+<td>Injected <code>mouseover</code> listener reports hover URL to core through a <code>WKScriptMessageHandler</code> in a non-page content world [U]; fallback: drop feature to P2</td>
+<td>yellow</td>
+<td>Content WebViews must not expose <code>window.ipc</code>; a separate handler is required [U]</td>
+</tr>
+<tr>
+<td>FR-TAB-01</td>
+<td>Tab manager</td>
+<td>Create/close; closed stack in memory and session</td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>FR-TAB-02</td>
+<td>Chrome UI, Tab manager</td>
+<td>Vertical list rendered from <code>TabsChanged</code></td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>FR-TAB-03</td>
+<td>Chrome UI, Tab manager</td>
+<td>Pinned grid; <code>TabPin</code> command; persisted in session</td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>FR-TAB-04</td>
+<td>WebView host, Chrome</td>
+<td>Spinner from <code>loading</code> KVO; audio/unread via injected media scan</td>
+<td>yellow</td>
+<td>Audio-playing state not in public API [U]</td>
+</tr>
+<tr>
+<td>FR-TAB-05</td>
+<td>Chrome UI, Tab manager, WebView host</td>
+<td>Context menu commands; mute via JS</td>
+<td>yellow</td>
+<td>&quot;Move to new window&quot; requires reparenting WebView between windows [U, S2]; mute via JS only [U]</td>
+</tr>
+<tr>
+<td>FR-TAB-06</td>
+<td>Chrome UI, Tab manager</td>
+<td>Drag events in HTML; <code>TabMove</code> command</td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>FR-TAB-07</td>
+<td>Window menu accelerators</td>
+<td>Cmd+1..9 and Cmd+Shift+[ ] as menu items</td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>FR-TAB-08</td>
+<td>Window/Layout, Chrome</td>
+<td>Collapse toggles chrome width; hover-edge peek as overlay</td>
+<td>green</td>
+<td>Overlay rules from §2.2.1</td>
+</tr>
+<tr>
+<td>FR-TAB-09</td>
+<td>Settings store, Layout</td>
+<td><code>sidebar_width</code> read; fixed 260 px in MVP</td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>FR-TAB-10</td>
+<td>Tab manager, Store</td>
+<td><code>session_tabs</code> replaced on change (debounced 500 ms); restore on start</td>
+<td>green</td>
+<td>interaction_state API to confirm [U, S4]</td>
+</tr>
+<tr>
+<td>FR-TAB-11</td>
+<td>Chrome UI, WebView host</td>
+<td>Grid of tab cards; thumbnails via <code>takeSnapshot</code> [U]</td>
+<td>green</td>
+<td>Snapshot API name to confirm</td>
+</tr>
+<tr>
+<td>FR-TAB-12</td>
+<td>Tab manager</td>
+<td>Tear down WebView for inactive tabs under memory pressure; keep URL/state</td>
+<td>yellow</td>
+<td>No discard API; P2</td>
+</tr>
+<tr>
+<td>FR-CMD-01</td>
+<td>Chrome overlay, Window layout</td>
+<td>Chrome expands to full window with scrim; Esc closes</td>
+<td>yellow</td>
+<td>Overlay hit-testing validated in S3</td>
+</tr>
+<tr>
+<td>FR-CMD-02</td>
+<td>Palette service, Chrome</td>
+<td>Grouped ranked results; keyboard nav in HTML</td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>FR-CMD-03</td>
+<td>Palette service</td>
+<td>Command registry with shortcut strings from the single shortcut table</td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>FR-CMD-04</td>
+<td>Palette service, Tab manager</td>
+<td>Tab result calls <code>TabActivate</code> instead of opening</td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>FR-FIND-01</td>
+<td>WebView host, Chrome</td>
+<td><code>findString</code> for navigation; <code>n of m</code> via injected TreeWalker count</td>
+<td>yellow</td>
+<td><code>WKFindResult</code> has only <code>matchFound</code>; count not in API [V/I]</td>
+</tr>
+<tr>
+<td>FR-FIND-02</td>
+<td>WebView host</td>
+<td><code>WKFindConfiguration.caseSensitive</code></td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>FR-DL-01</td>
+<td>Download manager</td>
+<td>wry download handlers; WKDownload delegate for progress; pause/resume</td>
+<td>yellow</td>
+<td>Completed path empty on macOS [V]; pause/resume API not confirmed [U]</td>
+</tr>
+<tr>
+<td>FR-DL-02</td>
+<td>Download manager, Chrome</td>
+<td>Popover list from <code>downloads</code> table; events for progress</td>
+<td>green</td>
+<td>Depends on FR-DL-01 progress source</td>
+</tr>
+<tr>
+<td>FR-DL-03</td>
+<td>Download manager</td>
+<td><code>create_new</code> open mode; numeric suffix loop</td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>FR-DL-04</td>
+<td>Download manager</td>
+<td>Extension check before open; quarantine xattr set on file [U, S5]</td>
+<td>yellow</td>
+<td>Quarantine behavior of WKDownload not verified</td>
+</tr>
+<tr>
+<td>FR-HIS-01</td>
+<td>WebView host, Store</td>
+<td>Record on <code>didFinish</code> (title, URL, time), skip private</td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>FR-HIS-02</td>
+<td>Chrome UI, Store</td>
+<td>Search, day grouping in SQL, delete row</td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>FR-HIS-03</td>
+<td>Store, WebView host</td>
+<td>Delete rows by range; <code>WKWebsiteDataStore</code> removal by types and date [U exact call]</td>
+<td>green</td>
+<td>Data-removal API class verified, method name to confirm [U]</td>
+</tr>
+<tr>
+<td>FR-HIS-04</td>
+<td>Window accelerator</td>
+<td>Cmd+Y opens <code>cora://history</code></td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>FR-BKM-01</td>
+<td>Chrome popover, Store</td>
+<td>Save/Cancel/Remove; folder select</td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>FR-BKM-02</td>
+<td>Chrome UI, Store</td>
+<td>Folder list with counts; edit/delete</td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>FR-BKM-03</td>
+<td>Import service (P2)</td>
+<td>Chrome <code>Bookmarks</code> JSON read (Arc/Chrome family) [U]; Safari plist requires Full Disk Access [I]</td>
+<td>yellow</td>
+<td>Safari import permission prompt; P2</td>
+</tr>
+<tr>
+<td>FR-SEC-01</td>
+<td>Chrome popover, WebView host</td>
+<td>Scheme, cert result, cookie count via <code>WKHTTPCookieStore</code> [U exact call], site-settings link</td>
+<td>yellow</td>
+<td>Cert details partial [U]</td>
+</tr>
+<tr>
+<td>FR-SEC-02</td>
+<td>Permissions manager</td>
+<td>Per-site table; revoke</td>
+<td>yellow</td>
+<td>Notifications unverified [U]</td>
+</tr>
+<tr>
+<td>FR-SEC-03</td>
+<td>Permissions manager, Chrome</td>
+<td>Prompt on <code>WKUIDelegate</code> media-capture callback; device list via AVFoundation [U]</td>
+<td>yellow</td>
+<td>Device picker is Cora UI, not WebKit</td>
+</tr>
+<tr>
+<td>FR-SEC-04</td>
+<td>Content blocker</td>
+<td>Bundled rule list; <code>unless-domain</code> per-site exceptions</td>
+<td>green</td>
+<td>Rule count limits [U]</td>
+</tr>
+<tr>
+<td>FR-SEC-05</td>
+<td>WebView host, error page</td>
+<td>Error page on failed navigation; proceed via challenge handler (§5.5)</td>
+<td>yellow</td>
+<td>Advanced proceed flow [U, S6]</td>
+</tr>
+<tr>
+<td>FR-SEC-06</td>
+<td>WebView host, Store</td>
+<td><code>nonPersistent</code> store; no DB writes</td>
+<td>green</td>
+<td>Verify no disk residue in S6</td>
+</tr>
+<tr>
+<td>FR-SEC-07</td>
+<td>Keychain (P2)</td>
+<td>Security framework for app-managed credentials [U]; WebKit autofill not hookable publicly</td>
+<td>red</td>
+<td>WebKit password autofill not exposed [I]; P2</td>
+</tr>
+<tr>
+<td>FR-MENU-01</td>
+<td>Window menu, WebView host</td>
+<td>Menu items: zoom, print (<code>printOperation(with:)</code>), save, view source [U]</td>
+<td>green</td>
+<td>Print supported macOS 11+ [V]</td>
+</tr>
+<tr>
+<td>FR-MENU-02</td>
+<td>Chrome popover, AppKit share</td>
+<td><code>NSSharingServicePicker</code> for AirDrop/Mail/Messages; QR via Core Image [U]</td>
+<td>green</td>
+<td>Needs objc2-app-kit call; <code>unsafe</code> in platform crate</td>
+</tr>
+<tr>
+<td>FR-MENU-03</td>
+<td>Chrome toast</td>
+<td>Toast events; auto-dismiss in chrome</td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>FR-MENU-04</td>
+<td>WebView host, Store</td>
+<td><code>pageZoom</code> per origin in <code>site_zoom</code></td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>FR-MENU-05</td>
+<td>Window (AppKit menu)</td>
+<td>Native <code>NSMenu</code> via objc2-app-kit or <code>muda</code> crate [U]</td>
+<td>yellow</td>
+<td>Menu wiring is manual; <code>muda</code> unverified</td>
+</tr>
+<tr>
+<td>FR-SET-01</td>
+<td>Chrome UI</td>
+<td>Settings as <code>cora://settings/*</code> pages in chrome WebView, or separate window</td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>FR-SET-02</td>
+<td>Settings store, Platform</td>
+<td>Default browser via <code>NSWorkspace.setDefaultApplication</code> [U, macOS 12+ API name]; spellcheck via WebKit flag [U]</td>
+<td>yellow</td>
+<td>Translate not available (ADR-001 gaps)</td>
+</tr>
+<tr>
+<td>FR-SET-03</td>
+<td>Chrome UI, Settings store</td>
+<td>Appearance page; dark-only note</td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>FR-SET-04</td>
+<td>Settings store, Store</td>
+<td><code>search_engines</code> CRUD; suggestions toggle</td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>FR-SET-05</td>
+<td>Chrome UI, Settings store</td>
+<td>Toggles stored in TOML</td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>FR-SET-06</td>
+<td>Chrome UI</td>
+<td>Static shortcut list from table; remap in P2</td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>FR-SET-07</td>
+<td>Chrome UI, Updater</td>
+<td>About page; opt-in check (§5.10)</td>
+<td>green</td>
+<td>Update check needs HTTP client [U]; decide tokio/ureq in M4</td>
+</tr>
+<tr>
+<td>FR-SET-08</td>
+<td>Settings store</td>
+<td>TOML with <code>schema_version</code>; atomic write (§4.2)</td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>FR-ONB-01</td>
+<td>Chrome UI, Platform</td>
+<td>Onboarding pages; default browser step</td>
+<td>yellow</td>
+<td>Default browser prompt is OS-driven [I]</td>
+</tr>
+<tr>
+<td>FR-ADV-01</td>
+<td>Window layout, WebView host</td>
+<td>Two content WebViews side by side; divider drag in chrome overlay</td>
+<td>green</td>
+<td>Two active WebViews: memory cost (§10)</td>
+</tr>
+<tr>
+<td>FR-ADV-02</td>
+<td>DROPPED 2026-12-03 (no AI features)</td>
+<td>none</td>
+<td>n/a</td>
+<td>Not built (A5 closed)</td>
+</tr>
+<tr>
+<td>FR-ADV-03</td>
+<td>WebView host</td>
+<td>Use page PiP API (<code>requestPictureInPicture</code>) with WebKit support check</td>
+<td>yellow</td>
+<td>WKWebView macOS PiP availability [U, S2/M4]</td>
+</tr>
+<tr>
+<td>FR-ADV-04</td>
+<td>Chrome UI, Store</td>
+<td>New tab page; favorites table (max 6)</td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>FR-ERR-01</td>
+<td>WebView host, error page</td>
+<td>Map <code>NSURLErrorNotConnectedToInternet</code> to <code>cora://error/offline</code></td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>FR-ERR-02</td>
+<td>WebView host, error page</td>
+<td>Map host-not-found and HTTP 404 (<code>decidePolicyForNavigationResponse</code>, objc2) to error page</td>
+<td>green</td>
+<td>HTTP status needs objc2 delegate; wry navigation handler lacks it [V wry API]</td>
+</tr>
+<tr>
+<td>FR-ERR-03</td>
+<td>WebView host</td>
+<td><code>webViewWebContentProcessDidTerminate</code> to crashed page with Reload</td>
+<td>green</td>
+<td>Delegate method name to confirm [U]</td>
+</tr>
+</tbody>
+</table></div>
+<h3>6.2 Non-functional requirements</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>NFR-ID</th>
+<th>Component</th>
+<th>Technical approach</th>
+<th>Feasibility</th>
+<th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NFR-PERF-01</td>
+<td>Window, Store, WebView host</td>
+<td>Lazy content WebView creation; chrome first; no sync DB reads before first paint</td>
+<td>yellow</td>
+<td>Measure in §10; WebKit process spawn cost unknown [U]</td>
+</tr>
+<tr>
+<td>NFR-PERF-02</td>
+<td>Chrome UI, IPC</td>
+<td>CSS transforms; IPC budget; no layout thrash</td>
+<td>yellow</td>
+<td>Multi-process compositing latency; S3</td>
+</tr>
+<tr>
+<td>NFR-PERF-03</td>
+<td>Process measurement</td>
+<td>Footprint of chrome-related processes with 1 tab</td>
+<td>yellow</td>
+<td>Target set after M1 baseline (PRD)</td>
+</tr>
+<tr>
+<td>NFR-SEC-01</td>
+<td>All crates</td>
+<td><code>forbid</code>/<code>deny(unsafe_code)</code> split (§5.8)</td>
+<td>yellow</td>
+<td>objc2 calls are <code>unsafe fn</code>; keep small</td>
+</tr>
+<tr>
+<td>NFR-SEC-02</td>
+<td>Settings, Updater</td>
+<td>No telemetry SDK; opt-in update check</td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>NFR-A11Y-01</td>
+<td>Chrome UI</td>
+<td>ARIA roles, focus order, keyboard-first; VoiceOver test</td>
+<td>yellow</td>
+<td>WKWebView AX for HTML chrome is standard but needs manual VO test [I]</td>
+</tr>
+<tr>
+<td>NFR-UX-01</td>
+<td>Chrome UI</td>
+<td>Tokens to CSS variables; <code>color-scheme: dark</code>; SF Pro Rounded via <code>ui-rounded, system-ui</code> font stack</td>
+<td>green</td>
+<td>Page content colors are not controlled by Cora</td>
+</tr>
+<tr>
+<td>NFR-REL-01</td>
+<td>Store, Settings store</td>
+<td>WAL, <code>synchronous=FULL</code>, atomic rename for TOML, debounced session</td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>NFR-PLAT-01</td>
+<td>Build</td>
+<td><code>aarch64-apple-darwin</code> target; universal P2</td>
+<td>green</td>
+<td>None</td>
+</tr>
+<tr>
+<td>NFR-DIST-01</td>
+<td>Packaging</td>
+<td>Developer ID signing, notarytool, stapled DMG (§7.4)</td>
+<td>green</td>
+<td>Requires Apple Developer account [U: owner/cost not checked]</td>
+</tr>
+</tbody>
+</table></div>
+<p>Coverage check: 65 FR rows and 10 NFR rows, one row per PRD ID.</p>
+<hr />
+<h2 id="7-project-structure-standards-ci-build">7 Project structure, standards, CI, build</h2>
+<h3>7.1 Cargo workspace layout (start small; split only when boundaries prove useful)</h3>
+<pre><code>cora-browser/
+├── Cargo.toml            # [workspace] members, shared [workspace.dependencies] pins
+├── Cargo.lock            # committed
+├── rust-toolchain.toml   # channel = &quot;stable&quot;, components = [&quot;rustfmt&quot;, &quot;clippy&quot;]
+├── crates/
+│   ├── cora-app/         # bin: main(), tao event loop wiring, menu, window layout
+│   ├── cora-core/        # lib: tab manager, nav policy, URL sanitize, palette logic,
+│   │                     #      IPC schema (serde), settings model, permissions logic
+│   │                     #      (#![forbid(unsafe_code)], no wry/objc2 deps)
+│   ├── cora-store/       # lib: rusqlite schema + migrations, store thread, TOML settings
+│   └── cora-platform-macos/  # lib: wry WebView host, WKDownload, WKContentRuleList,
+│                             #      WKWebsiteDataStore, find, print, objc2 glue
+│                             #      (#![deny(unsafe_code)], SAFETY notes)
+├── chrome/               # HTML/CSS/JS assets (no bundler in MVP); tokens.css from Figma
+├── assets/               # Info.plist template, entitlements.plist, AppIcon.icns, content-blocker.json
+├── packaging/            # build-app.sh, make-dmg.sh, notarize.sh (§7.4)
+├── tests/                # integration/self-check scripts (if not in crate tests)
+└── docs/                 # PRD, TRD, test plans, progress tracker
+</code></pre>
+<p>Rationale:</p>
+<ul>
+<li>Four crates from M0 enforce the <code>unsafe</code> boundary and keep <code>cora-core</code> testable without a display.</li>
+<li>If M0 finds a crate adds no boundary value, merge it. Do not add crates for future features.</li>
+<li>Chrome assets are plain files: no npm, no bundler. Add one only if CSS/JS size makes it necessary [I].</li>
+</ul>
+<h3>7.2 Coding standards</h3>
+<ul>
+<li><code>rustfmt</code> default settings; <code>cargo fmt --check</code> in CI.</li>
+<li><code>cargo clippy --workspace --all-targets -- -D warnings</code>.</li>
+<li>Errors: <code>thiserror</code> enums in library crates; <code>anyhow</code> only in <code>cora-app</code> (NFR-SEC-01 and minimal deps).</li>
+<li>No <code>unwrap()</code>/<code>expect()</code> outside tests and <code>main</code> startup; user input and I/O always return <code>Result</code>.</li>
+<li><code>unsafe</code> only in <code>cora-platform-macos</code>, each block with <code>// SAFETY:</code> (NFR-SEC-01).</li>
+<li>New dependency requires a one-line justification in the PR and a check that std/platform cannot do it.</li>
+<li>Every public function in <code>cora-core</code> with non-trivial logic has an assert-based or unit test.</li>
+<li>Logging via <code>tracing</code> macros; no <code>println!</code> in shipped code.</li>
+<li>Commit message style: imperative, scope prefix (e.g. <code>store: add session table</code>).</li>
+</ul>
+<h3>7.3 CI (GitHub Actions, macOS arm64 runner, plus local script)</h3>
+<p>Workflow outline (<code>.github/workflows/ci.yml</code>, to be written in M0; not created in this task):</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Command</th>
+<th>Gate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Toolchain</td>
+<td><code>rustup show</code> (reads <code>rust-toolchain.toml</code>)</td>
+<td>Stable &gt;= MSRV of tao 0.38.0, which is Rust 1.92 [V tao changelog]</td>
+</tr>
+<tr>
+<td>Format</td>
+<td><code>cargo fmt --all -- --check</code></td>
+<td>Fail on diff</td>
+</tr>
+<tr>
+<td>Lint</td>
+<td><code>cargo clippy --workspace --all-targets -- -D warnings</code></td>
+<td>Fail on any warning</td>
+</tr>
+<tr>
+<td>Test</td>
+<td><code>cargo test --workspace</code></td>
+<td>Fail on failure</td>
+</tr>
+<tr>
+<td>Audit</td>
+<td><code>cargo install cargo-audit --locked</code> (0.23.0 [V]) then <code>cargo audit</code></td>
+<td>Fail on advisory (NFR-SEC-01)</td>
+</tr>
+<tr>
+<td>Build</td>
+<td><code>cargo build --release -p cora-app</code></td>
+<td>Artifact upload</td>
+</tr>
+</tbody>
+</table></div>
+<p>Local equivalent: <code>scripts/check.sh</code> runs the same commands. A pre-push hook is optional.</p>
+<p>macOS GUI tests (S1 to S6) cannot run headless in CI with reliable WebKit behavior [I]. They run locally as spike binaries and are recorded in the progress tracker (06-PROGRESS-TRACKER.md). CI covers compile, lint, unit tests, and audit only.</p>
+<h3>7.4 Build, sign, notarize, DMG (described, not executed)</h3>
+<ol>
+<li>Build: <code>cargo build --release --target aarch64-apple-darwin -p cora-app</code>.</li>
+<li>Assemble bundle: <code>Cora.app/Contents/MacOS/cora</code>, <code>Contents/Info.plist</code> (<code>LSMinimumSystemVersion</code> 14.0 per A3, <code>CFBundleURLTypes</code> for http/https for default-browser support, <code>NSHighResolutionCapable</code> true), <code>Contents/Resources/AppIcon.icns</code>, <code>chrome/</code> assets embedded in the binary or copied to Resources.</li>
+<li>Sign inside-out (no nested code in MVP):
+<code>codesign --force --options runtime --timestamp --entitlements assets/entitlements.plist --sign &quot;Developer ID Application: &lt;Name&gt; (&lt;TEAMID&gt;)&quot; Cora.app</code></li>
+<li>Verify: <code>codesign --verify --deep --strict --verbose=2 Cora.app</code> and <code>spctl --assess --type execute -vv Cora.app</code>.</li>
+<li>DMG: stage <code>Cora.app</code> and an <code>/Applications</code> symlink, then <code>hdiutil create -volname Cora -srcfolder staging -ov -format UDZO Cora.dmg</code>; sign the DMG with the same identity.</li>
+<li>Notarize: store credentials once with <code>xcrun notarytool store-credentials cora-notary ...</code>, then <code>xcrun notarytool submit Cora.dmg --keychain-profile cora-notary --wait</code>.</li>
+<li>Staple and check: <code>xcrun stapler staple Cora.dmg</code>; <code>spctl --assess --type open --context context:primary-signature -vv Cora.dmg</code>.</li>
+<li>Release gate: NFR-DIST-01 satisfied only when step 6 returns Accepted and step 7 passes on a clean macOS user account.</li>
+</ol>
+<p>Universal binary (NFR-PLAT-01 P2): <code>lipo -create</code> of x86_64 and arm64 builds. Not in MVP.</p>
+<hr />
+<h2 id="8-dev-environment-setup-steps-listed-not-executed">8 Dev environment setup (steps listed, NOT executed)</h2>
+<p>Current state: <code>cargo</code>/<code>rustc</code> missing (verified: <code>which cargo rustc</code> returned nothing on 2026-12-03). Homebrew at <code>/opt/homebrew/bin/brew</code> (verified).</p>
+<ol>
+<li>Xcode Command Line Tools (linker, <code>cc</code>, <code>clang</code>): <code>xcode-select --install</code>; confirm with <code>xcode-select -p</code>.</li>
+<li>Rust via the official installer, as published on rust-lang.org [V rust-lang.org/tools/install]:
+<code>curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh</code>
+Accept defaults (stable toolchain, <code>aarch64-apple-darwin</code> host). Then open a new shell and run <code>rustc --version</code> and <code>cargo --version</code>.
+Alternative (not preferred, [U] Homebrew formula name and version): <code>brew install rustup</code> then <code>rustup-init</code>.</li>
+<li>Pin toolchain: <code>rustup component add rustfmt clippy</code>; ensure stable &gt;= 1.92 (tao 0.38 MSRV) [V].</li>
+<li>Install cargo-audit: <code>cargo install cargo-audit --locked</code> (0.23.0 [V]). Optional: <code>cargo-vet</code> later.</li>
+<li>Create the repo: <code>git init</code> in <code>/Users/khay/Works/AI/cora-browser</code> (done 2026-12-03, branch main, W-13; was not a git repo before), add <code>.gitignore</code> (<code>/target</code>, <code>*.dmg</code>, <code>.DS_Store</code>), add <code>rust-toolchain.toml</code>, then the workspace skeleton from §7.1.</li>
+<li>Tools for measurement: <code>footprint</code> (ships with macOS, §10), <code>hyperfine</code> [U] via Homebrew for cold-start timing, Instruments (Xcode) for frame analysis.</li>
+<li>Apple Developer account and Developer ID certificate: required for NFR-DIST-01; owner and cost not verified [U].</li>
+</ol>
+<hr />
+<h2 id="9-spike-plan-m0">9 Spike plan (M0)</h2>
+<p>The brief listed six spikes. Kept six. If a five-spike plan is wanted, merge S1 and S2.</p>
+<p>Exit rule: M0 is done when S1 to S6 all pass or each failure has an accepted fallback recorded in ADR text.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Spike</th>
+<th>Procedure</th>
+<th>Pass criteria</th>
+<th>Fail action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S1</td>
+<td>Window + WebView</td>
+<td>tao window; <code>WebViewBuilder::build_as_child</code>; load <code>https://example.com</code> and <code>cora://chrome/index.html</code>; resize window; measure cold start</td>
+<td>Window and page render; resize relayouts both views without flicker; cold start to first paint &lt;= 1.0 s on M-series (NFR-PERF-01 target); cargo builds on aarch64 with pinned versions</td>
+<td>Switch to winit 0.30.x (crates.io shows 0.30.13 [V]) and re-test; if still fails, revisit ADR-001</td>
+</tr>
+<tr>
+<td>S2</td>
+<td>Multiple WebViews as tabs</td>
+<td>Create 10 content WKWebViews with <code>build_as_child</code>; attach/detach, show one at a time; check <code>set_visible</code>/bounds APIs [U]; open 3 pages; switch tabs 100 times; record switch latency and RSS; try moving one WebView to a second window</td>
+<td>Switch &lt;= 100 ms p95 (NFR-PERF-02); tab state (scroll, form input) preserved; no leaked WebViews after close (RSS returns within 10%); reparent works or FR-TAB-05 &quot;Move to new window&quot; marked partial</td>
+<td>If switch &gt; 100 ms, keep 1 live WebView + snapshot placeholders; if leak, fix via explicit <code>removeFromSuperview</code> and drop delegate refs</td>
+</tr>
+<tr>
+<td>S3</td>
+<td>Chrome WebView &lt;-&gt; core IPC</td>
+<td>Chrome page sends <code>Navigate</code> and <code>TabActivate</code> via <code>window.ipc.postMessage</code>; core sends <code>TabsChanged</code> via <code>evaluate_script</code>; animate sidebar 60 fps; open a full-window overlay by resizing chrome WebView; test click on content behind overlay; check <code>window.ipc</code> undefined in content WebView; check CSP blocks inline script</td>
+<td>Round trip p95 &lt;= 5 ms on main thread; 60 fps in sidebar animation (Instruments); overlay receives clicks and Esc closes; content WebView has no <code>window.ipc</code>; CSP violation test fails as expected; origin check rejects non-<code>cora://</code> sender</td>
+<td>If latency or hit-testing fails, use native sidebar for chrome (ADR-002 fallback B)</td>
+</tr>
+<tr>
+<td>S4</td>
+<td>Session restore</td>
+<td>Open 5 tabs (2 pinned), navigate, scroll, fill a form; kill -9 the process; relaunch; save/restore <code>session_tabs</code>; test <code>interaction_state</code> restore [U]</td>
+<td>Order, pin state, active tab, and URLs restored after kill -9; reload-state within 1 s; no duplicate tabs; DB passes <code>PRAGMA integrity_check</code></td>
+<td>If interaction_state unavailable, restore URL only and mark FR-TAB-10 partial</td>
+</tr>
+<tr>
+<td>S5</td>
+<td>Download delegate</td>
+<td>Serve test files (small, large, <code>Content-Disposition: attachment</code>, duplicate name) from a local HTTP server; wry download handlers plus <code>WKDownload</code> delegate; cancel mid-way; test pause/resume; check quarantine xattr (<code>xattr -l</code>) on finished file</td>
+<td>Start, progress, complete, cancel work; no overwrite (suffix applied); quarantine attribute present; completed path reported correctly (know macOS empty-path limitation: compute path in our handler)</td>
+<td>Pause/resume red: ship without pause, mark FR-DL-01 partial; quarantine missing: set <code>com.apple.quarantine</code> ourselves</td>
+</tr>
+<tr>
+<td>S6</td>
+<td>Find in page and private/data</td>
+<td><code>findString</code> on a long page with 20 matches; compute &quot;n of m&quot; by injected script; test <code>caseSensitive</code>; open private window, browse, close, then search disk for cookies/cache (<code>~/Library/WebKit/&lt;bundle-id&gt;</code> and <code>~/Library/Caches/&lt;bundle-id&gt;</code>); test certificate challenge flow on <code>expired.badssl.com</code> [U URL]</td>
+<td>Find next/prev works; count accurate to within the injected script's definition; private leaves no residue after close; cert error page shows; Advanced proceed works for one host and resets on quit</td>
+<td>If count mismatch, show &quot;n matches&quot; without total; if residue, change store creation and retest</td>
+</tr>
+</tbody>
+</table></div>
+<p>Test environment for all spikes: macOS 14 (minimum) and macOS 26 (current dev machine, 26.7.1). Note: M0 local spikes ran on macOS 26.7.1 (<code>arm64</code>); macOS 14 compatibility verification is deferred to CI / M4 pre-release gate (§9.1).</p>
+<h3>9.1 M0 exit resolutions and accepted fallbacks (2026-12-05)</h3>
+<p>M0 exit rule is satisfied by confirming <code>ADR-001</code> (Wry + WKWebView) and <code>ADR-002</code> Option A (HTML/CSS chrome) with the following recorded resolutions for partial/failing spike criteria:</p>
+<ul>
+<li><strong>S1 (cold start <code>~1.17–1.48 s</code> vs <code>1.0 s</code> target):</strong> Accepted as WebKit first-init baseline for M1 kickoff; revisit startup optimization before M4 <code>NFR-PERF-01</code> sign-off.</li>
+<li><strong>S2 (RSS <code>&lt;= 10%</code> vs pre-WebKit baseline):</strong> Superseded by multi-cycle steady-state soak (no sustained growth across 30 create/close cycles); explicit <code>removeFromSuperview</code> + delegate drop retained.</li>
+<li><strong>S3 (real synthetic click/Esc intermittent miss in spike):</strong> Proceed with Option A into M1 real UI; escalate to Fallback B (native sidebar) only if real user interaction in M1 exhibits input/focus loss.</li>
+<li><strong>S4 (end-to-end <code>&lt;= 1.0 s</code> inconsistent; form inputs not restored):</strong> Accepted with lazy/deferred tabs (<code>FR-TAB-10</code> restores URL, history, and scroll via SQLite + <code>interactionState</code>; form inputs remain un-restored).</li>
+<li><strong>S5 (no public pause API; Wry crash on resumed downloads):</strong> Accepted (<code>FR-DL-01</code> partial: ship cancel + resume-from-data; own <code>WKDownload</code> delegate deferred to M3).</li>
+<li><strong>S6 (cert error UI not wired in spike):</strong> Deferred to M1 (<code>FR-SEC-05</code> Go-back interstitial via <code>cert_error</code> + custom <code>WKNavigationDelegate</code> via <code>objc2</code>).</li>
+<li><strong>macOS 14 coverage:</strong> Deferred to CI (<code>macos-14</code> runner) / M4 pre-release testing; daily development runs natively on macOS 26.7.1 (<code>arm64</code>) without a VM.</li>
+</ul>
+<hr />
+<h2 id="10-performance-and-memory-measurement-nfr-perf">10 Performance and memory measurement (NFR-PERF)</h2>
+<p>Principles: measure on a release build, on Apple Silicon, with the machine plugged in, Low Power Mode off, no other heavy apps, five runs, report median and p95.</p>
+<h3>10.1 NFR-PERF-01: cold and warm start</h3>
+<ul>
+<li>Cold: before each run, quit Cora and run <code>sudo purge</code> (clears file cache) [I]. Start <code>cora</code> with env <code>CORA_BENCH=1</code>; the app logs monotonic timestamps: process start (<code>main</code> entry), window created, chrome <code>ready</code> IPC received, first paint callback. Cold start = main entry to chrome ready. Pass: &lt;= 1.0 s.</li>
+<li>Warm: second and third launch without purge. Pass: &lt;= 0.5 s.</li>
+<li>Cross-check with external timing: <code>hyperfine</code> [U] on <code>open -W Cora.app</code> is coarse; use it only as sanity check.</li>
+<li>Frame-accurate check (optional): screen recording at 120 fps; count frames from launch click to window content visible.</li>
+</ul>
+<h3>10.2 NFR-PERF-02: interaction latency and animation</h3>
+<ul>
+<li>Tab switch: timestamp at IPC receive of <code>TabActivate</code> on main thread to <code>evaluate_script</code> ack of <code>TabsChanged</code>, plus visual present time from screen recording. Pass: p95 &lt;= 100 ms.</li>
+<li>Palette open: same method for <code>Palette</code> open event. Pass: &lt;= 100 ms.</li>
+<li>Sidebar animation: Instruments &quot;Animation Hitches&quot; template or a <code>requestAnimationFrame</code> delta logger in chrome (<code>dt</code> &gt; 20 ms counts as a dropped frame). Pass: no dropped frames in a 2 s collapse/expand at 60 Hz.</li>
+</ul>
+<h3>10.3 NFR-PERF-03: shell idle RAM with one tab (excluding page content)</h3>
+<p>Definition: sum of physical footprint of:</p>
+<ul>
+<li>Cora main process,</li>
+<li>the WebContent process hosting the chrome WebView (identify by <code>pid</code> from WebKit; or by comparing <code>footprint</code> before and after chrome creation [U]),</li>
+<li>the WebKit Networking process if it is only used by chrome,
+excluding processes that host content tabs.</li>
+</ul>
+<p>Method:</p>
+<ol>
+<li>Launch Cora with one tab showing <code>about:blank</code> (no page content).</li>
+<li>Wait 10 s for idle.</li>
+<li><code>footprint -p &lt;pid&gt;</code> for each process; record &quot;phys_footprint&quot;. Repeat for 5 runs.</li>
+<li>Report median in MB. Pass threshold: &lt;= 250 MB once the M1 baseline is recorded (PRD says target set after M1 baseline). Record baseline in the progress tracker.</li>
+</ol>
+<p>Notes: <code>ps -o rss</code> overcounts shared framework pages; prefer <code>footprint</code>. Compare against an empty WKWebView harness (S1 binary) to isolate Cora's own cost.</p>
+<h3>10.4 Memory under multi-tab load (informational for FR-TAB-12)</h3>
+<ul>
+<li>Open 10 content tabs of fixed test pages (local server, no network variance); record total footprint of all WebKit processes and Cora. Use results to decide whether FR-TAB-12 discard moves to P1.</li>
+</ul>
+<h3>10.5 Reporting</h3>
+<ul>
+<li>Each measurement appends a row to <code>06-PROGRESS-TRACKER.md</code> (date, build commit, macOS version, value, pass/fail). Raw outputs stored under <code>docs/perf/</code> (to be created in M1) [I].</li>
+</ul>
+<hr />
+<h2 id="11-risks">11 Risks</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Risk</th>
+<th>Likelihood</th>
+<th>Impact</th>
+<th>Mitigation</th>
+<th>Owner spike</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T-R1</td>
+<td>WKWebView lacks APIs needed for PRD (favicon, audio state, cert chain, download pause, find count)</td>
+<td>High</td>
+<td>Medium</td>
+<td>Workarounds in §2.1.1; flag partial in tracker; accept gaps for MVP</td>
+<td>S5, S6</td>
+</tr>
+<tr>
+<td>T-R2</td>
+<td>Overlay hit-testing and layering between two WKWebViews misbehaves</td>
+<td>Medium</td>
+<td>High</td>
+<td>Resize-based overlay (§2.2.1); fallback native sidebar (ADR-002)</td>
+<td>S3</td>
+</tr>
+<tr>
+<td>T-R3</td>
+<td>IPC or animation misses NFR-PERF-02</td>
+<td>Medium</td>
+<td>Medium</td>
+<td>Keep payloads small; CSS transforms; measure before M2</td>
+<td>S3</td>
+</tr>
+<tr>
+<td>T-R4</td>
+<td>wry/tao pre-1.0 breaking changes</td>
+<td>High</td>
+<td>Medium</td>
+<td>Pin versions; read changelog before bump; keep wry calls in one crate</td>
+<td>S1</td>
+</tr>
+<tr>
+<td>T-R5</td>
+<td>Need for <code>unsafe</code> exceeds NFR-SEC-01 comfort</td>
+<td>Medium</td>
+<td>Medium</td>
+<td>Confine to <code>cora-platform-macos</code>; SAFETY notes; review in each PR</td>
+<td>S1, S5</td>
+</tr>
+<tr>
+<td>T-R6</td>
+<td>Multi-WebView memory cost pushes NFR-PERF-03 over 250 MB</td>
+<td>Medium</td>
+<td>High</td>
+<td>Measure after M1; discard inactive tabs (FR-TAB-12 to P1); remove unneeded handlers</td>
+<td>S2</td>
+</tr>
+<tr>
+<td>T-R7</td>
+<td>Private window leaves disk residue</td>
+<td>Low</td>
+<td>High</td>
+<td>nonPersistent store; S6 residue test; document download exception</td>
+<td>S6</td>
+</tr>
+<tr>
+<td>T-R8</td>
+<td>CEF path rejected but Servo/CEF needed later</td>
+<td>Low</td>
+<td>High</td>
+<td>Keep wry calls in one crate; no shared abstraction until needed</td>
+<td>ADR-001 review</td>
+</tr>
+<tr>
+<td>T-R9</td>
+<td>macOS major update changes WebKit behavior</td>
+<td>Medium</td>
+<td>Medium</td>
+<td>Test on 14 and 26 (§9); CI on latest runner</td>
+<td>S1, S3</td>
+</tr>
+<tr>
+<td>T-R10</td>
+<td>Supply-chain compromise via crate</td>
+<td>Low</td>
+<td>High</td>
+<td>Committed lockfile; cargo audit; cargo-vet at P2; minimal deps</td>
+<td>§5.9</td>
+</tr>
+<tr>
+<td>T-R11</td>
+<td>Notarization or Developer ID not available</td>
+<td>Low</td>
+<td>High</td>
+<td>Check Apple Developer account before M4; Apple account status unverified [U]</td>
+<td>Packaging</td>
+</tr>
+<tr>
+<td>T-R12</td>
+<td>Rust toolchain not installed (A4) delays M0</td>
+<td>Certain until installed</td>
+<td>Medium</td>
+<td>Step 8.2; M0 starts after rustc present</td>
+<td>Setup</td>
+</tr>
+<tr>
+<td>T-R13</td>
+<td>Solo capacity; dates unknown until M0 (R4)</td>
+<td>High</td>
+<td>High</td>
+<td>Milestone dates set after S1 to S6; cut P1 items first</td>
+<td>PM</td>
+</tr>
+<tr>
+<td>T-R14</td>
+<td>Design scope creep (split view, PiP) (R3)</td>
+<td>High</td>
+<td>Medium</td>
+<td>AI panel dropped (A5 closed); split view and PiP stay P1 with cut line in tracker</td>
+<td>PM</td>
+</tr>
+<tr>
+<td>T-R15</td>
+<td>Chrome UI in HTML is less native for a11y</td>
+<td>Medium</td>
+<td>Medium</td>
+<td>VoiceOver test in M2; ARIA review; keyboard test script</td>
+<td>M2</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="appendix-a-sources-accessed-2026-12-03">Appendix A Sources (accessed 2026-12-03)</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Topic</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>wry version list, build_as_child, WebViewBuilder handlers, macOS download notes</td>
+<td>https://docs.rs/crate/wry/latest ; https://lib.rs/crates/wry ; https://docs.rs/wry/latest/wry/struct.WebViewBuilder.html ; https://github.com/tauri-apps/wry/blob/dev/CHANGELOG.md</td>
+</tr>
+<tr>
+<td>wry NewWindowResponse, macOS configuration hooks</td>
+<td>https://docs.rs/wry/latest/src/wry/lib.rs.html</td>
+</tr>
+<tr>
+<td>tao 0.38.0, MSRV 1.92, objc2-app-kit 0.3.2 requirement</td>
+<td>https://crates.io/crates/tao ; https://v2.tauri.app/release/tao/</td>
+</tr>
+<tr>
+<td>winit 0.30.13</td>
+<td>https://crates.io/crates/winit</td>
+</tr>
+<tr>
+<td>objc2 0.6.5 (Oct 5 2026), objc2-web-kit</td>
+<td>https://lib.rs/crates/objc2 ; https://docs.rs/objc2-web-kit/latest/objc2_web_kit/struct.WKWebView.html</td>
+</tr>
+<tr>
+<td>rusqlite 0.43.0, bundled SQLite 3.54.1</td>
+<td>https://crates.io/crates/rusqlite ; https://github.com/rusqlite/rusqlite/releases</td>
+</tr>
+<tr>
+<td>tokio, serde, tracing (existence and version context; tracing 0.1.44 from badge)</td>
+<td>https://crates.io/crates/tokio ; https://crates.io/crates/serde ; https://crates.io/crates/tracing</td>
+</tr>
+<tr>
+<td>cargo-audit 0.23.0</td>
+<td>https://crates.io/crates/cargo-audit</td>
+</tr>
+<tr>
+<td>WKNavigationDelegate download policy (macOS 11.3+)</td>
+<td>https://github.com/WebKit/WebKit/blob/main/Source/WebKit/UIProcess/API/Cocoa/WKNavigationDelegate.h ; https://developer.apple.com/documentation/webkit/wknavigationdelegate/webview(_:navigationaction:didbecome:)</td>
+</tr>
+<tr>
+<td>WKWebsiteDataStore nonPersistent, data stores</td>
+<td>https://developer.apple.com/documentation/webkit/wkwebsitedatastore</td>
+</tr>
+<tr>
+<td>WKContentRuleList, WKContentRuleListStore, WKUserContentController</td>
+<td>https://developer.apple.com/documentation/webkit/wkcontentrulelist ; https://developer.apple.com/documentation/webkit/wkcontentruleliststore ; https://developer.apple.com/documentation/webkit/wkusercontentcontroller</td>
+</tr>
+<tr>
+<td>WKWebView find (macOS 11.0+), WKFindConfiguration, WKFindResult</td>
+<td>https://developer.apple.com/documentation/webkit/wkwebview/findstring:withconfiguration:completionhandler:?language=objc ; https://codeworkshop.net/objc-diff/sdkdiffs/macos/11.0/WebKit.html</td>
+</tr>
+<tr>
+<td>WKWebView print, PiP (page API)</td>
+<td>https://github.com/WebKit/WebKit/blob/main/Source/WebKit/UIProcess/API/Cocoa/WKWebView.h ; https://developer.apple.com/documentation/webkitjs/adding_picture_in_picture_to_your_safari_media_controls</td>
+</tr>
+<tr>
+<td>WWDC22 if-frame-url content blocking</td>
+<td>https://developer.apple.com/videos/play/wwdc2022/10049?time=146</td>
+</tr>
+<tr>
+<td>Servo 0.1.0 on crates.io</td>
+<td>https://servo.org/blog/2026/04/13/servo-0.1.0-release/</td>
+</tr>
+<tr>
+<td>CEF crate version; CEF app requirements (helpers, entitlements, ~1 GB download)</td>
+<td>https://lib.rs/crates/cef ; https://v3.tauri.app/develop/cef ; https://github.com/tauri-apps/cef-rs</td>
+</tr>
+<tr>
+<td>CEF macOS allocator crash issue</td>
+<td>https://github.com/chromiumembedded/cef/issues/4260</td>
+</tr>
+<tr>
+<td>Rust install command</td>
+<td>https://rust-lang.org/tools/install/</td>
+</tr>
+<tr>
+<td>Supply-chain context</td>
+<td>https://thehackernews.com/2026/08/rust-supply-chain-attack-puts-build.html ; https://safeguard.sh/resources/blog/rust-malware-today</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="appendix-b-open-items-unverified-to-resolve-in-spikes-or-before-m1">Appendix B Open items (unverified, to resolve in spikes or before M1)</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Where</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Exact wry API for custom protocol, <code>set_visible</code>, <code>set_bounds</code>, <code>with_transparent</code>, <code>with_incognito</code>/non-persistent option</td>
+<td>S1, S2, S3, S6</td>
+<td>[U]</td>
+</tr>
+<tr>
+<td>Multiple <code>build_as_child</code> WebViews in one window used as tabs</td>
+<td>S2</td>
+<td>[U]</td>
+</tr>
+<tr>
+<td>WKDownload pause/resume and resume data</td>
+<td>S5</td>
+<td>[U]</td>
+</tr>
+<tr>
+<td>Current-page certificate chain, challenge-based proceed</td>
+<td>S6</td>
+<td>[U]</td>
+</tr>
+<tr>
+<td>Audio-playing and mute state from WKWebView</td>
+<td>M2</td>
+<td>[U]</td>
+</tr>
+<tr>
+<td>Web notifications support</td>
+<td>FR-SEC-02 decision</td>
+<td>[U]</td>
+</tr>
+<tr>
+<td>Favicon retrieval method</td>
+<td>M1</td>
+<td>[U]</td>
+</tr>
+<tr>
+<td>WKWebView PiP on macOS</td>
+<td>S2 / M4</td>
+<td>[U]</td>
+</tr>
+<tr>
+<td>Quarantine attribute set by WKDownload</td>
+<td>S5</td>
+<td>[U]</td>
+</tr>
+<tr>
+<td>Latest versions of winit, serde, tokio, toml, url, directories</td>
+<td>M0</td>
+<td>[U] (versions not captured)</td>
+</tr>
+<tr>
+<td>GitHub Actions macOS arm64 runner name and availability</td>
+<td>CI (M0)</td>
+<td>[U]</td>
+</tr>
+<tr>
+<td>Homebrew rustup formula name and behavior</td>
+<td>§8</td>
+<td>[U]</td>
+</tr>
+<tr>
+<td>Apple Developer account status</td>
+<td>NFR-DIST-01</td>
+<td>[U]</td>
+</tr>
+<tr>
+<td><code>NSWorkspace.setDefaultApplication</code> availability and name</td>
+<td>FR-SET-02</td>
+<td>[U]</td>
+</tr>
+<tr>
+<td><code>muda</code> crate suitability for menu bar</td>
+<td>FR-MENU-05</td>
+<td>[U]</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="appendix-c-checks-performed-on-this-document">Appendix C Checks performed on this document</h2>
+<ul>
+<li>PRD file read: <code>/Users/khay/Works/AI/cora-browser/docs/02-PRD.md</code> (163 lines). Exists.</li>
+<li>PRD ID count: 65 FR bullets and 10 NFR bullets. This document maps all 75 (§6).</li>
+<li>Only PRD IDs are cited. Verified by grep (see report).</li>
+<li>No files other than this one were created or modified. No install, no cargo, no rustup executed.</li>
+</ul>
+</main>

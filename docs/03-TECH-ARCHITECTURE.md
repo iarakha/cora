@@ -192,7 +192,9 @@ enum Command {
     HistoryList { query: Option<String>, limit: u32 },
     BookmarkAdd { url: String, title: String, folder: Option<i64> },
     // Sidebar tree (FR-BKM-04): BookmarkTreeQuery, BookmarkTreeView, BookmarkOpen, BookmarkRename,
-    // BookmarkMove, BookmarkFolderNew / Rename / Move / Delete
+    // BookmarkMove, BookmarkFolderNew / Rename / Move / Delete, BookmarkFoldersRemoveEmpty
+    // Import by profile (FR-BKM-05): ImportProfiles { source, folders, history }. Names come from
+    // the browser's `Local State`; each Lethe profile's database is opened, added to and closed
     SettingsGet { key: String },
     SettingsSet { key: String, value: serde_json::Value },
     DownloadAction { id: i64, action: DownloadOp }, // pause, resume, cancel, retry, show, clear

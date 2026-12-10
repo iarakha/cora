@@ -1,0 +1,1255 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Lethe Browser — Business Requirements Document (BRD)</title><style>
+:root{--bg:#0E0E10;--side:#141416;--surf:#1A1A1D;--elev:#222226;--b:#242428;--b2:#34343A;--t1:#F4F4F5;--t2:#A1A1AA;--t3:#6C6C75}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--t1);font:14px/1.6 -apple-system,'SF Pro Text',system-ui,sans-serif;display:flex}
+nav{position:fixed;inset:0 auto 0 0;width:260px;background:var(--side);border-right:1px solid var(--b);padding:20px 12px;overflow:auto}
+nav .brand{font-weight:600;letter-spacing:.14em;font-size:13px;padding:4px 10px 16px}
+nav a{display:block;color:var(--t2);text-decoration:none;padding:7px 10px;border-radius:8px;font-size:13px}
+nav a:hover{background:#1E1E21;color:var(--t1)}nav a.on{background:#2A2A2F;color:var(--t1);font-weight:500}
+nav .toc{margin:6px 0 14px 8px;border-left:1px solid var(--b);padding-left:6px}
+nav .toc a{font-size:12px;padding:4px 8px;color:var(--t3)}nav .toc a:hover{color:var(--t1)}
+main{margin-left:260px;max-width:1080px;padding:48px 56px 120px;width:100%}
+h1{font-size:28px;letter-spacing:-.02em;margin:0 0 8px}h2{font-size:20px;margin:48px 0 12px;padding-top:20px;border-top:1px solid var(--b);letter-spacing:-.01em}
+h3{font-size:15px;margin:28px 0 8px}p,li{color:#D4D4D8}a{color:var(--t1)}hr{border:0;border-top:1px solid var(--b);margin:28px 0}
+code{background:var(--elev);padding:1px 6px;border-radius:5px;font:12px ui-monospace,'SF Mono',monospace;color:var(--t1)}
+pre{background:var(--surf);border:1px solid var(--b);border-radius:12px;padding:14px;overflow:auto}pre code{background:none;padding:0}
+.tw{overflow:auto;border:1px solid var(--b);border-radius:12px;margin:14px 0;background:var(--surf)}
+table{border-collapse:collapse;width:100%;font-size:13px}th{position:sticky;top:0;background:var(--elev);text-align:left;font-weight:600;color:var(--t1)}
+th,td{padding:8px 12px;border-bottom:1px solid var(--b);vertical-align:top}tr:last-child td{border-bottom:0}tr:hover td{background:#1E1E21}
+td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 0;padding:4px 14px;border-left:3px solid var(--b2);color:var(--t2)}
+@media(max-width:900px){nav{display:none}main{margin:0;padding:24px}}
+</style><nav><div class=brand>LETHE DOCS</div><a class="on" href="01-BRD.html">Business Requirements Document (BRD)<br><span style="color:var(--t3);font-size:11px">01-BRD.md</span></a><div class="toc"><a href="#1-purpose-and-background">1. Purpose and background</a><a href="#2-business-objectives">2. Business objectives</a><a href="#3-scope">3. Scope</a><a href="#4-stakeholders-and-roles">4. Stakeholders and roles</a><a href="#5-competitive-landscape">5. Competitive landscape</a><a href="#6-business-requirements-and-traceability">6. Business requirements and traceability</a><a href="#7-constraints">7. Constraints</a><a href="#8-assumptions-and-dependencies">8. Assumptions and dependencies</a><a href="#9-risks-and-mitigations">9. Risks and mitigations</a><a href="#10-success-metrics-and-kpis">10. Success metrics and KPIs</a><a href="#11-open-decisions">11. Open decisions</a><a href="#12-approval">12. Approval</a></div><a class="" href="02-PRD.html">Product Requirements Document (PRD)<br><span style="color:var(--t3);font-size:11px">02-PRD.md</span></a><a class="" href="03-TECH-ARCHITECTURE.html">Lethe Browser: Technical Requirements and Architecture Decisions (TRD)<br><span style="color:var(--t3);font-size:11px">03-TECH-ARCHITECTURE.md</span></a><a class="" href="04-TEST-PLAN-FUNCTIONAL.html">Functional Test Plan<br><span style="color:var(--t3);font-size:11px">04-TEST-PLAN-FUNCTIONAL.md</span></a><a class="" href="05-TEST-PLAN-UIUX.html">UI/UX Test Plan<br><span style="color:var(--t3);font-size:11px">05-TEST-PLAN-UIUX.md</span></a><a class="" href="06-PROGRESS-TRACKER.html">Progress Tracker<br><span style="color:var(--t3);font-size:11px">06-PROGRESS-TRACKER.md</span></a><a class="" href="07-TASK-PLAN.html">Task Plan<br><span style="color:var(--t3);font-size:11px">07-TASK-PLAN.md</span></a><a class="" href="08-ADJUSTMENTS.html">Lethe Browser: daftar adjust dan enhancement<br><span style="color:var(--t3);font-size:11px">08-ADJUSTMENTS.md</span></a></nav><main><h1>Lethe Browser — Business Requirements Document (BRD)</h1>
+<blockquote>
+<p><strong>Naming:</strong> the product is <strong>Lethe</strong>: <code>lethe-*</code> crates, <code>lethe://</code>, <code>Lethe.app</code> and <code>LETHE_*</code>. The profile lives in <code>Lethe/</code> (database <code>lethe.db</code>); support for profiles, schemes and variables of the former name was removed on 2026-12-09. The bundle identifier is <code>app.lethebrowser.Lethe</code>. The Figma variable collection keeps its original name.</p>
+</blockquote>
+<p>Version: 1.0.0 | Date: 2026-12-09 | Owner: Kay | Status: Draft for approval
+Related: 02-PRD.md (scope, FR/NFR IDs), 03-TECH-ARCHITECTURE.md, 04-TEST-PLAN-FUNCTIONAL.md, 05-TEST-PLAN-UIUX.md, 06-PROGRESS-TRACKER.md</p>
+<p>Lethe is an open-source project owned by Kay (decision 2026-12-08). Kay is currently the sole designer, developer and tester. No budget, revenue or market-share targets are set; a funding model is not decided (OD-16).</p>
+<hr />
+<h2 id="1-purpose-and-background">1. Purpose and background</h2>
+<p>Lethe is a minimal, dark-only, open-source browser for developers who keep many tabs open and want the browser to stay light. Version 1.0.0 targets macOS, built in Rust with Wry on WKWebView (ADR-001, confirmed). Windows and Linux are planned later. Its defining layout is a vertical sidebar in the style of Arc and Dia.</p>
+<p>Purpose of this BRD:</p>
+<ul>
+<li>Turn Kay's goals for Lethe into measurable business objectives.</li>
+<li>Trace each business requirement (BR) to PRD functional (FR) and non-functional (NFR) requirements.</li>
+<li>Record constraints, risks and open decisions that shape the MVP.</li>
+</ul>
+<p>Why build it (Kay's reasons, including the 2026-12-08 decisions):</p>
+<ul>
+<li>Developers with many open tabs need a browser that stays light (first target users).</li>
+<li>Open source, so anyone can use, inspect and contribute.</li>
+<li>Kay wants a quiet, distraction-free daily browser with a sidebar-first layout.</li>
+<li>Lethe doubles as a portfolio piece that shows native macOS, Rust and design-system work end to end.</li>
+</ul>
+<hr />
+<h2 id="2-business-objectives">2. Business objectives</h2>
+<p>Targets are for a solo, open-source project. Measurement is manual and local (see section 10).</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Objective</th>
+<th>Measurable success criterion</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BO-01</td>
+<td>Lethe is Kay's daily-driver browser</td>
+<td>Used as primary browser for 30 consecutive days after MVP release</td>
+<td>Local daily log; gap log of tasks that forced a switch to another browser</td>
+</tr>
+<tr>
+<td>BO-02</td>
+<td>MVP delivered</td>
+<td>100% of P0 FRs pass in 04 and 05 test plans; every P1 FR either passes or has a recorded deferral decision</td>
+<td>Test plan results; tracker in 06</td>
+</tr>
+<tr>
+<td>BO-03</td>
+<td>UI feels fast and quiet</td>
+<td>NFR-PERF-01, -02 and -03 targets met on Apple Silicon</td>
+<td>Timed measurements and Activity Monitor readings, logged in 06</td>
+</tr>
+<tr>
+<td>BO-04</td>
+<td>Portfolio-ready demo</td>
+<td>One screen-recorded demo, a README, and screenshots matching the Figma frames, all published by Kay</td>
+<td>Checklist complete in 06</td>
+</tr>
+<tr>
+<td>BO-05</td>
+<td>Privacy by default holds</td>
+<td>No usage telemetry; idle network check shows no outbound traffic except opt-in update check; no crash report while the switch is off</td>
+<td>Recorded idle <code>nettop</code>/<code>lsof</code> check, repeated per release</td>
+</tr>
+<tr>
+<td>BO-06</td>
+<td>Release is trustworthy</td>
+<td>Signed and notarized .dmg installs and launches on a clean macOS user account without Gatekeeper override</td>
+<td>Install log and checklist in 06</td>
+</tr>
+<tr>
+<td>BO-07</td>
+<td>Scope stays controlled</td>
+<td>No P2 item enters MVP without a logged decision; MVP non-goals (PRD section 2 and 9) not built</td>
+<td>Scope change log in 06</td>
+</tr>
+<tr>
+<td>BO-08</td>
+<td>Stays light with many tabs</td>
+<td>NFR-PERF-04 baseline recorded, then its target met</td>
+<td>Footprint measurements logged in 06</td>
+</tr>
+<tr>
+<td>BO-09</td>
+<td>Ready to be open source</td>
+<td>NFR-OSS-01 met: license, public repository, contributing guide, clean secret and personal-data scan</td>
+<td>Checklist in 06</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="3-scope">3. Scope</h2>
+<p>Scope aligns with PRD sections 2 (goals and non-goals) and 9 (out of scope). Items in the MVP column are the functional areas defined in PRD section 6. Priorities follow PRD section 5.</p>
+<h3>3.1 In scope (MVP)</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Included</th>
+<th>Priority</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Navigation and address bar</td>
+<td>FR-NAV-01..04, -06 (P0); FR-NAV-07, FR-NAV-05 (P1); FR-NAV-08 (P2); FR-NAV-09 (P1)</td>
+<td>P0/P1/P2</td>
+</tr>
+<tr>
+<td>Tabs and sidebar</td>
+<td>FR-TAB-01..03, -08, -10 (P0); FR-TAB-04..07, -09, -11 (P1); FR-TAB-12 (P2)</td>
+<td>P0/P1/P2</td>
+</tr>
+<tr>
+<td>Command palette</td>
+<td>FR-CMD-01, -02 (P0); FR-CMD-03, -04 (P1)</td>
+<td>P0/P1</td>
+</tr>
+<tr>
+<td>Find in page</td>
+<td>FR-FIND-01 (P0); FR-FIND-02 (P2)</td>
+<td>P0/P2</td>
+</tr>
+<tr>
+<td>Downloads</td>
+<td>FR-DL-01..03 (P0); FR-DL-04 (P1)</td>
+<td>P0/P1</td>
+</tr>
+<tr>
+<td>History</td>
+<td>FR-HIS-01..03 (P0); FR-HIS-04 (P2)</td>
+<td>P0/P2</td>
+</tr>
+<tr>
+<td>Bookmarks</td>
+<td>FR-BKM-01 (P0); FR-BKM-02 (P1); FR-BKM-03 (P2)</td>
+<td>P0/P1/P2</td>
+</tr>
+<tr>
+<td>Site info, permissions, security</td>
+<td>FR-SEC-01, -05 (P0); FR-SEC-02..04, -06, -08 (P1); FR-SEC-07 (P2)</td>
+<td>P0/P1/P2</td>
+</tr>
+<tr>
+<td>Menus and sharing</td>
+<td>FR-MENU-05 (P0); FR-MENU-01..04 (P1)</td>
+<td>P0/P1</td>
+</tr>
+<tr>
+<td>Settings</td>
+<td>FR-SET-01, -02, -04, -08 (P0); FR-SET-03, -05..07, -14 (P1)</td>
+<td>P0/P1</td>
+</tr>
+<tr>
+<td>Onboarding</td>
+<td>FR-ONB-01 (P1)</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>Advanced</td>
+<td>FR-ADV-01, -03, -04 (P1); FR-ADV-02 (P2, DROPPED 2026-12-03)</td>
+<td>P1/P2</td>
+</tr>
+<tr>
+<td>Error pages</td>
+<td>FR-ERR-01, -02 (P0); FR-ERR-03 (P1)</td>
+<td>P0/P1</td>
+</tr>
+<tr>
+<td>Tab lifecycle and task manager (new)</td>
+<td>FR-TAB-13, -14 (P0); FR-TAB-15, -16 (P1); FR-TAB-17 (P2)</td>
+<td>P0/P1/P2</td>
+</tr>
+<tr>
+<td>Performance, profiles, downloads, backup, open source (new)</td>
+<td>FR-SET-09 (P0); FR-SET-10, -11, -13 (P1); FR-SET-12 (P2)</td>
+<td>P0/P1/P2</td>
+</tr>
+<tr>
+<td>Import states and diagnosis (new)</td>
+<td>FR-ONB-02 (P1); FR-ERR-04 (P2)</td>
+<td>P1/P2</td>
+</tr>
+<tr>
+<td>Non-functional</td>
+<td>NFR-PERF-01..03, NFR-SEC-01..02, NFR-A11Y-01, NFR-UX-01, NFR-REL-01, NFR-PLAT-01 (Apple Silicon), NFR-DIST-01</td>
+<td>Per PRD section 7</td>
+</tr>
+<tr>
+<td>Platform</td>
+<td>macOS on Apple Silicon</td>
+<td>MVP</td>
+</tr>
+</tbody>
+</table></div>
+<h3>3.2 Out of scope (MVP)</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Windows and Linux builds (planned after 1.0.0)</td>
+<td>PRD 2, 9</td>
+</tr>
+<tr>
+<td>Mobile</td>
+<td>PRD 2</td>
+</tr>
+<tr>
+<td>Extensions ecosystem</td>
+<td>PRD 2, 9</td>
+</tr>
+<tr>
+<td>Sync accounts</td>
+<td>PRD 2, 9</td>
+</tr>
+<tr>
+<td>Spaces and folders in sidebar</td>
+<td>PRD 2, 9</td>
+</tr>
+<tr>
+<td>Light theme</td>
+<td>PRD 2, 9</td>
+</tr>
+<tr>
+<td>Custom accent colors</td>
+<td>PRD 2, 9</td>
+</tr>
+<tr>
+<td>DevTools UI beyond the engine inspector</td>
+<td>PRD 9</td>
+</tr>
+<tr>
+<td>Reading mode</td>
+<td>PRD 9</td>
+</tr>
+<tr>
+<td>Translation engine</td>
+<td>PRD 9 (see OD-06 on the translate setting)</td>
+</tr>
+<tr>
+<td>Ad-blocking filter list management UI</td>
+<td>PRD 9</td>
+</tr>
+<tr>
+<td>Universal binary</td>
+<td>NFR-PLAT-01 (P2)</td>
+</tr>
+<tr>
+<td>Resizable sidebar</td>
+<td>FR-TAB-09 (P2)</td>
+</tr>
+<tr>
+<td>Remappable shortcuts</td>
+<td>FR-SET-06 (P2)</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="4-stakeholders-and-roles">4. Stakeholders and roles</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Role</th>
+<th>Person</th>
+<th>Responsibilities</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Owner, sponsor</td>
+<td>Kay</td>
+<td>Sets objectives, approves scope and releases</td>
+</tr>
+<tr>
+<td>Designer</td>
+<td>Kay</td>
+<td>Owns Figma design system (file <code>o58WEkUowypEyP3zud1UU5</code>)</td>
+</tr>
+<tr>
+<td>Developer</td>
+<td>Kay</td>
+<td>Rust app, build, CI, packaging</td>
+</tr>
+<tr>
+<td>Tester</td>
+<td>Kay</td>
+<td>Functional and UI/UX test execution</td>
+</tr>
+<tr>
+<td>First daily user</td>
+<td>Kay</td>
+<td>Daily-driver use; first verification of all BOs</td>
+</tr>
+<tr>
+<td>Primary users</td>
+<td>Developers with many tabs (PRD U1)</td>
+<td>Use, report bugs</td>
+</tr>
+<tr>
+<td>Contributors</td>
+<td>Open-source community (none yet)</td>
+<td>Issues and pull requests, reviewed by Kay</td>
+</tr>
+</tbody>
+</table></div>
+<p>No funders are assumed.</p>
+<hr />
+<h2 id="5-competitive-landscape">5. Competitive landscape</h2>
+<p>Positioning is neutral and based on public knowledge. Items marked <strong>unverified</strong> need checking against a primary source before use in the portfolio write-up. This section does not contain market-share, user-count or revenue data.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Product</th>
+<th>Vendor</th>
+<th>Engine (public)</th>
+<th>Vertical sidebar / tabs</th>
+<th>Positioning (public)</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Arc</td>
+<td>The Browser Company</td>
+<td>Chromium-based (public)</td>
+<td>Yes, sidebar-first</td>
+<td>Sidebar-first browser</td>
+<td>Lethe's direct design reference for the sidebar</td>
+</tr>
+<tr>
+<td>Dia</td>
+<td>The Browser Company</td>
+<td>Chromium-based (unverified)</td>
+<td>Yes (unverified detail)</td>
+<td>AI-first browser</td>
+<td>Lethe excludes AI features (PRD U2; FR-ADV-02 dropped 2026-12-03). Availability status unverified</td>
+</tr>
+<tr>
+<td>Safari</td>
+<td>Apple</td>
+<td>WebKit</td>
+<td>Unverified for vertical tabs</td>
+<td>Default macOS browser, privacy features</td>
+<td>Same engine family as Lethe's planned WKWebView</td>
+</tr>
+<tr>
+<td>Chrome</td>
+<td>Google</td>
+<td>Chromium / Blink</td>
+<td>Unverified for native vertical tabs</td>
+<td>Cross-platform, extension ecosystem</td>
+<td>Extension ecosystem is a non-goal for Lethe</td>
+</tr>
+<tr>
+<td>Zen</td>
+<td>Zen Browser project</td>
+<td>Firefox-based (public)</td>
+<td>Yes (public)</td>
+<td>Open-source, vertical-tab focused</td>
+<td>Verify current release status</td>
+</tr>
+<tr>
+<td>Orion</td>
+<td>Kagi</td>
+<td>WebKit-based (unverified detail)</td>
+<td>Unverified</td>
+<td>macOS-focused, WebKit</td>
+<td>Verify current feature set and engine details</td>
+</tr>
+</tbody>
+</table></div>
+<p>Lethe's differentiators, stated as design intent (not market claims):</p>
+<ul>
+<li>Sidebar-only navigation surface (PRD G2).</li>
+<li>Dark-only, single neutral accent, SF Pro Rounded only (PRD G3).</li>
+<li>No AI, sync or usage telemetry (PRD G4, NFR-SEC-02).</li>
+</ul>
+<p>Constraint: because Lethe uses WKWebView (A1, confirmed), it shares the WebKit engine family with Safari and Orion and inherits WKWebView limits (R1), not those of Chromium-based browsers.</p>
+<hr />
+<h2 id="6-business-requirements-and-traceability">6. Business requirements and traceability</h2>
+<p>Each BR maps to PRD FR and NFR IDs. All IDs below exist in 02-PRD.md.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>BR</th>
+<th>Business requirement</th>
+<th>Linked objectives</th>
+<th>PRD FR / NFR IDs</th>
+<th>Priority</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BR-01</td>
+<td>Kay can browse daily on Lethe for normal web tasks</td>
+<td>BO-01</td>
+<td>FR-NAV-01, -02, -03, -06, -08; FR-MENU-04; FR-TAB-01, -02, -03; FR-FIND-01; FR-DL-01, -02, -03; FR-ERR-01, -02, -03; FR-HIS-01</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>BR-02</td>
+<td>The sidebar is the primary navigation surface for tabs; the address bar and navigation buttons sit in the header above the page (Kay, 2026-12-10)</td>
+<td>BO-01, BO-04</td>
+<td>FR-TAB-02, -03, -04, -05, -06, -08, -09; FR-SET-05, -14; FR-NAV-09; FR-CMD-01, -02; NFR-UX-01</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>BR-03</td>
+<td>The UI responds quickly and feels calm</td>
+<td>BO-03</td>
+<td>NFR-PERF-01, -02, -03; FR-TAB-08 (peek and animation); FR-TAB-12 (discard under memory pressure)</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>BR-04</td>
+<td>Privacy is on by default with no usage telemetry</td>
+<td>BO-05</td>
+<td>NFR-SEC-02; FR-SEC-08; FR-SEC-03, -04, -06; FR-HIS-03; FR-SEC-01; FR-SEC-02; FR-NAV-07; FR-HIS-01</td>
+<td>P0/P1</td>
+</tr>
+<tr>
+<td>BR-05</td>
+<td>User data survives crashes and restarts</td>
+<td>BO-01, BO-02</td>
+<td>NFR-REL-01; FR-TAB-10; FR-HIS-02; FR-BKM-01; FR-SET-08; FR-DL-03</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>BR-06</td>
+<td>The app is secure and signed for distribution</td>
+<td>BO-06</td>
+<td>NFR-SEC-01; NFR-DIST-01; FR-SEC-05; FR-DL-04; FR-SEC-07 (P2)</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>BR-07</td>
+<td>Full keyboard use and accessibility</td>
+<td>BO-02</td>
+<td>NFR-A11Y-01; FR-NAV-04; FR-TAB-02; FR-CMD-02; FR-TAB-07</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>BR-08</td>
+<td>Consistent, dark-only design system</td>
+<td>BO-04</td>
+<td>NFR-UX-01; FR-SET-03; FR-TAB-09</td>
+<td>P0/P1</td>
+</tr>
+<tr>
+<td>BR-09</td>
+<td>Native macOS integration</td>
+<td>BO-01, BO-06</td>
+<td>FR-MENU-05; FR-MENU-02; FR-SET-02; FR-ONB-01; FR-MENU-03; NFR-PLAT-01</td>
+<td>P0/P1</td>
+</tr>
+<tr>
+<td>BR-10</td>
+<td>Power-user navigation without the mouse</td>
+<td>BO-01</td>
+<td>FR-CMD-01..04; FR-TAB-07; FR-NAV-04, -05; FR-SET-06</td>
+<td>P0/P1</td>
+</tr>
+<tr>
+<td>BR-11</td>
+<td>Portfolio-visible advanced features</td>
+<td>BO-04</td>
+<td>FR-ADV-01, -03, -04; FR-TAB-11; FR-ADV-02 (dropped 2026-12-03)</td>
+<td>P1/P2</td>
+</tr>
+<tr>
+<td>BR-12</td>
+<td>Scope stays within the MVP boundary</td>
+<td>BO-07</td>
+<td>PRD section 2 and 9 non-goals; PRD A5 and R3 (no FR IDs)</td>
+<td>Governance</td>
+</tr>
+<tr>
+<td>BR-13</td>
+<td>Users can move bookmarks and history in from other browsers</td>
+<td>BO-01</td>
+<td>FR-BKM-03</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>BR-14</td>
+<td>Many tabs stay light</td>
+<td>BO-08, BO-03</td>
+<td>FR-TAB-12, -13, -14, -15, -16, -17; FR-SET-09; NFR-PERF-04</td>
+<td>P0/P1</td>
+</tr>
+<tr>
+<td>BR-15</td>
+<td>Anyone can use, inspect and contribute</td>
+<td>BO-09</td>
+<td>FR-SET-13; NFR-OSS-01</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>BR-16</td>
+<td>Users control separate contexts and their data</td>
+<td>BO-01</td>
+<td>FR-SET-10, -11, -12; FR-ONB-02; FR-ERR-04</td>
+<td>P1/P2</td>
+</tr>
+</tbody>
+</table></div>
+<h3>6.1 Coverage check</h3>
+<p>Every FR and NFR in 02-PRD.md must map to at least one BR, or be recorded as a deliberate governance-only item.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>PRD group</th>
+<th>Coverage</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-NAV-01..09</td>
+<td>BR-01, BR-02, BR-04, BR-07, BR-10</td>
+</tr>
+<tr>
+<td>FR-TAB-01..12</td>
+<td>BR-01, BR-02, BR-03, BR-05, BR-07, BR-08, BR-11</td>
+</tr>
+<tr>
+<td>FR-CMD-01..04</td>
+<td>BR-02, BR-07, BR-10</td>
+</tr>
+<tr>
+<td>FR-FIND-01..02</td>
+<td>BR-01</td>
+</tr>
+<tr>
+<td>FR-DL-01..04</td>
+<td>BR-01, BR-05, BR-06</td>
+</tr>
+<tr>
+<td>FR-HIS-01..04</td>
+<td>BR-01, BR-04, BR-05</td>
+</tr>
+<tr>
+<td>FR-BKM-01..03</td>
+<td>BR-05, BR-13</td>
+</tr>
+<tr>
+<td>FR-SEC-01..08</td>
+<td>BR-04, BR-06</td>
+</tr>
+<tr>
+<td>FR-MENU-01..05</td>
+<td>BR-01 (FR-MENU-04), BR-09, BR-10 (FR-MENU-05 native shortcuts)</td>
+</tr>
+<tr>
+<td>FR-SET-01..08</td>
+<td>BR-04, BR-08, BR-09, BR-10, BR-05 (FR-SET-08)</td>
+</tr>
+<tr>
+<td>FR-SET-14</td>
+<td>BR-02</td>
+</tr>
+<tr>
+<td>FR-ONB-01</td>
+<td>BR-09</td>
+</tr>
+<tr>
+<td>FR-ADV-01..04</td>
+<td>BR-11</td>
+</tr>
+<tr>
+<td>FR-ERR-01..03</td>
+<td>BR-01</td>
+</tr>
+<tr>
+<td>NFR-PERF-01..03</td>
+<td>BR-03</td>
+</tr>
+<tr>
+<td>NFR-SEC-01..02</td>
+<td>BR-04, BR-06</td>
+</tr>
+<tr>
+<td>NFR-A11Y-01</td>
+<td>BR-07</td>
+</tr>
+<tr>
+<td>NFR-UX-01</td>
+<td>BR-02, BR-08</td>
+</tr>
+<tr>
+<td>NFR-REL-01</td>
+<td>BR-05</td>
+</tr>
+<tr>
+<td>NFR-PLAT-01</td>
+<td>BR-09</td>
+</tr>
+<tr>
+<td>NFR-DIST-01</td>
+<td>BR-06</td>
+</tr>
+<tr>
+<td>FR-TAB-13..17, FR-SET-09, NFR-PERF-04</td>
+<td>BR-14</td>
+</tr>
+<tr>
+<td>FR-SET-13, NFR-OSS-01</td>
+<td>BR-15</td>
+</tr>
+<tr>
+<td>FR-SET-10..12, FR-ONB-02, FR-ERR-04</td>
+<td>BR-16</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="7-constraints">7. Constraints</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Constraint</th>
+<th>Impact</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C-01</td>
+<td>Solo capacity: one developer; weekly hours available not quantified</td>
+<td>Scope cut to P0 first; P1/P2 can slip without breaking MVP</td>
+</tr>
+<tr>
+<td>C-02</td>
+<td>Figma Starter plan</td>
+<td>Design system must stay within Starter plan limits; plan limits to be verified before the design file grows</td>
+</tr>
+<tr>
+<td>C-03</td>
+<td>Version 1.0.0 is macOS only (Apple Silicon, macOS 14+); Windows and Linux later</td>
+<td>No cross-platform abstractions in 1.0.0; keep platform code in <code>lethe-platform-macos</code></td>
+</tr>
+<tr>
+<td>C-04</td>
+<td>WKWebView limits: extension APIs, download APIs and content-blocking behavior differ from Chromium engines (R1)</td>
+<td>Some FRs (FR-DL, FR-SEC-04, FR-SEC-07) may need a workaround or a deferred decision</td>
+</tr>
+<tr>
+<td>C-05</td>
+<td>Rust toolchain not yet installed (A4)</td>
+<td>Blocks M0 until installed</td>
+</tr>
+<tr>
+<td>C-06</td>
+<td>No usage telemetry or analytics; crash reports opt-in only (NFR-SEC-02, FR-SEC-08)</td>
+<td>All measurement is manual and local</td>
+</tr>
+<tr>
+<td>C-07</td>
+<td>Dark-only theme and single neutral accent (NFR-UX-01, PRD G3)</td>
+<td>No light theme or accent picker in any phase of MVP</td>
+</tr>
+<tr>
+<td>C-08</td>
+<td>No milestone dates until M0 spike completes (R4)</td>
+<td>Schedule tracked by milestone order M0 to M4, not calendar dates</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="8-assumptions-and-dependencies">8. Assumptions and dependencies</h2>
+<h3>8.1 Assumptions</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Assumption</th>
+<th>Source</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A1</td>
+<td>Engine is Rust with Wry on WKWebView</td>
+<td>PRD A1, 03 ADR-001</td>
+<td>Confirmed (tracker B-02)</td>
+</tr>
+<tr>
+<td>A2</td>
+<td>Chrome UI (sidebar, overlays) rendered as HTML/CSS in a WebView layer</td>
+<td>PRD A2</td>
+<td>Undecided</td>
+</tr>
+<tr>
+<td>A3</td>
+<td>macOS 14+ on Apple Silicon is the minimum target</td>
+<td>PRD A3</td>
+<td>Confirmed 2026-12-03 (Kay accepted recommendation)</td>
+</tr>
+<tr>
+<td>A4</td>
+<td>Rust toolchain installed on dev machine</td>
+<td>PRD A4</td>
+<td>Not yet done (M0 blocker)</td>
+</tr>
+<tr>
+<td>A5</td>
+<td>AI assistant panel dropped: no AI features in product</td>
+<td>PRD A5</td>
+<td>Closed 2026-12-03 (Kay)</td>
+</tr>
+<tr>
+<td>A6</td>
+<td>Brand is Lethe with the ripple logo; replaces <code>cora-crescent</code></td>
+<td>PRD A6</td>
+<td>Changed 2026-12-08; rebrand tracked in NFR-DIST-02</td>
+</tr>
+</tbody>
+</table></div>
+<h3>8.2 Dependencies</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Dependency</th>
+<th>Needed for</th>
+<th>Risk if unavailable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Figma file <code>o58WEkUowypEyP3zud1UU5</code> (sections UI · Core, Panels, Advanced, Settings; variable collection <code>Cora</code>)</td>
+<td>All UI work, NFR-UX-01</td>
+<td>UI built without source of truth</td>
+</tr>
+<tr>
+<td>Rust toolchain</td>
+<td>M0 onward</td>
+<td>No build</td>
+</tr>
+<tr>
+<td>Wry and WKWebView (macOS system framework)</td>
+<td>Engine, FR-NAV, FR-TAB</td>
+<td>Engine switch required (OD-01)</td>
+</tr>
+<tr>
+<td>Lucide icon set (1.5 stroke)</td>
+<td>NFR-UX-01</td>
+<td>Icon license and version to verify before use</td>
+</tr>
+<tr>
+<td>SF Pro Rounded font</td>
+<td>NFR-UX-01</td>
+<td>Font licensing for distribution to verify</td>
+</tr>
+<tr>
+<td>Apple Developer Program membership and signing identity</td>
+<td>NFR-DIST-01, BO-06</td>
+<td>Release cannot be notarized (OD-08)</td>
+</tr>
+<tr>
+<td>macOS 14+ test hardware or VM (Apple Silicon)</td>
+<td>NFR-PLAT-01, NFR-PERF-01..03</td>
+<td>Performance targets cannot be verified</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="9-risks-and-mitigations">9. Risks and mitigations</h2>
+<p>Likelihood (L) and impact (I) are Kay's solo estimates: H = high, M = medium, L = low. Risks R1 to R4 match PRD section 10.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Risk</th>
+<th>L</th>
+<th>I</th>
+<th>Mitigation</th>
+<th>Linked</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R1</td>
+<td>WKWebView limits (extensions, download API, content blocking) compared with Chromium engines</td>
+<td>H</td>
+<td>M</td>
+<td>Accept extensions as non-goal; design download and content blocking around WKWebView APIs; spike early in M0/M1</td>
+<td>C-04, FR-DL, FR-SEC-04</td>
+</tr>
+<tr>
+<td>R2</td>
+<td>Rust GUI and WebView integration complexity for custom sidebar chrome</td>
+<td>M</td>
+<td>H</td>
+<td>M0 spike for window, WebView and sidebar; choose HTML/CSS vs native for chrome early (OD-02)</td>
+<td>A2, NFR-PERF-02</td>
+</tr>
+<tr>
+<td>R3</td>
+<td>Scope creep: Figma covers post-MVP features (split view, PiP; AI panel dropped)</td>
+<td>H</td>
+<td>M</td>
+<td>Priority tags (P0/P1/P2) enforced; scope change log (BO-07)</td>
+<td>FR-ADV-02 (dropped), BR-12</td>
+</tr>
+<tr>
+<td>R4</td>
+<td>Solo capacity: milestone dates not set until M0 spike</td>
+<td>H</td>
+<td>M</td>
+<td>Milestone order instead of dates; drop P1 items first</td>
+<td>C-01, C-08</td>
+</tr>
+<tr>
+<td>R5</td>
+<td>Engine decision (A1) changes after M0 and invalidates work</td>
+<td>L</td>
+<td>H</td>
+<td>Confirm in M0 spike before UI work; keep engine code behind a thin module boundary</td>
+<td>A1, OD-01</td>
+</tr>
+<tr>
+<td>R6</td>
+<td>Performance targets missed on shell RAM or cold start</td>
+<td>M</td>
+<td>M</td>
+<td>Measure M1 baseline before fixing NFR-PERF-03 target; profile early</td>
+<td>NFR-PERF-01, -03</td>
+</tr>
+<tr>
+<td>R7</td>
+<td>Session restore or history loss on crash</td>
+<td>M</td>
+<td>H</td>
+<td>Atomic writes for local data; crash tests in 04</td>
+<td>NFR-REL-01, FR-TAB-10</td>
+</tr>
+<tr>
+<td>R8</td>
+<td>Notarization or signing blocked (no developer account or certificate issues)</td>
+<td>M</td>
+<td>M</td>
+<td>Confirm Apple Developer membership early (OD-08); test signing in M4 with a dry run</td>
+<td>NFR-DIST-01, BO-06</td>
+</tr>
+<tr>
+<td>R9</td>
+<td>Font or icon licensing (SF Pro Rounded, Lucide) incompatible with distribution</td>
+<td>L</td>
+<td>M</td>
+<td>Verify licenses before M4 packaging</td>
+<td>NFR-UX-01</td>
+</tr>
+<tr>
+<td>R10</td>
+<td>Design drift between Figma and code</td>
+<td>M</td>
+<td>L</td>
+<td>Use <code>Cora</code> variables only (NFR-UX-01); screenshot comparison in 05</td>
+<td>BO-04, NFR-UX-01</td>
+</tr>
+<tr>
+<td>R11</td>
+<td>No public WKWebView API for per-tab memory/CPU</td>
+<td>M</td>
+<td>H</td>
+<td>Spike before FR-TAB-15; ship without those figures if not reachable</td>
+<td>FR-TAB-15</td>
+</tr>
+<tr>
+<td>R12</td>
+<td>Sleeping tabs lose unsaved form input</td>
+<td>H</td>
+<td>H</td>
+<td>Never sleep tabs with edited fields; test case</td>
+<td>FR-TAB-13</td>
+</tr>
+<tr>
+<td>R13</td>
+<td>Publishing the repository exposes personal data (commit email, local paths in docs)</td>
+<td>H</td>
+<td>M</td>
+<td>Review history and docs before going public</td>
+<td>NFR-OSS-01</td>
+</tr>
+<tr>
+<td>R14</td>
+<td>A later Windows/Linux port needs replacements for WKWebView, Keychain and Finder features</td>
+<td>M</td>
+<td>M</td>
+<td>Keep platform code in one crate</td>
+<td>C-03</td>
+</tr>
+<tr>
+<td>R15</td>
+<td>Error pages promise detail (certificate reason, network checks) that WebKit or macOS may not expose</td>
+<td>M</td>
+<td>M</td>
+<td>Show only what can be determined; spike before building (06 B-15)</td>
+<td>FR-SEC-05, FR-ERR-04</td>
+</tr>
+<tr>
+<td>R16</td>
+<td>Onboarding asks users to accept a license and privacy policy that do not exist yet</td>
+<td>H</td>
+<td>H</td>
+<td>Closed 2026-12-10: LICENSE (MPL-2.0, OD-11) and PRIVACY.md (OD-18) are in the repository and the policy is readable in the app. A legal review of the policy text is still advised</td>
+<td>NFR-OSS-01, FR-ONB-01</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="10-success-metrics-and-kpis">10. Success metrics and KPIs</h2>
+<p>No usage analytics or telemetry (NFR-SEC-02). All metrics are measured locally by Kay and logged in 06-PROGRESS-TRACKER.md.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>KPI</th>
+<th>Definition</th>
+<th>Target</th>
+<th>Method</th>
+<th>Linked</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Daily-driver streak</td>
+<td>Consecutive days Lethe is the primary browser</td>
+<td>30 days</td>
+<td>Manual daily log</td>
+<td>BO-01</td>
+</tr>
+<tr>
+<td>Gap count</td>
+<td>Tasks in the period that forced a switch to another browser</td>
+<td>Logged; trend decreasing per release</td>
+<td>Gap log file</td>
+<td>BO-01</td>
+</tr>
+<tr>
+<td>P0 pass rate</td>
+<td>P0 FRs passing in 04 and 05</td>
+<td>100%</td>
+<td>Test plan run</td>
+<td>BO-02</td>
+</tr>
+<tr>
+<td>P1 disposition</td>
+<td>P1 FRs passing or deferred with decision</td>
+<td>100% dispositioned</td>
+<td>Tracker row per FR</td>
+<td>BO-02, BO-07</td>
+</tr>
+<tr>
+<td>Cold start</td>
+<td>Launch to interactive window</td>
+<td>&lt;= 1.0 s cold, &lt;= 0.5 s warm</td>
+<td>Stopwatch or <code>log</code> timestamps on M-series</td>
+<td>NFR-PERF-01</td>
+</tr>
+<tr>
+<td>UI latency</td>
+<td>Tab switch and palette open</td>
+<td>&lt;= 100 ms</td>
+<td>Timed run in 05</td>
+<td>NFR-PERF-02</td>
+</tr>
+<tr>
+<td>Sidebar animation</td>
+<td>Frame rate during sidebar animation</td>
+<td>60 fps</td>
+<td>Instruments or visual check</td>
+<td>NFR-PERF-02</td>
+</tr>
+<tr>
+<td>Idle shell RAM</td>
+<td>Shell RAM with 1 tab, excluding page content</td>
+<td>&lt;= 250 MB (target confirmed after M1 baseline)</td>
+<td>Activity Monitor reading</td>
+<td>NFR-PERF-03</td>
+</tr>
+<tr>
+<td>Outbound traffic at idle</td>
+<td>Network connections with no user navigation</td>
+<td>0, except opt-in update check</td>
+<td><code>nettop</code> or <code>lsof -i</code> capture</td>
+<td>NFR-SEC-02, BO-05</td>
+</tr>
+<tr>
+<td>Accessibility</td>
+<td>Controls with VoiceOver labels; contrast checks</td>
+<td>100% icon-only controls labeled; AA contrast</td>
+<td>Manual VoiceOver pass; contrast tool</td>
+<td>NFR-A11Y-01</td>
+</tr>
+<tr>
+<td>Unsafe code</td>
+<td><code>unsafe</code> blocks without <code>// SAFETY:</code></td>
+<td>0</td>
+<td><code>grep</code> in CI</td>
+<td>NFR-SEC-01</td>
+</tr>
+<tr>
+<td>Dependency audit</td>
+<td><code>cargo audit</code> findings at release</td>
+<td>0</td>
+<td><code>cargo audit</code></td>
+<td>NFR-SEC-01</td>
+</tr>
+<tr>
+<td>Release install</td>
+<td>Signed and notarized install on clean account</td>
+<td>Pass</td>
+<td>Checklist in 06</td>
+<td>NFR-DIST-01, BO-06</td>
+</tr>
+<tr>
+<td>Session restore</td>
+<td>Restore after force quit</td>
+<td>Tabs, pins, order, active tab restored</td>
+<td>Test case in 04</td>
+<td>NFR-REL-01, FR-TAB-10</td>
+</tr>
+<tr>
+<td>Memory with 40 tabs</td>
+<td>Footprint of all Lethe processes, sleep on</td>
+<td>Set after baseline</td>
+<td><code>footprint</code>, fixed fixtures</td>
+<td>NFR-PERF-04, BO-08</td>
+</tr>
+<tr>
+<td>Open-source readiness</td>
+<td>License, guide, scan</td>
+<td>Pass</td>
+<td>Checklist in 06</td>
+<td>NFR-OSS-01, BO-09</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="11-open-decisions">11. Open decisions</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Decision</th>
+<th>Options</th>
+<th>Owner</th>
+<th>Needed by</th>
+<th>Linked</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>OD-01</td>
+<td>Confirm engine</td>
+<td>RESOLVED: Wry on WKWebView (ADR-001, tracker B-02)</td>
+<td>Kay</td>
+<td>Closed</td>
+<td>A1, R5</td>
+</tr>
+<tr>
+<td>OD-02</td>
+<td>Render chrome UI as HTML/CSS in WebView or as native</td>
+<td>HTML/CSS, native</td>
+<td>Kay</td>
+<td>M0 spike</td>
+<td>A2, R2</td>
+</tr>
+<tr>
+<td>OD-03</td>
+<td>Confirm minimum macOS version</td>
+<td>RESOLVED 2026-12-03: macOS 14+ on Apple Silicon (recommendation accepted)</td>
+<td>Kay</td>
+<td>Closed</td>
+<td>A3, NFR-PLAT-01</td>
+</tr>
+<tr>
+<td>OD-04</td>
+<td>AI assistant provider and whether FR-ADV-02 enters MVP</td>
+<td>RESOLVED 2026-12-03: FR-ADV-02 dropped, no AI features</td>
+<td>Kay</td>
+<td>Closed</td>
+<td>A5, R3</td>
+</tr>
+<tr>
+<td>OD-05</td>
+<td>Final logo</td>
+<td>SUPERSEDED 2026-12-08: Lethe ripple logo replaces <code>cora-crescent</code></td>
+<td>Kay</td>
+<td>Closed</td>
+<td>A6, FR-SET-07</td>
+</tr>
+<tr>
+<td>OD-06</td>
+<td>Translate option in FR-SET-02 versus translation engine out of scope (PRD 9)</td>
+<td>RESOLVED 2026-12-10: translate and display language removed from 1.0.0; search suggestions toggle removed from FR-SET-04</td>
+<td>Kay</td>
+<td>Closed</td>
+<td>FR-SET-02, FR-SET-04, PRD 9</td>
+</tr>
+<tr>
+<td>OD-07</td>
+<td>Idle RAM target for NFR-PERF-03</td>
+<td>Keep 250 MB or revise after M1 baseline</td>
+<td>Kay</td>
+<td>After M1</td>
+<td>NFR-PERF-03, R6</td>
+</tr>
+<tr>
+<td>OD-08</td>
+<td>Apple Developer Program membership and signing identity available</td>
+<td>Yes or not yet; if not, enrol before M4</td>
+<td>Kay</td>
+<td>Before M4</td>
+<td>NFR-DIST-01, R8</td>
+</tr>
+<tr>
+<td>OD-09</td>
+<td>Default search engine list</td>
+<td>Set of engines to ship</td>
+<td>Kay</td>
+<td>Before M3</td>
+<td>FR-SET-04</td>
+</tr>
+<tr>
+<td>OD-10</td>
+<td>Milestone dates</td>
+<td>Set after M0 spike, or keep milestone-order tracking only</td>
+<td>Kay</td>
+<td>After M0</td>
+<td>C-08, R4</td>
+</tr>
+<tr>
+<td>OD-11</td>
+<td>Open-source license</td>
+<td>RESOLVED 2026-12-10: MPL-2.0 (file-level copyleft). LICENSE and the <code>license</code> field in <code>Cargo.toml</code> added 2026-12-10 (T-503)</td>
+<td>Kay</td>
+<td>Closed</td>
+<td>NFR-OSS-01</td>
+</tr>
+<tr>
+<td>OD-12</td>
+<td>Public repository location (Source code, Report a bug)</td>
+<td>RESOLVED 2026-12-10: GitHub, under Kay's personal account (Issues for bug reports). Exact repository address not set yet</td>
+<td>Kay</td>
+<td>Closed</td>
+<td>FR-SET-13</td>
+</tr>
+<tr>
+<td>OD-13</td>
+<td>Main brand message</td>
+<td>RESOLVED 2026-12-10: &quot;Stays light, however many tabs you open.&quot; (light with many tabs, for developers). The Welcome subtitle already says the same</td>
+<td>Kay</td>
+<td>Closed</td>
+<td>G5</td>
+</tr>
+<tr>
+<td>OD-14</td>
+<td>Default search engine</td>
+<td>RESOLVED 2026-12-09: Google</td>
+<td>Kay</td>
+<td>Closed</td>
+<td>FR-SET-04</td>
+</tr>
+<tr>
+<td>OD-15</td>
+<td>Replace a server's own 404 page?</td>
+<td>RESOLVED 2026-12-10: show the server's own 404 page as it is; Lethe's error page stays only for an unreachable host (T-104 changes the code)</td>
+<td>Kay</td>
+<td>Closed</td>
+<td>FR-ERR-02</td>
+</tr>
+<tr>
+<td>OD-16</td>
+<td>Funding</td>
+<td>Donations or sponsors, search partnership, none</td>
+<td>Kay</td>
+<td>Not urgent</td>
+<td>BR-15</td>
+</tr>
+<tr>
+<td>OD-17</td>
+<td>Where opt-in crash reports are sent</td>
+<td>RESOLVED 2026-12-10: by email. Lethe opens a draft in the user's mail app, addressed to the project and with the report file attached; the user sends it. No server for now; a server may replace this once the app is stable. The project email address is not set yet</td>
+<td>Kay</td>
+<td>Closed</td>
+<td>FR-SEC-08, NFR-SEC-02</td>
+</tr>
+<tr>
+<td>OD-18</td>
+<td>Privacy policy shown in onboarding</td>
+<td>RESOLVED 2026-12-10: write a short privacy policy and keep the sentence in onboarding, linked to it. Written 2026-12-10 (PRIVACY.md); not legally reviewed</td>
+<td>Kay</td>
+<td>Closed</td>
+<td>FR-ONB-01, NFR-OSS-01</td>
+</tr>
+<tr>
+<td>OD-19</td>
+<td>What closing the last window does (tracker B-17)</td>
+<td>RESOLVED 2026-12-10: closing the last window quits Lethe at once, as built; Lethe does not stay running in the Dock and there is no Dock reopen. The session is saved on close and restored on the next launch (FR-SET-05)</td>
+<td>Kay</td>
+<td>Closed</td>
+<td>FR-MENU-06, T-507</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="12-approval">12. Approval</h2>
+<p>Approval means Kay agrees to the objectives, scope, traceability, constraints and risk list in this BRD as the basis for the PRD and test plans.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Role</th>
+<th>Name</th>
+<th>Signature</th>
+<th>Date</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Owner, sponsor, designer, developer, tester</td>
+<td>Kay</td>
+<td>______________________</td>
+<td>____________</td>
+</tr>
+</tbody>
+</table></div>
+</main>

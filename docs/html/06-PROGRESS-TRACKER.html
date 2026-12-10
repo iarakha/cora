@@ -1,0 +1,2446 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Lethe Browser — Progress Tracker</title><style>
+:root{--bg:#0E0E10;--side:#141416;--surf:#1A1A1D;--elev:#222226;--b:#242428;--b2:#34343A;--t1:#F4F4F5;--t2:#A1A1AA;--t3:#6C6C75}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--t1);font:14px/1.6 -apple-system,'SF Pro Text',system-ui,sans-serif;display:flex}
+nav{position:fixed;inset:0 auto 0 0;width:260px;background:var(--side);border-right:1px solid var(--b);padding:20px 12px;overflow:auto}
+nav .brand{font-weight:600;letter-spacing:.14em;font-size:13px;padding:4px 10px 16px}
+nav a{display:block;color:var(--t2);text-decoration:none;padding:7px 10px;border-radius:8px;font-size:13px}
+nav a:hover{background:#1E1E21;color:var(--t1)}nav a.on{background:#2A2A2F;color:var(--t1);font-weight:500}
+nav .toc{margin:6px 0 14px 8px;border-left:1px solid var(--b);padding-left:6px}
+nav .toc a{font-size:12px;padding:4px 8px;color:var(--t3)}nav .toc a:hover{color:var(--t1)}
+main{margin-left:260px;max-width:1080px;padding:48px 56px 120px;width:100%}
+h1{font-size:28px;letter-spacing:-.02em;margin:0 0 8px}h2{font-size:20px;margin:48px 0 12px;padding-top:20px;border-top:1px solid var(--b);letter-spacing:-.01em}
+h3{font-size:15px;margin:28px 0 8px}p,li{color:#D4D4D8}a{color:var(--t1)}hr{border:0;border-top:1px solid var(--b);margin:28px 0}
+code{background:var(--elev);padding:1px 6px;border-radius:5px;font:12px ui-monospace,'SF Mono',monospace;color:var(--t1)}
+pre{background:var(--surf);border:1px solid var(--b);border-radius:12px;padding:14px;overflow:auto}pre code{background:none;padding:0}
+.tw{overflow:auto;border:1px solid var(--b);border-radius:12px;margin:14px 0;background:var(--surf)}
+table{border-collapse:collapse;width:100%;font-size:13px}th{position:sticky;top:0;background:var(--elev);text-align:left;font-weight:600;color:var(--t1)}
+th,td{padding:8px 12px;border-bottom:1px solid var(--b);vertical-align:top}tr:last-child td{border-bottom:0}tr:hover td{background:#1E1E21}
+td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 0;padding:4px 14px;border-left:3px solid var(--b2);color:var(--t2)}
+@media(max-width:900px){nav{display:none}main{margin:0;padding:24px}}
+</style><nav><div class=brand>LETHE DOCS</div><a class="" href="01-BRD.html">Business Requirements Document (BRD)<br><span style="color:var(--t3);font-size:11px">01-BRD.md</span></a><a class="" href="02-PRD.html">Product Requirements Document (PRD)<br><span style="color:var(--t3);font-size:11px">02-PRD.md</span></a><a class="" href="03-TECH-ARCHITECTURE.html">Lethe Browser: Technical Requirements and Architecture Decisions (TRD)<br><span style="color:var(--t3);font-size:11px">03-TECH-ARCHITECTURE.md</span></a><a class="" href="04-TEST-PLAN-FUNCTIONAL.html">Functional Test Plan<br><span style="color:var(--t3);font-size:11px">04-TEST-PLAN-FUNCTIONAL.md</span></a><a class="" href="05-TEST-PLAN-UIUX.html">UI/UX Test Plan<br><span style="color:var(--t3);font-size:11px">05-TEST-PLAN-UIUX.md</span></a><a class="on" href="06-PROGRESS-TRACKER.html">Progress Tracker<br><span style="color:var(--t3);font-size:11px">06-PROGRESS-TRACKER.md</span></a><div class="toc"><a href="#1-dashboard">1. Dashboard</a><a href="#2-milestones">2. Milestones</a><a href="#3-pre-build-workstreams-completed-so-far">3. Pre-build workstreams (completed so far)</a><a href="#4-blockers-and-open-decisions">4. Blockers and open decisions</a><a href="#5-design-audit-defects-must-close-before-design-sign-off">5. Design audit defects (must close before design sign-off)</a><a href="#6-requirement-tracker-generated-from-prd">6. Requirement tracker (generated from PRD)</a><a href="#7-nfr-tracker">7. NFR tracker</a><a href="#8-test-execution-summary">8. Test execution summary</a><a href="#9-defect-log">9. Defect log</a><a href="#10-change-log">10. Change log</a><a href="#11-session-log">11. Session log</a></div><a class="" href="07-TASK-PLAN.html">Task Plan<br><span style="color:var(--t3);font-size:11px">07-TASK-PLAN.md</span></a><a class="" href="08-ADJUSTMENTS.html">Lethe Browser: daftar adjust dan enhancement<br><span style="color:var(--t3);font-size:11px">08-ADJUSTMENTS.md</span></a></nav><main><h1>Lethe Browser — Progress Tracker</h1>
+<blockquote>
+<p><strong>Naming:</strong> the product is <strong>Lethe</strong> (formerly Cora): <code>lethe-*</code> crates, <code>lethe://</code>, <code>Lethe.app</code> and <code>LETHE_*</code>. New profiles use <code>Lethe/</code>; existing profiles keep <code>Cora/</code>. The bundle identifier <code>app.corabrowser.Cora</code> and Figma variable collection <code>Cora</code> are retained.</p>
+</blockquote>
+<p>Last updated: 2026-12-10 (T-404 and the automated parts of Stage 5; see the 2026-12-10 entries in §11)
+Related: 02-PRD.md (scope, IDs), 04-TEST-PLAN-FUNCTIONAL.md, 05-TEST-PLAN-UIUX.md, 03-TECH-ARCHITECTURE.md, 07-TASK-PLAN.md</p>
+<p>Status legend: <code>TODO</code> not started | <code>DOING</code> in progress | <code>BLOCKED</code> waiting (state why) | <code>DONE</code> implemented and its P0 TCs pass | <code>DROPPED</code> removed from scope (state why)
+Design status legend: <code>NONE</code> no Figma | <code>DRAFT</code> Figma exists, audit defects open | <code>READY</code> design signed off
+Test status legend: <code>-</code> not run | <code>PASS</code> | <code>FAIL</code> | <code>PART</code> some TCs pass</p>
+<h2 id="1-dashboard">1. Dashboard</h2>
+<p>Counts are produced by <code>docs/tools/tracker_stats.py</code> (run it; do not edit by hand).</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Overall phase</td>
+<td>M5 version 1.0.0 scope update: DOING (most new requirements built and checked by the automated suites on 2026-12-09/10). M0–M4 baseline suites pass; manual QA, full test cases and signing pending</td>
+</tr>
+<tr>
+<td>Active milestone</td>
+<td>M5 (new requirements, rename to Lethe, open-source readiness)</td>
+</tr>
+<tr>
+<td>FR rows</td>
+<td>83 (P0 33, P1 39, P2 11); 1 DROPPED (FR-ADV-02), 82 active</td>
+</tr>
+<tr>
+<td>NFR rows</td>
+<td>14</td>
+</tr>
+<tr>
+<td>FR DONE</td>
+<td>82; DROPPED 1 (<code>tracker_stats.py</code>, 2026-12-10). The 2026-12-10 audit found that many DONE rows were wrong; DEF-02 to DEF-28 are fixed, no defects open (section 9). Rows marked DONE have a code path and PART test status, not a manual test</td>
+</tr>
+<tr>
+<td>Spikes (M0)</td>
+<td>Closed 2026-12-05 with ADR fallbacks in 03 §9.1</td>
+</tr>
+<tr>
+<td>Open blockers and decisions</td>
+<td>Developer ID signing and notarization (T-506, needs Apple credentials); cold start and the macOS 14 matrix; VoiceOver and manual UI pass (T-505); project email for crash reports; public repository name</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="2-milestones">2. Milestones</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Milestone</th>
+<th>Scope</th>
+<th>Target date</th>
+<th>Status</th>
+<th>Exit criteria</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M0</td>
+<td>Foundation</td>
+<td>Install Rust toolchain (done), git repo (done), workspace skeleton (done), window + WebView, CI, 6 spikes S1-S6 from 03-TECH-ARCHITECTURE.md section 9</td>
+<td>2026-12-05</td>
+<td>DONE</td>
+<td>All spikes run; ADR-001 and ADR-002 confirmed with fallbacks in 03 §9.1</td>
+</tr>
+<tr>
+<td>M1</td>
+<td>Core browsing</td>
+<td>NAV basics, TAB basics, FIND, ERR, FR-SEC-05, native menu</td>
+<td>2026-12-05</td>
+<td>DONE (auto/E2E)</td>
+<td>All 12 M1 FRs implemented (<code>cf4292f</code>..<code>af1addc</code>); 28 unit tests + 17/17 <code>m1_verify</code> E2E pass; manual UI walkthrough pending</td>
+</tr>
+<tr>
+<td>M2</td>
+<td>Sidebar + palette</td>
+<td>Pinned, context menu, collapse/peek, command palette, new tab page</td>
+<td>2026-12-05</td>
+<td>DONE (auto/E2E)</td>
+<td>All 14 M2 FRs + DS-01..16 implemented (<code>0a93ae1</code>..<code>1f23cc0</code>); 38/38 unit + 11/11 <code>m2_verify</code> E2E pass; manual UI walkthrough pending</td>
+</tr>
+<tr>
+<td>M3</td>
+<td>Data + privacy</td>
+<td>History, bookmarks, downloads, site info, permissions, settings, session restore</td>
+<td>2026-12-06</td>
+<td>DONE (auto/E2E)</td>
+<td>All 28 M3 FRs implemented (<code>2782f30</code>, <code>ca9b71a</code>); <code>cora-store</code>/settings/blocker/menu unit tests + <code>m3_m4_verify</code> E2E pass; manual QA pending</td>
+</tr>
+<tr>
+<td>M4</td>
+<td>Polish + release</td>
+<td>Onboarding, private window, split view, tab overview, PiP, a11y, signing/notarization</td>
+<td>2026-12-06</td>
+<td>DONE (auto/E2E)</td>
+<td>9/10 active M4 FRs (<code>ca9b71a</code>, <code>b36a411</code>) + unsigned <code>Cora.app</code> release bundle pass; <code>FR-SEC-07</code> P2 autofill, Developer ID signing/notarization, and hardware/VoiceOver QA pending</td>
+</tr>
+<tr>
+<td>M5</td>
+<td>1.0.0 scope update</td>
+<td>FR-TAB-13..17, FR-SET-09..13, FR-ONB-02, FR-ERR-04, FR-NAV-09, FR-SET-14, FR-SEC-07, FR-SEC-08, rework of 9 FRs (order in 07-TASK-PLAN.md), NFR-PERF-04, NFR-OSS-01, NFR-DIST-02, FR-MENU-06</td>
+<td>not set</td>
+<td>DOING</td>
+<td>New P0 FRs pass; memory baseline recorded; GAP-15..26 closed</td>
+</tr>
+</tbody>
+</table></div>
+<p>Dates stay &quot;not set&quot; until M0 spikes finish; do not guess dates.</p>
+<h2 id="3-pre-build-workstreams-completed-so-far">3. Pre-build workstreams (completed so far)</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Task</th>
+<th>Status</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>W-01</td>
+<td>Figma tokens: variable collection <code>Cora</code> (32 vars), 6 text styles</td>
+<td>DONE</td>
+<td>Figma file o58WEkUowypEyP3zud1UU5, page Design System</td>
+</tr>
+<tr>
+<td>W-02</td>
+<td>Figma icon set: 70 Lucide icons as components</td>
+<td>DONE</td>
+<td>frame <code>Icons</code></td>
+</tr>
+<tr>
+<td>W-03</td>
+<td>Figma base components (buttons, tab, pinned tab, address bar)</td>
+<td>DONE</td>
+<td>frame <code>Components</code></td>
+</tr>
+<tr>
+<td>W-04</td>
+<td>Figma screens: Core (5), Panels (9), Advanced (9), Settings (10)</td>
+<td>DONE (DRAFT quality, see design gaps)</td>
+<td>4 sections on page Design System</td>
+</tr>
+<tr>
+<td>W-05</td>
+<td>Frame layout cleanup (no overlaps)</td>
+<td>DONE</td>
+<td>verified by script, 0 overlaps, 0 broken instances</td>
+</tr>
+<tr>
+<td>W-06</td>
+<td>Logo exploration (retired, all exploration frames deleted from Figma)</td>
+<td>DONE</td>
+<td>superseded by W-07</td>
+</tr>
+<tr>
+<td>W-07</td>
+<td>Final logo <code>cora-crescent</code> applied in Figma: components `Brand/Symbol</td>
+<td>Wordmark</td>
+<td>Logo</td>
+</tr>
+<tr>
+<td>W-08</td>
+<td>Design audit defects fix (see section 5)</td>
+<td>DONE</td>
+<td>DD-01..DD-09 fixed in Figma 2026-12-03/04; <code>check.sh</code>-style audit: 0 overlaps, 0 broken instances, 8 app icon instances centered</td>
+</tr>
+<tr>
+<td>W-09</td>
+<td>Documents: PRD</td>
+<td>DONE</td>
+<td>02-PRD.md</td>
+</tr>
+<tr>
+<td>W-10</td>
+<td>Documents: BRD, TRD, test plans, tracker</td>
+<td>DONE (drafts, pending Kay review)</td>
+<td>01, 03, 04, 05, 06</td>
+</tr>
+<tr>
+<td>W-11</td>
+<td>Hermes tooling: figma-console MCP fixed (cache npm clean, v2.5.1)</td>
+<td>DONE</td>
+<td>hermes mcp test passes</td>
+</tr>
+<tr>
+<td>W-12</td>
+<td>Font switched SF Pro -&gt; SF Pro Rounded to match wordmark (6 <code>Cora/*</code> text styles, 1002 texts)</td>
+<td>DONE</td>
+<td>Typography frame header updated</td>
+</tr>
+<tr>
+<td>W-13</td>
+<td>git init (branch main), local git identity</td>
+<td>DONE</td>
+<td>17+ commits, one per task (see section 3b)</td>
+</tr>
+<tr>
+<td>W-14</td>
+<td>Rust 1.100.1 installed via rustup (minimal profile + rustfmt + clippy); Cargo workspace skeleton: 4 crates, <code>rust-toolchain.toml</code>, <code>.gitignore</code>, <code>scripts/check.sh</code>; <code>cora-core::resolve_input</code> has 1 unit test; <code>scripts/check.sh</code> (fmt, clippy -D warnings, test) passes</td>
+<td>DONE</td>
+<td><code>Cargo.toml</code>, <code>crates/*</code>; wry/tao pinned in W-16</td>
+</tr>
+<tr>
+<td>W-15</td>
+<td>Figma: frame <code>Error · Tab crashed</code> (FR-ERR-03); AI panel frame, Summarize text and sparkles icon removed (DD-09); token <code>color/border/control #6C6C70</code> applied to 30 form-control sources; set <code>color/hc/*</code> added for increased contrast (Starter plan allows 1 mode, so a second mode is impossible); content card radius 14/16 -&gt; <code>radius/lg</code> 12 bound to variable (GAP-09 recommended default)</td>
+<td>DONE</td>
+<td>Design System page, UI · Advanced; icons 70 -&gt; 69</td>
+</tr>
+<tr>
+<td>W-16</td>
+<td>Spike S1 (log evidence, no screenshots): tao 0.38.0 + wry 0.58.2 (pinned <code>=</code>); 2 child WebViews via <code>build_as_child</code>; <code>cora://chrome/index.html</code> custom protocol served and loaded in sidebar; <code>window.ipc.postMessage</code> works; example.com loaded (<code>probe title=Example Domain</code>); programmatic resize to 1000x700 and 1400x900 fires <code>Resized</code> and <code>set_bounds</code>; clean exit 0; no unsafe. Release binary 2.6 MB. Cold start (sidebar Finished) by subagent: 1409 / 478 / 757 ms; lead rerun first launch after build: 1994 ms. Peak RSS ~85-89 MB main process. NOT proven: visible render, resize flicker (no Screen Recording permission), macOS 14, true first paint (Finished is a proxy), content has no <code>window.ipc</code> (S3). Cold-start target 1.0 s not shown on first launch</td>
+<td>PARTIAL</td>
+<td><code>crates/cora-app</code>, <code>crates/cora-platform-macos</code>; ADR-001/002 not yet confirmed</td>
+</tr>
+<tr>
+<td>W-17</td>
+<td>Spike S4: SQLite session persistence (5 unit tests, 20/20 process-kill checks) and live WKWebView restore, including all four deferred tabs on first activation. See §3a for evidence and remaining gaps.</td>
+<td>PARTIAL</td>
+<td><code>crates/cora-store</code>, <code>scripts/s4_kill.sh</code>, <code>crates/cora-spikes/examples/s4_cross_process.rs</code> (<code>db88d85</code>)</td>
+</tr>
+<tr>
+<td>W-18</td>
+<td>Spike S2 (tabs as child WebViews; <code>crates/cora-spikes/examples/s2_tabs.rs</code>): 10 child WebViews via <code>build_as_child</code> + <code>set_visible</code>/<code>set_bounds</code>. 100 round-robin switches, latency to rAF ack: subagent p95 17.8-25.3 ms (median 14-15), lead rerun min 0.6 / median 16.3 / p95 33.3 / max 82.1 ms (target p95 &lt;= 100 ms: PASS). State preserved after 100 switches (scroll + typed input, 3 tabs). Reparent: wry has NO macOS API; works via raw <code>removeFromSuperview</code>/<code>addSubview</code> on <code>WebViewExtMacOS::webview()</code> (window, bounds, scroll, input OK). RSS leak criterion FAIL as measured: main process +99.8% vs base on lead run (subagent +280% to +730%); plateaus across 3 cycles (looks like one-time WebKit init, not per-tab growth, but not proven). 10 tabs = ~270-330 MB WebKit RSS system-wide (13-14 processes). One unexplained missed rAF ack in 1 of ~9 runs. NOT proven: compositor present/flicker, focused window, real pages</td>
+<td>PARTIAL</td>
+<td>RESULT: FAIL on leak criterion only; fallback per doc 03: explicit removeFromSuperview + drop delegates (already done); needs longer soak. FR-TAB-05 feasible with unsafe AppKit in <code>cora-platform-macos</code></td>
+</tr>
+<tr>
+<td>W-19</td>
+<td>Spike S5 (downloads; <code>s5_download.rs</code>): started/complete/no-overwrite (<code>dup (1).txt</code>)/cancel at ~52% with resume data (7123 B)/progress via <code>WKDownload.progress</code> (23-40 samples, monotonic)/resume with Range header, 50 MB byte-exact/quarantine <code>com.apple.quarantine</code> set natively by WebKit on 4/4 files (set_by_us=0). Lead reran: PARTIAL, same checks pass. FINDINGS: pause is not public API (FR-DL-01 partial: ship cancel + resume-from-data); wry gives no completed path on macOS (compute in started handler); wry only starts a WKDownload for <code>&lt;a download&gt;</code> clicks, plain navigation to an attachment hangs; <code>download_did_finish</code> unwraps nil <code>originalRequest</code> for resumed downloads and aborts (spike swizzles it; real build must patch wry or own the WKDownload delegate); cancel emits no completed callback</td>
+<td>PARTIAL</td>
+<td>ADR needed: own download delegate in <code>cora-platform-macos</code></td>
+</tr>
+<tr>
+<td>W-20</td>
+<td>Spike S6 (<code>s6_find_private.rs</code>): FIND PASS (lead 3 runs): wry has no find API; <code>WKWebView.findString:withConfiguration:</code> via objc2 works; case-insensitive 30 matches, case-sensitive 20; n-of-m from injected script matches WebKit distinct count; next/prev/wrap ok. PRIVATE PASS: <code>with_incognito(true)</code> = nonPersistent data store; after close 0 cookie/host:port hits in <code>~/Library/{WebKit,Caches,HTTPStorages,Cookies}</code>; control (normal webview) 2 cookie + 3 host:port hits, so the check is meaningful. CERT PARTIAL (not built): wry has no auth-challenge hook, load of <code>expired.badssl.com</code> gives no error page; needs custom <code>WKNavigationDelegate</code> (didReceiveAuthenticationChallenge, didFailProvisionalNavigation) in <code>cora-platform-macos</code>. NOT proven: cert page, proceed-once-per-host flow, macOS 14, residue outside Library</td>
+<td>PARTIAL</td>
+<td>find + private fit ADR; cert flow needs M1 delegate</td>
+</tr>
+<tr>
+<td>W-21</td>
+<td>Spike S3 (<code>crates/cora-spikes/examples/s3_ipc.rs</code>): on macOS 26.7.1, chrome IPC callback ran on the main thread; 3 batches of 200 round trips, p95 1 ms (target ≤5 ms). rAF ≈60 fps during resizing (not compositor FPS). DOM and AppKit hit tests select the expanded chrome overlay. Content fixture exposes neither IPC object; CSP blocked inline JS and eval; URI guard rejected the HTTP fixture</td>
+<td>PARTIAL</td>
+<td>Real click and Esc not tested (<code>AXIsProcessTrusted=false</code>); macOS 14 untested. ADR-002 remains open; no measured latency or hit-test failure requiring fallback B</td>
+</tr>
+<tr>
+<td>W-22</td>
+<td>Figma 1.0.0 revision: version text, new screens in <code>UI · v1.0.0 Tambahan</code>, text styles renamed <code>Lethe/*</code></td>
+<td>DONE (conflicts open, DD-10..16)</td>
+<td>Figma page <code>lethe</code>; version-history point saved before the revision</td>
+</tr>
+<tr>
+<td>W-23</td>
+<td>Docs 01–06 updated for 1.0.0</td>
+<td>DONE (pending Kay review)</td>
+<td>originals in <code>docs/_backup-2026-12-08/</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>3a. M0 spike status (docs/03 section 9)</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Spike</th>
+<th>Result</th>
+<th>Passed</th>
+<th>Open / NOT proven</th>
+<th>Task</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S1 window + WebView</td>
+<td>PARTIAL</td>
+<td>window + 2 child WebViews, <code>cora://</code> protocol, ipc, example.com loaded, resize via <code>set_bounds</code>, release 2.6 MB</td>
+<td>first-paint 1.0 s target (first launch 1409-1994 ms), macOS 14. Screen-recorded rerun 2026-12-04 (ffmpeg avfoundation 30 fps, 1280 px): window, sidebar and example.com visibly rendered, content fills window after resize 1000x700 -&gt; 1400x900, aligned, no white/black flash across ~200 frames. One transient frame (window grew, empty dark strip below content) for ~1 frame; not a crash. Visual check by vision model plus frame brightness stats, not a human review</td>
+<td>W-16</td>
+</tr>
+<tr>
+<td>S2 tabs</td>
+<td>PARTIAL</td>
+<td>switch p95 18-33 ms (&lt;=100), state kept, reparent via raw AppKit</td>
+<td>RSS after close +99.8% (criterion &lt;=10%: FAIL; plateau, needs soak), one missed rAF ack</td>
+<td>W-18</td>
+</tr>
+<tr>
+<td>S3 chrome IPC</td>
+<td>PARTIAL</td>
+<td>RTT p95 1 ms (&lt;=5), rAF 60 fps, overlay hit test, content has no <code>window.ipc</code>, CSP, origin guard</td>
+<td>real click/Esc (<code>AXIsProcessTrusted=false</code>), compositor FPS, macOS 14. Rerun 2026-12-04, 9 runs of the release binary: 5 gave ANIM-CADENCE PASS/PARTIAL (rAF 59-60 fps with set_bounds, overlay hit test PASS), 4 FAILED (3x <code>TIMEOUT</code> stuck in <code>AnimBase</code>/<code>AnimBounds</code>, 1x rAF stall with max gap 9887 ms). FLAKY: S3 is NOT stable. In the one failing run that was screen-recorded, the spike window was not visible (another app in front); in 3 later recorded runs the window was visible and all 3 passed, but an <code>osascript</code> activate attempt did not prevent 2 of 3 failures, so the occlusion/rAF-throttling cause is a hypothesis, not proven. RTT p95 1 ms in 8 of 9 runs (one cold run p95 6 ms, max 90 ms: FAIL vs target 5 ms). Follow-up batch (30 sequential runs, 20 s autoexit, binary with an extra <code>win.set_focus()</code> at startup, since reverted): 14 TIMEOUT (<code>NOT-PROVEN</code>), 12 PASS, 2 PARTIAL, 2 FAIL; RTT PASS in 30/30. Failures are clustered, not random: run order <code>TTTTTTTT.TTTTTT...............</code> (T = TIMEOUT). So <code>set_focus()</code> did not fix it, and the cause looks environmental (display just woken at 15:04, window/Space/occlusion state) but is NOT proven. Earlier batches without the recording: 10 runs gave 2 TIMEOUT, 25 runs gave 0. A run that looked like a failure (fps 57, <code>vis=visible</code>) was an ordinary PARTIAL from set_bounds jitter, not a stall. Treat S3 ANIM-CADENCE as unreliable until a run reports <code>document.visibilityState</code> and window occlusion at the moment of a stall. Needs root-cause before ADR-002 can close. Diagnostic run (40 runs, <code>win_diag</code> added to the TIMEOUT line): 34 PASS, 4 PARTIAL, 2 TIMEOUT. Both TIMEOUTs (runs 0 and 11) reported the identical window state <code>occlusion=8192 (visible-bit=false) isVisible=true key=false main=false activeSpace=false</code>: AppKit did not count the window as visible and it was not on the active Space. This supports the rAF-throttling-by-occlusion hypothesis, but only 2 samples and no passing-run control (win_diag is only logged on TIMEOUT), so still NOT proven. Likely trigger: window opened on a different Space than the one in use (e.g. a fullscreen app). Next: log <code>win_diag</code> for every run to compare PASS vs TIMEOUT; mark TIMEOUT with <code>visible-bit=false</code> as invalid-environment instead of FAIL. Control batches (2 x 60 runs, <code>S3 WINDIAG</code> printed at animation start of every run, plus window state at stall in batch 2). Batch 1: visible-bit=false at start 7 runs / 6 TIMEOUT; visible-bit=true 53 runs / 5 TIMEOUT (Fisher exact one-sided p ~ 6e-5). Batch 2: 10 TIMEOUT, 9 with visible-bit=false at stall time (6 occluded from the start, 3 visible at start then occluded), 1 occluded at start but visible at stall; no TIMEOUT was visible throughout. So TIMEOUT is strongly tied to window occlusion (batch 2: 9 of 10 stalls occluded at stall time; batch 1 did not sample state at stall time) but NOT proven causal: no state sample at the end of passing runs, and 5 batch-1 TIMEOUTs were visible at the start sample. Separately 5 FAIL (2 in batch 1, 3 in batch 2) happened with a visible window and are unexplained; the 15-run check showed one more FAIL (cause not captured) and 40 further reruns showed none. Spike now reports a TIMEOUT with <code>visible-bit=false</code> as <code>NOT-PROVEN</code> (&quot;ENV-INVALID window occluded&quot;, exit 0) instead of FAIL; 8 of 8 such TIMEOUTs in a 15-run check took that path. This is reclassification, not a fix: S3 ANIM-CADENCE still needs a visible window. ADR-002 stays open</td>
+<td>W-21</td>
+</tr>
+<tr>
+<td>S4 session restore</td>
+<td>PARTIAL</td>
+<td>SQLite kill -9 20/20; live WKWebView URL/history/scroll restore; all four deferred tabs verified on first activation (<code>db88d85</code>)</td>
+<td>Consistent end-to-end ≤1 s, production UI integration, power loss, 500 ms debounce, store thread; form values did not restore</td>
+<td>W-17</td>
+</tr>
+<tr>
+<td>S5 downloads</td>
+<td>PARTIAL</td>
+<td>start, progress, complete, cancel + resume, no overwrite, quarantine native</td>
+<td>pause (not public API), wry abort on resumed downloads (needs own delegate)</td>
+<td>W-19</td>
+</tr>
+<tr>
+<td>S6 find/private/cert</td>
+<td>PARTIAL</td>
+<td>find 20/30 matches, private no residue (control shows residue)</td>
+<td>cert error page + proceed-per-host (needs custom <code>WKNavigationDelegate</code>)</td>
+<td>W-20</td>
+</tr>
+</tbody>
+</table></div>
+<p>M0 exit rule (doc 03 section 9): all spikes pass or each failure has an accepted fallback in ADR text. <strong>CLOSED 2026-12-05:</strong> accepted fallbacks and deferrals recorded in <code>docs/03-TECH-ARCHITECTURE.md</code> §9.1 (S1 baseline accepted for MVP, S2 steady-state soak, S3 Option A into M1, S4 lazy restore without form values, S5 no pause / M3 delegate, S6 M1 <code>WKNavigationDelegate</code>, macOS 14 check deferred to CI/M4).</p>
+<p>Follow-up (2026-12-04, release builds): S3 animation cadence passed in 4/5 runs (60.0–60.3 fps with <code>set_bounds</code>); one occluded run timed out (<code>NOT-PROVEN</code>). All five overall results were PARTIAL, with real click/Esc still unverified. No visible-window failure reproduced. S2 completed the main scenario plus 30 extra create/close cycles. Main-process RSS after close was 78,160 KB at sample 1, 54,848 KB at sample 10, 54,960 KB at sample 20, and 56,736 KB at sample 31. No sustained growth evident in this run, but final RSS was +488.1% vs the pre-WebKit baseline, so the existing ≤10% criterion still FAILS. Extra cycles did not repeat tab switching or reparenting; this does not rule out leaks in those paths.</p>
+<p>S2 repeatability check: both follow-up runs stopped before the first of 100 switches (<code>no ack from tab 0 in 5s</code>), so neither produced a teardown RSS sample. The reported −100% was a missing-sample artifact, corrected in <code>2ac441c</code>. Neither repeatability run yielded data comparable to the completed 30-cycle soak. A debug rerun and a rerun under <code>caffeinate -di</code> both reproduced the first ACK timeout; tabs 0–2 reported <code>document.visibilityState=hidden</code>, versus <code>visible</code> in the completed soak. Keeping the display awake did not resolve it. In a later three-run release batch, one run timed out on the first ACK with <code>visible-bit=false</code> and <code>activeSpace=false</code> at all four retries and at timeout. The other two reached teardown but failed the existing RSS criterion (+533.7% and +442.3% vs baseline). The visibility evidence applies to the captured timeout, not every historical failure; the RSS issue remains separate. Separately, <code>cargo test -p cora-store</code> passed all 5 S4 unit tests; that rerun did not cover live WKWebView restoration.</p>
+<p>S4 live WebView follow-up: <code>cargo run -p cora-spikes --example s4_interaction_state</code> captured a 784-byte <code>WKWebView.interactionState</code> blob and loaded it byte-for-byte after reopening SQLite. A fresh WebView restored <code>/p2</code>, two history entries (<code>canGoBack=true</code>), and <code>scrollY=700</code>; the input value was empty. Single-tab, in-process proof only; full relaunch, five-tab/pin restoration, and timing remain unverified in this probe.</p>
+<p>S4 cross-process follow-up: <code>cargo run -q -p cora-spikes --example s4_cross_process</code> verified the save child exited by SIGKILL after saving a 784-byte blob. A fresh process reopened SQLite and restored <code>/p2</code>, two history entries (<code>canGoBack=true</code>), and <code>scrollY=700</code>; the input was empty. Still one tab. The probe polls for restored state instead of using a fixed sleep. Four single-tab runs measured 253–468 ms from the start of WebView restore (431 ms on independent rerun), excluding process startup. Five-tab follow-up: the functional probe passed the initial run and all three verification runs after SIGKILL, restoring order, two pins, active tab, distinct URLs, history and scroll. Form values did not restore. The initial WebView restore measured 802 ms, but one verification run took 2,369 ms (excluding process startup, SQLite open and window creation), so the 1 s target is not consistently met. Five subsequent release runs passed: active tab ready in 599–730 ms, all five in 689–794 ms. These timings exclude process spawn, SQLite load and window creation. End-to-end release timings (from before restore process spawn to verified state, including SQLite/window startup and polling, excluding teardown) were 1,351, 853, 1,144 and 992 ms. Functional checks passed in all four; only two met the 1 s timing target. Form values did not restore; S4 remains PARTIAL.</p>
+<p>S2 release soak repeat: both runs completed the initial scenario plus 10 extra create/close cycles without ACK timeouts. Post-close main-process RSS fell from 67,856 to 52,000 KB and from 67,680 to 51,088 KB; neither run showed sustained growth over those cycles, but the original pre-WebKit RSS criterion still failed (+441.7% and +432.2%). This does not cover repeated switching or reparenting. The diagnostic in <code>282bed9</code> compares only the extra cycles. Two three-cycle runs showed opposite changes (+3,520 KB and −10,384 KB); both failed the original cold-baseline criterion (+539.5% and +370.0%). Do not treat this diagnostic as a replacement gate.</p>
+<p>S1 benchmark follow-up (<code>c2d808e</code>, release, one <code>about:blank</code> tab): five launches sampled near 10 s gave 74.50–76.49 MB physical footprint (median 75.64 MB); five separate launches sampled near 60 s gave 74.49–75.48 MB (median 75.39 MB). Each sum includes Cora and four new WebKit PIDs identified by before/after process lists. This is a proxy: chrome and blank-content helpers were not isolated, and these are separate batches, not paired measurements of idle growth. No formal NFR-PERF-03 pass claimed.</p>
+<p>S4 release A/B: interleaved eager and <code>S4X_LAZY=1</code> runs passed 3/3 per mode. Median active-tab readiness from WebView restore start: 441 ms eager, 309 ms lazy. <code>S4X_DEFER=1</code> restored one deferred tab's URL, history and scroll on first activation in 252–282 ms (3/3). A separate six-run release batch with <code>S4X_MEASURE=1</code> found median main-process physical footprint of 23,954,392 bytes eager versus 22,692,800 lazy, and WebContent footprint of 72,944,904 bytes (five processes) versus 21,234,312 (one process). GPU/Networking helper ownership was not verified. These are fixture results at each mode's verification point, not total browser RAM or a production performance guarantee. S4 remains PARTIAL.</p>
+<p>S4 deferred follow-up (<code>db88d85</code>): <code>S4X_DEFER=1</code> verified URL, history and scroll for all four inactive tabs after <code>SIGKILL</code>, including two pinned tabs. Independent release run: tabs 0/1/2/4 took 252/252/253/279 ms respectively from WebView build to verified state. After dropping those four WebViews, the active tab re-verified in 25 ms. Eager and lazy + footprint regression runs also passed. The probe does not verify production UI behavior or memory reclamation after release. S4 and M0 remain open.</p>
+<p>S4 headless writer follow-up (<code>57c3e2b</code>): 10/10 release runs committed the latest of five queued snapshots once after the trailing 500 ms debounce (observed at 560.3–591.4 ms), then committed one pending snapshot on graceful shutdown. Five <code>cora-store</code> regression tests passed. Production event wiring, abrupt termination during debounce, and power-loss durability remain unverified.</p>
+<p>S4 deferred memory follow-up (<code>a5e9a93</code>): in one release run, attributed WebContent footprint was 21.3 MB before activating deferred tabs, 89.8 MB with five live views, and 14.6 MB after dropping four. These are footprint samples for live views, not total browser RAM or proof of helper termination.</p>
+<p>M0 independent code review: fixed the S4 example Clippy blockers and added a wait to reap the save child on timeout (<code>49e3916</code>). <code>bash scripts/check.sh</code> passed with the in-progress S1–S4 changes present. The timeout branch itself was not exercised in that check; runtime evidence is tracked separately from the workspace gate.</p>
+<p>M0 release verification: S1 WebKit reported sidebar FCP at 69.0 ms from page navigation; IPC arrived 1,522.6 ms from main entry (not compositor presentation). Chrome readiness IPC arrived at 1,462.7 ms; one run without cache purge is not formal cold-start evidence. S2 completed 60 extra switches (p95 18.236 ms) and 3 reparent round trips with zero missed reparent ACKs; the unchanged cold-baseline RSS gate failed (+559.7%). S3 cadence passed at 60.0 fps with resize and a visible end-window sample; real click/Esc remained NOT-PROVEN. S4 retained the last committed full snapshot with SQLite integrity intact in 3/3 independent release runs after verified SIGKILL with a newer snapshot queued. This does not prove power-loss durability. M0 remains open.</p>
+<p>S5 release: resume requested byte 27,787,264, matching the partial size at cancel; Range check passed. Pause remains unsupported. S6 local TLS: positive control served the fixture; WebKit sent certificate-unknown alerts, but the body callback did not arrive. Verdict PARTIAL; error page and proceed-once remain unimplemented.</p>
+<p>S4 review follow-up (<code>7bc3ef9</code>): the writer acknowledges the second snapshot after arming its debounce deadline. The independent release run verified SIGKILL, the last committed snapshot and SQLite integrity. Production wiring and power loss remain unverified.</p>
+<p>M0 exit blockers: S1 formal cold-start timing and S3 real click/Esc and compositor evidence are missing; both still need macOS 14 coverage. S2 cold-baseline RSS still fails. S4 consistently meeting the end-to-end target is unproven. S5 pause and production resume handling, and S6 certificate error UI and proceed-once, are unresolved. No fallback approval or threshold change is implied by the spike results.</p>
+<p>Review follow-up: S1 benchmark runner self-test covers silent child timeout and cleanup. Two non-purged release launches took 1935.4 ms and 487.2 ms; warm verdict FAIL (500 ms limit). No cold result. S5 release verified HTTP Range starts <code>[0, 26476544]</code>, with the resumed offset exactly matching bytes on disk at cancellation. S6 release rejected incomplete fixture arguments (exit 1); fixture mode cannot report full S6 PASS. S3 local preflight: Accessibility not trusted and <code>xctrace</code> unavailable.</p>
+<p>S2 warm-init diagnostic (<code>CORA_S2_WARM=1</code>, release order control/warm/warm/control): all four runs completed teardown and failed the unchanged pre-WebKit RSS gate (+375.9%, +775.6%, +515.6%, +566.6%). Warm-only comparisons changed by +16.1% and −18.9% after the full workload, relative to one throwaway view dropped and sampled after a fixed settle. These single RSS samples do not establish stability, isolate helper memory, or prove or disprove a leak.</p>
+<p>S4 release active-tab end-to-end comparison (eager/lazy/lazy/eager/eager/lazy): all 6 passed functional restore. Active tab verified at 1014/564/589 ms eager (median 589 ms) and 930/623/476 ms lazy (median 623 ms), measured from pre-spawn in both modes. Full eager restore took 1014/763/789 ms. Lazy validates metadata for five tabs but restores only the active WebView in this batch. Three runs per mode do not establish a speedup or consistent compliance with the 1000 ms target.</p>
+<p>S5 release follow-up: direct top-level <code>Content-Disposition: attachment</code> navigation passed on Wry 0.58.2 using only public API. The isolated probe verified one GET, one start, one successful completion and exact file bytes. The existing resume probe passed the exact offset check (26738688 bytes), and all four targets had native quarantine without fixture markers. Overall S5 remains PARTIAL: public pause is unsupported and the resume probe is not production wiring.</p>
+<p>S5 attachment rerun passed with a private destination and a two-second observation window after completion. S6 reproducible fixture: the Python positive control read the marker, and WebKit sent certificate-unknown alerts. WebKit did not deliver the body callback; the probe returned PARTIAL (exit 2). No OS trust changes, certificate error UI, or proceed-once.</p>
+<p>S1 chrome-first experiment (<code>CORA_BENCH_DEFER_CONTENT=1</code> with <code>CORA_BENCH=1</code>): eight interleaved release runs without cache purge. Median chrome-ready IPC was 536.55 ms control and 470.25 ms deferred; median content page-finished was 466.55 ms control and 537.8 ms deferred. Both clocks start in main. Deferred content trades earlier chrome readiness for later content completion in this sample; default startup and acceptance gates are unchanged. This is not cold-start or compositor evidence.</p>
+<p>S6 correlated rerun (<code>python3 scripts/s6_tls_fixture.py --webkit-probe target/release/examples/s6_find_private --probe-timeout 35</code>): the Python control read the marker. During the separate WebKit interval, the server recorded two <code>SSLV3_ALERT_CERTIFICATE_UNKNOWN</code> alerts. The probe exited 2 without timing out; body inspection remained unverified. This does not close S6.</p>
+<p>S2 release follow-up: a forced early deadline reports final teardown RSS as unavailable. A complete run measured main-process physical footprint at 20579264 bytes after warm-up and 26264512 bytes after final teardown. RSS still failed the unchanged gate (+566.1%). S6 runner self-test verifies fail-open/timeout status handling separately from the Python fixture verdict; WebKit remains PARTIAL.</p>
+<p>S1 operator-run cold benchmark (<code>scripts/s1_cold_start.py --cold --runs 5</code>): 1520.3/1556.7/1483.5/1214.3/416.3 ms from main entry to chrome-ready IPC. All five produced timing samples; only one met 1000 ms. Median 1483.5 ms, p95/max 1556.7 ms. Verdict FAIL. Cache preparation was operator-attested, not instrumented; this is not compositor evidence.</p>
+<p>S1 second operator-run cold batch: 1218.0/1125.1/1173.6/1216.1/1128.3 ms. Median 1173.6 ms, p95/max 1218.0 ms. All five produced timings; none met 1000 ms. Verdict FAIL. The lower median does not establish a code-level improvement.</p>
+<p>S1 operator cold phase diagnostic (<code>--cold --runs 2 --phases</code>): 1294.5/1352.3 ms (median 1323.4 ms), both over 1000 ms. Main entry to native window built: 369.9/412.6 ms; native window to sidebar WebView built: 283.4/315.7 ms; sidebar build to window/Views ready: 33.8/35.6 ms; then to chrome-ready IPC: 607.4/588.4 ms. The post-build interval is the largest measured segment, not a root-cause attribution or compositor timing.</p>
+<p>S1 cold protocol diagnostic (<code>39d7140</code>): 1147.8/1251.0 ms, both over 1000 ms. Run 2 phase trace shows 593.9 ms from Views ready to sidebar protocol entry, then 17.7 ms to chrome-ready IPC. The protocol response was built within the same 0.1 ms timestamp resolution. Only run 2 phase detail was supplied; the delay before protocol entry is not yet attributed.</p>
+<p>S1 operator cold A/B (<code>d298f91</code>, <code>--cold --ab --runs 10 --phases</code>): all ten runs captured both milestones; neither arm met the 1000 ms chrome-ready limit in any run. A (eager): chrome median 1256.6 ms, p95/max 1305.0 ms; content median 1152.7 ms. B (deferred): chrome median 1222.2 ms, p95/max 1314.3 ms; content median 1319.9 ms. B lowered the chrome median by 34.4 ms and raised the content median by 167.2 ms. Keep the default eager path; cold-start gate remains FAIL.</p>
+<p>S1 standalone window-only screen (<code>spikes/s1-window-compare</code>): 10 interleaved release runs per toolkit, without purge. Main to window handle median: tao 114.86 ms, winit 127.22 ms. Window creation call median: tao 49.56 ms, winit 44.63 ms. Both create inside their event loop, at tao Init and winit resumed respectively. No overall advantage was observed for winit in this screen. Keep tao; WebView, compositor, and cold-start acceptance were not tested by this probe.</p>
+<p>S3 Accessibility-enabled release batch: click and Esc delivery passed 4/5. One run received neither click nor Esc despite a visible key window on the active Space. Overall probe: 3 PASS, 1 PARTIAL (animation cadence), 1 FAIL (input delivery). Delivery is demonstrated but not reliable yet. Compositor FPS and macOS 14 remain unverified.</p>
+<p>S3 guarded input follow-up: 4/5 release runs passed. In the failed run the probe posted the click with the window visible, key and on the active Space, but received no DOM click. Esc was not sent. Window readiness alone did not resolve the failure; compositor FPS and macOS 14 remain unverified.</p>
+<p>S3 automated local-input diagnostic (<code>CORA_SPIKE_LOCAL_CLICK=1</code>): window-targeted NSEvent clicks reached the DOM in 3/5 release runs. Two calls to <code>NSWindow sendEvent:</code> produced no DOM click. Global dispatch was skipped in all five. The intermittent miss is not exclusive to global injection; this diagnostic does not establish the root cause or satisfy real click/Esc acceptance.</p>
+<p>S3 local viewport gate: 8/10 release runs received the DOM click. In both misses the viewport gate passed and <code>NSWindow sendEvent:</code> was called, but no DOM click arrived. Matching viewport dimensions alone does not resolve the miss. Stop this diagnostic branch; real input acceptance remains open.</p>
+<h3>3b. Commits by task</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Commit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Toolchain pin + gitignore</td>
+<td><code>6105c36</code></td>
+</tr>
+<tr>
+<td>Brand assets (W-07)</td>
+<td><code>4d56a7f</code></td>
+</tr>
+<tr>
+<td>BRD, PRD, architecture (W-09, W-10)</td>
+<td><code>853a6a3</code></td>
+</tr>
+<tr>
+<td>Test plans</td>
+<td><code>c0cdb23</code></td>
+</tr>
+<tr>
+<td>Tracker + tooling</td>
+<td><code>7107b2a</code></td>
+</tr>
+<tr>
+<td>Workspace + S1 skeleton (W-14)</td>
+<td><code>b337b9a</code></td>
+</tr>
+<tr>
+<td>Empty asset dirs</td>
+<td><code>5a2e3b8</code></td>
+</tr>
+<tr>
+<td>S1 protocol, logging, resize (W-16)</td>
+<td><code>f76e04d</code></td>
+</tr>
+<tr>
+<td>S4 session store (W-17)</td>
+<td><code>d94615b</code></td>
+</tr>
+<tr>
+<td>Tracker S1/S4</td>
+<td><code>8b6c756</code></td>
+</tr>
+<tr>
+<td><code>cora-spikes</code> crate</td>
+<td><code>eaf93b0</code></td>
+</tr>
+<tr>
+<td>S2 tabs (W-18)</td>
+<td><code>e0367ca</code></td>
+</tr>
+<tr>
+<td>S5 downloads (W-19)</td>
+<td><code>6944888</code></td>
+</tr>
+<tr>
+<td>S6 find/private (W-20)</td>
+<td><code>a44fc89</code></td>
+</tr>
+<tr>
+<td>Tracker S2/S5/S6</td>
+<td><code>23ed7b9</code></td>
+</tr>
+<tr>
+<td>S3 IPC (W-21)</td>
+<td><code>39b7200</code></td>
+</tr>
+<tr>
+<td>Tracker + doc 03 S3</td>
+<td><code>c5e8ab4</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Figma work (W-01..W-08, W-12, W-15) lives in the Figma file, not in git.</p>
+<h2 id="4-blockers-and-open-decisions">4. Blockers and open decisions</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Type</th>
+<th>Item</th>
+<th>Needed from</th>
+<th>Impact</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>B-01</td>
+<td>Blocker</td>
+<td>Rust toolchain: rustup stable (rustc/cargo 1.100.1, rustfmt, clippy) installed 2026-12-04</td>
+<td>Kay approved</td>
+<td>-</td>
+<td>CLOSED 2026-12-04</td>
+</tr>
+<tr>
+<td>B-02</td>
+<td>Decision</td>
+<td>Wry + WKWebView with HTML chrome for macOS MVP (ADR-001/002)</td>
+<td>Kay</td>
+<td>Engine and chrome selected; M0 gates unchanged</td>
+<td>CLOSED</td>
+</tr>
+<tr>
+<td>B-03</td>
+<td>Decision</td>
+<td>Final logo</td>
+<td>Kay</td>
+<td>-</td>
+<td>CLOSED (cora-crescent)</td>
+</tr>
+<tr>
+<td>B-04</td>
+<td>Decision</td>
+<td>AI assistant panel: DROPPED by Kay 2026-12-03 (no AI features; PRD A5, BRD OD-04)</td>
+<td>Kay</td>
+<td>-</td>
+<td>CLOSED (dropped)</td>
+</tr>
+<tr>
+<td>B-05</td>
+<td>Constraint</td>
+<td>Figma Starter plan: max 3 pages, UI frames are Sections on page Design System</td>
+<td>Kay (upgrade or new file)</td>
+<td>Cosmetic</td>
+<td>ACCEPTED</td>
+</tr>
+<tr>
+<td>B-06</td>
+<td>Decision</td>
+<td>Minimum macOS version (PRD A3): macOS 14+ on Apple Silicon, recommendation accepted</td>
+<td>Kay</td>
+<td>Build target</td>
+<td>CLOSED 2026-12-03</td>
+</tr>
+<tr>
+<td>B-07</td>
+<td>Decision</td>
+<td>REVISED 2026-12-09: sidebar Cmd+S, Save page Cmd+Shift+S. Earlier decision: palette Cmd+K, sidebar toggle Cmd+Shift+S, Cmd+T new tab, Cmd+S Save page</td>
+<td>Kay</td>
+<td>FR-TAB-08, FR-CMD-01, tests 04/05</td>
+<td>CLOSED 2026-12-03 (confirmed)</td>
+</tr>
+<tr>
+<td>B-08</td>
+<td>Blocker</td>
+<td>Cora Figma file must be open with Desktop Bridge plugin to continue Figma work. Blocks FR-ERR-03 frame, GAP-12 tokens, DD-09</td>
+<td>Kay (open Cora file, run bridge)</td>
+<td>Design work</td>
+<td>CLOSED 2026-12-04 (Cora file connected)</td>
+</tr>
+<tr>
+<td>B-09</td>
+<td>Decision</td>
+<td>License and public repository (01 OD-11, OD-12). Decided 2026-12-10: GitHub under Kay's personal account; license MPL-2.0 (LICENSE file in T-503; repository address not set)</td>
+<td>Kay</td>
+<td>Blocks open-source release and FR-SET-13</td>
+<td>CLOSED</td>
+</tr>
+<tr>
+<td>B-10</td>
+<td>Task</td>
+<td>Lethe rebrand (NFR-DIST-02, T-501; moved before Stage 1)</td>
+<td>Kay</td>
+<td>Checked 2026-12-10: code uses Lethe. Left: repository link <code>github.com/iarakha/cora</code> (repository name pending) and the old <code>~/Library/Application Support/Cora</code> folder, not deleted without Kay's yes</td>
+<td>OPEN</td>
+</tr>
+<tr>
+<td>B-11</td>
+<td>Spike</td>
+<td>Per-tab memory/CPU on WKWebView (03 ADR-005) Spike T-006 done 2026-12-10: feasible through a private WebKit property (03 §9.2).</td>
+<td>Kay</td>
+<td>Blocks FR-TAB-15 design</td>
+<td>CLOSED</td>
+</tr>
+<tr>
+<td>B-12</td>
+<td>Decision</td>
+<td>Brand message and 404 behaviour (01 OD-13, OD-15); default search engine RESOLVED as Google; 404 RESOLVED 2026-12-10: show the server's own page (T-104); brand message RESOLVED 2026-12-10: &quot;Stays light, however many tabs you open.&quot;</td>
+<td>Kay</td>
+<td>Copy and behaviour</td>
+<td>CLOSED</td>
+</tr>
+<tr>
+<td>B-13</td>
+<td>Decision</td>
+<td>Crash report destination (01 OD-17). Decided 2026-12-10: by email, a mail draft with the report attached that the user sends; server later. Project email address not set</td>
+<td>Kay</td>
+<td>Blocks FR-SEC-08</td>
+<td>CLOSED</td>
+</tr>
+<tr>
+<td>B-14</td>
+<td>Spike</td>
+<td>Password save and autofill inside WKWebView Spike T-008 done 2026-12-10: feasible with an isolated content world and Keychain items (03 §9.2).</td>
+<td>Kay</td>
+<td>Blocks FR-SEC-07 design</td>
+<td>CLOSED</td>
+</tr>
+<tr>
+<td>B-15</td>
+<td>Spike</td>
+<td>What certificate failure detail and network checks the app can read (03 §5.5a) Spike T-007 done 2026-12-10: SecTrust from the error, path/proxy/DNS checks without extra permissions (03 §9.2).</td>
+<td>Kay</td>
+<td>Blocks the detail rows of FR-SEC-05 and FR-ERR-04</td>
+<td>CLOSED</td>
+</tr>
+<tr>
+<td>B-16</td>
+<td>Decision</td>
+<td>Privacy policy named in onboarding does not exist (01 OD-18); license MPL-2.0 (B-09). Decided 2026-12-10: write a short policy and keep the sentence; text written 2026-12-10 (<code>PRIVACY.md</code>, T-105); Kay may edit it</td>
+<td>Kay</td>
+<td>Blocks release of FR-ONB-01 copy</td>
+<td>CLOSED</td>
+</tr>
+<tr>
+<td>B-17</td>
+<td>Decision</td>
+<td>Keep the app open after closing the last window and restore the session on Dock reopen? Decided 2026-12-10: no; closing the last window quits Lethe at once, as built (01 OD-19)</td>
+<td>Kay</td>
+<td>FR-MENU-06 last-window behavior only; no code change</td>
+<td>CLOSED</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="5-design-audit-defects-must-close-before-design-sign-off">5. Design audit defects (must close before design sign-off)</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Defect</th>
+<th>Frames</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DD-01</td>
+<td>Empty favicon squares</td>
+<td>Tab and PinnedTab components; mock screens</td>
+<td>FIXED IN FIGMA &amp; APP: Lucide globe fallback (<code>makeGlobeSvg</code>)</td>
+</tr>
+<tr>
+<td>DD-02</td>
+<td>Address bar URL wraps</td>
+<td>Shared AddressBar variants and instances</td>
+<td>FIXED IN FIGMA &amp; APP (<code>4437281</code>): single-line <code>text-overflow: ellipsis</code> + URL tooltip</td>
+</tr>
+<tr>
+<td>DD-03</td>
+<td>Hero image looks broken</td>
+<td>Main frames</td>
+<td>FIXED IN FIGMA: editorial illustration (M4 Onboarding)</td>
+</tr>
+<tr>
+<td>DD-04</td>
+<td>Excess blank space and unloaded-looking content</td>
+<td>Settings, New Tab, Split view</td>
+<td>UPDATED IN FIGMA &amp; APP (<code>c28ff9b</code>, <code>4437281</code>): centered New Tab with Title 20/28 clock &amp; Lucide favorite icons; Settings/Split view in M3/M4</td>
+</tr>
+<tr>
+<td>DD-05</td>
+<td>Active tab relies on fill alone</td>
+<td>Shared Tab/active and instances</td>
+<td>FIXED IN FIGMA &amp; APP: 2 px accent indicator + <code>bg/active</code> fill</td>
+</tr>
+<tr>
+<td>DD-06</td>
+<td>Collapsed peek looks like expanded sidebar</td>
+<td>Main / Sidebar Collapsed + Peek</td>
+<td>FIXED IN FIGMA &amp; APP (<code>4437281</code>): floating <code>260px</code> <code>bg/elevated</code> card (<code>top: 56px</code>, <code>1px border/default</code>, <code>--shadow-popover</code>), left-edge hover/backdrop dismiss verified in <code>m2_verify</code></td>
+</tr>
+<tr>
+<td>DD-07</td>
+<td>New Tab favorite tiles have no icons</td>
+<td>New Tab page</td>
+<td>FIXED IN FIGMA &amp; APP (<code>c28ff9b</code>, <code>4437281</code>): six distinct 20 px Lucide 1.5 px stroke glyphs + edit modal with <code>border/control</code> &amp; focus rings</td>
+</tr>
+<tr>
+<td>DD-08</td>
+<td>App icon off-center and instances not scaling</td>
+<td>Logo, Settings / About, Onboarding</td>
+<td>FIXED IN FIGMA: all 8 app icon instances centered and proportional; source ICO at 16/32/48 px shown on Logo board</td>
+</tr>
+<tr>
+<td>DD-09</td>
+<td>Remove AI assistant panel (FR-ADV-02 dropped 2026-12-03): AI assistant panel frame, Summarize chip, sparkles icon</td>
+<td>AI assistant panel frame; Summarize chip and sparkles icon wherever used</td>
+<td>FIXED IN FIGMA 2026-12-04: AI frame, Summarize text and sparkles icon removed (update banner now uses refresh-cw)</td>
+</tr>
+<tr>
+<td>DD-10</td>
+<td>Shortcuts in Figma contradict B-07 (05 GAP-15)</td>
+<td>Settings / Shortcuts, Page actions, Command Palette</td>
+<td>FIXED IN FIGMA &amp; DOCS 2026-12-09</td>
+</tr>
+<tr>
+<td>DD-11</td>
+<td>Telemetry toggles contradict NFR-SEC-02 (05 GAP-16)</td>
+<td>Onboarding / 4 Privacy, Privacy &amp; Security</td>
+<td>FIXED IN FIGMA &amp; DOCS 2026-12-09</td>
+</tr>
+<tr>
+<td>DD-12</td>
+<td>Engine label says Chromium (05 GAP-17)</td>
+<td>Settings / About</td>
+<td>FIXED IN FIGMA &amp; DOCS 2026-12-09</td>
+</tr>
+<tr>
+<td>DD-13</td>
+<td>Archive search missing (05 GAP-18)</td>
+<td>Archived tabs</td>
+<td>FIXED IN FIGMA &amp; DOCS 2026-12-09</td>
+</tr>
+<tr>
+<td>DD-14</td>
+<td>Unreachable page buttons differ from FR-ERR-02 (05 GAP-19)</td>
+<td>Error · Site can’t be reached</td>
+<td>FIXED IN FIGMA &amp; DOCS 2026-12-09</td>
+</tr>
+<tr>
+<td>DD-15</td>
+<td>Clear data dialog differs from FR-HIS-03 (05 GAP-20)</td>
+<td>Dialog / Clear browsing data</td>
+<td>FIXED IN FIGMA &amp; DOCS 2026-12-09</td>
+</tr>
+<tr>
+<td>DD-16</td>
+<td>Default search engine differs (05 GAP-21)</td>
+<td>Settings / Search, Onboarding / 3</td>
+<td>FIXED IN FIGMA &amp; DOCS 2026-12-09</td>
+</tr>
+<tr>
+<td>DD-17</td>
+<td>Automatic update switch is on although the check must be opt-in (05 GAP-22)</td>
+<td>Settings / About</td>
+<td>CLOSED 2026-12-10 (switch drawn off)</td>
+</tr>
+<tr>
+<td>DD-18</td>
+<td>Error pages looked generic: icon circle, boxed checklist with ticks on failures (05 GAP-23)</td>
+<td>Six Error frames</td>
+<td>FIXED IN FIGMA &amp; DOCS 2026-12-09</td>
+</tr>
+<tr>
+<td>DD-19</td>
+<td>Error codes used Chromium names (05 GAP-24)</td>
+<td>Six Error frames</td>
+<td>FIXED IN FIGMA &amp; DOCS 2026-12-09</td>
+</tr>
+<tr>
+<td>DD-20</td>
+<td>PRD and tests described 3 onboarding steps; Figma has 4</td>
+<td>Onboarding</td>
+<td>FIXED IN DOCS 2026-12-09; app rework in FR-ONB-01</td>
+</tr>
+<tr>
+<td>DD-21</td>
+<td>Welcome has no Skip control (05 GAP-25)</td>
+<td>Onboarding / 1 Welcome</td>
+<td>CLOSED 2026-12-10 (ghost Skip drawn; app change in T-105)</td>
+</tr>
+<tr>
+<td>DD-22</td>
+<td>Onboarding asks to accept a license and privacy policy that do not exist (05 GAP-26)</td>
+<td>Onboarding / 4 Privacy</td>
+<td>CLOSED 2026-12-10: LICENSE and PRIVACY.md exist; onboarding and Settings show the policy</td>
+</tr>
+</tbody>
+</table></div>
+<p>Design gap GAP-09 (content card radius): RESOLVED 2026-12-04, radius 12 (<code>radius/lg</code>) applied in Figma (recommended default; Kay may still override).</p>
+<h2 id="6-requirement-tracker-generated-from-prd">6. Requirement tracker (generated from PRD)</h2>
+<p>Columns: Milestone is the planned delivery; Design = Figma status; Build = implementation; Test = result of its test cases (see 04/05); Notes = blockers, PR/commit, date done.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+<th>Milestone</th>
+<th>Design</th>
+<th>Build</th>
+<th>Test</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-NAV-01</td>
+<td>Enter URL or search text in address bar; Enter navigates; invalid URL falls back to def...</td>
+<td>P0</td>
+<td>M1</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>d2a9505</code>, <code>cf4292f</code>: <code>resolve_to_url</code> (IDN, malformed IPv6, length cap, scheme block) + <code>m1_verify</code> PASS</td>
+</tr>
+<tr>
+<td>FR-NAV-02</td>
+<td>Back, Forward, Reload (Stop while loading) controls with correct enabled/disabled state</td>
+<td>P0</td>
+<td>M1</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>bd05472</code>: Back/Forward/Reload/Stop (<code>WKWebView::stopLoading</code>) + <code>m1_verify</code> PASS</td>
+</tr>
+<tr>
+<td>FR-NAV-03</td>
+<td>Address bar shows lock icon for HTTPS, warning for HTTP/invalid cert; click opens site...</td>
+<td>P0</td>
+<td>M1</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>a50e839</code>: lock/warning icon in address bar + <code>m1_verify</code> PASS (Site info popover is M3 <code>FR-SEC-01</code>)</td>
+</tr>
+<tr>
+<td>FR-NAV-04</td>
+<td>Cmd+L focuses address bar and selects all; Esc restores URL</td>
+<td>P0</td>
+<td>M1</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>cf4292f</code>: native menu <code>Cmd+L</code> + <code>FocusAddressBar</code> + <code>Esc</code> restores URL &amp; returns content focus (collapsed M2 <code>FR-TAB-08</code> pending)</td>
+</tr>
+<tr>
+<td>FR-NAV-05</td>
+<td>Inline autocomplete from history/bookmarks/open tabs</td>
+<td>P1</td>
+<td>M2</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>2025a8f</code>, <code>1f23cc0</code>: <code>palette::autocomplete_prefix</code> + inline URL selection &amp; <code>inputType</code> guard (<code>m2_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-NAV-06</td>
+<td>Loading indicator for the active tab; title and favicon update after load</td>
+<td>P0</td>
+<td>M1</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>bd05472</code>: 60fps CSS spinner, title update, favicon extraction + globe fallback (<code>m1_verify</code> PASS) 2026-12-10 (<code>f95d2da</code>): site icons are downloaded without cookies, kept as 32 px PNG with the session and shown on restored tabs; not kept for private windows.</td>
+</tr>
+<tr>
+<td>FR-NAV-07</td>
+<td>HTTPS-first: try https before http when scheme omitted; interstitial before http-only load</td>
+<td>P1</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>: HTTPS-first upgrade attempt with HTTP warning fallback in navigation/handlers Audit 2026-12-10 (code read): no interstitial before an HTTP load; an upgraded link falls back to HTTP silently, and a bare host never tries HTTP. Fixed 2026-12-10 (<code>bbf8361</code>): warning before plain HTTP (<code>https_verify</code> 7/7). Continuing after a blocked form post drops the form data.</td>
+</tr>
+<tr>
+<td>FR-NAV-08</td>
+<td>Link hover shows destination URL in status pill</td>
+<td>P2</td>
+<td>M4</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: <code>#hover-url-pill</code> via <code>poll_hover_url</code> (<code>m3_m4_verify</code> PASS) 2026-12-10 (<code>b1ea311</code>): the page is asked only after the pointer moves or while a link is shown. Not looked at on screen since.</td>
+</tr>
+<tr>
+<td>FR-NAV-09</td>
+<td>Address bar in the header above the page (always, Kay 2026-12-10): back, forward, reload/stop, security icon, f...</td>
+<td>P1</td>
+<td>M5</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>1d33017</code>, header made the only mode 2026-12-10: second chrome view (<code>?region=toolbar</code>) above the content card; live check of Back/Cmd+L/Share/collapse; <code>m3_m4_verify</code> PASS <code>a2fd1c9</code> (2026-12-10): one layout everywhere. Bar is the first row of the content card also with the sidebar hidden; popovers hang under their control; History, Bookmarks, Archived tabs, Task manager, Passwords and Tab overview fill only the area under it, with <code>lethe://</code> addresses; new tab and error pages as in Figma; focused split pane outlined. Layout checked with mock data in a browser and by harnesses; not clicked through in the bundled app.</td>
+</tr>
+<tr>
+<td>FR-TAB-01</td>
+<td>Open new tab (Cmd+T), close tab (Cmd+W), reopen closed tab (Cmd+Shift+T)</td>
+<td>P0</td>
+<td>M1</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>e73ebb7</code>: 50-entry closed stack, index restore, <code>Cmd+T</code> focuses address bar + <code>m1_verify</code> PASS</td>
+</tr>
+<tr>
+<td>FR-TAB-02</td>
+<td>Vertical tab list in sidebar; click to switch; active tab visually distinct (contrast AA)</td>
+<td>P0</td>
+<td>M1</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>d2a9505</code>: sidebar tab list + 2px <code>#F4F4F5</code> indicator + <code>m1_verify</code> PASS</td>
+</tr>
+<tr>
+<td>FR-TAB-03</td>
+<td>Pinned tabs grid (one level) above tab list; pin/unpin from context menu or drag</td>
+<td>P0</td>
+<td>M2</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>fbff123</code>: 4-col pinned grid (<code>#pinned-grid</code>), Pin/Unpin context menu, single-level drag reorder + <code>m2_verify</code> PASS 2026-12-10 (<code>8498782</code>): closing a pin unloads it and keeps the tile; &quot;Close and unpin&quot; removes it. Checked in the built app with the window invisible, including after a restart.</td>
+</tr>
+<tr>
+<td>FR-TAB-04</td>
+<td>Tab states: loading spinner, audio playing, muted, hover with close button, unread dot...</td>
+<td>P1</td>
+<td>M2</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>e389bf7</code>: loading spinner, live audio poll (<code>poll_audio_state</code>), muted badge, hover close button, pinned unread dot (<code>m2_verify</code> PASS) Audit 2026-12-10 (code read): audio state is polled for the active tab only. Fixed 2026-12-10 (<code>14ee12c</code>): every tab's audio icon (<code>audio_verify</code> 5/5).</td>
+</tr>
+<tr>
+<td>FR-TAB-05</td>
+<td>Tab context menu: Pin/Unpin, Duplicate, Mute/Unmute, Copy link, Move to new window, Clo...</td>
+<td>P1</td>
+<td>M2</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>fbff123</code>, <code>e389bf7</code>: full 8-item context menu incl. Mute/Unmute, Move to new window (<code>reparent_webview</code>), Close others, Close below (<code>m2_verify</code> PASS) Audit 2026-12-10 (code read): Mute only affects media already on the page. Fixed 2026-12-10 (<code>14ee12c</code>): Mute covers the whole page. 2026-12-10 (<code>8498782</code>): pinned tabs show seven items (no Close others/below, plus Close and unpin); <code>m2_verify</code> expects it.</td>
+</tr>
+<tr>
+<td>FR-TAB-06</td>
+<td>Drag to reorder tabs; drag between pinned and normal area</td>
+<td>P1</td>
+<td>M2</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>fbff123</code>, <code>e389bf7</code>: <code>TabManager::move_tab</code> + HTML5 drag-and-drop reorder across pinned grid and normal tab list (<code>m2_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-TAB-07</td>
+<td>Cmd+1..9 jump to tab; Cmd+Shift+[ / ] prev/next</td>
+<td>P1</td>
+<td>M2</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>e389bf7</code>: <code>menu.rs</code> accelerators <code>Cmd+1..9</code> &amp; <code>Cmd+Shift+[ / ]</code> + <code>tabs.rs</code> unit tests PASS</td>
+</tr>
+<tr>
+<td>FR-TAB-08</td>
+<td>Sidebar collapse/expand (Cmd+S or toggle button; Save page is Cmd+Shift+S); collapsed s...</td>
+<td>P0</td>
+<td>M2</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td>Rework 2026-12-09: shortcut is now Cmd+S; Save page moves to Cmd+Shift+S. Before: <code>6686bdd</code>: <code>Cmd+Shift+S</code> + toggle btn, 48px topbar, left-edge <code>&lt;=8px</code> hover peek overlay (<code>m2_verify</code> PASS) Code 2026-12-09 (<code>09c470a</code>): menu accelerators swapped, palette, page actions, Settings list and tooltip updated. Implemented, not built or tested (no Rust toolchain in that session). Tests 2026-12-10 (<code>9aa9e4e</code>): <code>m2_verify</code> 11/11 (FR-TAB-08-COLLAPSE-PEEK: collapse, peek card shadow, expand) and <code>m3_m4_verify</code> peek card, leave and window-button checks pass. Menu accelerators read in <code>menu.rs</code>: Toggle Sidebar Cmd+S, Save Page As Cmd+Shift+S (no assertion). Needs manual testing: TC-FR-TAB-08-01..04 (all Manual). <code>a2fd1c9</code> (2026-12-10): with the sidebar hidden the toolbar row sits in the content card, 8 px from the window edges. <code>m2_verify</code> FR-TAB-08 and <code>m3_m4_verify</code> peek geometry pass.</td>
+</tr>
+<tr>
+<td>FR-TAB-09</td>
+<td>Sidebar width fixed 260px (resizable 220-360 in P2); persisted</td>
+<td>P1</td>
+<td>M2</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>6686bdd</code>: 260px <code>--sidebar-width</code> (<code>DS-TOKENS-COMPUTED</code>), <code>cora-core::ui_prefs</code> persisted collapse state (<code>ui_prefs</code> unit tests PASS)</td>
+</tr>
+<tr>
+<td>FR-TAB-10</td>
+<td>Session restore: reopen last tabs, pinned tabs, order, active tab after quit/crash</td>
+<td>P0</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>2782f30</code>, <code>ca9b71a</code>, <code>b36a411</code>: SQLite session persistence (500 ms debounce + close flush) &amp; lazy discarded restore (<code>cora-store</code> + <code>m3_m4_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-TAB-11</td>
+<td>Tab overview grid with search (Cmd+Shift+A)</td>
+<td>P1</td>
+<td>M2</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>c28ff9b</code>: <code>Cmd+Shift+A</code> + <code>#overview-overlay</code> searchable card grid, click switch &amp; close (<code>m2_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-TAB-12</td>
+<td>Tab discard of inactive tabs under memory pressure (setting)</td>
+<td>P2</td>
+<td>M4</td>
+<td>NONE</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: <code>TabManager::set_discarded</code>, <code>capture_interaction_state</code>/<code>restore_interaction_state</code> &amp; <code>discard_tab</code> (<code>m3_m4_verify</code> PASS) Audit 2026-12-10 (code read): no memory-pressure handling and no setting; only the discard mechanism exists. DEF-19 fixed 2026-12-10 (<code>836eb38</code>): sleeps background tabs at macOS memory pressure. Selection unit tests pass; real pressure not provoked (<code>memory_pressure -S</code> needs root). Needs manual testing: TC-FR-TAB-12-01..03. 2026-12-10 (<code>3fe7116</code>): rule changed (see PRD). This Mac sits at the warning level in normal use, where the old rule put every background tab to sleep within minutes. Unit test passes; not watched in the running app.</td>
+</tr>
+<tr>
+<td>FR-CMD-01</td>
+<td>Cmd+K opens palette over scrim (Cmd+T = new tab); Esc closes</td>
+<td>P0</td>
+<td>M2</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>2025a8f</code>: <code>Cmd+K</code> / <code>Cmd+T</code> palette modal over backdrop scrim + <code>Esc</code> dismiss (<code>m2_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-CMD-02</td>
+<td>Result groups: Search, Open tabs, History, Bookmarks, Commands, ranked, keyboard naviga...</td>
+<td>P0</td>
+<td>M2</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>2025a8f</code>: <code>cora-core::palette</code> ranked 5-group results + Up/Down/Enter/Cmd+Enter (<code>palette</code> unit + <code>m2_verify</code> PASS) Audit 2026-12-10 (code read): the Search row subtitle shows a Google address even with another default engine.</td>
+</tr>
+<tr>
+<td>FR-CMD-03</td>
+<td>Commands: toggle sidebar, open settings, clear data, toggle private window, etc. with s...</td>
+<td>P1</td>
+<td>M2</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>2025a8f</code>: built-in command registry with macOS shortcut hints (<code>palette</code> unit + <code>m2_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-CMD-04</td>
+<td>Enter on tab result switches to the tab instead of opening a duplicate</td>
+<td>P1</td>
+<td>M2</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>2025a8f</code>: <code>PaletteAction::ActivateTab</code> activates existing tab (<code>tabs.len()</code> unchanged, <code>m2_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-FIND-01</td>
+<td>Cmd+F opens find bar; incremental match highlight; count &quot;n of m&quot;; Enter/Shift+Enter ne...</td>
+<td>P0</td>
+<td>M1</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>87554d5</code>, <code>af1addc</code>: <code>WKWebView.findString</code> + <code>n of m</code> + empty/0-of-0 states + <code>m1_verify</code> wrap PASS</td>
+</tr>
+<tr>
+<td>FR-FIND-02</td>
+<td>Case-sensitive toggle</td>
+<td>P2</td>
+<td>M4</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: <code>#find-case-btn</code> (<code>Aa</code>) + <code>WKFindConfiguration</code> <code>case_sensitive</code> (<code>m3_m4_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-DL-01</td>
+<td>Downloads start from links; progress, pause/resume/cancel; default folder ~/Downloads</td>
+<td>P0</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>2782f30</code>, <code>ca9b71a</code>, <code>b36a411</code>: <code>WKDownload</code> start/progress/cancel/resume + SQLite persistence + <code>~/Downloads</code> (<code>m3_m4_verify</code> PASS) Audit 2026-12-10 (code read): no progress updates, no pause or resume; Cancel only relabels the row. The earlier note (progress/cancel/resume) described the spike, not the app. Fixed 2026-12-10 (<code>5403be2</code>): pause, resume, cancel (<code>download_verify</code> 11/11). Not checked in the app: the quit-while-downloading and close-private-window questions.</td>
+</tr>
+<tr>
+<td>FR-DL-02</td>
+<td>Downloads popover: active (progress bar), completed, failed with Retry; Show in Finder;...</td>
+<td>P0</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: <code>#downloads-panel</code> active/completed/failed, Retry, Show in Finder, Open (<code>m3_m4_verify</code> PASS) Audit 2026-12-10 (code read): the active progress bar is a fixed placeholder. Fixed 2026-12-10 (<code>5403be2</code>): real progress.</td>
+</tr>
+<tr>
+<td>FR-DL-03</td>
+<td>Filename collisions get numeric suffix; no overwrite</td>
+<td>P0</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>a50e839</code>, <code>ca9b71a</code>: safe path reservation with numeric suffix (<code>download</code> unit tests PASS)</td>
+</tr>
+<tr>
+<td>FR-DL-04</td>
+<td>Warn before opening executables; quarantine attribute set</td>
+<td>P1</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: <code>blocker::is_executable_filename</code> + confirmation warning modal (<code>blocker</code> unit + <code>m3_m4_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-HIS-01</td>
+<td>Record visited pages (title, URL, time) except private window</td>
+<td>P0</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>2782f30</code>, <code>ca9b71a</code>: SQLite <code>history</code> recording skipping <code>is_private</code> tabs (<code>cora-store</code> unit PASS)</td>
+</tr>
+<tr>
+<td>FR-HIS-02</td>
+<td>History page: search, group by Today/Yesterday/date, remove single entry</td>
+<td>P0</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: History panel search, date groups (<code>Today</code>/<code>Yesterday</code>/date), single delete (<code>m3_m4_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-HIS-03</td>
+<td>Clear browsing data: range (last hour, 24 hours, 7 days, all time) and types (history,...</td>
+<td>P0</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td>Rework 2026-12-09: 7 days default and saved passwords switch (PRD 13.2). Before: <code>ca9b71a</code>: Clear Browsing Data dialog clearing SQLite history + <code>WKWebsiteDataStore</code> cache/cookies Code 2026-12-09 (<code>d4c5c51</code>): range default 7 days, four switches (passwords locked off), Clear data primary and disabled when all three active switches are off. Implemented, not built or tested (no Rust toolchain in that session). Tests 2026-12-10 (<code>9aa9e4e</code>): no automated check covers the Clear data dialog (range default, four switches, locked passwords switch); <code>history_bookmarks_downloads_and_site_data_roundtrip</code> covers storage only. Stays TODO. Needs manual testing: TC-FR-HIS-03-01..07, TC-UI-CLEAR-DATA-01. Checked 2026-12-10 (<code>80e7f78</code>): <code>m3_m4_verify</code> FR-HIS-03-CLEAR-DIALOG (7 days default, four switches, disabled button) and -CLEAR-SENDS pass. Needs manual testing: TC-FR-HIS-03-* (data actually removed). 2026-12-10: the Saved passwords switch now works (<code>a4ccdcf</code>). Needs manual testing: TC-FR-HIS-03-07. Audit 2026-12-10 (code read): cache and cookies are cleared in the default data store only. Fixed 2026-12-10 (<code>7dbb52a</code>): clears the active profile's website data (<code>privacy_verify</code> 2/2).</td>
+</tr>
+<tr>
+<td>FR-HIS-04</td>
+<td>Cmd+Y opens history</td>
+<td>P2</td>
+<td>M4</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>: <code>Cmd+Y</code> native menu item + Chrome handler opens History panel</td>
+</tr>
+<tr>
+<td>FR-BKM-01</td>
+<td>Add bookmark (Cmd+D) popover with name and folder; Save/Cancel/Remove</td>
+<td>P0</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: <code>Cmd+D</code> Add Bookmark popover w/ name, folder selector, Save/Cancel/Remove (<code>m3_m4_verify</code> PASS) 2026-12-10 (<code>8498782</code>): folder list shows nesting and preselects the folder used last (not clicked in the app).</td>
+</tr>
+<tr>
+<td>FR-BKM-02</td>
+<td>Bookmarks page: folder list with counts, rows, search, edit/delete</td>
+<td>P1</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: Bookmarks panel w/ folders + counts, search, edit/delete (<code>m3_m4_verify</code> PASS) 2026-12-10 (<code>31cfab2</code>): Bookmarks button in the sidebar footer; clicked unseen in the built app. 2026-12-10 (<code>8498782</code>): folder list indented, counts include subfolders; seen in the built app.</td>
+</tr>
+<tr>
+<td>FR-BKM-03</td>
+<td>Import bookmarks/history from Chrome/Safari/Arc during onboarding or settings</td>
+<td>P2</td>
+<td>M4</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>: <code>web_ops::import_bookmarks</code> Chrome/Arc JSON + Safari plist parser in Settings &amp; Onboarding Audit 2026-12-10 (code read): bookmarks only; history is not imported. DEF-18 fixed 2026-12-10 (<code>b6a31f9</code>): history import (checkbox, 90 days, 10,000). Importer unit tests on fixtures pass; not run against a real browser profile. Needs manual testing: TC-FR-BKM-03-05. 2026-12-10: import tried on this Mac's real Chrome history into a throwaway database: 15 of 17 addresses (2 longer than 2048 characters skipped), no duplicates on a second run, scratch copy removed. Arc has no history file here; Safari's cannot be read without Full Disk Access. 2026-12-10 (<code>3ef17c8</code>): all profiles of Chrome, Dia, Brave, Edge, Arc, plus Safari and an HTML file; read the Dia (86) and Brave (2) bookmarks on this Mac. The import button flow itself was not clicked in the app. 2026-12-10: Kay imported from Dia (86 bookmarks saved). 2026-12-10 (<code>8498782</code>): folders keep their nesting; &quot;Restore folder structure&quot; run twice on a temporary copy of the saved bookmarks and the Dia files (89 bookmarks: 22 of 29 folders nested, 4 levels, none empty; the second run changed nothing). Copies deleted.</td>
+</tr>
+<tr>
+<td>FR-BKM-04</td>
+<td>Bookmark tree in the sidebar under the pinned tabs</td>
+<td>P1</td>
+<td>M5</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>e8b2718</code>, <code>596dae2</code>: <code>chrome/tree.js</code>. Tried in the built app with the window invisible: four levels, new/rename/delete, drag, refused drop into a subfolder, open, Cmd+click, reuse, state after restart. Needs manual testing with a real pointer and keyboard.</td>
+</tr>
+<tr>
+<td>FR-BKM-05</td>
+<td>Import browser profiles into Lethe profiles; remove empty folders</td>
+<td>P2</td>
+<td>M5</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>898c5da</code>, <code>14cf11d</code>. Tried in the built app with the window invisible on made-up data (dialog, new and existing profiles, history, repeat, empty folders) and on a temporary copy of the Dia profile names and bookmarks: KHAY 14, Code; 47, Dans 22, AI 3 bookmarks, nested; copies deleted. Needs manual testing</td>
+</tr>
+<tr>
+<td>FR-SEC-01</td>
+<td>Site info popover: connection secure/not, certificate details, cookies count, site sett...</td>
+<td>P0</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: Site info popover (security state, cert host, <code>WKHTTPCookieStore</code> count, site permissions/zoom/tracker toggle; <code>m3_m4_verify</code> PASS) Audit 2026-12-10 (code read): certificate details are a fixed sentence, no issuer or expiry. DEF-15 fixed 2026-12-10 (<code>7cbef02</code>): issued to/by, valid from/until and fingerprint. Unit tests, <code>m1_verify</code> FR-SEC-01-certificate (real TLS page) and the DOM check pass. Needs manual testing: TC-FR-SEC-01-*.</td>
+</tr>
+<tr>
+<td>FR-SEC-02</td>
+<td>Per-site permissions (camera, microphone, location, notifications): ask/allow/block, pe...</td>
+<td>P1</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>2782f30</code>, <code>ca9b71a</code>: SQLite <code>site_permissions</code> per-origin Ask/Allow/Block persistence (<code>cora-store</code> tests PASS) Audit 2026-12-10 (code read): decisions are stored but never applied to a request. Fixed 2026-12-10 (<code>46037d5</code>): every new site asks, answers are remembered (<code>permission_verify</code> 16/16). Not checked in the bundled app: macOS camera and microphone dialogs, real CoreLocation.</td>
+</tr>
+<tr>
+<td>FR-SEC-03</td>
+<td>Permission request prompt with device selection and Allow/Block/Dismiss</td>
+<td>P1</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>: <code>WKUIDelegate</code> media capture hook + <code>#perm-prompt</code> w/ device selector &amp; Allow/Block/Dismiss Audit 2026-12-10 (code read): no prompt is ever shown and no <code>WKUIDelegate</code> hook exists, so the earlier note was false. Wry grants every camera and microphone request when no handler is set. Fixed 2026-12-10 (<code>46037d5</code>): Allow/Block/Dismiss prompt; device list and Remember box removed (PRD changed).</td>
+</tr>
+<tr>
+<td>FR-SEC-04</td>
+<td>Tracker/ad-content blocking default on, per-site toggle</td>
+<td>P1</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>: <code>blocker.rs</code> <code>WKContentRuleListStore</code> default-on rules + SQLite <code>content_block_exceptions</code></td>
+</tr>
+<tr>
+<td>FR-SEC-05</td>
+<td>Certificate error interstitial: Go back (primary), Advanced (ghost)</td>
+<td>P0</td>
+<td>M1</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td>Rework 2026-12-09: new error layout and certificate rows (PRD 13.3); app not checked. Before: <code>a50e839</code>: <code>CoraNavigationDelegate</code> + Go back/Advanced/Proceed + <code>m1_verify</code> self-signed TLS PASS Code 2026-12-09 (<code>7fc6ac7</code>): new title and copy, Go back / Advanced / Proceed anyway (unsafe); only the row &quot;Certificate: Could not be verified&quot; plus the code, because the reason is not read yet (B-15 spike open). Implemented, not built or tested (no Rust toolchain in that session). Tests 2026-12-10 (<code>9aa9e4e</code>): <code>m1_verify</code> FR-SEC-05-block and -proceed pass (self-signed TLS); unit tests <code>certificate_page_states_only_known_facts</code>, <code>only_explicit_server_certificate_errors_get_the_interstitial</code>, <code>go_back_is_disabled_without_a_previous_page</code> pass. Certificate detail rows wait for T-007 then T-103. Needs manual testing: TC-FR-SEC-05-02, -04 (network), TC-UI-ERROR-INSECURE-CONNECTION-01..02. T-103 done 2026-12-10 (<code>aad2f93</code>): certificate rows read from the failed connection's <code>SecTrust</code> (issuer trust, name or mismatch, expired / not valid yet). <code>m1_verify</code> FR-SEC-05-rows, -block and -proceed pass; 4 <code>cert_trust</code> and 3 <code>certificate_*</code> row unit tests pass. Needs manual testing: TC-FR-SEC-05-01..05 in the built app (-04 needs network), TC-UI-ERROR-INSECURE-CONNECTION-01..02.</td>
+</tr>
+<tr>
+<td>FR-SEC-06</td>
+<td>Private window: no history/cookie persistence, distinct banner, closes wipes data</td>
+<td>P1</td>
+<td>M4</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: <code>with_incognito(true)</code> non-persistent store, <code>#private-banner</code>, history exclusion (<code>m3_m4_verify</code> PASS) Audit 2026-12-10 (code read): downloads and per-site zoom from a private window are written to disk. Fixed 2026-12-10 (<code>5403be2</code>, <code>bbf8361</code>): private downloads and zoom are not written down.</td>
+</tr>
+<tr>
+<td>FR-SEC-07</td>
+<td>Password manager with a platform-neutral interface: offer to save, autofill after confi...</td>
+<td>P2</td>
+<td>M4</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td>Design updated 2026-12-09 (Passwords page, generic wording); not built Tests 2026-12-10 (<code>9aa9e4e</code>): not built (T-404, blocked by T-008 and T-307). Stays TODO. T-404 done 2026-12-10 (<code>71c8811</code>, <code>166da5f</code>, <code>a4ccdcf</code>): core rules and Keychain, isolated form watcher, Passwords page and dialogs. <code>password_verify</code> 5/5 (live WKWebView), <code>m3_m4_verify</code> UI checks, Keychain round trip run once. Needs manual testing: TC-FR-SEC-07-01..07 in the app (identity prompt, real save and fill). 2026-12-10 (<code>ccb1366</code>): interface wording no longer names the store.</td>
+</tr>
+<tr>
+<td>FR-SEC-08</td>
+<td>Optional crash reports: off by default, switch in onboarding and Privacy &amp; Security; no...</td>
+<td>P1</td>
+<td>M5</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td>Added 2026-12-09 Tests 2026-12-10 (<code>9aa9e4e</code>): not built (T-308, blocked by T-003). Stays TODO. T-003 decided 2026-12-10: reports go by email (01 OD-17); T-308 still needs the project email address. T-308 done 2026-12-10 (<code>b98ed23</code>): panic hook writes version, macOS version, time and code location when opted in; next launch offers Email report / Discard. Unit tests (location paths, opt-in only) and <code>m3_m4_verify</code> FR-SEC-08-REPORT-DIALOG pass. Project email address still not set, so the draft has no recipient (TC-FR-SEC-08-02 cannot fully pass). Needs manual testing: TC-FR-SEC-08-01..02 with a real crash and Mail; the Mail draft was never opened.</td>
+</tr>
+<tr>
+<td>FR-MENU-01</td>
+<td>Page actions (...) menu with items and shortcuts (zoom, print, save, view source, etc.)</td>
+<td>P1</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>: Page Actions (<code>...</code>) popover with zoom, Print, Save Page, View Source, Find, Split, PiP, Share Audit 2026-12-10 (code read): Print calls <code>window.print()</code>, which WKWebView ignores without a delegate. Fixed 2026-12-10 (<code>fa81cb8</code>): Print uses the AppKit print operation (<code>menu_verify</code> prints to PDF; the print panel itself not clicked through).</td>
+</tr>
+<tr>
+<td>FR-MENU-02</td>
+<td>Share menu: Copy link, Copy as Markdown link, AirDrop, Mail, Messages, Print, QR code</td>
+<td>P1</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: Share popover w/ Copy link, Markdown link, OS targets, Print, pure-Rust SVG QR (<code>qr</code> unit + <code>m3_m4_verify</code> PASS) Audit 2026-12-10 (code read): Print in the share menu has the same fault. Fixed 2026-12-10 (<code>fa81cb8</code>): Print in the share menu uses the same working print.</td>
+</tr>
+<tr>
+<td>FR-MENU-03</td>
+<td>Toasts (success, info, warning, error) and update banner; auto-dismiss rules</td>
+<td>P1</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: <code>#toast-stack</code> Info/Success/Warning/Error levels + 4s non-error auto-dismiss (<code>m3_m4_verify</code> PASS) Audit 2026-12-10 (code read): there is no update banner. DEF-17 fixed 2026-12-10 (<code>2da589f</code>, <code>a479227</code>): update banner and daily opt-in check. State unit tests, DOM and strip checks pass. No release repository is named, so the check itself has never run against a server. Needs manual testing: TC-FR-MENU-03-03..04.</td>
+</tr>
+<tr>
+<td>FR-MENU-04</td>
+<td>Page zoom (Cmd +/-/0) persisted per site</td>
+<td>P1</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>2782f30</code>, <code>ca9b71a</code>, <code>b36a411</code>: <code>Cmd +/-/0</code> + UI controls persisted in SQLite <code>site_zoom</code> (<code>cora-store</code> + <code>m3_m4_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-MENU-05</td>
+<td>Native macOS menu bar with all shortcuts</td>
+<td>P0</td>
+<td>M1</td>
+<td>NONE</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>bd05472</code>, <code>ca9b71a</code>: <code>muda</code> menu bar synced across M1-M4 commands (<code>menu</code> unit tests + <code>m1_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-MENU-06</td>
+<td>Native window controls and shortcuts</td>
+<td>P0</td>
+<td>M5</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td>T-507: code written 2026-12-09, not compiled or run. Per-state close-button inset (16, 26) open and (18, 22) collapsed, Close Window Cmd+Shift+W, full-screen state event that removes the reserved space. Cmd+M and Ctrl+Cmd+F were already in the Window menu. Button positions are derived from tao, not measured. Last-window behavior: B-17 decided 2026-12-10, closing the last window quits Lethe at once (built behavior, <code>close_window</code> in <code>lethe-app</code> exits when no window is left); no code change. TC-FR-MENU-06-04 (Dock reopen) is N/A, not run and not a failure. Update 2026-12-10 (<code>b1e2765</code>..<code>603b9a1</code>): built and checked live on the Mac. Open sidebar and peek card use the same native buttons (peek inset 19, 28); sidebar hidden without peek shows none; native full screen draws the buttons in the web chrome (14 px, pitch 23) and the reveal strip is removed. TC-UI-NATIVE-WINDOW-01 and -02 checked by eye and by <code>m3_m4_verify</code> 6/6, not by a full walkthrough; Option-click, second display and macOS 14 not run. Status stays TODO until the full TCs run. Tests 2026-12-10 (<code>9aa9e4e</code>): <code>m3_m4_verify</code> 6/6 (window buttons for open sidebar, peek, hidden sidebar and full screen) and unit tests <code>traffic_light_inset_follows_sidebar_state</code>, <code>window_control_parses_close_and_zoom</code> pass. Needs manual testing: TC-FR-MENU-06-01..03, TC-UI-NATIVE-WINDOW-01..02 (Dock, green button, drag strip, macOS 14, second display).</td>
+</tr>
+<tr>
+<td>FR-SET-01</td>
+<td>Settings window with nav: General, Appearance, Privacy &amp; Security, Search, Sidebar &amp; Ta...</td>
+<td>P0</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: <code>#settings-modal</code> 10-section Settings view (<code>m3_m4_verify</code> <code>settingsNav: 10</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-SET-02</td>
+<td>General: default browser, startup behavior, home page, open links in, language, spellch...</td>
+<td>P0</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>2782f30</code>, <code>ca9b71a</code>: General settings UI + TOML persistence (startup, homepage, links, language, spellcheck, default browser check) Gap found 2026-12-10: open links in had no control, links from other apps were ignored, spell checking did nothing. Fixed <code>28a204b</code>, <code>8dd6efe</code>; language and translate removed from the requirement. Built app 2026-12-10 (<code>7b247e2</code>): a link opened from outside loads both at cold launch and while running. 2026-12-10 (<code>52744fe</code>): &quot;Make default&quot; asks macOS (confirmation dialog not exercised, it is the user's click); cold-start link and HTML file checked unseen on a copy of the bundle. 2026-12-10: Kay reports &quot;Make default&quot; worked; macOS now opens http and https with Lethe.</td>
+</tr>
+<tr>
+<td>FR-SET-03</td>
+<td>Appearance: dark-only note, sidebar width/position, density; accent not selectable</td>
+<td>P1</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>: Appearance section w/ dark-only note, sidebar width, density, fixed accent Correction 2026-12-10: sidebar width and position were never built; earlier DONE was wrong. Decision pending. Closed 2026-12-10: Appearance has the dark-only note and density. Sidebar width and position removed from scope (260 px on the left by design; decision by an Opus review at Kay's request, reversible).</td>
+</tr>
+<tr>
+<td>FR-SET-04</td>
+<td>Search: default engine list (add custom), suggestions toggle; default engine is Google</td>
+<td>P0</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td>Rework 2026-12-09: default engine Google (code default duckduckgo). Before: <code>2782f30</code>, <code>ca9b71a</code>: 4 seeded search engines + custom engine add + suggestions toggle Code 2026-12-09 (<code>2f79224</code>): Google seeded as default for a fresh profile and used as every fallback; existing profiles keep their saved choice. Implemented, not built or tested (no Rust toolchain in that session). Tests 2026-12-10 (<code>9aa9e4e</code>): code default <code>google</code> read in <code>settings.rs</code>, but no test asserts it and no automated check covers the Search page. Stays TODO. Needs manual testing: TC-FR-SET-04-01..05, TC-UI-SETTINGS-SEARCH-01..03. Checked 2026-12-10 (<code>80e7f78</code>): <code>m3_m4_verify</code> FR-SET-04-GOOGLE-DEFAULT passes. Needs manual testing: TC-FR-SET-04-*. 2026-12-10: suggestions toggle never existed in the app; removed from the requirement (01 OD-06).</td>
+</tr>
+<tr>
+<td>FR-SET-05</td>
+<td>Sidebar and Tabs: auto-hide, pinned behavior, tab close behavior</td>
+<td>P1</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>: Sidebar &amp; Tabs section (auto-hide, pinned behavior, tab close/discard controls) Gap found 2026-12-10: pinned and close behavior had no control and no effect. Fixed <code>28a204b</code> (<code>tab_prefs_verify</code> 5/5, unit tests).</td>
+</tr>
+<tr>
+<td>FR-SET-06</td>
+<td>Shortcuts: view list of shortcuts (P1); remap (P2)</td>
+<td>P1</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>: P1 DONE (macOS shortcuts list rendered in Settings); P2 interactive remap deferred Audit 2026-12-10 (code read): the list omits several shortcuts that exist in the menu.</td>
+</tr>
+<tr>
+<td>FR-SET-07</td>
+<td>About: logo, version, architecture (Rust, Wry, WebKit WKWebView, HTML/CSS interface), c...</td>
+<td>P1</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td>Rework 2026-12-09: show architecture row. Before: <code>ca9b71a</code>: About section w/ Cora logo, version, opt-in update toggle &amp; local <code>CheckForUpdates</code> toast flow Code 2026-12-09 (<code>2f79224</code>): About shows &quot;Rust · Wry · WebKit (WKWebView) · HTML/CSS interface&quot;. Implemented, not built or tested (no Rust toolchain in that session). Tests 2026-12-10 (<code>9aa9e4e</code>): <code>m3_m4_verify</code> only checks that the About icon loads; the architecture row is not checked. Stays TODO. Needs manual testing: TC-FR-SET-07-01..03, TC-UI-SETTINGS-ABOUT-01..02. Checked 2026-12-10 (<code>80e7f78</code>): <code>m3_m4_verify</code> FR-SET-07-ABOUT-ARCH passes. Needs manual testing: TC-FR-SET-07-*. Audit 2026-12-10 (code read): the update check contacts nothing. Fixed 2026-12-10 (<code>e9ff82b</code>): asks the release server; no repository chosen yet, so builds say checks are not available (request checked against a local server).</td>
+</tr>
+<tr>
+<td>FR-SET-08</td>
+<td>Settings persisted in a local file; schema versioned</td>
+<td>P0</td>
+<td>M3</td>
+<td>NONE</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>2782f30</code>: <code>cora_core::settings</code> v1 TOML atomic save + future-schema read-only guard (<code>settings</code> unit tests PASS)</td>
+</tr>
+<tr>
+<td>FR-ONB-01</td>
+<td>First-run flow: Welcome, Import, Search engine + default browser, Privacy; skippable</td>
+<td>P1</td>
+<td>M4</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td>Rework 2026-12-09: add the Privacy step (4 steps). Before: <code>ca9b71a</code>, <code>b36a411</code>: 3-step skippable <code>#onboarding-modal</code> (<code>m3_m4_verify</code> PASS) Tests 2026-12-10 (<code>9aa9e4e</code>): the four-step flow (Welcome, Import, Search and default, Privacy) is in <code>panels.js</code> and <code>m3_m4_verify</code> sees onboarding open; the crash report switch, the update default and the policy sentence wait for T-002, T-003 and T-005 (T-105). Needs manual testing: TC-FR-ONB-01-01..03. T-105 done 2026-12-10 (<code>333f780</code>): Skip on Welcome; Privacy step with the crash report switch (off by default, <code>privacy.crash_reports</code>), consent sentence and an in-app privacy policy (<code>PRIVACY.md</code>). <code>m3_m4_verify</code> FR-ONB-01-SKIP-PRIVACY and -OPT-IN-SENDS pass. Needs manual testing: TC-FR-ONB-01-* in the built app.</td>
+</tr>
+<tr>
+<td>FR-ADV-01</td>
+<td>Split view: two pages side by side, draggable divider, focus ring on active pane</td>
+<td>P1</td>
+<td>M4</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: <code>SplitLayout</code> side-by-side WKWebViews + draggable <code>#split-divider</code> + focus ring (<code>m3_m4_verify</code> PASS) Audit 2026-12-10 (code read): the divider cannot be dragged (buttons only). DEF-16 and DEF-20 fixed 2026-12-10 (<code>d321ac5</code>, <code>6c3f2c6</code>): native divider (320 pt minimum, double click), click focuses a pane, View menu resize, narrow-window message. <code>layout_verify</code> passes with synthetic mouse events. Needs manual testing: dragging by hand, cursor and hover line (TC-FR-ADV-01-*).</td>
+</tr>
+<tr>
+<td>FR-ADV-02</td>
+<td>DROPPED (Kay, 2026-12-03): no AI features. Former: AI assistant side panel (summary chip, chat, attach)</td>
+<td>P2</td>
+<td>M4</td>
+<td>DROPPED</td>
+<td>DROPPED</td>
+<td>DROPPED (N/A)</td>
+<td>B-04 closed; Figma removal DD-09 (BLOCKED B-08)</td>
+</tr>
+<tr>
+<td>FR-ADV-03</td>
+<td>Picture-in-picture for video</td>
+<td>P1</td>
+<td>M4</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>: <code>Views::request_pip</code> HTML5 video PiP request/exit wired to Page Actions &amp; palette</td>
+</tr>
+<tr>
+<td>FR-ADV-04</td>
+<td>New tab page: clock, greeting, search field, 6 favorite tiles (editable)</td>
+<td>P1</td>
+<td>M2</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>c28ff9b</code>: isolated <code>cora://newtab/</code> (<code>NEWTAB_CSP</code>, no <code>window.ipc</code>), live clock, greeting, search submit, 6 editable favorite tiles (<code>m2_verify</code> PASS) Audit 2026-12-10 (code read): the search field always uses DuckDuckGo. Fixed 2026-12-10 (<code>976fc8a</code>): New Tab search follows the chosen engine (<code>menu_verify</code>).</td>
+</tr>
+<tr>
+<td>FR-ERR-01</td>
+<td>No internet page with Retry</td>
+<td>P0</td>
+<td>M1</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td>Rework 2026-12-09: new error layout and detail rows (PRD 13.3); app not checked. Before: <code>a50e839</code>: <code>-1009</code>/<code>-1005</code> <code>CoraNavigationDelegate</code> + Retry page (<code>cert_error</code> unit tests PASS; live Wi-Fi-off manual test pending) Code 2026-12-09 (<code>7fc6ac7</code>): shared template <code>render_error_page</code>; rows Network, Wi-Fi, Proxy (hints) and Error code; Try again only, Diagnose waits for FR-ERR-04. Implemented, not built or tested (no Rust toolchain in that session). Tests 2026-12-10 (<code>9aa9e4e</code>): unit tests <code>offline_page_lists_what_to_check_and_the_code</code>, <code>every_page_uses_the_plain_text_layout</code>, <code>classifies_offline_unreachable_and_cert_errors</code>, <code>formats_codes_with_a_typographic_minus</code> pass. Needs manual testing: TC-FR-ERR-01-01..04 (network off), TC-UI-ERROR-NO-INTERNET-01..02.</td>
+</tr>
+<tr>
+<td>FR-ERR-02</td>
+<td>Unreachable host page with Retry, Go back and Search instead; a server's own 404 page is shown as sent</td>
+<td>P0</td>
+<td>M1</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td>Rework 2026-12-09: add Search instead (PRD 13.1). Before: <code>a50e839</code>: HTTP 404 + <code>-1003</code>/<code>-1001</code>/<code>-1004</code> + Retry/Go back (<code>m1_verify</code> 404 &amp; <code>nonexistent.invalid</code> PASS) Also 2026-12-09: new error layout (PRD 13.3). Code 2026-12-09 (<code>7fc6ac7</code>): template with Address and Error rows, Retry, Go back, Search instead; 404 shows <code>HTTP 404</code>; server 404 pages still replaced (existing behaviour kept, B-12 open). Implemented, not built or tested (no Rust toolchain in that session). Tests 2026-12-10 (<code>9aa9e4e</code>): <code>m1_verify</code> FR-ERR-02-404 and -unreachable, <code>m1_ui_verify</code> 404 Retry and Go back clicks, unit tests <code>unreachable_page_offers_search_and_shows_the_full_address</code> and <code>search_instead_uses_the_address_without_scheme</code> pass. The T-004 decision on server 404 pages (B-12) may reopen this row. Needs manual testing: TC-FR-ERR-02-04..05, TC-UI-ERROR-PAGE-NOT-FOUND-01..02. Reopened 2026-12-10 after the OD-15 decision (show the server's own 404 page): the code still replaces it, so T-104 changes the code, TC-FR-ERR-02-01 and the <code>m1_verify</code>/<code>m1_ui_verify</code> 404 checks. T-104 done 2026-12-10 (<code>fb7a6f0</code>): the navigation delegate no longer cancels 404 responses and <code>ErrorKind::PageNotFound</code> is removed. <code>m1_verify</code> FR-ERR-02-404-server-page (server body shown) and FR-ERR-02-unreachable pass; <code>m1_ui_verify</code> Retry and Go back checks now run on the unreachable page and pass. Needs manual testing: TC-FR-ERR-02-01..05 in the built app, TC-UI-ERROR-PAGE-NOT-FOUND-01..02.</td>
+</tr>
+<tr>
+<td>FR-ERR-03</td>
+<td>Crashed-tab page with Reload</td>
+<td>P1</td>
+<td>M3</td>
+<td>DONE (Figma <code>Error · Tab crashed</code>)</td>
+<td>DONE</td>
+<td>PART</td>
+<td>Rework 2026-12-09: new error layout and detail rows (PRD 13.3); app not checked. Before: <code>ca9b71a</code>, <code>b36a411</code>: <code>webViewWebContentProcessDidTerminate:</code> -&gt; <code>ErrorKind::Crashed</code> w/ Reload (<code>m3_m4_verify</code> PASS) Code 2026-12-09 (<code>7fc6ac7</code>): Reload and Close tab, rows Address and Reason. Implemented, not built or tested (no Rust toolchain in that session). Tests 2026-12-10 (<code>9aa9e4e</code>): <code>m3_m4_verify</code> FR-ERR-03 crash check and unit test <code>crashed_page_offers_reload_and_close_tab</code> pass. Needs manual testing: TC-FR-ERR-03-02..04, TC-UI-ERROR-TAB-CRASHED-01.</td>
+</tr>
+<tr>
+<td>FR-TAB-13</td>
+<td>Time-based tab sleep: discard inactive tabs after a set time (default 30 min, can be tu...</td>
+<td>P0</td>
+<td>M5</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td>Added 2026-12-08. Code 2026-12-09 (T-202): idle clock and 15 s scan (<code>lethe_core::sleep</code>, 9 unit tests), page guard <code>SLEEP_CHECK_JS</code>, wake from saved history and scroll. <code>sleep_verify</code> PASS: edited form blocks sleep, untouched and server-prefilled forms do not, playing audio blocks sleep, wake restores URL, scroll 600 and back history. Not tested live: the 15 s scan in the running app, a real call (camera or microphone). Audit 2026-12-10 (code read): a stale audio flag keeps a silent background tab awake and out of the archive. Fixed 2026-12-10 (<code>14ee12c</code>): stopped or silent media no longer keeps a tab awake. 2026-12-10 (<code>a1f7b39</code>): a sleeping tab has a dimmed icon and says asleep (<code>m1_ui_verify</code>). 2026-12-10 (<code>272bf0f</code>): at most four background tabs stay awake; unit test, and in the real app unseen 3 of 8 tabs slept after 7 minutes (1,066 MB to 553 MB).</td>
+</tr>
+<tr>
+<td>FR-TAB-14</td>
+<td>Sleep exceptions: localhost tabs stay awake by default; user-managed &quot;Never sleep these...</td>
+<td>P0</td>
+<td>M5</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td>Added 2026-12-08. Code 2026-12-09 (T-203): <code>SleepPolicy::exempt</code> (localhost, <code>*.localhost</code>, 127.0.0.0/8, <code>::1</code>, listed hosts with subdomains), covered by unit tests. The list is edited in Settings / Performance (T-204). Not tested live in the running app. 2026-12-10 (<code>68d0439</code>): Web Audio and audio in other-site frames are detected (<code>audio_verify</code>); the earlier limitation was wrong.</td>
+</tr>
+<tr>
+<td>FR-TAB-15</td>
+<td>Task manager (Shift+Esc, proposed): memory and CPU per tab, Sleep per tab, Wake all. Fe...</td>
+<td>P1</td>
+<td>M5</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td>Added 2026-12-08; spike B-11 Tests 2026-12-10 (<code>9aa9e4e</code>): not built (T-302, blocked by T-006 and T-202). Stays TODO. T-302 done 2026-12-10 (<code>eae61f3</code>): View &gt; Task Manager (⇧Esc) lists this window's awake tabs with memory and CPU, Sleep per tab, Wake all; process id from the private <code>_webProcessIdentifier</code>. <code>m3_m4_verify</code> FR-TAB-15-PROCESS-SAMPLE, -PANEL and -SENDS pass. Needs manual testing: TC-FR-TAB-15-01..02 in the built app (shortcut, live refresh, manual sleep).</td>
+</tr>
+<tr>
+<td>FR-TAB-16</td>
+<td>Archived tabs: tabs unused for 7 days leave the sidebar and are listed with search and...</td>
+<td>P1</td>
+<td>M5</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td>Added 2026-12-08</td>
+</tr>
+<tr>
+<td>FR-TAB-17</td>
+<td>Confirm before closing multiple tabs, with &quot;Don't ask again&quot;</td>
+<td>P2</td>
+<td>M5</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td>Added 2026-12-08</td>
+</tr>
+<tr>
+<td>FR-SET-09</td>
+<td>Performance section: sleep on/off, delay, exceptions, localhost, memory on tab hover, o...</td>
+<td>P0</td>
+<td>M5</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td>Added 2026-12-08. Part built 2026-12-09 (T-204): sleep on/off, delay, Never sleep list (Manage), keep localhost awake, saved in <code>settings.toml</code> <code>[performance]</code> (schema version unchanged), laid out as Figma 83:3696 (two cards). <code>m3_m4_verify</code> checks the section renders 6 rows with the 30 minute default. Memory on hover and Task manager are disabled rows marked Soon (need FR-TAB-15). Not compared pixel by pixel with Figma. Tests 2026-12-10 (<code>9aa9e4e</code>): <code>m3_m4_verify</code> Performance page 6 rows with the 30 minute default, <code>performance_defaults_roundtrip_and_clamp</code> and the 9 <code>sleep::tests</code> pass. Memory on hover and Task manager wait for FR-TAB-15, so TC-FR-SET-09-03 cannot pass yet. Needs manual testing: TC-FR-SET-09-01..02, TC-UI-PERFORMANCE-01. Completed 2026-12-10 (<code>eae61f3</code>): &quot;Show memory usage on tab hover&quot; (<code>performance.memory_on_hover</code>, on by default) and &quot;Task manager&quot; Open now work. Needs manual testing: hover tooltip.</td>
+</tr>
+<tr>
+<td>FR-SET-10</td>
+<td>Profiles: separate cookies, history, passwords and tabs; create, switch, delete with co...</td>
+<td>P1</td>
+<td>M5</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td>Added 2026-12-08</td>
+</tr>
+<tr>
+<td>FR-SET-11</td>
+<td>Downloads settings: folder, ask each time, notification, list cleanup (30 days), warn o...</td>
+<td>P1</td>
+<td>M5</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td>Added 2026-12-08</td>
+</tr>
+<tr>
+<td>FR-SET-12</td>
+<td>Export bookmarks (HTML) and settings; import from a backup file</td>
+<td>P2</td>
+<td>M5</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td>Added 2026-12-08</td>
+</tr>
+<tr>
+<td>FR-SET-13</td>
+<td>About shows Source code, Report a bug, Contribute and supported platforms; links open o...</td>
+<td>P1</td>
+<td>M5</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td>Added 2026-12-08 Tests 2026-12-10 (<code>9aa9e4e</code>): not built (T-304, blocked by T-001). Stays TODO. T-304 done 2026-12-10 (<code>77c8855</code>): Source code, Report a bug, Contribute, platforms, privacy policy; links use <code>https://github.com/iarakha/cora</code> (the origin remote; public visibility not checked) and open only on click. <code>m3_m4_verify</code> FR-SET-13-ABOUT-LINKS and -REPORT-OPENS-ON-CLICK pass. Contribute points to CONTRIBUTING.md on main, which exists only after merge. Needs manual testing: TC-FR-SET-13-*.</td>
+</tr>
+<tr>
+<td>FR-SET-14</td>
+<td>Appearance: Show full URL (default on); the address bar position setting was removed 2026-12-10 (...</td>
+<td>P1</td>
+<td>M5</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>1d33017</code>: <code>show_full_url</code> in <code>settings.toml</code> and Appearance view; Show full URL off checked live; <code>address_bar_position</code> stays in the file only for old settings (read as top)</td>
+</tr>
+<tr>
+<td>FR-ONB-02</td>
+<td>Import shows progress, success and failure states; failure offers Try again or Skip; th...</td>
+<td>P1</td>
+<td>M5</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td>Added 2026-12-08 Tests 2026-12-10 (<code>9aa9e4e</code>): not built (T-305, after T-105). Stays TODO. T-305 done 2026-12-10 (<code>ca3dfa9</code>): progress, done and failed states with Try again / Skip; the source browser is only read. <code>m3_m4_verify</code> FR-ONB-02-IMPORT-STATES passes. Bookmarks only (no history or password import, no Cancel). Needs manual testing: TC-FR-ONB-02-* with a real browser profile.</td>
+</tr>
+<tr>
+<td>FR-ERR-04</td>
+<td>Network diagnosis from the No internet page: shows checks and &quot;Run again&quot;</td>
+<td>P2</td>
+<td>M5</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td>Added 2026-12-08 Tests 2026-12-10 (<code>9aa9e4e</code>): not built (T-403, blocked by T-007). Stays TODO. T-403 done 2026-12-10 (<code>4dac037</code>): Diagnose / Run again with network route, proxy and DNS rows (no Wi-Fi signal). Unit tests pass. Needs manual testing: TC-FR-ERR-04-01..02 with the network off.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="7-nfr-tracker">7. NFR tracker</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Verified how</th>
+<th>Build</th>
+<th>Test</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NFR-PERF-01</td>
+<td>Cold start to interactive window &lt;= 1.0 s on Apple Silicon (M-series), warm &lt;= 0.5 s.</td>
+<td>see 04/05 test plans</td>
+<td>PART</td>
+<td>PART</td>
+<td>2026-12-10, release build <code>a4ccdcf</code>, 10 warm launches with another Lethe window open (indicative): chrome ready median 299 ms, max 340 ms (limit 500). First launch 1073 ms. Cold start not measured (needs <code>sudo purge</code> by hand); the 2026-12-05 cold result was over 1000 ms</td>
+</tr>
+<tr>
+<td>NFR-PERF-02</td>
+<td>UI interaction (tab switch, palette open) &lt;= 100 ms; 60 fps sidebar animation.</td>
+<td><code>perf_verify</code></td>
+<td>PART</td>
+<td>PART</td>
+<td>2026-12-10 (<code>0535719</code>), debug harness, 10 local fixture tabs, window drawn unseen: tab switch p95 20 ms; palette p95 20 ms, first opening 40 ms (was 68-217 ms before <code>a22b465</code>); sidebar slide-in 60 fps, longest frame 19 ms. Not measured: the app's own bookkeeping, real sites, a release build on screen</td>
+</tr>
+<tr>
+<td>NFR-PERF-03</td>
+<td>Browser shell idle RAM &lt;= 250 MB with 1 tab (measured, excluding page content); target set after...</td>
+<td>see 04/05 test plans</td>
+<td>DONE</td>
+<td>PART</td>
+<td>2026-12-10, release build <code>a4ccdcf</code>, fresh data folder: shell process RSS average 81 MB, max 89 MB over 60 s (limit 250 MB). 2026-12-10 unseen harness (optimized, <code>d91e3fb</code>): one tab on google.com, views and interface included but not the app's own logic, 183-194 MB footprint of all processes, page included</td>
+</tr>
+<tr>
+<td>NFR-SEC-01</td>
+<td>No unsafe Rust in app code without <code>// SAFETY:</code> justification; cargo audit clean at release.</td>
+<td>see 04/05 test plans</td>
+<td>DONE</td>
+<td>PASS</td>
+<td>2026-12-10: every <code>unsafe</code> block in the product crates has a SAFETY comment (<code>d65051c</code>); <code>cargo audit</code> 0.23.0 clean after updating serde_json to 1.0.157 (<code>2d69a2d</code>; RUSTSEC-2026-0649, -0650, -0659). Run <code>cargo audit</code> again before release</td>
+</tr>
+<tr>
+<td>NFR-SEC-02</td>
+<td>No usage telemetry; crash reports and update check opt-in.</td>
+<td>see 04/05 test plans</td>
+<td>PART</td>
+<td>PART</td>
+<td>Zero telemetry; crash reports and update check off by default. 2026-12-10: no network socket from the app or its new WebKit helpers during 60 s idle on a fresh data folder. Proxy-based check (TC-NFR-SEC-02-01) pending</td>
+</tr>
+<tr>
+<td>NFR-A11Y-01</td>
+<td>Full keyboard operation; VoiceOver labels on all icon-only controls; contrast WCAG 2.2 AA (text 4...</td>
+<td>see 04/05 test plans</td>
+<td>PART</td>
+<td>PART</td>
+<td>2026-12-10: every control in the panels and Settings has an accessible name (<code>m3_m4_verify</code>); text and state colors are at least 4.5:1 on all backgrounds; control border is 2.73:1 on bg/active (3:1 elsewhere to be confirmed). VoiceOver and keyboard walkthrough by a person pending</td>
+</tr>
+<tr>
+<td>NFR-UX-01</td>
+<td>Dark only; all colors from <code>Cora</code> variables; SF Pro Rounded only; Lucide icons 1.5 stroke.</td>
+<td>see 04/05 test plans</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ds_tokens_and_css_conform</code> + <code>m2_verify</code> <code>DS-TOKENS-COMPUTED</code> PASS</td>
+</tr>
+<tr>
+<td>NFR-REL-01</td>
+<td>Session restore after force-quit; no data loss of bookmarks/history on crash (atomic writes).</td>
+<td>see 04/05 test plans</td>
+<td>DONE</td>
+<td>PART</td>
+<td>SQLite WAL + atomic TOML (<code>settings</code>) + <code>cora-store</code> tests + <code>s4_kill</code> 20/20 + <code>m3_m4_verify</code> PASS</td>
+</tr>
+<tr>
+<td>NFR-PLAT-01</td>
+<td>macOS (Apple Silicon); universal binary P2.</td>
+<td>see 04/05 test plans</td>
+<td>PART</td>
+<td>PART</td>
+<td>Verified on macOS dev host (<code>26.7.1</code>); macOS 14+ hardware matrix pending</td>
+</tr>
+<tr>
+<td>NFR-COMPAT-01</td>
+<td>Websites serve their current pages (Safari user agent).</td>
+<td>see 04 test plan</td>
+<td>DONE</td>
+<td>PART</td>
+<td>2026-12-10 (<code>798c0ff</code>): unit tests and <code>privacy_verify</code> pass; a live unseen probe got Google's current search page (513 elements; 101 before). Comparison by eye pending (TC-NFR-COMPAT-01-02). Later the same day: Google, YouTube, Google's sign-in page and GitHub drawn unseen show their current pages (Kay later signed in to Google successfully); pages without a background are white (<code>3942f71</code>)</td>
+</tr>
+<tr>
+<td>NFR-DIST-01</td>
+<td>Signed and notarized .app/.dmg for release.</td>
+<td>see 04/05 test plans</td>
+<td>PART</td>
+<td>PART</td>
+<td><code>scripts/package_release.sh</code> builds ad-hoc signed <code>Lethe.app</code> + <code>Lethe.icns</code> + <code>http/https</code> schemes (<code>LETHE_BUILD_DMG=1</code> for ad-hoc DMG); Developer ID <code>codesign</code> + <code>notarytool</code> require Apple credentials</td>
+</tr>
+<tr>
+<td>NFR-PERF-04</td>
+<td>Memory with 40 tabs measured; target set after baseline.</td>
+<td>see 04 test plan</td>
+<td>PART</td>
+<td>PART</td>
+<td>Target set 2026-12-09 (T-205): &lt;= 150 MB for 40 fixture tabs, 39 asleep. Measured 122,720,120 bytes median asleep vs 1,146,142,352 awake (about 89% less). Fixture only; real sites and the app's own scan loop not measured.. Re-run 2026-12-10: 40 fixtures 1,186,038,760 bytes awake, 127,897,752 asleep (within 150 MB). Eight real sites: about 940 MB awake (blocker on), 1,140 MB (blocker off), 163 MB with seven asleep</td>
+</tr>
+<tr>
+<td>NFR-DIST-02</td>
+<td>Lethe rebrand</td>
+<td>TC-NFR-DIST-02-01..02; TC-UI-LETHE-BRAND-01</td>
+<td>PART</td>
+<td>PART</td>
+<td>T-501/B-10: profile <code>Lethe/</code>, database <code>lethe.db</code>, bundle ID <code>app.lethebrowser.Lethe</code>; all former-name support removed 2026-12-09. Compiled and tested since (see section 8). Dock/About comparison pending.</td>
+</tr>
+<tr>
+<td>NFR-OSS-01</td>
+<td>License, README, contributing guide; no secrets or personal data.</td>
+<td>see 04 test plan</td>
+<td>DONE</td>
+<td>PART</td>
+<td>2026-12-10 (<code>0216544</code>): LICENSE MPL-2.0, README, CONTRIBUTING; no secrets found in tracked files; dependencies permissive or MPL-2.0. Before publishing: git history still carries the author email and an old home path. Third-party notices added (<code>d6c4756</code>): About, bundle Resources and a staleness check</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="8-test-execution-summary">8. Test execution summary</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Build</th>
+<th>Suite</th>
+<th>Run</th>
+<th>Pass</th>
+<th>Fail</th>
+<th>Blocked</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2026-12-05</td>
+<td><code>af1addc</code></td>
+<td><code>scripts/check.sh</code> (fmt + clippy + unit)</td>
+<td>28</td>
+<td>28</td>
+<td>0</td>
+<td>0</td>
+<td><code>cora-core</code> 8, <code>cora-platform-macos</code> 15, <code>cora-store</code> 5</td>
+</tr>
+<tr>
+<td>2026-12-05</td>
+<td><code>af1addc</code></td>
+<td><code>m1_verify</code> (live WKWebView E2E, 3 runs)</td>
+<td>17</td>
+<td>17</td>
+<td>0</td>
+<td>0</td>
+<td>3/3 runs PASS (1.16–1.50 s): NAV, TAB, FIND wrap/zero, 404, unreachable, self-signed TLS block+proceed</td>
+</tr>
+<tr>
+<td>2026-12-05</td>
+<td><code>d4c1bf8</code></td>
+<td><code>scripts/check.sh</code> + <code>m1_verify</code> + <code>m1_ui_verify</code></td>
+<td>53</td>
+<td>53</td>
+<td>0</td>
+<td>0</td>
+<td>28/28 unit + 17/17 <code>m1_verify</code> + 8/8 <code>m1_ui_verify</code> (Chrome UI DOM, address submit, new tab, 404 Retry &amp; Go back click, Find UI DOM)</td>
+</tr>
+<tr>
+<td>2026-12-05</td>
+<td><code>a50e839</code></td>
+<td><code>cora-app</code> autoexit smoke (<code>4000 ms</code>)</td>
+<td>1</td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+<td>Exit 0; <code>cora://chrome</code> CSP + <code>content</code> <code>ipc=undefined</code> + resize OK</td>
+</tr>
+<tr>
+<td>2026-12-05</td>
+<td><code>fbff123</code></td>
+<td><code>scripts/check.sh</code> + <code>m2_verify</code> + <code>m1_ui_verify</code> + <code>m1_verify</code> + <code>cora-app</code> smoke</td>
+<td>65</td>
+<td>65</td>
+<td>0</td>
+<td>0</td>
+<td>33/33 unit (<code>ds_tokens_and_css_conform</code> + <code>tabs</code>/<code>ipc</code> pin tests) + 6/6 <code>m2_verify</code> + 8/8 <code>m1_ui_verify</code> + 17/17 <code>m1_verify</code> + 1/1 <code>cora-app</code> (<code>2500 ms</code>)</td>
+</tr>
+<tr>
+<td>2026-12-05</td>
+<td><code>1f23cc0</code></td>
+<td><code>scripts/check.sh</code> + <code>m2_verify</code> + <code>m1_ui_verify</code> + <code>m1_verify</code> + <code>cora-app</code> smoke</td>
+<td>75</td>
+<td>75</td>
+<td>0</td>
+<td>0</td>
+<td>38/38 unit (<code>palette</code>/<code>ui_prefs</code>/<code>tabs</code>/<code>ipc</code>/<code>ds_tokens</code>) + 11/11 <code>m2_verify</code> (all M2 FRs &amp; DS tokens) + 8/8 <code>m1_ui_verify</code> + 17/17 <code>m1_verify</code> + 1/1 <code>cora-app</code> (<code>2500 ms</code>); 0 DOM XSS sinks in <code>chrome/</code></td>
+</tr>
+<tr>
+<td>2026-12-05</td>
+<td><code>4437281</code></td>
+<td><code>scripts/check.sh</code> + <code>m2_verify</code> + <code>m1_ui_verify</code> + <code>m1_verify</code> + <code>cora-app</code> smoke</td>
+<td>75</td>
+<td>75</td>
+<td>0</td>
+<td>0</td>
+<td>38/38 unit (<code>ds_tokens_and_css_conform</code> w/ <code>--shadow-popover</code>, <code>prefers-contrast</code>, <code>prefers-reduced-motion</code>, <code>cert_error</code> token tests) + 11/11 <code>m2_verify</code> (incl. <code>peekShadow</code>) + 8/8 <code>m1_ui_verify</code> + 17/17 <code>m1_verify</code> + 1/1 <code>cora-app</code> (<code>2500 ms</code>)</td>
+</tr>
+<tr>
+<td>2026-12-06</td>
+<td><code>b36a411</code></td>
+<td><code>scripts/check.sh</code> + <code>m3_m4_verify</code> + <code>m2_verify</code> + <code>m1_ui_verify</code> + <code>m1_verify</code> + <code>cora-app</code> smoke + <code>package_release.sh</code> (unsigned dry-run)</td>
+<td>89</td>
+<td>89</td>
+<td>0</td>
+<td>0</td>
+<td>45/45 unit (<code>cora-core</code> 21, <code>cora-platform-macos</code> 17, <code>cora-store</code> 7) + 6/6 <code>m3_m4_verify</code> + 11/11 <code>m2_verify</code> + 8/8 <code>m1_ui_verify</code> + 17/17 <code>m1_verify</code> + 1/1 <code>cora-app</code> (<code>2500 ms</code>) + 1/1 unsigned <code>Cora.app</code> bundle; 0 DOM XSS sinks in <code>chrome/</code></td>
+</tr>
+<tr>
+<td>2026-12-06</td>
+<td>HEAD (audit fixes)</td>
+<td><code>scripts/check.sh</code> + <code>m3_m4_verify</code> + <code>m2_verify</code> + <code>m1_ui_verify</code> + <code>m1_verify</code> + <code>cora-app</code> smoke + <code>package_release.sh</code> (ad-hoc + <code>Cora.icns</code>)</td>
+<td>89</td>
+<td>89</td>
+<td>0</td>
+<td>0</td>
+<td>Post-build <code>Cora.app</code> audit: <code>target=_blank</code> handler, native <code>NSPasteboard</code> clipboard &amp; AirDrop share, live History/Bookmarks search fix, Bookmark Edit, Split View Pane 2 focus/navigation + ratio controls, Private Duplicate/Home URL/auto-hide/density fixes, <code>Cora.icns</code> + <code>CFBundleURLTypes</code> + ad-hoc <code>codesign</code>; 89/89 PASS, 0 XSS sinks</td>
+</tr>
+</tbody>
+</table></div>
+<p>| 2026-12-09 | <code>aaed9e4</code> | <code>scripts/check.sh</code> + <code>m1_verify</code> + <code>m1_ui_verify</code> + <code>m2_verify</code> + <code>m3_m4_verify</code> | 87 | 87 | 0 | 0 | macOS 26.7.1: 45 workspace tests + 17 + 8 + 11 + 6 WKWebView checks. No manual QA, app packaging, signing, macOS 14, or M5 acceptance tests in this run. |</p>
+<p>| 2026-12-09 | T-501 working tree | <code>scripts/check.sh</code> + <code>m1_verify</code> + <code>m1_ui_verify</code> + <code>m2_verify</code> + <code>m3_m4_verify</code> | 90 | 90 | 0 | 0 | 48 workspace tests + 42 WKWebView checks; four synthetic favorites scenarios, package structure and strict ad-hoc signature checked separately. |</p>
+<p>| 2026-12-10 | <code>9aa9e4e</code> | <code>scripts/check.sh</code> + <code>m1_verify</code> + <code>m1_ui_verify</code> + <code>m2_verify</code> + <code>m3_m4_verify</code> | 134 | 134 | 0 | 0 | macOS 26 on this Mac: 92 workspace tests (app 3, core 52, platform-macos 26, store 11) + 17 + 8 + 11 + 6 WKWebView checks. The first <code>m2_verify</code> run failed FR-TAB-08-COLLAPSE-PEEK (stale selector: shadow read from <code>#sidebar</code> instead of the peek card); fixed in <code>9aa9e4e</code>, then 11/11. No manual QA, packaging, signing or macOS 14 in this run. |</p>
+<p>| 2026-12-10 | <code>fb7a6f0</code> (T-104) | <code>scripts/check.sh</code> + <code>m1_verify</code> + <code>m1_ui_verify</code> + <code>m2_verify</code> + <code>m3_m4_verify</code> + <code>scripts/build_local.sh</code> | 134 | 134 | 0 | 0 | 92 workspace tests + 17 + 8 + 11 + 6 WKWebView checks; new <code>FR-ERR-02-404-server-page</code> replaces <code>FR-ERR-02-404</code>, and the three <code>ERR-404-*</code> UI checks became <code>ERR-UNREACHABLE-*</code>. New bundle <code>target/release-bundles/lethe-fb7a6f0-043851/Lethe.app</code>, 1 older bundle removed; not opened (no manual QA). |</p>
+<p>| 2026-12-10 | <code>aad2f93</code> (T-103) | <code>scripts/check.sh</code> + <code>m1_verify</code> + <code>m1_ui_verify</code> + <code>m2_verify</code> + <code>m3_m4_verify</code> + <code>scripts/build_local.sh</code> | 142 | 142 | 0 | 0 | 99 workspace tests + 18 + 8 + 11 + 6 WKWebView checks; new <code>FR-SEC-05-rows</code>. One earlier <code>m2_verify</code> run timed out at <code>CheckCollapseAndPeek</code> (no failed check), then passed 6 times in a row: treat that stage as possibly flaky. New bundle <code>target/release-bundles/lethe-aad2f93-044628/Lethe.app</code>, 1 older bundle removed; not opened (no manual QA). |</p>
+<p>| 2026-12-10 | <code>d65051c</code> | <code>scripts/check.sh</code> + <code>m1_verify</code> + <code>m1_ui_verify</code> + <code>m2_verify</code> + <code>m3_m4_verify</code> + <code>password_verify</code> | 177 | 177 | 0 | 0 | 111 workspace tests (1 ignored: Keychain round trip, run once by hand) + 18 + 8 + 11 + 24 + 5 WKWebView checks. The screen was locked: <code>m2_verify</code> timed out at its 16 s limit six times at the overview step, also on <code>4dac037</code>, and passed 11/11 when the limit was raised to 60 s for the run (not committed). |</p>
+<p>| 2026-12-10 | <code>2d69a2d</code> | <code>cargo audit</code> + <code>scripts/check.sh</code> + <code>m1_verify</code> + <code>m1_ui_verify</code> + <code>m2_verify</code> + <code>m3_m4_verify</code> + <code>password_verify</code> | 177 | 177 | 0 | 0 | 111 workspace tests + 18 + 8 + 11 + 24 + 5 WKWebView checks; <code>m2_verify</code> passed at its normal limit. Audit: 322 crates, no findings. |</p>
+<p>| 2026-12-10 | <code>09f62a6</code> | <code>scripts/check.sh</code> + all 15 harnesses + <code>scripts/build_local.sh</code> | 280 | 280 | 0 | 0 | 136 workspace tests (1 ignored: Keychain) + 144 harness checks, run unseen. Layout of the new banner, certificate rows and import checkbox also looked at in a browser mock. No manual QA of the built app. |
+| 2026-12-10 | <code>c18ca6e</code> | <code>scripts/check.sh</code> + all 15 harnesses | 280 | 280 | 0 | 0 | 136 workspace tests (1 ignored) + 144 harness checks. <code>menu_verify</code> FR-ADV-04-NEWTAB-USES-ENGINE failed once in the full run (fixed waits, page not ready) and passed 6 times in a row after: treat as flaky. |</p>
+<p>| 2026-12-10 | <code>c6ece23</code> | <code>scripts/check.sh</code> + all 15 harnesses | 292 | 292 | 0 | 0 | 141 workspace tests (1 ignored) + 151 harness checks, run unseen. <code>m1_verify</code> had been printing its result hundreds of times before it exited (harness bug, fixed in <code>c6ece23</code>). No manual QA. |</p>
+<p>| 2026-12-10 | <code>272bf0f</code> | <code>scripts/check.sh</code> + all 15 harnesses | 293 | 293 | 0 | 0 | 142 workspace tests (1 ignored) + 151 harness checks, run unseen. No manual QA. |</p>
+<p>| 2026-12-10 | <code>52744fe</code> | <code>scripts/check.sh</code> + all 15 harnesses | 294 | 294 | 0 | 0 | 143 workspace tests (1 ignored) + 151 harness checks, run unseen. No manual QA. |</p>
+<h2 id="9-defect-log">9. Defect log</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Date</th>
+<th>Severity S1-S4</th>
+<th>FR/NFR</th>
+<th>Summary</th>
+<th>Status</th>
+<th>Fix ref</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DEF-01</td>
+<td>2026-12-05</td>
+<td>S2</td>
+<td>FR-ERR-02, FR-SEC-05</td>
+<td>Go back from error page was disabled/no-op after 1 committed page because <code>loadHTMLString</code> keeps <code>currentItem</code> without pushing to <code>backList</code></td>
+<td>FIXED</td>
+<td><code>d4c1bf8</code></td>
+</tr>
+<tr>
+<td>DEF-02</td>
+<td>2026-12-10</td>
+<td>S1</td>
+<td>FR-SEC-03</td>
+<td>Any site gets camera and microphone without a Lethe prompt (only the macOS per-app permission applies)</td>
+<td>FIXED</td>
+<td><code>46037d5</code></td>
+</tr>
+<tr>
+<td>DEF-03</td>
+<td>2026-12-10</td>
+<td>S1</td>
+<td>FR-SEC-02</td>
+<td>Site info &quot;Block&quot; for camera or microphone has no effect</td>
+<td>FIXED</td>
+<td><code>46037d5</code></td>
+</tr>
+<tr>
+<td>DEF-04</td>
+<td>2026-12-10</td>
+<td>S1</td>
+<td>FR-HIS-03</td>
+<td>In a non-default profile, Clear browsing data leaves that profile untouched and wipes the default profile's data</td>
+<td>FIXED</td>
+<td><code>7dbb52a</code></td>
+</tr>
+<tr>
+<td>DEF-05</td>
+<td>2026-12-10</td>
+<td>S2</td>
+<td>FR-SET-07</td>
+<td>&quot;Check for update&quot; always says Lethe is up to date</td>
+<td>FIXED</td>
+<td><code>e9ff82b</code></td>
+</tr>
+<tr>
+<td>DEF-06</td>
+<td>2026-12-10</td>
+<td>S2</td>
+<td>FR-ADV-04</td>
+<td>New tab search ignores the chosen engine (default is Google)</td>
+<td>FIXED</td>
+<td><code>976fc8a</code></td>
+</tr>
+<tr>
+<td>DEF-07</td>
+<td>2026-12-10</td>
+<td>S2</td>
+<td>FR-DL-01</td>
+<td>Cancelled downloads keep running and are later marked completed</td>
+<td>FIXED</td>
+<td><code>5403be2</code></td>
+</tr>
+<tr>
+<td>DEF-08</td>
+<td>2026-12-10</td>
+<td>S2</td>
+<td>FR-DL-02</td>
+<td>Download progress is not real</td>
+<td>FIXED</td>
+<td><code>5403be2</code></td>
+</tr>
+<tr>
+<td>DEF-09</td>
+<td>2026-12-10</td>
+<td>S2</td>
+<td>FR-NAV-07</td>
+<td>HTTP pages load without a warning step</td>
+<td>FIXED</td>
+<td><code>bbf8361</code></td>
+</tr>
+<tr>
+<td>DEF-10</td>
+<td>2026-12-10</td>
+<td>S2</td>
+<td>FR-SEC-06</td>
+<td>Private window leaves download URLs and site names behind</td>
+<td>FIXED</td>
+<td><code>5403be2</code>, <code>bbf8361</code></td>
+</tr>
+<tr>
+<td>DEF-11</td>
+<td>2026-12-10</td>
+<td>S2</td>
+<td>FR-MENU-01</td>
+<td>Print does nothing (menu, Cmd+P, page actions, share)</td>
+<td>FIXED</td>
+<td><code>fa81cb8</code></td>
+</tr>
+<tr>
+<td>DEF-12</td>
+<td>2026-12-10</td>
+<td>S2</td>
+<td>FR-TAB-04</td>
+<td>Speaker icon on background tabs is stale</td>
+<td>FIXED</td>
+<td><code>14ee12c</code></td>
+</tr>
+<tr>
+<td>DEF-13</td>
+<td>2026-12-10</td>
+<td>S2</td>
+<td>FR-TAB-13</td>
+<td>Tabs that once played audio may never sleep</td>
+<td>FIXED</td>
+<td><code>14ee12c</code></td>
+</tr>
+<tr>
+<td>DEF-14</td>
+<td>2026-12-10</td>
+<td>S2</td>
+<td>FR-TAB-05</td>
+<td>Media added after muting plays with sound</td>
+<td>FIXED</td>
+<td><code>14ee12c</code></td>
+</tr>
+<tr>
+<td>DEF-15</td>
+<td>2026-12-10</td>
+<td>S3</td>
+<td>FR-SEC-01</td>
+<td>No certificate details in Site info</td>
+<td>FIXED</td>
+<td><code>7cbef02</code></td>
+</tr>
+<tr>
+<td>DEF-16</td>
+<td>2026-12-10</td>
+<td>S3</td>
+<td>FR-ADV-01</td>
+<td>Split view divider is not draggable</td>
+<td>FIXED</td>
+<td><code>d321ac5</code></td>
+</tr>
+<tr>
+<td>DEF-17</td>
+<td>2026-12-10</td>
+<td>S4</td>
+<td>FR-MENU-03</td>
+<td>Update banner not built</td>
+<td>FIXED</td>
+<td><code>2da589f</code></td>
+</tr>
+<tr>
+<td>DEF-18</td>
+<td>2026-12-10</td>
+<td>S4</td>
+<td>FR-BKM-03</td>
+<td>History import not built</td>
+<td>FIXED</td>
+<td><code>b6a31f9</code></td>
+</tr>
+<tr>
+<td>DEF-19</td>
+<td>2026-12-10</td>
+<td>S4</td>
+<td>FR-TAB-12</td>
+<td>No discard under memory pressure</td>
+<td>FIXED</td>
+<td><code>836eb38</code></td>
+</tr>
+<tr>
+<td>DEF-20</td>
+<td>2026-12-10</td>
+<td>S3</td>
+<td>FR-ADV-01, FR-NAV-09</td>
+<td>Split view: clicking inside a pane does not focus it (only the Pane 1 / Pane 2 buttons in the sidebar do), so the toolbar can show the other pane's address; with the sidebar hidden the focus cannot be changed</td>
+<td>FIXED</td>
+<td><code>d321ac5</code></td>
+</tr>
+<tr>
+<td>DEF-21</td>
+<td>2026-12-10</td>
+<td>S2</td>
+<td>NFR-COMPAT-01</td>
+<td>Google and other sites show an old, simple page: tabs sent a user agent without a browser name</td>
+<td>FIXED</td>
+<td><code>798c0ff</code></td>
+</tr>
+<tr>
+<td>DEF-22</td>
+<td>2026-12-10</td>
+<td>S3</td>
+<td>NFR-COMPAT-01</td>
+<td>In dark mode a page without its own background shows the dark window colour (a dark strip at the right edge of google.com)</td>
+<td>FIXED</td>
+<td><code>3942f71</code></td>
+</tr>
+<tr>
+<td>DEF-23</td>
+<td>2026-12-10</td>
+<td>S2</td>
+<td>FR-TAB-12</td>
+<td>At the memory warning level, which can last for hours, every background tab was put to sleep within minutes, also the one just left</td>
+<td>FIXED</td>
+<td><code>3fe7116</code></td>
+</tr>
+<tr>
+<td>DEF-24</td>
+<td>2026-12-10</td>
+<td>S3</td>
+<td>NFR-PERF-02</td>
+<td>The first opening of the command palette took 68 to 217 ms (target 100)</td>
+<td>FIXED</td>
+<td><code>a22b465</code></td>
+</tr>
+<tr>
+<td>DEF-25</td>
+<td>2026-12-10</td>
+<td>S3</td>
+<td>FR-NAV-08</td>
+<td>The page and the interface were woken every 0.9 s for the hovered link, also with the pointer at rest: about 0.7 s CPU per 21 s with one idle tab</td>
+<td>FIXED</td>
+<td><code>b1ea311</code></td>
+</tr>
+<tr>
+<td>DEF-26</td>
+<td>2026-12-10</td>
+<td>S2</td>
+<td>FR-BKM-03</td>
+<td>Import found nothing on a Mac using Dia: Dia, Brave and Edge were not offered, only the first Chromium profile was read, and Safari's refusal gave no way forward</td>
+<td>FIXED</td>
+<td><code>3ef17c8</code></td>
+</tr>
+<tr>
+<td>DEF-27</td>
+<td>2026-12-10</td>
+<td>S2</td>
+<td>FR-SET-02</td>
+<td>&quot;Make default&quot; only opened a System Settings page, and the bundle did not declare HTML files</td>
+<td>FIXED</td>
+<td><code>52744fe</code></td>
+</tr>
+<tr>
+<td>DEF-28</td>
+<td>2026-12-10</td>
+<td>S2</td>
+<td>FR-BKM-02</td>
+<td>Imported bookmarks looked missing: the main window had no way to the Bookmarks page (only Option+Cmd+B and the menu bar)</td>
+<td>FIXED</td>
+<td><code>31cfab2</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="10-change-log">10. Change log</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2026-12-03</td>
+<td>Tracker created from PRD v0.1; pre-build workstreams W-01..W-11 recorded</td>
+</tr>
+<tr>
+<td>2026-12-03</td>
+<td>Kay decisions applied: B-06/OD-03 macOS 14+ confirmed; B-07 shortcuts confirmed; B-04/OD-04/A5 FR-ADV-02 DROPPED (no AI); M0 spikes fixed to 6 (S1-S6); W-13 git init; B-08 Figma bridge blocker; DD-09 added</td>
+</tr>
+<tr>
+<td>2026-12-08</td>
+<td>Kay decisions: version 1.0.0; first users are developers (many tabs, light); macOS first, Windows/Linux later; open source. Product name Lethe. 12 FRs and 2 NFRs added (M5)</td>
+</tr>
+<tr>
+<td>2026-12-09</td>
+<td>Kay decisions: sidebar Cmd+S; usage data removed, crash reports stay opt-in; About shows Rust architecture; default search Google; optional top address bar; platform-neutral password manager. Added FR-NAV-09, FR-SET-14, FR-SEC-08</td>
+</tr>
+<tr>
+<td>2026-12-09</td>
+<td>Kay asked for error pages without the icon and fill/border style. New shared layout (PRD 13.3); FR-ERR-01, -03, FR-SEC-05, FR-ONB-01 reopened; 4 test cases added; 07-TASK-PLAN.md created</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="11-session-log">11. Session log</h2>
+<p>Append one line per working session: date, what moved, what is next.</p>
+<ul>
+<li>
+<p>2026-12-03: Figma design system + 33 screens done (draft), docs 01-06 written. Next: Kay approves Rust install (B-01), then M0 spikes.</p>
+</li>
+<li>
+<p>2026-12-03 (later): all docs 01-06 written and cross-checked: 240 functional TCs, 129 UI TCs, 75/75 PRD IDs traced. Shortcut conflicts in PRD resolved (B-07). Next: Kay reviews docs, decides B-01..B-07.</p>
+</li>
+<li>
+<p>2026-12-03 (decisions): Kay confirmed shortcuts (B-07), macOS 14+ (B-06), dropped AI (B-04). Git init done (W-13). Next: Kay opens Cora Figma file for B-08 (FR-ERR-03 frame, GAP-12 tokens, DD-09, GAP-09 radius); B-01 Rust install still pending.</p>
+</li>
+<li>
+<p>2026-12-03 (later): logo replaced by <code>cora-crescent</code> (single logo family in Figma), font changed to SF Pro Rounded. Open: favicon fallback, 16px logo check, contrast fixes (tertiary text).</p>
+</li>
+<li>
+<p>2026-12-04: Rust 1.100.1 installed, workspace skeleton added and passing <code>scripts/check.sh</code>; B-01 closed. Next: spike S1 (tao window + wry WebView), then S2-S6. Figma tasks blocked by B-08.</p>
+</li>
+<li>
+<p>2026-12-04 (later): B-08 closed. Figma: crash page, DD-09, GAP-12 tokens, GAP-09 radius 12 applied. Next: S1 result, then S2-S6.</p>
+</li>
+<li>
+<p>2026-12-04 (S1): window + 2 child WebViews run without panic; render unverified (no screen capture permission). Next: grant Screen Recording to terminal, re-capture, test resize, release build + first-paint measure, then S2-S6.</p>
+</li>
+<li>
+<p>2026-12-04 (S1/S4): S1 log evidence and S4 kill test 20/20. Next: grant Screen Recording (render proof), S2, S3, S5, S6.</p>
+</li>
+<li>
+<p>2026-12-04 (S2, S5, S6): S2 latency/state/reparent ok but RSS leak criterion fails (needs soak); S5 partial (no pause, wry crash on resumed downloads); S6 find + private pass, cert flow not built. S3 still TODO (first subagent returned only a plan; rerun dispatched). Screen Recording still not granted: S1 render unproven. Spike crate <code>cora-spikes</code> added.</p>
+</li>
+<li>
+<p>2026-12-04 (S3): IPC, CSP and overlay hit tests verified. M0 stays open: verify real click/Esc, compositor behavior and macOS 14; resolve the remaining spike gaps or accept fallbacks.</p>
+</li>
+<li>
+<p>2026-12-05: Isolated <code>content</code> WebView from <code>window.ipc</code> and <code>cora://</code>, wired <code>download.rs</code> and <code>cert_error.rs</code>, fixed <code>s5_attach.rs</code> clippy gate. Closed M0 with ADR resolutions in <code>03-TECH-ARCHITECTURE.md</code> §9.1 (macOS 14 test deferred to CI/M4; dev runs natively on macOS 26.7.1). Next: M1 core browsing (IPC contract, multi-tab, address bar navigation).</p>
+</li>
+<li>
+<p>2026-12-05 (M1 slice 1 &amp; 2): Added <code>cora-core</code> IPC + <code>TabManager</code> + URL/search sanitizer, interactive <code>chrome/</code> dark sidebar (<code>d2a9505</code>), native macOS menu bar (<code>muda</code> in <code>menu.rs</code>, FR-MENU-05), and Find in Page (<code>WKWebView.findString</code> + <code>n of m</code> count in <code>find.rs</code>, FR-FIND-01); 23 workspace unit tests pass. Next: error pages (<code>FR-ERR-01/02</code>, <code>FR-SEC-05</code> <code>WKNavigationDelegate</code>), Stop button/lock icon (<code>FR-NAV-02/03</code>), and formal M1 P0 manual/automated test execution (<code>04/05</code>).</p>
+</li>
+<li>
+<p>2026-12-05 (M1 complete): Completed all 12 M1 FRs across itemized commits (<code>cf4292f</code> FR-NAV-01/04, <code>e73ebb7</code> FR-TAB-01, <code>87554d5</code> FR-FIND-01 UI, <code>bd05472</code> FR-NAV-02/06 &amp; FR-MENU-05, <code>a50e839</code> FR-NAV-03, FR-ERR-01/02 &amp; FR-SEC-05, <code>af1addc</code> <code>m1_verify</code> E2E). <code>scripts/check.sh</code> (28/28 unit) and <code>m1_verify</code> (17/17 x 3 runs) pass. Next: Kay manual/visual UI sign-off on M1, then start M2 Sidebar + palette (<code>FR-TAB-03/08</code>, <code>FR-CMD-01..04</code>, <code>FR-ADV-04</code>).</p>
+</li>
+<li>
+<p>2026-12-05 (M1 UI/DOM QA): Added <code>m1_ui_verify</code> testing live Chrome DOM, IPC round-trips, Find UI DOM, and <code>cora://err/retry</code> + <code>cora://err/back</code> clicks; caught and fixed <code>DEF-01</code> (Go back from error page when <code>loadHTMLString</code> keeps <code>currentItem</code>, <code>d4c1bf8</code>). Next: Kay visual check of <code>cora-app</code>, then M2.</p>
+</li>
+<li>
+<p>2026-12-05 (M2 Design System + FR-TAB-03): Applied Figma <code>Cora</code> tokens (<code>chrome/tokens.css</code>, <code>tokens.json</code>, zero hex/rgb literals in <code>style.css</code>), <code>cora-crescent</code> sidebar SVG, macOS DarkAqua window + <code>#141416</code> backdrop + 8 px inset / 12 px radius <code>CALayer</code> content card (<code>0a93ae1</code>), and implemented <code>FR-TAB-03</code> 4-column pinned grid, right-click Pin/Unpin/Duplicate/Copy/Close context menu, and single-level drag reorder (<code>fbff123</code>). Verified with 33/33 unit + 6/6 <code>m2_verify</code> + 8/8 <code>m1_ui_verify</code> + 17/17 <code>m1_verify</code> + <code>cora-app</code> smoke. Next: <code>FR-TAB-08</code> (sidebar collapse/peek) and <code>FR-CMD-01/02</code> (command palette).</p>
+</li>
+<li>
+<p>2026-12-05 (M2 complete): Implemented remaining all 14 M2 FRs across itemized commits — <code>e389bf7</code> (<code>FR-TAB-04..07</code> audio/mute/unread, 8-item context menu, move-to-new-window reparenting, drag reorder, <code>Cmd+1..9</code> &amp; <code>Cmd+Shift+[/]</code>), <code>6686bdd</code> (<code>FR-TAB-08,09</code> sidebar collapse topbar, hover peek, persisted <code>ui_prefs</code>), <code>2025a8f</code> (<code>FR-CMD-01..04, FR-NAV-05</code> command palette + inline URL autocomplete), <code>c28ff9b</code> (<code>FR-TAB-11, FR-ADV-04</code> <code>Cmd+Shift+A</code> tab overview + isolated <code>cora://newtab/</code>), and <code>1f23cc0</code> (autocomplete <code>inputType</code> fix, <code>m1_verify</code> <code>MainEventsCleared</code> timer fix, expanded 11-check <code>m2_verify</code>). Verified clean HEAD with 38/38 unit + 11/11 <code>m2_verify</code> + 8/8 <code>m1_ui_verify</code> + 17/17 <code>m1_verify</code> + <code>cora-app</code> smoke (<code>2500 ms</code>) + 0 DOM XSS sinks. Next: Kay manual/visual walkthrough of M1+M2, then M3 Data + privacy.</p>
+</li>
+<li>
+<p>2026-12-05 (Design audit fixes <code>4437281</code>): Closed M1/M2 app-side design audit defects — added <code>--shadow-popover</code> (<code>DS-15</code>) across floating overlays &amp; peek sidebar (<code>DD-06</code>, <code>top: 56px</code>), <code>--color-border-control</code> (<code>#6C6C70</code>) &amp; focus rings on <code>newtab.css</code>/<code>cert_error.rs</code>, replaced hardcoded hex palette in <code>cert_error.rs</code> with embedded <code>tokens.css</code> + Lucide <code>1.5px</code> error icons, added <code>@media (prefers-contrast: more)</code> (<code>GAP-12</code>, <code>TC-A11Y-CONTRAST-01</code>) and <code>@media (prefers-reduced-motion: reduce)</code> (<code>TC-A11Y-MOTION-01</code>), matched <code>newtab</code> clock to Title 20/28 &amp; icons to 16/20 px (<code>DS-08</code>, <code>DS-11</code>), added <code>#address-input</code> ellipsis + tooltip (<code>DD-02</code>), danger count tint on find 0-of-0, and VoiceOver labels (<code>§5.1</code>). Re-verified 75/75 checks PASS (<code>38</code> unit + <code>11</code> <code>m2_verify</code> + <code>8</code> <code>m1_ui_verify</code> + <code>17</code> <code>m1_verify</code> + <code>cora-app</code> smoke). Next: Kay visual sign-off on M1+M2, then M3 Data + privacy.</p>
+</li>
+<li>
+<p>2026-12-06 (M3 + M4 implementation &amp; verification <code>2782f30</code>, <code>ca9b71a</code>, <code>b36a411</code>): Implemented all 28 M3 FRs and 9/10 active M4 FRs — persistent SQLite v2 store (history, bookmarks/folders, downloads, site permissions/zoom, search engines, content-blocker exceptions), atomic v1 TOML settings (<code>cora_core::settings</code>), HTTPS-first upgrade, session restore w/ lazy discarded tabs, executable download warning + quarantine, History/Bookmarks/Add-Bookmark/Downloads/Clear-Data/Site-Info/Page-Actions/Share (+ pure-Rust SVG QR)/Permission-Prompt/View-Source/Toasts/Settings (10 sections)/Onboarding panels (<code>chrome/panels.js</code>), tracker blocking (<code>WKContentRuleListStore</code>), private windows (<code>with_incognito</code>), side-by-side split view, HTML5 video PiP, link hover URL pill, case-sensitive find, and tab-crash recovery (<code>ErrorKind::Crashed</code>). Added <code>m3_m4_verify</code> E2E suite &amp; <code>scripts/package_release.sh</code>. Verified clean HEAD <code>b36a411</code>: 89/89 checks PASS (<code>45</code> unit + <code>6</code> <code>m3_m4_verify</code> + <code>11</code> <code>m2_verify</code> + <code>8</code> <code>m1_ui_verify</code> + <code>17</code> <code>m1_verify</code> + <code>cora-app</code> smoke + unsigned <code>Cora.app</code> bundle + 0 XSS sinks). Remaining: P2 <code>FR-SEC-07</code> Keychain form autofill, Developer ID signing/notarization (<code>NFR-DIST-01</code>), and Kay manual/VoiceOver/hardware QA.</p>
+</li>
+<li>
+<p>2026-12-06 (Live <code>Cora.app</code> audit &amp; UX fixes): Audited full function, UI, and UX flows against <code>Cora.app</code>. Fixed <code>target=_blank</code> / <code>window.open</code> handling (<code>with_new_window_req_handler</code> + <code>open_links_in</code>), History/Bookmarks search losing input/focus on keystroke, Bookmark Manager row Edit action, native <code>NSPasteboard</code> clipboard &amp; <code>NSSharingService</code> AirDrop share + percent-encoded Mail/Messages URIs, Split View Pane 2 targeting + exit cleanup on tab close + ratio/close buttons in <code>#split-bar</code>, Private Window leak on <code>TabDuplicate</code>, Settings <code>auto_hide</code>/<code>density</code>/real <code>NSWorkspace</code> default-browser detection, <code>StartupBehavior::Home</code> URL resolution, and <code>Cora.icns</code> + <code>http</code>/<code>https</code> <code>CFBundleURLTypes</code> + ad-hoc <code>codesign</code> in <code>scripts/package_release.sh</code>. Re-verified 89/89 PASS and launched <code>Cora.app</code>.</p>
+</li>
+<li>
+<p>2026-12-08: docs 01–06 updated for Lethe 1.0.0; no code was read or run. Next: confirm new priorities, close DD-10..16 in Figma, spike B-11, choose license (B-09).</p>
+</li>
+<li>
+<p>2026-12-09: Figma updated (DD-10..16 fixed) and docs updated; no code changed. Next: rework 5 FRs, build M5, decide OD-13, OD-15, OD-17, resolve DD-17.</p>
+</li>
+<li>
+<p>2026-12-09 (later): error pages redrawn in Figma; all docs updated; task plan added; no code read or changed. Next: follow 07-TASK-PLAN.md stage 0.</p>
+</li>
+<li>
+<p>2026-12-09 (implementation baseline): <code>aaed9e4</code> passed the 87 automated checks in §8. Recorded NFR-DIST-02 and FR-MENU-06. Live Figma confirmed DD-17 and DD-21 still open. No product code changed. Next: Kay approval before T-501; identifier/data migration and last-window behavior remain separate decisions.</p>
+</li>
+<li>
+<p>2026-12-09 (T-501): renamed the app and code to Lethe. Temporary app-data copy preserved tabs, active pin, history, bookmarks and settings; a loopback login persisted with the same synthetic WebKit bundle ID. Original fixture reopened in Cora. No real profile, real bundle ID or Keychain test. Main window shows the new wordmark and symbol (not in Figma 17:12247); 16 px favicon ripples are hard to distinguish, 32 px partly distinguishable. The generated 1024 px ICNS has an 823 × 822 px opaque body; live Dock comparison is pending. Settings → About loads the 96 px icon in <code>m3_m4_verify</code>; the full layout and native About panel were not visually compared. New Tab favorites are copied from <code>cora://newtab</code> to <code>lethe://newtab</code> only if absent. Four synthetic bundle tests passed: copy with old value unchanged, retain existing Lethe value, reject malformed legacy payload, and leave empty profiles unchanged. T-507 not started.</p>
+</li>
+<li>
+<p>2026-12-09 (T-501 follow-up): Kay approved removing all support for the former name. Removed the legacy profile fallback, <code>cora.db</code>, <code>cora://</code>, the <code>CORA_*</code> variables, the New Tab favorites copy (<code>newtab_favorites</code>) and the old bundle identifier; new identifier is <code>app.lethebrowser.Lethe</code>. Code, scripts and chrome contain no former-name references except <code>collection</code> in <code>chrome/tokens.json</code>, which must match the Figma collection. Not compiled or tested here (no Rust toolchain in the sandbox); Kay must run <code>scripts/check.sh</code> and the verify programs. Data under the old identifier is not carried over.</p>
+</li>
+<li>
+<p>2026-12-09 (Figma check): compared live Figma <code>Main / Sidebar Open</code> (17:12247) with <code>chrome/style.css</code> and <code>tokens.css</code> by measured values, not by app screenshot. Differences recorded as GAP-27..29 in 05; no CSS changed because the Figma values conflict with the token scales, GAP-12 and DS-04. Next: Kay decides GAP-27..29.</p>
+</li>
+<li>
+<p>2026-12-09 (cleanup): Kay approved deleting the retired crescent brand folder and its zip; both removed along with the <code>.gitignore</code> entry. Brand assets live in <code>assets/brand/</code> and <code>Lethe-brand-assets/</code>.</p>
+</li>
+<li>
+<p>2026-12-09 (T-507): window controls were already native (transparent title bar, hidden title, full-size content view). Added per-sidebar-state traffic-light inset, <code>Close Window</code> (Cmd+Shift+W) that shares the close-request path, and a <code>window_fullscreen</code> chrome event that removes the reserved space in full screen. Not compiled or run here. Open: measure button position on the Mac, run TC-FR-MENU-06-01..03 and TC-UI-NATIVE-WINDOW-01..02. B-17 untouched.</p>
+</li>
+<li>
+<p>2026-12-09 (live check): built <code>Lethe.app</code> (debug) opened on the Mac. Sidebar-open window shows native buttons, close button measured about x 15.5 and center y 24.5 (target 16, 26; JPEG capture, about 1 px error). Collapsed, peek, full screen and Close Window not yet checked. Defect found and fixed: the address-bar security icon lost its <code>security-btn</code> class in <code>app.js</code> and rendered as a white box (introduced with the M3/M4 site info work). Needs a rebuild to confirm.</p>
+</li>
+<li>
+<p>2026-12-09 (Stage 1, T-101..T-104, T-106..T-108): wrote the shared error page template (<code>cert_error::render_error_page</code>; no icon, 480 px column, <code>Lethe/Display</code> title, detail rows with the code WebKit reported via the new <code>code</code> field of <code>Ev::NavigationFailed</code>), Search instead and Close tab actions, the Cmd+S / Cmd+Shift+S swap, the Clear data dialog per PRD 13.2, Google as default engine, and the About architecture row. Commits <code>7fc6ac7</code>, <code>09c470a</code>, <code>d4c5c51</code>, <code>2f79224</code>. T-103 is partial: the certificate reason rows wait for spike T-007. T-105 not started (privacy policy question for Kay). Nothing was built, formatted, linted or run: this session had no Rust toolchain and no app screenshot, so no Figma comparison was made. Added TC-FR-TAB-08-04 and TC-FR-HIS-03-07 (299 test cases).</p>
+</li>
+<li>
+<p>2026-12-09 (Mac build, run through the repo's own scripts): <code>cargo fmt --all</code> reformatted <code>main.rs</code> and <code>cert_error.rs</code> (commit e800e3e). After that <code>scripts/check.sh</code> exited 0 (fmt check, clippy -D warnings, workspace tests all passing). A fresh debug bundle was packaged. <code>m1_verify</code>, <code>m1_ui_verify</code>, <code>m2_verify</code> (11/11) and <code>m3_m4_verify</code> (6/6) exited 0 with no failing checks. Stage C code is now built and unit tested, but still not compared with Figma by eye and not checked in the running app for collapsed, peek and full-screen window states.</p>
+</li>
+<li>
+<p>2026-12-09 (live check of the debug bundle on the Mac, accessibility frames of the Close button, 16x16): defect found: with the first T-507 code the button never moved when the sidebar was toggled (open and collapsed both at left 15, top 16) because tao only applies the inset on <code>drawRect:</code> and after a title change, and <code>request_redraw</code> triggers neither. Fixed by re-setting the title after <code>set_traffic_light_inset</code>. tao also puts the vertical center 2 px above the y it is given, so the insets are now PRD y + 2: (16, 28) open and (18, 24) collapsed. Measured after the fix: open left 15, center y 26; collapsed left 17, center y 22. Center y matches PRD 13.4; left edge reads 1 px under the PRD value in accessibility frames (the frame has a small margin around the visible disc), so x was not changed. Peek, Address Bar on Top, full screen, Cmd+Shift+W and Cmd+M still not checked. <code>check.sh</code> exit 0 on this commit.</p>
+</li>
+<li>
+<p>2026-12-09 (T-201 memory baseline, before tab sleep, release build, Mac): <code>perf_baseline</code> example, 40 tabs on synthetic local fixtures (about 30 KB each, one host per tab, no external requests), 3 samples 10 s apart after the pages loaded. Median total physical footprint 1,141,210,624 bytes (about 1.06 GiB): app process about 31 MB, 41 WebContent processes about 1,067 MB (about 26 MB each), GPU about 29 MB, networking about 14 MB, 43 helper processes, none missing; min 1,140,227,512, max 1,141,554,664. Real sites use more, so this is a floor for comparison, not the NFR-PERF-04 target (T-205 sets the target after tab sleep). Caveat: helpers are identified by a before/after process list, and Lethe was already running during the run (its processes were excluded as already present).</p>
+</li>
+<li>
+<p>2026-12-09 (T-202, T-203 tab sleep): added <code>lethe_core::sleep</code> (policy, exemptions, idle clock, back-off), <code>Views::check_sleep</code> with a page script and WebKit camera/microphone capture state, and the app glue (<code>show_tab</code> wakes a sleeping tab from its saved state, <code>sleep_scan</code> every 15 s, <code>on_sleep_check</code> discards only after the page says it is safe and nothing changed). Mac run of <code>scripts/check.sh</code> (fmt, clippy -D warnings, tests) exit 0; <code>m1_verify</code> 17/17, <code>m1_ui_verify</code>, <code>m2_verify</code> 11/11, <code>m3_m4_verify</code> 6/6 and the new <code>sleep_verify</code> (9 checks) all exit 0. Conservative by design: a field that script pre-filled counts as edited. Not detected: Web Audio only, cross-origin frames. Not tested live: the scan loop inside the running app and a real call. Also accepts <code>*.host</code> in the exception list.</p>
+</li>
+<li>
+<p>2026-12-09 (T-204 Performance settings): new <code>PerformanceSettings</code> in <code>settings.toml</code> (<code>sleep_enabled</code>, <code>sleep_after_minutes</code> 1..1440 default 30, <code>never_sleep</code> JSON array, <code>keep_localhost_awake</code>); out-of-range values warn and fall back, invalid hosts are dropped on load. Chrome UI section follows Figma 83:3696 (cards Memory saver and For developers). Removed the old Privacy checkbox &quot;Discard inactive tabs&quot; (<code>privacy.tab_discard_idle</code> stays in the file schema, unused, so old files still load). Open: Memory on hover and Task manager rows are disabled until T-006/T-302; Kay may want the old <code>tab_discard_idle</code> key deleted from the schema.</p>
+</li>
+<li>
+<p>2026-12-09 (T-205 memory with sleep, release build, Mac): <code>perf_baseline</code>, same fixtures as T-201, 3 samples 10 s apart after the pages loaded. All awake (re-run today): median total 1,146,142,352 bytes (min 1,140,719,296, max 1,146,322,600), 41 WebContent processes. With <code>PERF_SLEEP=1</code> (39 of 40 tabs put to sleep through the same capture-state and discard calls the app uses, 1 awake): median 122,720,120 bytes (min 102,666,104, max 124,096,376): app about 29 MB, 2 WebContent processes about 44 to 64 MB, GPU about 16 MB, networking about 13 MB, 4 helpers, none missing. About 89% less. Target for NFR-PERF-04 set at &lt;= 150 MB for this fixture (about 22% above the highest sample of 124 MB); Kay asked for a smaller target than the first proposal of 250 MB. Limits: the example calls the discard path directly, not the idle timer; fixtures are light, real pages use more; the first of three sleeping samples was still settling (second and third lower in WebContent).</p>
+</li>
+<li>
+<p>2026-12-09 (Stage 2 verification on the Mac, commits 866e536, a138ce0, ad5d5ab): <code>cargo fmt --all</code> and <code>scripts/check.sh</code> exit 0; two rounds of <code>m1_verify</code> (17/17), <code>m1_ui_verify</code>, <code>m2_verify</code> (11/11), <code>m3_m4_verify</code> (6/6) and <code>sleep_verify</code> (9/9). Test fix: <code>m3_m4_verify</code> read the About icon after clicking the Performance menu, so it failed; the read now comes first. Flaky startup: three single runs timed out (<code>m2_verify</code> at CheckCollapseAndPeek twice, <code>sleep_verify</code> at Prepare once) and passed on the next run with no code change; every verify passed at least once per round. Cause not found; suspect window readiness right after a previous example. Kay's decisions: NFR-PERF-04 target lowered to 150 MB (asked for smaller than the proposed 250 MB); the unused <code>privacy.tab_discard_idle</code> key was removed from the schema and UI.</p>
+</li>
+<li>
+<p>2026-12-09 (sidebar aligned to Figma 17:12297 and 17:12429, on Kay's request): removed the brand row, the &quot;TABS&quot; label, the star inside the address bar, the avatar and the bookmarks button from the sidebar; added the window row (sidebar toggle), nav row (back, forward, reload | bookmark, share, more), the &quot;New tab&quot; row and the footer (Downloads, History, Settings). The Bookmarks panel stays reachable through the Bookmarks menu item (Opt+Cmd+B) and the command palette <code>open_bookmarks</code>. Measured with accessibility frames in the debug bundle: open state toggle (216,12), nav buttons y 52 at x 10/42/74 and 158/190/222, address bar security icon (23,104), New tab row (10,214) 240x34, footer buttons y 758; collapsed state toggle 84, back 120, forward 156, reload 192 (all 28x28, same as Figma). The traffic-light spacer is 64 px. Address bar stroke stays #6C6C70 (GAP-12, GAP-28). The peek overlay and Address Bar on Top (87:7663) were not re-measured live.</p>
+</li>
+<li>
+<p>2026-12-09 (test fixes): <code>m2_verify</code> flake fixed (hover event repeated in the poll loop; 9/9 passes in later runs). <code>sleep_verify</code> <code>TIMEOUT at phase=Prepare</code> fixed: the example now asks again after 3 s and remembers each answer (6/6 passes). Full set after the sidebar change: <code>scripts/check.sh</code> exit 0, <code>m1_verify</code> 17/17, <code>m1_ui_verify</code> exit 0, <code>m2_verify</code> 11/11, <code>m3_m4_verify</code> 6/6, <code>sleep_verify</code> ALL PASS.</p>
+</li>
+<li>
+<p>2026-12-09 (T-303 top address bar, <code>1d33017</code>): added <code>AddressBarPosition</code> and <code>show_full_url</code> to <code>AppearanceSettings</code> (toml keys <code>address_bar_position</code> = &quot;sidebar&quot;|&quot;top&quot;, <code>show_full_url</code>; invalid value falls back to sidebar with a warning). The platform layer builds a second chrome <code>WKWebView</code> the first time top mode is used (<code>lethe://chrome/index.html?region=toolbar</code>, 48 px, above the content card, top corners rounded) and shrinks the content card by 48 px with bottom corners rounded. The same chrome JS runs in both views: the toolbar view ignores events outside a small list and does not send <code>chrome_ready</code> (its page load triggers a state replay instead). Panels still open from the sidebar view, which expands over the window as before. A collapsed sidebar keeps its own full-width top bar, so the toolbar view hides while collapsed. Checked live on the Mac (debug bundle): toolbar buttons at x 280, 312, 344 and address field at x 376 (Figma 87:7663: 12, 44, 76 and 108 inside the card), address submit navigates, Back enabled after navigation, Share opens the panel, collapse and expand switch between the two layouts, Cmd+L focuses the toolbar field with the full URL selected, Show full URL off shows <code>example.com</code> until focus. Also fixed the Density control (never appended in Appearance settings). <code>scripts/check.sh</code> exit 0, <code>m2_verify</code> 11/11, <code>m3_m4_verify</code> 6/6 (now also checks the two Appearance rows and that top mode hides the sidebar nav row). Not covered: Back/Forward/Reload clicks in the toolbar beyond enabled state, split view under the toolbar, multiple windows with different positions, VoiceOver order.</p>
+</li>
+<li>
+<p>2026-12-09 (T-301 archived tabs): store schema v3 (<code>archived_tabs</code>, <code>session_activity</code>), <code>lethe-core::archive</code> policy (<code>select_for_archive</code>, <code>is_worth_archiving</code>), <code>archive_after_days</code> setting (default 7), per-tab last-active clock saved with the session so it survives restarts. A scan runs 20 s after launch and then every 10 min: pinned, active, split-pane and audio tabs stay, blank pages are closed without an archive row, and a tab is closed only after its row is saved. A toast reports how many tabs moved. New panel Archived tabs (History menu, Shift+Cmd+E, palette) with search, Restore and empty state; Restore opens the URL and removes the row (row is put back if opening fails). Test hook: <code>LETHE_CLOCK_OFFSET_DAYS</code>. <code>scripts/check.sh</code> exit 0 (new unit tests in core and store), <code>m2_verify</code> 11/11, <code>m3_m4_verify</code> 6/6 (now also checks the panel's empty, list, restore and no-match states), debug bundle builds. Not covered live: a full manual run of TC-FR-TAB-16-01 with the clock offset.</p>
+</li>
+<li>
+<p>2026-12-09 (T-306 downloads settings): <code>DownloadSettings</code> gained <code>ask_each_time</code> (default off), <code>notify_on_complete</code> (default on) and <code>cleanup_list</code> (default off; removes finished list rows older than 30 days, never the files). The download folder was hard-coded to <code>~/Downloads</code> and ignored <code>settings.toml</code>; it is now read from the setting (<code>~</code> expanded, relative paths rejected, falls back to <code>~/Downloads</code>) through <code>lethe_platform_macos::set_download_config</code>, applied at start-up and after each settings change. <code>rfd</code> (macOS only, no default features) provides the native folder picker (<code>downloads_choose_folder</code> command, Choose... button) and the save panel for Ask each time; cancelling the panel cancels the download with no row and no toast. Failures always toast; success toast follows the notification setting. The list cleanup runs at start-up, after a settings change and every 10 min. Settings &gt; Downloads now has the folder row with Choose..., and four checkboxes. <code>scripts/check.sh</code> exit 0 (new tests: settings round trip and path resolution, store purge), <code>m2_verify</code> 11/11, <code>m3_m4_verify</code> 6/6 (checks the four checkboxes and the Choose button), debug bundle builds. Not covered live: the native folder picker and save panel (background computer use cannot drive them), a real download into a changed folder (TC-FR-SET-11-01/02 stay manual).</p>
+</li>
+<li>
+<p>2026-12-09 (T-307 profiles): <code>lethe-core::profiles</code> keeps <code>profiles.json</code> (list, active id; repaired when damaged; ids are <code>default</code> or 32 hex digits so nothing unsafe reaches a path). The default profile keeps the existing data folder and WebKit's default data store, so upgrading loses nothing. Other profiles use <code>profiles/&lt;id&gt;/lethe.db</code> and a persistent WebKit data store named by the 16-byte id (<code>with_data_store_identifier</code>, macOS 14+; private windows still use a non-persistent store). <code>profiles_supported()</code> reads <code>sw_vers</code>; below 14 creation is refused and a saved non-default profile falls back to default, because wry would otherwise share the default store silently. Settings &gt; Profiles: list, Switch, New profile (name, copy bookmarks), Delete with an inline warning and Cancel/Delete; delete needs <code>confirmed: true</code> in the command too, and the default and active profiles cannot be deleted. Switching saves the session, writes the active id, starts a new copy of the app and exits; a failed launch reverts the id and the app keeps running. Settings, UI prefs and the profile list stay shared. <code>scripts/check.sh</code> exit 0 (new tests: profile list, paths and ids, macOS version parse, bookmark copy), <code>m2_verify</code> 11/11, <code>m3_m4_verify</code> 6/6 (checks rows, Switch, no Delete on the active profile, confirm text, unsupported notice), debug bundle builds. Not verified live: creating and switching a profile in a real window, cookie isolation between profiles (TC-FR-SET-10-01..03 stay manual), whether the relaunched process comes to the front from a <code>.app</code>. Passwords per profile wait for T-404 (no password manager yet). No avatar or profile indicator outside Settings.</p>
+</li>
+<li>
+<p>2026-12-09 (T-307 live check and fixes): a live run in a real window found two bugs, both fixed. (1) The chrome sent <code>&quot;args&quot;:{}</code> for commands with no fields, and serde rejects that for unit variants, so the profile list stayed empty (also hit <code>settings_query</code>, <code>onboarding_finish</code>, <code>downloads_clear</code>, <code>downloads_choose_folder</code>); <code>parse_request</code> now retries without an empty <code>args</code> object (test <code>unit_commands_accept_an_empty_args_object</code>). (2) A child started directly from the old process died with it; a bundled app is now relaunched through LaunchServices (<code>/usr/bin/open -n --env LETHE_DATA_DIR/LETHE_STATE_DIR</code>), a bare binary still spawns directly (tests in <code>relaunch_tests</code>). Verified live on a debug bundle with a fresh data dir: list shows Default, New profile creates Work, Switch relaunches with Work active, Switch back restores Default, Delete shows the warning, Cancel keeps the profile, confirm removes it and its folder, no rejected IPC lines in the log. Still not verified: cookie isolation between profiles (manual TC-FR-SET-10-01..03), and a macOS below 14 fallback.</p>
+</li>
+<li>
+<p>2026-12-09 (design, T-309): Kay asked for profile switching outside Settings. Added four nodes in Figma section <code>UI · v1.0.0 Tambahan</code> (row at y 6450): <code>Main / Profile Chip</code> (the footer avatar &quot;K&quot; becomes a chip with avatar and name), <code>Overlay / Profile Switcher</code> (popover: Profiles list with check on the active one, New profile, Manage profiles, note that switching restarts Lethe), <code>Menu bar / Profiles</code> (native menu, same list) and a legend card. <code>Settings / Profiles</code> is unchanged. PRD FR-SET-10 and test case TC-FR-SET-10-04 updated; task T-309 added to 07. Not built yet. Open design points: avatar colours are assigned per profile (no setting), long names are cut with an ellipsis, no shortcut for the menu items.</p>
+</li>
+<li>
+<p>2026-12-09 (T-309, T-401, T-402 built): T-309: profile chip in the sidebar footer plus popover (list with check, New profile, Manage profiles) and a native <code>Profiles</code> menu in the menu bar; both call the same <code>switch_profile</code> path as Settings; New and Manage open Settings &gt; Profiles. T-401: <code>Close others</code> and <code>Close below</code> ask first when 3 or more tabs would close (pinned tabs never count); dialog has &quot;Don't ask again&quot;, backed by <code>sidebar.confirm_close_many_tabs</code> (default on, also in Settings &gt; Sidebar &amp; Tabs). T-402: Settings &gt; Profiles has a Backup section. Export writes <code>lethe-backup/lethe-bookmarks.html</code> and <code>lethe-settings.toml</code> (a numbered folder if the name is taken); no passwords or cookies. Import reads a bookmarks HTML (http/https links only, folders kept) or a settings TOML (refused when from a newer schema or read-only). Verified by unit tests (backup round trip, other browsers' HTML, garbage input, close-confirm counts and rule), M3/M4 DOM checks (chip, popover, close-tabs dialog, Backup buttons) and the packaged build. Live check in a real window: the footer chip shows <code>Default</code>; the menu bar <code>Profiles &gt; Manage Profiles…</code> opens Settings &gt; Profiles with the new Backup rows (Export…, Import…). NOT yet verified live: the popover click (the background click tool refuses <code>aria-haspopup</code> controls; DOM-checked instead), native folder and file panels, Profiles menu check marks with 2 or more profiles, switching from the chip or menu, and the close-tabs dialog in a window.</p>
+</li>
+<li>
+<p>2026-12-10 (window buttons, <code>b1e2765</code>..<code>603b9a1</code>, on Kay's requests; built with <code>scripts/build_local.sh</code> and checked live on the Mac): (1) Full screen with the sidebar open: the sidebar's top row draws the three buttons (14 px, pitch 23, center y 26) and the native reveal strip is gone (title bar container hidden in full screen). (2) Glyphs follow the system: close cross, minimize bar, zoom as two triangles and, in full screen, the exit form; colors and opacity tuned to the native ones, no tooltips. (3) Peek card: first drawn buttons with the card padding (11 px, aligned with the tab rows), no back, forward or reload (they belong to the open sidebar), toggle button mirrored on the right edge (center y 26). (4) Kay asked for the same traffic lights with the sidebar hidden and open: the peek card now shows the native buttons (inset 19, 28, hidden again when the peek closes), measured live to match the open sidebar in size, pitch and glyphs; the drawn buttons remain only for native full screen. (5) Kay asked to follow the community file &quot;Mac OS Traffic Light Buttons&quot; for the drawn buttons: tokens <code>--color-window-*-rim</code> and opaque glyph colors added in <code>tokens.css</code>; the reference zoom glyph slants &quot;&quot; while the system one on this Mac is &quot;/&quot;, so the system form was kept. <code>scripts/check.sh</code> exit 0, <code>m3_m4_verify</code> 6/6 (new checks: drawn buttons only in full screen, none in peek outside full screen). Figma: peek overlays and sidebar frames hold the same circles (native colors). Not done: Option-click, macOS 14, second display, VoiceOver, full TC-UI-NATIVE-WINDOW-01/02 walkthrough. Open for Kay: whether &quot;Always collapsed&quot; disables peek, whether the collapsed toolbar drops back, forward and reload, and whether peek pushes content.</p>
+</li>
+<li>
+<p>2026-12-10 (sidebar peek and auto-hide, Kay's decisions, <code>scripts/build_local.sh</code>, checked live): The &quot;Always collapsed&quot; option was removed from Settings (<code>SidebarAutoHide</code> is now <code>Never</code> or <code>OnHover</code>; an old <code>auto_hide = &quot;always&quot;</code> in settings.toml is read as <code>OnHover</code>, unit test <code>removed_always_collapsed_value_keeps_hover_peek</code>). Auto-hide is now a segmented control (Never | On hover) because a native select fires no change event when the same option is picked again, so choosing &quot;Never&quot; while the sidebar was collapsed by hand did nothing; the segmented control re-applies the choice on every click and opens the sidebar. Back, forward and reload are hidden only in the peek card; the collapsed toolbar keeps them. Peek does not push the page. <code>scripts/check.sh</code> exit 0, <code>m3_m4_verify</code> 6/6. Checked live: with the sidebar collapsed by Cmd+S, clicking &quot;Never&quot; opens it; &quot;On hover&quot; collapses it; the final setting was left at &quot;Never&quot;. B-17 (last window) still open.</p>
+</li>
+<li>
+<p>2026-12-10 (auto-hide &quot;Never&quot; locks the sidebar open, Kay's request, <code>scripts/build_local.sh</code>, checked live): With Settings &gt; Auto-hide sidebar = &quot;Never&quot; the toggle button is hidden, Cmd+S, the palette command and the toggle IPC commands do nothing, and View &gt; Toggle Sidebar is greyed out; a sidebar collapsed in an earlier session no longer carries over to a launch with &quot;Never&quot;. New <code>WindowState.sidebar_locked</code> and <code>locked</code> on the <code>sidebar_state</code> event. &quot;On hover&quot; restores the button and Cmd+S. <code>scripts/check.sh</code> exit 0, <code>m3_m4_verify</code> 6/6. Checked live: Never shows no button and Cmd+S leaves the sidebar open; On hover shows the button and Cmd+S toggles; the final setting was left at &quot;Never&quot;.</p>
+</li>
+<li>
+<p>2026-12-10 (address bar always in the header, Kay's request, <code>scripts/build_local.sh</code>): with the sidebar open, back, forward, reload, the address bar, bookmark, share and more now live only in the header above the page (the existing top toolbar, Figma 87:7663); the sidebar no longer draws them. The &quot;Address bar position&quot; setting was removed from Settings &gt; Appearance; <code>AddressBarPosition</code> defaults to <code>Top</code>, an old <code>&quot;sidebar&quot;</code> value is read as <code>Top</code> without a warning (test <code>address_bar_defaults_and_invalid_value</code>), and a settings patch for the position is ignored. FR-NAV-09 and FR-SET-14 text in the PRD and test plans updated.</p>
+</li>
+<li>
+<p>2026-12-10 (Figma sync for the header address bar and the Auto-hide lock): in the Figma file <code>lethe</code>, the six screens that still drew the navigation row and address bar inside the sidebar (Main / Sidebar Open 17:12247, Overlay / Command Palette 17:12627, Sidebar / Tab Context Menu + States 17:14302, Overlay / Find in Page 17:14577, Main / Profile Chip 119:5146, Overlay / Profile Switcher 119:5365) now follow <code>Main / Address Bar on Top</code> (87:7663): no Nav Row or AddressBar in the sidebar, a <code>Page Toolbar</code> plus divider at the top of the Content Card, Bottom Row kept at y 938, and the tab context menu moved up with its tab. Settings / Appearance lost the &quot;Address bar position&quot; row (only &quot;Show full URL&quot; remains under ADDRESS BAR). Settings / Sidebar &amp; Tabs already shows the Never | On hover segmented control. Not changed, and not in the app either: Appearance still draws &quot;Sidebar position&quot; and &quot;Sidebar width&quot; rows, and the Auto-hide lock (no toggle button under &quot;Never&quot;) has no separate frame.</p>
+</li>
+<li>
+<p>2026-12-10 (test run and status of the 17 TODO rows, <code>9aa9e4e</code>, run on this Mac): <code>cargo fmt --check</code>, <code>scripts/check.sh</code> (clippy <code>-D warnings</code>, 92 workspace tests), <code>m1_verify</code> 17/17, <code>m1_ui_verify</code> 8/8, <code>m2_verify</code> 11/11 and <code>m3_m4_verify</code> 6/6 pass. The first <code>m2_verify</code> run failed FR-TAB-08-COLLAPSE-PEEK because the harness read the shadow from <code>#sidebar</code>, while the peek card (since <code>1299939</code>) draws it on <code>.sidebar-body</code>; the harness was fixed in <code>9aa9e4e</code> and the rerun passed. Rule used, same as the M1–M4 rows: a row with code is raised to DONE with test PART when the automated checks for its reworked behaviour pass; Manual TCs are listed as &quot;Needs manual testing&quot; in the row and are not counted as passed. Result: DONE FR-TAB-08, FR-MENU-06, FR-ERR-01, FR-ERR-02, FR-ERR-03; DOING FR-SEC-05 (certificate rows wait for T-007), FR-SET-09 (memory on hover and Task manager wait for FR-TAB-15), FR-ONB-01 (Privacy step drawn; crash switch, update default and policy sentence wait for T-002, T-003, T-005); TODO with code but no automated check FR-HIS-03, FR-SET-04, FR-SET-07; TODO not built FR-SEC-07, FR-SEC-08, FR-SET-13, FR-ONB-02, FR-ERR-04, FR-TAB-15. Dashboard from <code>tracker_stats.py</code>: DONE 68, DOING 3, TODO 9, DROPPED 1.</p>
+</li>
+<li>
+<p>2026-12-10 (B-17 decision, Kay): closing the last window quits Lethe at once. This is the built behavior (<code>close_window</code> writes the session and exits when no window is left), so no code changes. Recorded in 01-BRD.md OD-19, 02-PRD.md §13.4, 07-TASK-PLAN.md T-507, the FR-MENU-06 row and B-17 (CLOSED). TC-FR-MENU-06-04 (Dock reopen) is marked N/A in 04, not run and not counted as a failure; the 04 count summary is now Auto 25, Manual 271, N/A 3.</p>
+</li>
+<li>
+<p>2026-12-10 (Figma sync: Appearance and the Auto-hide lock, checked by screenshot): Settings / Appearance (17:11339) lost the SIDEBAR section (&quot;Sidebar position&quot;, &quot;Sidebar width&quot;), which the app does not have; ADDRESS BAR and LAYOUT moved up. New frame <code>Main / Sidebar Locked (Auto-hide Never)</code> (157:8689) in <code>UI · v1.0.0 Tambahan</code>, with title 157:8814 and note 157:8815: a copy of Main / Sidebar Open without the sidebar toggle button; the section grew to 10640 px high, no overlaps. Still differs from the app, not changed: Appearance draws &quot;Show favicons in tabs&quot; and an ACCENT section (the app has neither) and no hint under &quot;Show full URL&quot;. Frame 122:5766 is not in the file (no node on either page) and no document records what it showed, so it was not recreated; waiting for Kay to say what it held.</p>
+</li>
+<li>
+<p>2026-12-10 (Stage 0 spikes T-006, T-007, T-008): all three feasible, written in 03 §9.2 with a reproducible probe in <code>spikes/stage0-webkit-probe/</code> (run on macOS 26.7.1; macOS 14 not run; nothing written to the Keychain; no Lethe code changed). T-006: one WebContent process per tab, pid from the private <code>_webProcessIdentifier</code>, footprint and CPU from <code>proc_pid_rusage</code> (a CPU loop in one tab showed only in that tab's pid). T-007: the peer <code>SecTrust</code> comes with the failed navigation (reason −67843 read, chain subject/issuer/expiry read); path, proxy and DNS checks need no extra permission; no Wi-Fi name. T-008: a handler in a named content world is invisible to the page and can capture a submit and fill fields. B-11, B-14 and B-15 CLOSED. This clears the spike blockers of T-103 (T-007), T-302 (T-006), T-403 (T-007) and T-404 (T-008); none of these tasks was started.</p>
+</li>
+<li>
+<p>2026-12-10 (Stage 0 decisions, Kay, asked in chat): repository on GitHub under Kay's personal account (OD-12; address not set); write a short privacy policy and keep the onboarding sentence (OD-18; text not written); show a server's own 404 page (OD-15; FR-ERR-02 back to DOING until T-104 changes the code and its checks); &quot;Automatically update Lethe&quot; defaults to off (DD-17, GAP-22) and Welcome gets a Skip button (DD-21, GAP-25), both still to be drawn in Figma. Still open: license (Kay asked for an explanation of MPL-2.0, MIT and GPL-3.0 first), crash report destination (Kay asked whether reports can go by email with the log attached, moving to a server later), and the brand message (Kay asked Claude to propose more professional wording). Dashboard from <code>tracker_stats.py</code>: DONE 67, DOING 4, TODO 9.</p>
+</li>
+<li>
+<p>2026-12-10 (T-001 license, Kay): MPL-2.0 (01 OD-11). With the repository decision, T-001 is done and B-09 is CLOSED. The LICENSE file and <code>license = &quot;MPL-2.0&quot;</code> in the workspace <code>Cargo.toml</code> (now <code>UNLICENSED</code>) wait for T-503; no code changed. T-304 still needs the repository address.</p>
+</li>
+<li>
+<p>2026-12-10 (T-003 crash report destination, Kay): by email. Lethe opens a draft in the user's mail app with the report attached and the user sends it; no server for now, a server may follow once the app is stable (01 OD-17). B-13 CLOSED; FR-SEC-08 text in 02, 03 §5.10 and TC-FR-SEC-08-02 updated. Open: the project email address (needed before T-308). No code changed.</p>
+</li>
+<li>
+<p>2026-12-10 (T-004 brand message, Kay): &quot;Stays light, however many tabs you open.&quot;, chosen from three wordings Claude proposed (01 OD-13, PRD G5). With the 404 decision T-004 is done and B-12 is CLOSED. The only brand copy in the app, the Welcome subtitle &quot;An open-source browser that stays light, even with many tabs.&quot;, already matches; no code changed. Stage 0 decisions T-001 to T-005 are now all made; still to set: the repository address, the project email address, and the privacy policy text.</p>
+</li>
+<li>
+<p>2026-12-10 (T-005 in Figma, checked by screenshot): Settings / About (17:12119): the &quot;Automatically update Lethe&quot; switch (17:12217) swapped from Toggle/on to Toggle/off; the app already defaults to off. Onboarding / 1 Welcome (17:13197): ghost &quot;Skip&quot; (copy of the Import step's ghost button) added before Get started, as in TC-UI-ONBOARDING-1-WELCOME-03. GAP-22, GAP-25, DD-17 and DD-21 CLOSED, so T-005 is done. The app's Welcome step still shows only Get started; adding Skip there is part of T-105. No code changed.</p>
+</li>
+<li>
+<p>2026-12-10 (T-104, Kay's OD-15 decision, <code>fb7a6f0</code>): a server's own 404 page is now shown as the server sent it. <code>navigation.rs</code> forwards every navigation response to Wry instead of cancelling 404s; <code>ErrorKind::PageNotFound</code> and its page were removed; Lethe's error page stays for unreachable hosts (Retry, Go back, Search instead). A 404 with an empty body is expected to show a blank page (not tested). Checks: <code>check.sh</code> (92 tests), <code>m1_verify</code> 17/17 with the new FR-ERR-02-404-server-page, <code>m1_ui_verify</code> 8/8 (error buttons on the unreachable page), <code>m2_verify</code> 11/11, <code>m3_m4_verify</code> 6/6. Built with <code>scripts/build_local.sh</code> (<code>lethe-fb7a6f0-043851</code>, older bundle removed); not checked live. FR-ERR-02 back to DONE (test PART). Docs: PRD §13.1/13.3 (no Page not found page), 03 §5.5a and FR-ERR-02 row, TC-FR-ERR-02-01. Dashboard from <code>tracker_stats.py</code>: DONE 68, DOING 3, TODO 9.</p>
+</li>
+<li>
+<p>2026-12-10 (T-103, <code>aad2f93</code>): the certificate error page now says why verification failed. New <code>cert_trust.rs</code> reads the failed connection's <code>SecTrust</code> and reports issuer trust, certificate name or host mismatch, and an expired or not-yet-valid date; <code>CertReport</code> travels in <code>Ev::NavigationFailed</code> and the app keeps it in <code>TabError</code> for the Advanced page. A &quot;Certificate date&quot; row was added to the two rows in Figma (shown only when the date fails). Known limit: a name mismatch is not reported when the TLS check meets another failure first (03 §5.5a). Test fixtures <code>fixtures/*.der</code> are public certificates; their private keys were never saved. Checks: <code>check.sh</code> (99 tests), <code>m1_verify</code> 18/18, <code>m1_ui_verify</code> 8/8, <code>m2_verify</code> 11/11, <code>m3_m4_verify</code> 6/6. Not checked live: the page in the built app, <code>expired.badssl.com</code>, macOS 14. FR-SEC-05 DONE (test PART). Docs: PRD §13.3, 03 §5.5a, TC-FR-SEC-05-05. Dashboard from <code>tracker_stats.py</code>: DONE 69, DOING 2, TODO 9.</p>
+</li>
+<li>
+<p>2026-12-10 (Kay asked for all tasks without approvals): T-105 <code>333f780</code> (Skip, Privacy step, privacy policy <code>PRIVACY.md</code>, B-16 closed) and checks for T-105, T-107, T-108 <code>80e7f78</code> (<code>m3_m4_verify</code> 12/12). The policy text was written by Claude from what the code does; not legally reviewed. FR-ONB-01, FR-HIS-03, FR-SET-04, FR-SET-07 DONE (test PART).</p>
+</li>
+<li>
+<p>2026-12-10: T-305 <code>ca3dfa9</code> (import states). Differences from Figma frames 84:6440/6547/6652: only the Bookmarks row (History and Passwords import not built) and no Cancel button.</p>
+</li>
+<li>
+<p>2026-12-10: T-304 <code>77c8855</code> (About open-source entries). The repository name is still cora; rename it on GitHub or change REPO_URL in chrome/panels.js.</p>
+</li>
+<li>
+<p>2026-12-10: T-302 <code>eae61f3</code>. Limits: the task manager covers the current window only; total memory is the page processes, not the app or WebKit helper processes; a manual Sleep refused by the page check shows a toast with the reason.</p>
+</li>
+<li>
+<p>2026-12-10: T-308 <code>b98ed23</code>. Set <code>CRASH_REPORT_EMAIL</code> in crates/lethe-app/src/handlers.rs when the address exists. WebKit tab crashes are not reported (they are not Lethe code failing).</p>
+</li>
+<li>
+<p>2026-12-10: T-403 <code>4dac037</code>. Checks: check.sh, m1_verify 18/18, m1_ui_verify 8/8, m2_verify 11/11, m3_m4_verify 19/19. New bundle built with scripts/build_local.sh (older bundle removed), not opened. Stopped here on the usage limit. Left: T-404 password manager; Stage 5 (T-502..T-506); PRD, 03, 04, 05 and Figma updates for T-105, T-302, T-305, T-308, T-403; tracker dashboard line.</p>
+</li>
+<li>
+<p>2026-12-10: T-404 <code>71c8811</code>, <code>166da5f</code>, <code>a4ccdcf</code>. Decisions taken without asking: HTTPS or local HTTP only; no save offer in private windows; clearing saved passwords ignores the time range; PRIVACY.md gained a &quot;Saved passwords&quot; paragraph.</p>
+</li>
+<li>
+<p>2026-12-10: Stage 5 automated parts: T-503 <code>0216544</code>; T-504 and T-505 checks <code>d65051c</code>. Not done: T-506 signing, <code>cargo audit</code>, macOS 14, VoiceOver by a person.</p>
+</li>
+<li>
+<p>2026-12-10: <code>b34cd50</code> adds the &quot;Offer to save passwords&quot; switch from the design; check.sh, m3_m4_verify 24/24, password_verify 5/5. Figma updated to the app: Import frames (bookmarks only, no Cancel), Diagnose (Proxy row), privacy policy links, Settings / Privacy &amp; Security (rows that are not built are hidden: Do Not Track, Cookies, three blocking levels).</p>
+</li>
+<li>
+<p>2026-12-10: <code>cargo-audit</code> installed with the owner's approval; first run found three advisories in serde_json 1.0.154, fixed in <code>2d69a2d</code>.</p>
+</li>
+<li>
+<p>2026-12-10 (Settings audit, <code>28a204b</code>, <code>ccb1366</code>, <code>8dd6efe</code>): FR-SET-02..05 re-checked against the app and four gaps closed or removed from scope; FR-SET-03 back to DOING. New harness <code>tab_prefs_verify</code> 5/5; <code>m3_m4_verify</code> 25/25.</p>
+</li>
+<li>
+<p>2026-12-10 (<code>7b247e2</code>): <code>scripts/check.sh</code> with 114 tests (1 ignored), m1 18/18, m1_ui pass, m2 11/11, m3_m4 25/25, password 5/5, tab_prefs 5/5; bundle <code>lethe-7b247e2-110411</code>. Figma <code>lethe</code>: Settings General, Appearance, Sidebar &amp; Tabs and About matched to the app (removed rows hidden); added Never saved list and Add, Delete and Update password dialogs. Not built: the About row &quot;Open source licenses&quot;; third-party licence notices must ship with a distributed build (T-506; done 2026-12-10, <code>d6c4756</code>).</p>
+</li>
+<li>
+<p>2026-12-10 (requirement audit at <code>e147b61</code>, code reading, no app interaction): 18 requirements set to DOING or TODO and defects logged; three are S1 (camera and microphone granted to every site, permission settings ignored, clear data hits the wrong profile). Several earlier tracker notes claimed features that are not in the code. No code changed.</p>
+</li>
+<li>
+<p>2026-12-10 (fixes after the audit): DEF-02 to DEF-14 fixed in <code>7dbb52a</code>, <code>46037d5</code>, <code>5403be2</code>, <code>fa81cb8</code>, <code>976fc8a</code>, <code>e9ff82b</code>, <code>bbf8361</code>, <code>14ee12c</code>. Decisions taken while the owner was away (made with Claude Opus, all reversible): answers to permission prompts are always remembered; location through a script bridge and CoreLocation, no private geolocation SPI; no notifications in 1.0.0; HTTP warning exempts local addresses; tab audio and mute use the private WebKit selectors <code>_isPlayingAudio</code> and <code>_setPageMuted:</code> behind <code>respondsToSelector:</code>; downloads pause by keeping resume data. New dependencies already in the build graph: <code>objc2-core-location</code>, <code>objc2-app-kit</code>. Still open: DEF-15 to DEF-19.</p>
+</li>
+<li>
+<p>2026-12-10 (verification after the fixes): unit tests 122 passed, 1 ignored (Keychain); WKWebView harnesses 117 of 117 checks passed (m1, m1_ui, m2, m3_m4, password, tab_prefs, privacy, permission, download, menu, https, audio). Figma updated: Permission prompt, Site info (no Notifications row), Downloads (pause, resume, private), new frame &quot;Error · Not secure (HTTP)&quot;, new icon <code>Icon/pause</code>. Not done: manual pass in the bundled app.</p>
+</li>
+<li>
+<p>2026-12-10 (one address and sidebar layout, <code>4f90abc</code>, <code>a2fd1c9</code>, Kay's request): the Figma page <code>lethe</code> now uses the <code>Main / Address Bar on Top</code> sidebar and toolbar on every browser window frame, including hidden-sidebar, popover, error, split, private and overview frames (Settings and Onboarding unchanged); the app follows. Layout decisions were taken by an Opus review as Kay asked (not asked again). Harnesses now run unseen (no window, Dock icon or focus). <code>check.sh</code> passes; 13 harnesses, 126 checks, pass.</p>
+</li>
+<li>
+<p>2026-12-10 (<code>layout_verify</code>, new): AppKit hit testing on the real views confirms which view takes a click: toolbar with the sidebar open and over Lethe pages, popover layer over the toolbar, bar and page with the sidebar hidden. 5 of 5 pass (14 harnesses, 131 checks).</p>
+</li>
+<li>
+<p>2026-12-10 (re-check of open work, no code change): DEF-20 recorded (split pane focus); DD-22 and the NFR-DIST-02 note brought up to date.</p>
+</li>
+<li>
+<p>2026-12-10 (Kay: finish the remaining code work): DEF-15..DEF-20 fixed; NFR-PERF-02 first measurement. Choices by an Opus subagent: certificate fields, 320 pt split minimum, banner placement and daily check, history checkbox with 90 days/10,000, memory pressure on by default. Added by the implementer: View menu split resizing (keyboard access) and the privacy policy line about the update check.</p>
+</li>
+<li>
+<p>2026-12-10: Figma NOT updated for the DEF-15..20 work (Desktop Bridge plugin not connected). Pending in Figma: certificate rows in Site info; update banner (sidebar card and hidden-sidebar strip); history checkbox on Onboarding / 2 Import and Bookmarks; &quot;Free memory when macOS runs low&quot; in Settings / Performance; Split view without the narrower/even/wider buttons, with the divider hover line.</p>
+</li>
+<li>
+<p>2026-12-10: Figma updated for DEF-15..20 (page lethe): certificate rows in Site info; new frames Main / Update banner, Main / Update banner · Sidebar hidden, Split view · Divider hover; split bar in Split view; history checkbox on Onboarding / 2 Import and Bookmarks (with the three import buttons the app has); memory switch in Settings / Performance. Hidden, not deleted: the old &quot;restart to apply&quot; banner in Toasts and the &quot;Add bookmark&quot; button on Bookmarks, neither of which exists in the app (FR-BKM-01 is the Cmd+D popover). This supersedes the earlier &quot;Figma NOT updated&quot; line.</p>
+</li>
+<li>
+<p>2026-12-10 (Kay: record in the task plan what has been done): 07 now has a status per task, the work done outside the list and the remaining work. Fixed the stale former-name file names in the NFR-DIST-01 row.</p>
+</li>
+<li>
+<p>2026-12-10 (Kay: do the license notices and version): version 1.0.0 (<code>c18ca6e</code>); third-party notices (<code>d6c4756</code>). Lucide license text fetched from the lucide-icons repository; the Lethe Hand font is Lethe's own (name table: drawn for the Lethe browser); the blocker rules are Lethe's own list. 12 objc2-family crates publish no license file: listed by name with the MIT text. Not legally reviewed. Figma Settings / About: version line, and the two Read rows as in the app; the old link card is hidden.</p>
+</li>
+<li>
+<p>2026-12-10 (Kay: why do Google and YouTube look like old HTML): DEF-21 fixed in <code>798c0ff</code>, NFR-COMPAT-01 added. Choice by the implementer: send exactly Safari's user agent, no Lethe token. Run: <code>check.sh</code> 138 passed, 1 ignored; all 15 harnesses passed (the user agent check was added to <code>privacy_verify</code>).</p>
+</li>
+<li>
+<p>2026-12-10 (Kay: Google still shows the old page): the installed build was running. The restored active tab comes back from WebKit's cache (back/forward restore), so a page cached before DEF-21 stays old until Reload (⌘R). Reproduced and confirmed unseen: restore shows the old page with nothing transferred, Reload shows the current one. No app change: only builds before <code>798c0ff</code> cached such pages and none was released. Also fixed a test leak: <code>m1_verify</code> left its TLS server running.</p>
+</li>
+<li>
+<p>2026-12-10 (Kay: fix the findings in 08, check the technical items, delete Cora): UI-01 to UI-07 and TK-01 to TK-05 handled (statuses in 08). Choices by Opus subagents, all reversible: sleeping tab shown by a dimmed icon and the word asleep; icons saved as capped data URLs, never for private windows; the memory pressure rule. Changed by the implementer from the recommendation: the icon is downloaded natively without cookies, not fetched inside the page, because the in-page fetch stopped Back/Forward from finishing in <code>m1_verify</code>. Cora (app bundle and data) and 41 MB of test data were moved to the Trash, not erased.</p>
+</li>
+<li>
+<p>2026-12-10: Figma (page lethe) updated for UI-03: components Tab/asleep and PinnedTab/asleep (icon at 50% opacity). No other Figma change was needed for this round.</p>
+</li>
+<li>
+<p>2026-12-10: Kay reports that signing in to Google works in the build installed from <code>774dc00</code> (UI-06 closed). The rest of the manual pass (KY-01) is still open.</p>
+</li>
+<li>
+<p>2026-12-10 (Kay: can <code>lethe://chrome</code> be renamed): the interface is now served from <code>lethe://ui</code> (<code>d0c50ad</code>), name chosen by an Opus subagent. The source folder <code>chrome/</code> and code names such as <code>chrome_ready</code> keep the browser-industry word; users do not see them. <code>check.sh</code> 141 passed, 1 ignored; all 15 harnesses passed. Earlier lines in this log and the S3 spike keep the old address.</p>
+</li>
+<li>
+<p>2026-12-10 (Kay: is Lethe really light?): measured on this 8 GB Mac, three runs each, windows unseen, <code>perf_baseline</code> against headless Google Chrome 158 with an empty profile on the same pages (google, youtube, github, a Wikipedia article, apple, bbc news, detik, MDN). Footprint of all processes: one tab Lethe 188 MB, Chrome 235 MB; eight tabs Lethe 937 MB (blocker on, as shipped) or 1,142 MB (blocker off), Chrome 1,213 MB; Lethe with seven asleep 163 MB. Installed size: Lethe 8 MB (WebKit is part of macOS), Chrome 1.5 GB. Limits: headless Chrome has no interface of its own and does not throttle like the real one, so CPU is not compared and Chrome's memory is probably low; Chrome's Memory Saver and Safari were not measured; the harness has Lethe's views and interface but not the app's store and timers; sites change between runs.</p>
+</li>
+<li>
+<p>2026-12-10 (Kay: compare with Twig and Safari): installed apps with throwaway profiles on this 8 GB Mac, same pages as the Chrome comparison, footprint of all processes (medians). One tab: Lethe 198 MB (blocker off 202), Twig 0.1.3 206, Safari 26.6.2 235. Eight sites: Lethe 1,066 (2 runs; blocker off 1,216), Twig 1,061 (1,010-1,301), Safari 1,522-2,037 (2 runs). Idle CPU per 21 s with one tab: Lethe 0.75 s before DEF-25, Twig 0.01, Safari about 1.0; eight tabs: Lethe about 1.1, Twig 5.1. Method and limits: Lethe and Twig windows transparent and unfocused through a temporary injected library (Twig from a re-signed copy), links handed over as macOS does; Safari through WebDriver with its window visible, so its figures are not strictly comparable. One run disturbed by Safari being opened was dropped and repeated. The user's Lethe and Twig data were unchanged.</p>
+</li>
+<li>
+<p>2026-12-10 (Kay: can Lethe be lighter): DEF-25 fixed (<code>b1ea311</code>, idle CPU with one tab 0.07-0.32 s per 21 s after). Awake tab cap added (<code>272bf0f</code>), rule chosen by an Opus subagent, reversible: four background tabs, 5 minutes. Settings text changed in the app and in Figma (Settings / Performance). Not done: sharing one web process between sidebar and toolbar.</p>
+</li>
+<li>
+<p>2026-12-10 (Kay: Lethe as default browser; import from other browsers fails): DEF-26 and DEF-27 fixed (<code>3ef17c8</code>, <code>52744fe</code>). Old test bundles still registered with macOS as browsers (two LetheSmoke, one Cora) moved to the Trash. Not verified: the macOS default-browser confirmation, and whether System Settings lists Lethe in its menu.</p>
+</li>
+<li>
+<p>2026-12-10 (Kay: bookmarks are not in Lethe; default browser worked): 86 Dia bookmarks were saved and listed correctly, checked with a temporary copy of the profile (deleted afterwards). DEF-28: a Bookmarks button at the bottom of the sidebar, chosen by an Opus subagent over a sidebar section or a bookmarks bar, reversible. Added to the app and Figma.</p>
+</li>
+<li>
+<p>2026-12-10 (Kay: how do pins and bookmarks work, can they be like Dia?): before this, a closed pin disappeared and imports flattened folders. Design chosen by an Opus subagent, reversible: nested folders, a collapsible Bookmarks section under the pins, a restore choice for already imported bookmarks, pins that survive closing. Deferred: pinned tab groups (Dia's own behaviour is only known from public descriptions; a screenshot from Kay would settle it), a favorites row, close all unpinned, Spaces, multi-select, undo of delete. Commits <code>0722b1a</code>, <code>b3d9f4d</code>, <code>e8b2718</code>, <code>f6fc8c5</code>, <code>596dae2</code>, <code>8498782</code>. Also fixed: notices were wider than the sidebar view and lost their left side. Checks: 146 unit tests (1 ignored), 151 harness checks.</p>
+</li>
+<li>
+<p>2026-12-10: build <code>7479032</code> installed in /Applications after Kay closed Lethe (signature verified, binary identical to the build; not opened). Restoring the folder structure of the saved bookmarks is Kay's step.</p>
+</li>
+<li>
+<p>2026-12-10 (Kay: can profiles be imported, with bookmarks per profile?): yes. Design chosen by an Opus subagent, reversible: the existing &quot;Import from…&quot; asks this profile or one profile each; same name merges; nothing is deleted or switched automatically; &quot;Remove empty folders…&quot; for what earlier merged imports left behind. Deferred: the choice in onboarding, profile colours, open tabs, passwords, cookies, extensions.</p>
+</li>
+</ul>
+</main>

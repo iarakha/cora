@@ -1,0 +1,4737 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Lethe Browser — Functional Test Plan</title><style>
+:root{--bg:#0E0E10;--side:#141416;--surf:#1A1A1D;--elev:#222226;--b:#242428;--b2:#34343A;--t1:#F4F4F5;--t2:#A1A1AA;--t3:#6C6C75}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--t1);font:14px/1.6 -apple-system,'SF Pro Text',system-ui,sans-serif;display:flex}
+nav{position:fixed;inset:0 auto 0 0;width:260px;background:var(--side);border-right:1px solid var(--b);padding:20px 12px;overflow:auto}
+nav .brand{font-weight:600;letter-spacing:.14em;font-size:13px;padding:4px 10px 16px}
+nav a{display:block;color:var(--t2);text-decoration:none;padding:7px 10px;border-radius:8px;font-size:13px}
+nav a:hover{background:#1E1E21;color:var(--t1)}nav a.on{background:#2A2A2F;color:var(--t1);font-weight:500}
+nav .toc{margin:6px 0 14px 8px;border-left:1px solid var(--b);padding-left:6px}
+nav .toc a{font-size:12px;padding:4px 8px;color:var(--t3)}nav .toc a:hover{color:var(--t1)}
+main{margin-left:260px;max-width:1080px;padding:48px 56px 120px;width:100%}
+h1{font-size:28px;letter-spacing:-.02em;margin:0 0 8px}h2{font-size:20px;margin:48px 0 12px;padding-top:20px;border-top:1px solid var(--b);letter-spacing:-.01em}
+h3{font-size:15px;margin:28px 0 8px}p,li{color:#D4D4D8}a{color:var(--t1)}hr{border:0;border-top:1px solid var(--b);margin:28px 0}
+code{background:var(--elev);padding:1px 6px;border-radius:5px;font:12px ui-monospace,'SF Mono',monospace;color:var(--t1)}
+pre{background:var(--surf);border:1px solid var(--b);border-radius:12px;padding:14px;overflow:auto}pre code{background:none;padding:0}
+.tw{overflow:auto;border:1px solid var(--b);border-radius:12px;margin:14px 0;background:var(--surf)}
+table{border-collapse:collapse;width:100%;font-size:13px}th{position:sticky;top:0;background:var(--elev);text-align:left;font-weight:600;color:var(--t1)}
+th,td{padding:8px 12px;border-bottom:1px solid var(--b);vertical-align:top}tr:last-child td{border-bottom:0}tr:hover td{background:#1E1E21}
+td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 0;padding:4px 14px;border-left:3px solid var(--b2);color:var(--t2)}
+@media(max-width:900px){nav{display:none}main{margin:0;padding:24px}}
+</style><nav><div class=brand>LETHE DOCS</div><a class="" href="01-BRD.html">Business Requirements Document (BRD)<br><span style="color:var(--t3);font-size:11px">01-BRD.md</span></a><a class="" href="02-PRD.html">Product Requirements Document (PRD)<br><span style="color:var(--t3);font-size:11px">02-PRD.md</span></a><a class="" href="03-TECH-ARCHITECTURE.html">Lethe Browser: Technical Requirements and Architecture Decisions (TRD)<br><span style="color:var(--t3);font-size:11px">03-TECH-ARCHITECTURE.md</span></a><a class="on" href="04-TEST-PLAN-FUNCTIONAL.html">Functional Test Plan<br><span style="color:var(--t3);font-size:11px">04-TEST-PLAN-FUNCTIONAL.md</span></a><div class="toc"><a href="#1-scope-strategy-and-test-levels">1. Scope, strategy and test levels</a><a href="#2-test-environment">2. Test environment</a><a href="#3-entry-and-exit-criteria-severity-defect-lifecycle">3. Entry and exit criteria, severity, defect lifecycle</a><a href="#4-test-cases">4. Test cases</a><a href="#5-regression-suite">5. Regression suite</a><a href="#6-traceability-matrix">6. Traceability matrix</a><a href="#7-execution-log-template">7. Execution log template</a></div><a class="" href="05-TEST-PLAN-UIUX.html">UI/UX Test Plan<br><span style="color:var(--t3);font-size:11px">05-TEST-PLAN-UIUX.md</span></a><a class="" href="06-PROGRESS-TRACKER.html">Progress Tracker<br><span style="color:var(--t3);font-size:11px">06-PROGRESS-TRACKER.md</span></a><a class="" href="07-TASK-PLAN.html">Task Plan<br><span style="color:var(--t3);font-size:11px">07-TASK-PLAN.md</span></a><a class="" href="08-ADJUSTMENTS.html">Lethe Browser: daftar adjust dan enhancement<br><span style="color:var(--t3);font-size:11px">08-ADJUSTMENTS.md</span></a></nav><main><h1>Lethe Browser — Functional Test Plan</h1>
+<blockquote>
+<p><strong>Naming:</strong> the product is <strong>Lethe</strong>: <code>lethe-*</code> crates, <code>lethe://</code>, <code>Lethe.app</code> and <code>LETHE_*</code>. The profile lives in <code>Lethe/</code> (database <code>lethe.db</code>); support for profiles, schemes and variables of the former name was removed on 2026-12-09. The bundle identifier is <code>app.lethebrowser.Lethe</code>. The Figma variable collection keeps its original name.</p>
+</blockquote>
+<p>Version: 1.0.0 | Date: 2026-12-09 | Owner: Kay | Status: Draft for approval
+Source of truth: 02-PRD.md (FR/NFR IDs and priorities). Related: 05-TEST-PLAN-UIUX.md, 06-PROGRESS-TRACKER.md</p>
+<h2 id="1-scope-strategy-and-test-levels">1. Scope, strategy and test levels</h2>
+<ul>
+<li>In scope: all 80 functional requirements in PRD section 6 (P0 32, P1 38, P2 10; FR-ADV-02 dropped 2026-12-03, its 2 TCs kept as N/A) and all 12 NFRs in PRD section 7.</li>
+<li>Out of scope here: visual fidelity to Figma and UI styling (see 05-TEST-PLAN-UIUX.md).</li>
+<li>Strategy: risk-based. P0 defects block release. All P0 cases run on every release candidate; P1 cases run per milestone; P2 cases run when their feature is enabled.</li>
+<li>Design techniques: equivalence partitioning (URL forms, file types), boundary values (URL length, 500 tabs, zoom 25–300 %, sidebar 260 px), error guessing (crashes, network drop, disk full), state transition (tab lifecycle, sidebar collapsed/expanded/peek).</li>
+</ul>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Level</th>
+<th>Scope</th>
+<th>Tooling</th>
+<th>Execution</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unit</td>
+<td>URL parsing, search fallback, HTTPS-first candidate order, history store query, session serialization, settings migration, blocklist matching, bookmark/history importers, closed-tab stack</td>
+<td><code>cargo test</code> (Rust unit tests)</td>
+<td>Automated, every commit</td>
+</tr>
+<tr>
+<td>Integration</td>
+<td>Download manager (naming, pause/resume, quarantine), history/bookmark/settings stores with atomic writes, crash-safe write interruption</td>
+<td><code>cargo test --test &lt;name&gt;</code> with temp profile dir</td>
+<td>Automated, every commit</td>
+</tr>
+<tr>
+<td>End-to-end (manual)</td>
+<td>WebView behavior, UI flows, shortcuts, menus, popovers, private window, session restore, PiP, split view, permissions prompts</td>
+<td>Human tester against local fixture server</td>
+<td>Manual, per release candidate and per milestone</td>
+</tr>
+<tr>
+<td>Non-functional (mixed)</td>
+<td>Performance, security, accessibility, distribution per NFR section</td>
+<td>Scripts, Instruments, codesign/spctl, cargo audit</td>
+<td>Auto where feasible, otherwise manual</td>
+</tr>
+</tbody>
+</table></div>
+<p>Automated coverage is limited to Rust-level logic. Anything that renders WebView content, shows native UI, or depends on macOS permissions is manual. Automated cases are marked <code>Auto</code>; all others are <code>Manual</code>.</p>
+<h2 id="2-test-environment">2. Test environment</h2>
+<h3>2.1 Hardware and OS</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Config</th>
+<th>Value</th>
+<th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CPU</td>
+<td>Apple Silicon (M1 or later)</td>
+<td>NFR-PLAT-01; Intel not supported in MVP</td>
+</tr>
+<tr>
+<td>OS minimum</td>
+<td>macOS 14 (Sonoma)</td>
+<td>A3, confirmed 2026-12-03</td>
+</tr>
+<tr>
+<td>OS matrix</td>
+<td>macOS 14.x, macOS 15.x (Sequoia), macOS 26.x (Tahoe)</td>
+<td>Dev host runs macOS 26.7.1</td>
+</tr>
+<tr>
+<td>Unsupported check</td>
+<td>macOS 13 VM, if available</td>
+<td>Expect clear refusal (NFR-PLAT-01 edge case)</td>
+</tr>
+<tr>
+<td>Display</td>
+<td>1512×982 frame (PRD section 8) plus one external 1920×1080 display</td>
+<td>Sidebar width checks (FR-TAB-09)</td>
+</tr>
+<tr>
+<td>Accounts</td>
+<td>Standard user + test login saved in the system secure storage only</td>
+<td>FR-SEC-07</td>
+</tr>
+</tbody>
+</table></div>
+<h3>2.2 Local test fixture server</h3>
+<p>Spec for a small local fixture server (built in M1; stdlib <code>http.server</code> or a Rust test helper). Not yet built; the routes below are the contract used by the test cases.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Listener</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>http://127.0.0.1:8080</code></td>
+<td>Plain HTTP pages (insecure warnings, HTTPS-first tests)</td>
+</tr>
+<tr>
+<td><code>https://127.0.0.1:8444</code></td>
+<td>HTTPS with a certificate from a local test CA added to the test keychain (trusted)</td>
+</tr>
+<tr>
+<td><code>https://127.0.0.1:8443</code></td>
+<td>HTTPS with self-signed certificate, not trusted (certificate error cases)</td>
+</tr>
+</tbody>
+</table></div>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Route</th>
+<th>Behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/ok</code>, <code>/ok2</code>, <code>/ok3</code></td>
+<td>Static pages with distinct titles and favicons</td>
+</tr>
+<tr>
+<td><code>/slow?delay=N</code></td>
+<td>Responds after N seconds</td>
+</tr>
+<tr>
+<td><code>/find.html</code> (7 'cora' matches, mixed case), <code>/find-big.html</code> (10 000 matches)</td>
+<td>Find-in-page</td>
+</tr>
+<tr>
+<td><code>/links.html</code></td>
+<td>Links to <code>/ok</code> for hover tests</td>
+</tr>
+<tr>
+<td><code>/media.html</code>, <code>/video.html</code></td>
+<td>Audio auto-play; playing video for PiP</td>
+</tr>
+<tr>
+<td><code>/counter.html</code></td>
+<td>Updates title on timer for unread dot</td>
+</tr>
+<tr>
+<td><code>/cookie</code> (sets <code>cora_test=1</code>), <code>/cookie-check</code> (reports cookie)</td>
+<td>Cookie persistence</td>
+</tr>
+<tr>
+<td><code>/login</code></td>
+<td>Form with username and password (Keychain autofill)</td>
+</tr>
+<tr>
+<td><code>/missing</code></td>
+<td>Returns 404</td>
+</tr>
+<tr>
+<td><code>/redirect-to-https</code></td>
+<td>301 from http 8080 to https 8444</td>
+</tr>
+<tr>
+<td><code>/crash</code></td>
+<td>Debug-only route that terminates WebContent process</td>
+</tr>
+<tr>
+<td><code>/drop</code></td>
+<td>Sends 1 MB then closes connection</td>
+</tr>
+<tr>
+<td><code>/dl/report.pdf</code> (2 MB), <code>/dl/big.bin</code> (500 MB, generated at fixture start)</td>
+<td>Downloads; SHA-256 recorded at generation</td>
+</tr>
+<tr>
+<td><code>/exe/setup.dmg</code></td>
+<td>Executable-type download for FR-DL-04</td>
+</tr>
+</tbody>
+</table></div>
+<h3>2.3 External test sites (external dependency)</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Site</th>
+<th>Use</th>
+<th>Dependency</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>https://example.com/</code></td>
+<td>Neutral public page for scheme-less input (FR-NAV-07)</td>
+<td>External; requires network. Flag: may be unreachable in CI</td>
+</tr>
+<tr>
+<td><code>https://nonexistent.invalid/</code></td>
+<td>Unreachable host (FR-ERR-02); reserved TLD per RFC 2606</td>
+<td>Local resolution; no external reliance</td>
+</tr>
+<tr>
+<td><code>https://expired.badssl.com/</code>, <code>https://self-signed.badssl.com/</code>, <code>https://wrong.host.badssl.com/</code></td>
+<td>Public certificate error cases (FR-SEC-05)</td>
+<td><strong>External dependency: https://badssl.com</strong> (third-party maintained). Used only as a cross-check; local 8443 fixture is primary</td>
+</tr>
+</tbody>
+</table></div>
+<p>Test data reset: each cycle starts from a fresh profile directory plus one seeded profile (history, bookmarks, 5-tab session) to cover restore and migration.</p>
+<h2 id="3-entry-and-exit-criteria-severity-defect-lifecycle">3. Entry and exit criteria, severity, defect lifecycle</h2>
+<h3>3.1 Entry criteria</h3>
+<ul>
+<li>Build compiles on target macOS versions with <code>cargo build --release</code>.</li>
+<li>Unit and integration suites green on the build.</li>
+<li>Fixture server running; test data reset.</li>
+<li>Smoke set (section 5) executed first; any smoke failure of S1/S2 stops the cycle.</li>
+</ul>
+<h3>3.2 Exit criteria</h3>
+<ul>
+<li>All P0 cases executed; 100 % Pass.</li>
+<li>All P1 cases executed; at least 95 % Pass; every failed P1 has a defect with severity S3 or lower and a Kay-approved deferral.</li>
+<li>No open S1 or S2 defects.</li>
+<li>NFR thresholds in section 4 (NFR rows) met or waived in writing by Kay.</li>
+<li>P2 cases may be Blocked/deferred without blocking exit; deferrals listed in the execution log.</li>
+</ul>
+<h3>3.3 Severity</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Sev</th>
+<th>Definition</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S1 Critical</td>
+<td>Crash, data loss (bookmarks, history, session, settings), private data leak, silent certificate bypass, app unusable</td>
+<td>Force quit loses bookmarks; private window history written to disk</td>
+</tr>
+<tr>
+<td>S2 Major</td>
+<td>Core P0 function broken with no workaround</td>
+<td>Cmd+T does nothing; downloads never complete</td>
+</tr>
+<tr>
+<td>S3 Minor</td>
+<td>Function broken with workaround, or edge-case only; P1/P2 function broken</td>
+<td>Tab drag reorder fails only when pinned area is empty</td>
+</tr>
+<tr>
+<td>S4 Trivial</td>
+<td>Cosmetic or wording issue with no functional impact</td>
+<td>Typo in Settings label</td>
+</tr>
+</tbody>
+</table></div>
+<p>Priority (P0–P2, from PRD) sets test order; severity sets defect urgency. A P2 defect can be S1.</p>
+<h3>3.4 Defect lifecycle</h3>
+<p>New → Assigned → In Progress → Fixed → Ready for Verify → Verified → Closed.
+Side states: Reopened (verify fails), Deferred (needs Kay approval), Duplicate, Won't Fix (needs Kay approval). Each defect records: ID (<code>DEF-###</code>), TC ID, build, severity, steps, expected vs actual, and log or screenshot path.</p>
+<h2 id="4-test-cases">4. Test cases</h2>
+<p>Columns: TC ID | FR/NFR ID | Title | Preconditions | Steps | Expected result | Type (Auto/Manual) | Priority. Priority for NFR rows is <code>NFR</code> (thresholds come from PRD). SMOKE marks cases in section 5.</p>
+<p>Auto cases name the Rust test target or script they require. Those targets are created in M1 with the code they test; until then they are Blocked.</p>
+<h3>NAV</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>FR/NFR ID</th>
+<th>Title</th>
+<th>Preconditions</th>
+<th>Steps</th>
+<th>Expected result</th>
+<th>Type</th>
+<th>Priority</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-FR-NAV-01-01</td>
+<td>FR-NAV-01</td>
+<td>Navigate to typed HTTPS URL [SMOKE]</td>
+<td>Lethe running; one blank tab; fixture HTTPS server up on 127.0.0.1:8444 (trusted local CA)</td>
+<td>1) Click address bar&lt;br&gt;2) Type https://127.0.0.1:8444/ok&lt;br&gt;3) Press Enter</td>
+<td>/ok page renders; address bar shows typed URL; tab title updates</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-01-02</td>
+<td>FR-NAV-01</td>
+<td>Plain text falls back to default search engine</td>
+<td>Default engine = test engine with query param q</td>
+<td>1) Focus address bar&lt;br&gt;2) Type 'cora browser test'&lt;br&gt;3) Press Enter</td>
+<td>Navigates to engine URL with q=cora+browser+test; no error page</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-01-03</td>
+<td>FR-NAV-01</td>
+<td>Empty input does not navigate</td>
+<td>Blank tab open</td>
+<td>1) Focus address bar&lt;br&gt;2) Press Enter with empty field</td>
+<td>No navigation; tab stays on current URL; no error dialog</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-01-04</td>
+<td>FR-NAV-01</td>
+<td>URL input parsing (unit)</td>
+<td>Rust unit test module url_input present</td>
+<td>1) Run cargo test url_input&lt;br&gt;2) Cases: 'example.com', 'cora browser', '', 'http://[::1', 'bücher.de', 'x'*4096</td>
+<td>example.com -&gt; https://example.com/; 'cora browser' -&gt; search query; '' -&gt; no-op; 'http://[::1' -&gt; search fallback; bücher.de -&gt; xn--bcher-kva.de; no panic on 4096-char input</td>
+<td>Auto</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-02-01</td>
+<td>FR-NAV-02</td>
+<td>Back and Forward enabled state follows history [SMOKE]</td>
+<td>Tab with 3 history entries (/ok, /ok2, /ok3); on /ok3</td>
+<td>1) Observe Back enabled, Forward disabled&lt;br&gt;2) Click Back twice&lt;br&gt;3) Observe Forward enabled</td>
+<td>Back enabled on /ok3; after two Backs on /ok, Back disabled and Forward enabled</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-02-02</td>
+<td>FR-NAV-02</td>
+<td>Reload changes to Stop while loading and aborts load</td>
+<td>Fixture route /slow?delay=10 available</td>
+<td>1) Navigate to /slow?delay=10&lt;br&gt;2) Observe Reload button shows Stop&lt;br&gt;3) Click Stop</td>
+<td>Loading stops within 1 s; Stop reverts to Reload; page shows partial or empty content, not a crash</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-02-03</td>
+<td>FR-NAV-02</td>
+<td>Edge: fresh tab has no Back, Forward, or Reload-only behavior errors</td>
+<td>New blank tab</td>
+<td>1) Inspect Back and Forward controls&lt;br&gt;2) Click disabled Back&lt;br&gt;3) Press Cmd+R</td>
+<td>Back and Forward disabled; disabled click does nothing; Cmd+R reloads blank page without error</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-03-01</td>
+<td>FR-NAV-03</td>
+<td>Lock icon shown for valid HTTPS [SMOKE]</td>
+<td>Fixture /ok on https 8444 (trusted CA)</td>
+<td>1) Navigate to https://127.0.0.1:8444/ok&lt;br&gt;2) Inspect address bar icon</td>
+<td>Lock icon visible; color per token set; VoiceOver label reads 'Secure connection'</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-03-02</td>
+<td>FR-NAV-03</td>
+<td>Warning icon shown for HTTP</td>
+<td>Fixture /ok on http 8080</td>
+<td>1) Navigate to http://127.0.0.1:8080/ok&lt;br&gt;2) Inspect address bar icon</td>
+<td>Warning icon shown; not the lock icon</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-03-03</td>
+<td>FR-NAV-03</td>
+<td>Invalid certificate shows warning and opens site info on click</td>
+<td>Fixture self-signed https 8443 with interstitial bypass disabled</td>
+<td>1) Open https://127.0.0.1:8443/&lt;br&gt;2) Use Advanced to proceed&lt;br&gt;3) Click address bar icon</td>
+<td>Warning icon shown; click opens site info popover (FR-SEC-01)</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-03-04</td>
+<td>FR-NAV-03</td>
+<td>Icon state updates after redirect HTTP to HTTPS</td>
+<td>Fixture redirect http 8080 to https 8444</td>
+<td>1) Navigate to http://127.0.0.1:8080/redirect-to-https&lt;br&gt;2) Observe icon after load</td>
+<td>Final URL is https; lock icon shown, not warning</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-04-01</td>
+<td>FR-NAV-04</td>
+<td>Cmd+L focuses and selects all address text [SMOKE]</td>
+<td>Page loaded with URL shown</td>
+<td>1) Click page content&lt;br&gt;2) Press Cmd+L&lt;br&gt;3) Type 'abc'</td>
+<td>Address bar focused; prior URL fully selected before typing; field now reads 'abc'</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-04-02</td>
+<td>FR-NAV-04</td>
+<td>Esc restores URL after edit</td>
+<td>Address bar focused with URL</td>
+<td>1) Type 'xyz' over URL&lt;br&gt;2) Press Esc</td>
+<td>Field reverts to current page URL; focus leaves address bar</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-04-03</td>
+<td>FR-NAV-04</td>
+<td>Cmd+L with sidebar collapsed reveals address bar</td>
+<td>Sidebar collapsed (FR-TAB-08)</td>
+<td>1) Press Cmd+S to collapse&lt;br&gt;2) Press Cmd+L</td>
+<td>Top toolbar address bar appears focused with URL selected</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-05-01</td>
+<td>FR-NAV-05</td>
+<td>Inline autocomplete from history</td>
+<td>History contains https://127.0.0.1:8444/ok</td>
+<td>1) Focus address bar&lt;br&gt;2) Type '127.0.0.1:8444/o'</td>
+<td>Inline completion suggests /ok; Tab or Right Arrow accepts; Enter navigates</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-05-02</td>
+<td>FR-NAV-05</td>
+<td>No suggestions from private window history</td>
+<td>Private window; history entry created in normal window only</td>
+<td>1) Open private window&lt;br&gt;2) Type prefix of normal-window URL</td>
+<td>No completion from normal-window history in private window (private history only)</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-06-01</td>
+<td>FR-NAV-06</td>
+<td>Spinner shown while loading, removed on finish</td>
+<td>Fixture /slow?delay=3</td>
+<td>1) Navigate to /slow?delay=3&lt;br&gt;2) Observe tab row&lt;br&gt;3) Wait for load</td>
+<td>Spinner visible during load; removed when load completes</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-06-02</td>
+<td>FR-NAV-06</td>
+<td>Title and favicon update after load</td>
+<td>Fixture /ok with title and favicon link</td>
+<td>1) Navigate to /ok&lt;br&gt;2) Check tab row title and icon</td>
+<td>Tab title equals document title; favicon matches site icon</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-06-03</td>
+<td>FR-NAV-06</td>
+<td>Edge: slow page does not freeze sidebar</td>
+<td>Fixture /slow?delay=10 open in tab 1; tab 2 blank</td>
+<td>1) Start load in tab 1&lt;br&gt;2) Click tab 2 while loading&lt;br&gt;3) Click tab 1</td>
+<td>Tab switch responds (under 100 ms, NFR-PERF-02); spinner remains on tab 1 until load ends</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-06-04</td>
+<td>FR-NAV-06</td>
+<td>Restored tabs show their site icons</td>
+<td>Two sites with icons open; one private window</td>
+<td>1) Quit and reopen&lt;br&gt;2) Look at the sidebar before clicking the other tabs</td>
+<td>Both icons shown; no icon of the private window kept</td>
+<td>Auto (unit) + Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-07-01</td>
+<td>FR-NAV-07</td>
+<td>Scheme-less host tries HTTPS first</td>
+<td>Host example.com resolves; HTTPS available</td>
+<td>1) Type 'example.com' in address bar&lt;br&gt;2) Press Enter</td>
+<td>Loads https://example.com/; no http request in network log</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-07-02</td>
+<td>FR-NAV-07</td>
+<td>Plain HTTP to a public host warns before loading</td>
+<td>A host that answers only on http (not a local address)</td>
+<td>1) Type http://&lt;host&gt;/&lt;br&gt;2) Press Enter&lt;br&gt;3) Click Continue to site</td>
+<td>Warning page before any request is sent; Continue loads the page; the same host is not asked again until quit</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-07-03</td>
+<td>FR-NAV-07</td>
+<td>HTTPS scheme-less URL logic (unit)</td>
+<td>Unit test module url_input</td>
+<td>1) Run cargo test https_first&lt;br&gt;2) Input 'localhost:8080' and 'example.com'</td>
+<td>Candidate order is https then http for scheme-less input; explicit http:// kept as http</td>
+<td>Auto</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-08-01</td>
+<td>FR-NAV-08</td>
+<td>Hover over link shows destination in status pill</td>
+<td>Fixture /links.html with link to /ok</td>
+<td>1) Move pointer over the link&lt;br&gt;2) Observe status pill</td>
+<td>Pill shows http or https URL of target; hides after pointer leaves</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-08-02</td>
+<td>FR-NAV-08</td>
+<td>No pill over non-link content</td>
+<td>Fixture /links.html</td>
+<td>1) Hover plain text&lt;br&gt;2) Observe</td>
+<td>No status pill shown</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-09-01</td>
+<td>FR-NAV-09</td>
+<td>Header address bar</td>
+<td>Sidebar open</td>
+<td>1) Open a page with query and fragment</td>
+<td>Toolbar above content shows full URL and back, forward, reload, bookmark, downloads, share, page actions; sidebar has no address bar</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-09-02</td>
+<td>FR-NAV-09</td>
+<td>Toolbar buttons work</td>
+<td>Top mode; history of 2 pages</td>
+<td>1) Back&lt;br&gt;2) Forward&lt;br&gt;3) Reload&lt;br&gt;4) Downloads</td>
+<td>Each action works with correct enabled state</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-09-03</td>
+<td>FR-NAV-09</td>
+<td>Cmd+L with the sidebar open</td>
+<td>Sidebar open</td>
+<td>1) Press Cmd+L</td>
+<td>Top address bar focused, URL selected</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-09-04</td>
+<td>FR-NAV-09</td>
+<td>Lethe pages keep the toolbar</td>
+<td>Sidebar open, then hidden</td>
+<td>1) Open History, Bookmarks, Archived tabs, Task manager, Passwords&lt;br&gt;2) Press Back, then Reload on one&lt;br&gt;3) Click another tab</td>
+<td>Each fills only the area under the toolbar and shows its <code>lethe://</code> address; Back returns to the page; Reload refreshes the Lethe page; switching tab closes it</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-09-05</td>
+<td>FR-NAV-09</td>
+<td>Popovers hang from their control</td>
+<td>Sidebar open, then hidden</td>
+<td>1) Open Site info, Add bookmark, Downloads, Share, Page actions&lt;br&gt;2) Open Downloads from the sidebar footer</td>
+<td>Each starts 4 px under the toolbar, aligned with its control; footer Downloads stays at the bottom left</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-NAV-09-06</td>
+<td>FR-NAV-09</td>
+<td>Address field states</td>
+<td>None</td>
+<td>1) Open a new tab&lt;br&gt;2) Open a host that does not exist</td>
+<td>New tab: empty field, search icon, Back and Forward off. Error page: failed address with the warning icon</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+</tbody>
+</table></div>
+<h3>TAB</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>FR/NFR ID</th>
+<th>Title</th>
+<th>Preconditions</th>
+<th>Steps</th>
+<th>Expected result</th>
+<th>Type</th>
+<th>Priority</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-FR-TAB-01-01</td>
+<td>FR-TAB-01</td>
+<td>Cmd+T opens new tab and focuses address bar [SMOKE]</td>
+<td>One tab open</td>
+<td>1) Press Cmd+T</td>
+<td>New tab page shown as active; address bar focused</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-01-02</td>
+<td>FR-TAB-01</td>
+<td>Cmd+W closes active tab; closing last tab keeps window</td>
+<td>Two tabs; second active</td>
+<td>1) Press Cmd+W&lt;br&gt;2) Press Cmd+W on last remaining tab</td>
+<td>First press closes tab 2 and activates tab 1; second press leaves one blank tab in window (no quit)</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-01-03</td>
+<td>FR-TAB-01</td>
+<td>Cmd+Shift+T restores last closed tab URL</td>
+<td>Tab on /ok2 closed</td>
+<td>1) Close tab on /ok2&lt;br&gt;2) Press Cmd+Shift+T</td>
+<td>Tab reopens at /ok2 at the original position</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-01-04</td>
+<td>FR-TAB-01</td>
+<td>Rapid Cmd+T and Cmd+W does not crash</td>
+<td>Blank tab</td>
+<td>1) Press Cmd+T 20 times in 2 s&lt;br&gt;2) Press Cmd+W 20 times in 2 s</td>
+<td>No crash; tab count returns to 1; no orphan WebView processes after 10 s</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-01-05</td>
+<td>FR-TAB-01</td>
+<td>Closed-tab stack bounded</td>
+<td>Unit test for closed-tab stack</td>
+<td>1) Run cargo test closed_tabs&lt;br&gt;2) Close 60 tabs</td>
+<td>Stack holds most recent 50 entries; oldest dropped; no panic</td>
+<td>Auto</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-02-01</td>
+<td>FR-TAB-02</td>
+<td>Click tab in sidebar switches content [SMOKE]</td>
+<td>Three tabs open with different pages</td>
+<td>1) Click tab 2 in sidebar</td>
+<td>Content switches to tab 2; tab 2 row shows active style</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-02-02</td>
+<td>FR-TAB-02</td>
+<td>Active tab contrast meets AA</td>
+<td>Two tabs; active tab selected</td>
+<td>1) Sample text and background color of active row with Digital Color Meter&lt;br&gt;2) Compute ratio</td>
+<td>Text contrast 4.5:1 or higher; non-text indicator 3:1 or higher</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-02-03</td>
+<td>FR-TAB-02</td>
+<td>500 tabs remain usable</td>
+<td>500 tabs opened via fixture script</td>
+<td>1) Open 500 tabs&lt;br&gt;2) Scroll sidebar to bottom&lt;br&gt;3) Click a tab near top</td>
+<td>Sidebar scrolls; tab switch under 100 ms; no UI freeze over 2 s</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-03-01</td>
+<td>FR-TAB-03</td>
+<td>Pin tab via context menu moves it to pinned grid [SMOKE]</td>
+<td>Three unpinned tabs</td>
+<td>1) Right-click tab 2&lt;br&gt;2) Choose Pin</td>
+<td>Tab 2 appears in pinned grid above tab list; removed from list</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-03-02</td>
+<td>FR-TAB-03</td>
+<td>Drag tab into pinned area pins it</td>
+<td>Two unpinned tabs</td>
+<td>1) Drag tab 1 onto pinned area</td>
+<td>Tab 1 pinned; drop outside areas cancels with no change</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-03-03</td>
+<td>FR-TAB-03</td>
+<td>Unpin returns tab to list at its position</td>
+<td>Pinned tab 2 of list ordering</td>
+<td>1) Right-click pinned tab&lt;br&gt;2) Choose Unpin</td>
+<td>Tab returns to normal list at previous index</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-03-04</td>
+<td>FR-TAB-03</td>
+<td>Pinned tabs stay single level (no nesting)</td>
+<td>Pinned grid with 4 tabs</td>
+<td>1) Attempt to drag a pinned tab onto another pinned tab</td>
+<td>No nesting, folders, or second grid level created; order changes only</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-03-05</td>
+<td>FR-TAB-03</td>
+<td>Closing a pinned tab keeps the pin</td>
+<td>One pinned tab, active</td>
+<td>1) Press Cmd+W&lt;br&gt;2) Click the dimmed tile&lt;br&gt;3) Quit and reopen Lethe after closing it again</td>
+<td>Another tab is shown and the tile stays, dimmed; the click loads its address; after restart the pin is still there, dimmed</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-03-06</td>
+<td>FR-TAB-03</td>
+<td>Closing another tab does not load a closed pin</td>
+<td>A closed pin and one other tab</td>
+<td>1) Close the other tab</td>
+<td>A new tab opens; the pin stays unloaded</td>
+<td>Auto (unit)</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-04-01</td>
+<td>FR-TAB-04</td>
+<td>Loading spinner and audio indicator</td>
+<td>Fixture /media.html auto-plays audio</td>
+<td>1) Open /media.html&lt;br&gt;2) Observe row during load&lt;br&gt;3) Observe after audio starts</td>
+<td>Spinner during load; audio icon while playing</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-04-02</td>
+<td>FR-TAB-04</td>
+<td>Mute from context menu shows muted icon</td>
+<td>Audio playing in tab 1</td>
+<td>1) Right-click tab 1&lt;br&gt;2) Choose Mute</td>
+<td>Muted icon shown; audio silent; Unmute reverses it</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-04-03</td>
+<td>FR-TAB-04</td>
+<td>Unread dot on pinned tab after background change</td>
+<td>Pinned tab on /counter.html; another tab active</td>
+<td>1) Pin /counter.html&lt;br&gt;2) Switch to other tab&lt;br&gt;3) Trigger page update</td>
+<td>Unread dot appears on pinned tab; clears when tab is activated</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-04-04</td>
+<td>FR-TAB-04</td>
+<td>Hover shows close button</td>
+<td>Unpinned tab</td>
+<td>1) Hover over tab row</td>
+<td>Close button appears; clicking it closes the tab</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-05-01</td>
+<td>FR-TAB-05</td>
+<td>Context menu items all execute</td>
+<td>Tabs 1 to 5 open; tab 3 active</td>
+<td>1) Right-click tab 3&lt;br&gt;2) Choose Duplicate&lt;br&gt;3) Right-click duplicate&lt;br&gt;4) Choose Copy link</td>
+<td>Duplicate opens same URL next to original; clipboard holds URL</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-05-02</td>
+<td>FR-TAB-05</td>
+<td>Close below closes only tabs below</td>
+<td>Tabs 1 to 5; right-click tab 2</td>
+<td>1) Choose Close below</td>
+<td>Tabs 3 to 5 close; tabs 1 and 2 remain</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-05-03</td>
+<td>FR-TAB-05</td>
+<td>Move to new window keeps history</td>
+<td>Tab with 3 history entries</td>
+<td>1) Right-click tab&lt;br&gt;2) Choose Move to new window&lt;br&gt;3) Press Back twice</td>
+<td>Tab moves into new window; Back navigates through original history</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-05-04</td>
+<td>FR-TAB-05</td>
+<td>Mute and Unmute toggle label</td>
+<td>Tab playing audio</td>
+<td>1) Open context menu&lt;br&gt;2) Choose Mute&lt;br&gt;3) Reopen context menu</td>
+<td>Menu item now reads Unmute</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-05-05</td>
+<td>FR-TAB-05</td>
+<td>Pinned tab menu</td>
+<td>One pinned tab</td>
+<td>1) Right-click the tile&lt;br&gt;2) Choose Close and unpin</td>
+<td>No Close others or Close below; the tab and its pin are removed</td>
+<td>Auto (<code>m2_verify</code>, item count) + manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-06-01</td>
+<td>FR-TAB-06</td>
+<td>Drag reorders tabs within list</td>
+<td>Tabs A B C in order</td>
+<td>1) Drag C above A</td>
+<td>Order becomes C A B; active tab unchanged; order persists after relaunch</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-06-02</td>
+<td>FR-TAB-06</td>
+<td>Drag between pinned and normal areas</td>
+<td>One pinned, two normal tabs</td>
+<td>1) Drag normal tab into pinned grid&lt;br&gt;2) Drag pinned tab into list</td>
+<td>Both moves succeed; pinned state follows area</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-06-03</td>
+<td>FR-TAB-06</td>
+<td>Drop on own position is no-op</td>
+<td>Tabs A B C</td>
+<td>1) Drag B and drop at its own position</td>
+<td>No change in order; no duplicate or lost tab</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-07-01</td>
+<td>FR-TAB-07</td>
+<td>Cmd+3 selects third tab</td>
+<td>Five tabs open</td>
+<td>1) Press Cmd+3</td>
+<td>Tab 3 active</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-07-02</td>
+<td>FR-TAB-07</td>
+<td>Cmd+Shift+] and Cmd+Shift+[ move next and previous</td>
+<td>Tabs 1 to 3; tab 1 active</td>
+<td>1) Press Cmd+Shift+]&lt;br&gt;2) Press Cmd+Shift+[&lt;br&gt;3) Press Cmd+Shift+[ at tab 1</td>
+<td>Tab 2 active, then tab 1, then wrap to tab 3 (wrap behavior: record actual result in execution log)</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-07-03</td>
+<td>FR-TAB-07</td>
+<td>Cmd+7 with three tabs does nothing</td>
+<td>Three tabs; tab 2 active</td>
+<td>1) Press Cmd+7</td>
+<td>Active tab unchanged; no error beep or dialog</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-08-01</td>
+<td>FR-TAB-08</td>
+<td>Cmd+S collapses sidebar to top toolbar [SMOKE]</td>
+<td>Sidebar open</td>
+<td>1) Press Cmd+S</td>
+<td>Sidebar hidden; top toolbar visible with address bar; content fills width</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-08-02</td>
+<td>FR-TAB-08</td>
+<td>Hover left edge peeks sidebar as overlay</td>
+<td>Sidebar collapsed</td>
+<td>1) Move pointer to left edge&lt;br&gt;2) Hold&lt;br&gt;3) Move pointer off sidebar</td>
+<td>Sidebar appears as overlay; content does not reflow; hides when pointer leaves</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-08-03</td>
+<td>FR-TAB-08</td>
+<td>Rapid toggling does not flicker or stick</td>
+<td>Sidebar open</td>
+<td>1) Press Cmd+S 10 times in 3 s</td>
+<td>Final state matches parity of presses; no stuck overlay</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-08-04</td>
+<td>FR-TAB-08</td>
+<td>Cmd+Shift+S saves the page and does not toggle the sidebar</td>
+<td>Page open; sidebar open</td>
+<td>1) Press Cmd+Shift+S&lt;br&gt;2) Inspect File and View menus</td>
+<td>Save dialog opens for the page; sidebar state unchanged; File &gt; Save Page As shows Shift+Cmd+S and View &gt; Toggle Sidebar shows Cmd+S</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-09-01</td>
+<td>FR-TAB-09</td>
+<td>Sidebar is 260 px at 1512 px frame</td>
+<td>Frame 1512x982 window</td>
+<td>1) Measure sidebar width with screenshot ruler or AX frame</td>
+<td>Width 260 px +/- 1 px</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-09-02</td>
+<td>FR-TAB-09</td>
+<td>Sidebar width persisted across restart</td>
+<td>Sidebar 260 px</td>
+<td>1) Quit&lt;br&gt;2) Relaunch&lt;br&gt;3) Measure width</td>
+<td>Width remains 260 px; no change from persisted value</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-10-01</td>
+<td>FR-TAB-10</td>
+<td>Normal quit restores tabs, pins, order, active tab [SMOKE]</td>
+<td>5 tabs: 2 pinned; active tab 4</td>
+<td>1) Quit with Cmd+Q&lt;br&gt;2) Relaunch</td>
+<td>Same 5 tabs in same order; 2 pinned; tab 4 active</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-10-02</td>
+<td>FR-TAB-10</td>
+<td>Force quit restores session</td>
+<td>5 tabs as above</td>
+<td>1) Force quit with kill -9 on process&lt;br&gt;2) Relaunch</td>
+<td>Session restored as above; at most last 5 s of navigation lost</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-10-03</td>
+<td>FR-TAB-10</td>
+<td>Corrupt session file starts clean</td>
+<td>Session file truncated to 10 bytes</td>
+<td>1) Corrupt session file&lt;br&gt;2) Launch Lethe</td>
+<td>App launches with one blank tab; corrupt file backed up; no crash</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-10-04</td>
+<td>FR-TAB-10</td>
+<td>Session serialization round-trip (unit)</td>
+<td>Unit test module session</td>
+<td>1) Run cargo test session_roundtrip&lt;br&gt;2) Serialize 500-tab state with pins and active index, deserialize</td>
+<td>Order, pinned flags, URLs, active index identical after round-trip</td>
+<td>Auto</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-11-01</td>
+<td>FR-TAB-11</td>
+<td>Cmd+Shift+A opens tab overview grid</td>
+<td>6 tabs open</td>
+<td>1) Press Cmd+Shift+A</td>
+<td>Grid shows 6 tab cards with titles and previews</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-11-02</td>
+<td>FR-TAB-11</td>
+<td>Search filters grid by title and URL</td>
+<td>Tabs include 'Docs' and 'Mail' titles</td>
+<td>1) Open overview&lt;br&gt;2) Type 'doc'</td>
+<td>Only matching tabs shown; clearing search restores all</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-11-03</td>
+<td>FR-TAB-11</td>
+<td>Esc closes overview and restores focus</td>
+<td>Overview open with focus in search</td>
+<td>1) Press Esc</td>
+<td>Overview closes; previously active tab focused</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-12-01</td>
+<td>FR-TAB-12</td>
+<td>Background tabs sleep under memory pressure</td>
+<td>Setting on; pressure simulated (<code>sudo memory_pressure -S -l warn</code>)</td>
+<td>1) Open 8 tabs and leave them 10 minutes&lt;br&gt;2) Trigger pressure and wait 5 minutes&lt;br&gt;3) Activate a slept tab</td>
+<td>At warning one tab sleeps, then one more every 2 minutes; at critical up to three idle 60 s every 30 s; the tab just left stays; reload with history and scroll</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-12-02</td>
+<td>FR-TAB-12</td>
+<td>Setting disabled means no discard</td>
+<td>Setting disabled; same pressure steps</td>
+<td>1) Repeat steps with setting off</td>
+<td>No discard occurs; tabs stay loaded</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-12-03</td>
+<td>FR-TAB-12</td>
+<td>Exceptions hold under pressure, timer off</td>
+<td>Timed sleep off; one tab with typed text, one playing audio, one on the never-sleep list</td>
+<td>1) Trigger pressure</td>
+<td>Those three stay awake; other background tabs still sleep</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-13-01</td>
+<td>FR-TAB-13</td>
+<td>Inactive tab sleeps after delay</td>
+<td>Shortest test delay</td>
+<td>1) Open 2 tabs&lt;br&gt;2) Leave tab 1 inactive past delay&lt;br&gt;3) Activate tab 1</td>
+<td>Tab 1 was discarded; reloads with URL, history and scroll</td>
+<td>Auto (unit/live) + Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-13-02</td>
+<td>FR-TAB-13</td>
+<td>Tab with edited form is not slept</td>
+<td>Fixture form page</td>
+<td>1) Type in a field&lt;br&gt;2) Switch tab past delay&lt;br&gt;3) Return</td>
+<td>Not discarded; typed value still present</td>
+<td>Auto (unit/live) + Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-13-03</td>
+<td>FR-TAB-13</td>
+<td>Sleep disabled keeps tabs loaded</td>
+<td>Sleep off</td>
+<td>1) Wait past delay</td>
+<td>No tab discarded</td>
+<td>Auto (unit/live) + Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-13-04</td>
+<td>FR-TAB-13</td>
+<td>Sleeping tab is marked</td>
+<td>One tab and one pinned tab asleep</td>
+<td>1) Look at the sidebar&lt;br&gt;2) Hover, and read with VoiceOver&lt;br&gt;3) Activate the tab</td>
+<td>Icon dimmed, label and tooltip say asleep; mark gone after activation</td>
+<td>Auto (<code>m1_ui_verify</code>) + manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-13-05</td>
+<td>FR-TAB-13</td>
+<td>At most four background tabs stay awake</td>
+<td>Sleep on, 30 min delay</td>
+<td>1) Open 8 tabs&lt;br&gt;2) Wait 6 minutes&lt;br&gt;3) Look at the sidebar</td>
+<td>The three least recently used are asleep; the active tab and four recent ones stay awake</td>
+<td>Auto (unit) + manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-14-01</td>
+<td>FR-TAB-14</td>
+<td>localhost tab stays awake</td>
+<td>Local server running</td>
+<td>1) Open localhost tab&lt;br&gt;2) Leave inactive past delay</td>
+<td>Not discarded</td>
+<td>Auto (unit/live) + Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-14-02</td>
+<td>FR-TAB-14</td>
+<td>Listed site stays awake</td>
+<td>Host in never-sleep list</td>
+<td>1) Leave inactive past delay</td>
+<td>Not discarded</td>
+<td>Auto (unit/live) + Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-14-03</td>
+<td>FR-TAB-14</td>
+<td>Removed exception sleeps again</td>
+<td>Host removed from list</td>
+<td>1) Leave inactive past delay</td>
+<td>Discarded</td>
+<td>Auto (unit/live) + Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-14-04</td>
+<td>FR-TAB-14</td>
+<td>Web Audio and other-site frame keep a tab awake</td>
+<td>Page with a Web Audio tone; page with a playing frame of another site</td>
+<td>1) Play, then leave the tab past the delay</td>
+<td>Not discarded</td>
+<td>Auto (<code>audio_verify</code> for detection) + Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-15-01</td>
+<td>FR-TAB-15</td>
+<td>Task manager lists tabs</td>
+<td>5 tabs open</td>
+<td>1) Press Shift+Esc</td>
+<td>Each tab listed with memory and CPU, or a clear note if unavailable</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-15-02</td>
+<td>FR-TAB-15</td>
+<td>Sleep and Wake all</td>
+<td>Task manager open</td>
+<td>1) Sleep one tab&lt;br&gt;2) Wake all</td>
+<td>State changes shown; no crash</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-16-01</td>
+<td>FR-TAB-16</td>
+<td>Unused tab is archived</td>
+<td>Clock past 7 days (test hook)</td>
+<td>1) Launch</td>
+<td>Tab leaves sidebar and appears in Archived tabs; pinned tabs stay</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-16-02</td>
+<td>FR-TAB-16</td>
+<td>Restore archived tab</td>
+<td>One archived tab</td>
+<td>1) Click Restore</td>
+<td>Tab returns to sidebar and loads</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-16-03</td>
+<td>FR-TAB-16</td>
+<td>Search archive</td>
+<td>Several archived tabs</td>
+<td>1) Type part of a title</td>
+<td>Only matches shown; nothing deleted</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-17-01</td>
+<td>FR-TAB-17</td>
+<td>Confirm closing many tabs</td>
+<td>5 tabs</td>
+<td>1) Close others&lt;br&gt;2) Cancel</td>
+<td>Dialog shown; no tab closed</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-17-02</td>
+<td>FR-TAB-17</td>
+<td>Do not ask again persists</td>
+<td>Dialog shown</td>
+<td>1) Turn option on&lt;br&gt;2) Confirm&lt;br&gt;3) Repeat</td>
+<td>No dialog the second time</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-TAB-16-04</td>
+<td>FR-TAB-16</td>
+<td>Empty archive</td>
+<td>No archived tabs</td>
+<td>1) Open Archived tabs</td>
+<td>Empty state message shown</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+</tbody>
+</table></div>
+<h3>CMD</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>FR/NFR ID</th>
+<th>Title</th>
+<th>Preconditions</th>
+<th>Steps</th>
+<th>Expected result</th>
+<th>Type</th>
+<th>Priority</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-FR-CMD-01-01</td>
+<td>FR-CMD-01</td>
+<td>Cmd+K opens palette over scrim [SMOKE]</td>
+<td>Page loaded</td>
+<td>1) Press Cmd+K</td>
+<td>Palette opens with input focused; scrim dims page</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-CMD-01-02</td>
+<td>FR-CMD-01</td>
+<td>Cmd+T opens new tab in palette mode</td>
+<td>One tab</td>
+<td>1) Press Cmd+T</td>
+<td>New tab is created and active; palette opens in new-tab mode with input focused</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-CMD-01-03</td>
+<td>FR-CMD-01</td>
+<td>Esc and scrim click close palette</td>
+<td>Palette open</td>
+<td>1) Press Esc&lt;br&gt;2) Reopen&lt;br&gt;3) Click scrim</td>
+<td>Palette closes both times; focus returns to previous element</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-CMD-02-01</td>
+<td>FR-CMD-02</td>
+<td>Groups shown in fixed order</td>
+<td>Tabs, history, bookmarks exist matching 'ex'</td>
+<td>1) Open palette&lt;br&gt;2) Type 'ex'</td>
+<td>Groups appear in order Search, Open tabs, History, Bookmarks, Commands with headers</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-CMD-02-02</td>
+<td>FR-CMD-02</td>
+<td>Up, Down, and Enter activate selection</td>
+<td>Palette open with results</td>
+<td>1) Press Down twice&lt;br&gt;2) Press Enter</td>
+<td>Third result selected and activated</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-CMD-02-03</td>
+<td>FR-CMD-02</td>
+<td>Cmd+Enter opens result in new tab</td>
+<td>Palette with history result</td>
+<td>1) Select history item&lt;br&gt;2) Press Cmd+Enter</td>
+<td>Item opens in new tab; current tab unchanged</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-CMD-02-04</td>
+<td>FR-CMD-02</td>
+<td>No matches shows only Search group</td>
+<td>Palette open</td>
+<td>1) Type 'zzqqxx'</td>
+<td>Only Search group with query action shown; no crash</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-CMD-03-01</td>
+<td>FR-CMD-03</td>
+<td>Toggle sidebar command runs</td>
+<td>Palette open; sidebar open</td>
+<td>1) Type 'toggle sidebar'&lt;br&gt;2) Press Enter</td>
+<td>Sidebar collapses; same as Cmd+S</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-CMD-03-02</td>
+<td>FR-CMD-03</td>
+<td>Shortcut hints shown beside commands</td>
+<td>Palette open</td>
+<td>1) Type 'settings'</td>
+<td>Open Settings row shows its shortcut hint</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-CMD-03-03</td>
+<td>FR-CMD-03</td>
+<td>Clear data command opens clear dialog</td>
+<td>Palette open</td>
+<td>1) Type 'clear'&lt;br&gt;2) Press Enter</td>
+<td>Clear browsing data dialog opens (FR-HIS-03)</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-CMD-04-01</td>
+<td>FR-CMD-04</td>
+<td>Enter on open tab result switches tab</td>
+<td>Tab on /ok open; palette open</td>
+<td>1) Type '/ok'&lt;br&gt;2) Select Open tabs result&lt;br&gt;3) Press Enter</td>
+<td>Existing tab activated; tab count unchanged</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-CMD-04-02</td>
+<td>FR-CMD-04</td>
+<td>Tab result for closed tab opens new tab</td>
+<td>No tab on /ok2; history entry only</td>
+<td>1) Type '/ok2'&lt;br&gt;2) Select history result&lt;br&gt;3) Press Enter</td>
+<td>New tab opens /ok2; no duplicate tab for other URLs</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+</tbody>
+</table></div>
+<h3>FIND</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>FR/NFR ID</th>
+<th>Title</th>
+<th>Preconditions</th>
+<th>Steps</th>
+<th>Expected result</th>
+<th>Type</th>
+<th>Priority</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-FR-FIND-01-01</td>
+<td>FR-FIND-01</td>
+<td>Cmd+F opens find bar; highlights incrementally [SMOKE]</td>
+<td>Fixture /find.html with 7 occurrences of 'cora'</td>
+<td>1) Press Cmd+F&lt;br&gt;2) Type 'c'&lt;br&gt;3) Type 'cora'</td>
+<td>Bar opens focused; highlights update on each keystroke; count reads 1 of 7 after 'cora'</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-FIND-01-02</td>
+<td>FR-FIND-01</td>
+<td>Enter and Shift+Enter cycle matches with wrap</td>
+<td>Find active with 7 matches</td>
+<td>1) Press Enter 7 times&lt;br&gt;2) Press Shift+Enter once</td>
+<td>Wraps from 7 of 7 to 1 of 7; Shift+Enter moves back to 7 of 7</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-FIND-01-03</td>
+<td>FR-FIND-01</td>
+<td>Esc closes bar and clears highlights</td>
+<td>Find active with matches</td>
+<td>1) Press Esc</td>
+<td>Bar closes; highlights removed; focus returns to page</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-FIND-01-04</td>
+<td>FR-FIND-01</td>
+<td>No matches shows 0 of 0</td>
+<td>Find open on /find.html</td>
+<td>1) Type 'zzzz'</td>
+<td>Count reads 0 of 0; no highlight; no error</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-FIND-01-05</td>
+<td>FR-FIND-01</td>
+<td>Edge: page with 10,000 matches stays responsive</td>
+<td>Fixture /find-big.html with 10000 'cora'</td>
+<td>1) Open find&lt;br&gt;2) Type 'cora'&lt;br&gt;3) Press Enter 20 times</td>
+<td>Count shows 10000 total; each Enter under 100 ms; no UI freeze</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-FIND-02-01</td>
+<td>FR-FIND-02</td>
+<td>Case-sensitive toggle changes count</td>
+<td>Fixture /find.html with 'Lethe' and 'cora' mixed</td>
+<td>1) Open find&lt;br&gt;2) Type 'cora'&lt;br&gt;3) Enable Case-sensitive&lt;br&gt;4) Read count</td>
+<td>Count drops to only lowercase matches; toggle state persists during session</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-FIND-02-02</td>
+<td>FR-FIND-02</td>
+<td>Toggle off restores case-insensitive count</td>
+<td>Case-sensitive on</td>
+<td>1) Disable toggle&lt;br&gt;2) Read count</td>
+<td>Count returns to combined total</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+</tbody>
+</table></div>
+<h3>DL</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>FR/NFR ID</th>
+<th>Title</th>
+<th>Preconditions</th>
+<th>Steps</th>
+<th>Expected result</th>
+<th>Type</th>
+<th>Priority</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-FR-DL-01-01</td>
+<td>FR-DL-01</td>
+<td>Link to file downloads to ~/Downloads [SMOKE]</td>
+<td>Fixture link to /dl/report.pdf (2 MB)</td>
+<td>1) Click the link&lt;br&gt;2) Wait for completion&lt;br&gt;3) Check ~/Downloads</td>
+<td>report.pdf present with matching size and SHA-256 of fixture</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-DL-01-02</td>
+<td>FR-DL-01</td>
+<td>Pause and resume a large download</td>
+<td>Fixture /dl/big.bin (500 MB)</td>
+<td>1) Click link&lt;br&gt;2) Click Pause at about 20%&lt;br&gt;3) Wait 5 s&lt;br&gt;4) Click Resume</td>
+<td>Progress stops on pause; resumes from same byte offset; final SHA-256 matches</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-DL-01-03</td>
+<td>FR-DL-01</td>
+<td>Cancel removes partial file</td>
+<td>Fixture /dl/big.bin running</td>
+<td>1) Click Cancel&lt;br&gt;2) Check ~/Downloads</td>
+<td>Item removed or marked cancelled; partial file deleted</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-DL-01-04</td>
+<td>FR-DL-01</td>
+<td>Network drop marks download failed</td>
+<td>Fixture /drop cuts connection after 1 MB</td>
+<td>1) Start download of /drop&lt;br&gt;2) Observe state</td>
+<td>State moves to failed with Retry offered; no zero-byte file kept as complete</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-DL-02-01</td>
+<td>FR-DL-02</td>
+<td>Active download shows progress bar [SMOKE]</td>
+<td>One download running</td>
+<td>1) Open Downloads popover</td>
+<td>Active section shows progress bar and percent</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-DL-02-02</td>
+<td>FR-DL-02</td>
+<td>Show in Finder reveals file</td>
+<td>Completed download in list</td>
+<td>1) Click Show in Finder</td>
+<td>Finder opens with file selected</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-DL-02-03</td>
+<td>FR-DL-02</td>
+<td>Failed download Retry restarts</td>
+<td>Failed download from FR-DL-01 network drop</td>
+<td>1) Restore network&lt;br&gt;2) Click Retry</td>
+<td>Download restarts and completes; failed entry replaced</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-DL-02-04</td>
+<td>FR-DL-02</td>
+<td>Clear removes completed, keeps active</td>
+<td>One completed, one active</td>
+<td>1) Click Clear</td>
+<td>Completed entry removed; active entry remains</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-DL-03-01</td>
+<td>FR-DL-03</td>
+<td>Second download gets numeric suffix</td>
+<td>report.pdf already in ~/Downloads</td>
+<td>1) Download /dl/report.pdf again</td>
+<td>Saved as report (1).pdf; original file unchanged (checksum equal)</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-DL-03-02</td>
+<td>FR-DL-03</td>
+<td>Naming logic (integration)</td>
+<td>Download manager test with temp dir</td>
+<td>1) Run cargo test --test downloads name_collision&lt;br&gt;2) Pre-create file.txt, file (1).txt</td>
+<td>New file saved as file (2).txt; no existing file overwritten</td>
+<td>Auto</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-DL-03-03</td>
+<td>FR-DL-03</td>
+<td>Edge: 20 duplicates get unique names</td>
+<td>Same fixture downloaded 20 times</td>
+<td>1) Download the same file 20 times</td>
+<td>20 unique files; suffixes 1 through 19; no overwrite</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-DL-04-01</td>
+<td>FR-DL-04</td>
+<td>Warning shown before opening executable</td>
+<td>Fixture /exe/setup.dmg downloaded</td>
+<td>1) Click downloaded setup.dmg in popover</td>
+<td>Warning sheet shown before open; no open without confirmation</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-DL-04-02</td>
+<td>FR-DL-04</td>
+<td>Quarantine attribute set on download</td>
+<td>Completed setup.dmg</td>
+<td>1) Run xattr -p com.apple.quarantine ~/Downloads/setup.dmg</td>
+<td>Attribute present and non-empty</td>
+<td>Auto</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-DL-04-03</td>
+<td>FR-DL-04</td>
+<td>Cancel on warning leaves file unopened</td>
+<td>Warning sheet open</td>
+<td>1) Click Cancel</td>
+<td>File not opened; still in Downloads; no error</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+</tbody>
+</table></div>
+<h3>HIS</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>FR/NFR ID</th>
+<th>Title</th>
+<th>Preconditions</th>
+<th>Steps</th>
+<th>Expected result</th>
+<th>Type</th>
+<th>Priority</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-FR-HIS-01-01</td>
+<td>FR-HIS-01</td>
+<td>Visited page recorded with title, URL, time [SMOKE]</td>
+<td>Fresh profile; fixture /ok titled 'OK Page'</td>
+<td>1) Navigate to /ok&lt;br&gt;2) Open History page</td>
+<td>Entry shows title 'OK Page', URL, and visit time</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-HIS-01-02</td>
+<td>FR-HIS-01</td>
+<td>Private window visits not recorded</td>
+<td>Private window open</td>
+<td>1) In private window visit /ok&lt;br&gt;2) Open History in normal window</td>
+<td>No entry for /ok</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-HIS-01-03</td>
+<td>FR-HIS-01</td>
+<td>Edge: same URL visited 50 times recorded per visit or deduplicated</td>
+<td>Fresh profile</td>
+<td>1) Visit /ok 50 times&lt;br&gt;2) Open History</td>
+<td>History shows one grouped entry with visit count 50 or 50 entries; no lost visits; no crash</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-HIS-01-04</td>
+<td>FR-HIS-01</td>
+<td>History write is atomic (unit/integration)</td>
+<td>Integration test with temp profile dir</td>
+<td>1) Run cargo test --test history_store atomic_write&lt;br&gt;2) Simulate crash between temp write and rename</td>
+<td>Store opens with previous complete state; no partial JSON</td>
+<td>Auto</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-HIS-02-01</td>
+<td>FR-HIS-02</td>
+<td>Search filters history by title and URL</td>
+<td>History with entries for /ok and /ok2</td>
+<td>1) Open History&lt;br&gt;2) Type 'ok2'</td>
+<td>Only /ok2 row shown</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-HIS-02-02</td>
+<td>FR-HIS-02</td>
+<td>Groups by Today, Yesterday, and date</td>
+<td>Entries from today, yesterday, 10 days ago</td>
+<td>1) Open History</td>
+<td>Three group headers: Today, Yesterday, and date label for older entry</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-HIS-02-03</td>
+<td>FR-HIS-02</td>
+<td>Remove single entry</td>
+<td>History has entry /ok</td>
+<td>1) Click remove on /ok row&lt;br&gt;2) Reopen History</td>
+<td>Entry gone; other entries remain; history file reflects removal after restart</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-HIS-02-04</td>
+<td>FR-HIS-02</td>
+<td>History store search and grouping (integration)</td>
+<td>Store test fixture with 1000 rows</td>
+<td>1) Run cargo test --test history_store query&lt;br&gt;2) Query 'ok' and group by day</td>
+<td>Query returns matching rows in newest-first order; grouping counts equal fixture</td>
+<td>Auto</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-HIS-03-01</td>
+<td>FR-HIS-03</td>
+<td>Clear last hour removes only last-hour history</td>
+<td>History entries from 2 h ago and 10 min ago</td>
+<td>1) Settings &gt; Privacy &amp; Security &gt; Clear data&lt;br&gt;2) Range Last hour, types History&lt;br&gt;3) Confirm</td>
+<td>10 min entry removed; 2 h entry remains</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-HIS-03-02</td>
+<td>FR-HIS-03</td>
+<td>Clear all with cookies removes cookies</td>
+<td>Fixture sets cookie cora_test=1 on /cookie</td>
+<td>1) Clear data range All, types Cookies&lt;br&gt;2) Reload /cookie-check</td>
+<td>Cookie absent; page reports no cookie</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-HIS-03-03</td>
+<td>FR-HIS-03</td>
+<td>Cache-only clear keeps history</td>
+<td>History and cache present</td>
+<td>1) Clear range All, types Cache only</td>
+<td>History unchanged; cache cleared</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-HIS-03-04</td>
+<td>FR-HIS-03</td>
+<td>Cancel dialog deletes nothing</td>
+<td>History present</td>
+<td>1) Open clear dialog&lt;br&gt;2) Click Cancel</td>
+<td>No data removed</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-HIS-03-05</td>
+<td>FR-HIS-03</td>
+<td>Clear with no types selected is blocked</td>
+<td>Dialog open</td>
+<td>1) Uncheck all types&lt;br&gt;2) Observe Clear button</td>
+<td>Clear disabled or shows validation; no deletion</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-HIS-04-01</td>
+<td>FR-HIS-04</td>
+<td>Cmd+Y opens History</td>
+<td>Any tab open</td>
+<td>1) Press Cmd+Y</td>
+<td>History page opens in new tab or view</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-HIS-04-02</td>
+<td>FR-HIS-04</td>
+<td>Cmd+Y twice does not open duplicate History</td>
+<td>History open</td>
+<td>1) Press Cmd+Y again</td>
+<td>Existing History tab focused; no second History tab</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-HIS-03-06</td>
+<td>FR-HIS-03</td>
+<td>Dialog defaults</td>
+<td>History present</td>
+<td>1) Open clear dialog</td>
+<td>Range 7 days; history, cookies, cache on; saved passwords off</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-HIS-03-07</td>
+<td>FR-HIS-03</td>
+<td>Saved passwords switch removes all saved passwords</td>
+<td>One saved login; dialog open</td>
+<td>1) Turn on Saved passwords&lt;br&gt;2) Keep range Last hour and confirm&lt;br&gt;3) Open Passwords</td>
+<td>A note says all saved passwords are removed whatever the range; the login is gone</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+</tbody>
+</table></div>
+<h3>BKM</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>FR/NFR ID</th>
+<th>Title</th>
+<th>Preconditions</th>
+<th>Steps</th>
+<th>Expected result</th>
+<th>Type</th>
+<th>Priority</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-FR-BKM-01-01</td>
+<td>FR-BKM-01</td>
+<td>Cmd+D adds bookmark with name and folder [SMOKE]</td>
+<td>Page /ok open</td>
+<td>1) Press Cmd+D&lt;br&gt;2) Set name 'Ok test'&lt;br&gt;3) Choose folder Work&lt;br&gt;4) Click Save</td>
+<td>Bookmark saved with name and folder; star icon filled</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-01-02</td>
+<td>FR-BKM-01</td>
+<td>Cancel discards bookmark</td>
+<td>Popover open</td>
+<td>1) Edit name&lt;br&gt;2) Click Cancel&lt;br&gt;3) Check bookmarks</td>
+<td>No bookmark created or changed</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-01-03</td>
+<td>FR-BKM-01</td>
+<td>Remove deletes existing bookmark</td>
+<td>Bookmark for /ok exists</td>
+<td>1) Cmd+D on /ok&lt;br&gt;2) Click Remove</td>
+<td>Bookmark deleted; star unfilled</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-01-04</td>
+<td>FR-BKM-01</td>
+<td>Empty name rejected</td>
+<td>Popover open</td>
+<td>1) Clear name&lt;br&gt;2) Click Save</td>
+<td>Save disabled or validation message; no bookmark stored</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-01-05</td>
+<td>FR-BKM-01</td>
+<td>Bookmark file write atomic (integration)</td>
+<td>Temp profile dir</td>
+<td>1) Run cargo test --test bookmarks_store atomic&lt;br&gt;2) Simulate failure during write</td>
+<td>Previous bookmark file intact; no truncated file</td>
+<td>Auto</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-01-06</td>
+<td>FR-BKM-01</td>
+<td>Last folder offered again</td>
+<td>Nested folders</td>
+<td>1) Cmd+D, save into a subfolder&lt;br&gt;2) Cmd+D on another page</td>
+<td>The same subfolder is preselected</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-02-01</td>
+<td>FR-BKM-02</td>
+<td>Folder list shows counts</td>
+<td>Folders Work (3), Read (1)</td>
+<td>1) Open Bookmarks</td>
+<td>Folder list shows Work 3 and Read 1</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-02-02</td>
+<td>FR-BKM-02</td>
+<td>Search filters rows</td>
+<td>Bookmarks include 'Lethe docs'</td>
+<td>1) Type 'cora' in search</td>
+<td>Only matching rows shown across folders</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-02-03</td>
+<td>FR-BKM-02</td>
+<td>Edit name and delete row</td>
+<td>Bookmark row present</td>
+<td>1) Edit name to 'Renamed'&lt;br&gt;2) Delete a different row</td>
+<td>Name updated; deleted row gone; counts update</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-02-04</td>
+<td>FR-BKM-02</td>
+<td>Edge: folder with 2000 bookmarks scrolls and searches</td>
+<td>Fixture import of 2000 bookmarks</td>
+<td>1) Open folder&lt;br&gt;2) Scroll to end&lt;br&gt;3) Search 'bm-1999'</td>
+<td>Scroll smooth; search returns single row</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-02-05</td>
+<td>FR-BKM-02</td>
+<td>Sidebar button opens Bookmarks</td>
+<td>Sidebar open</td>
+<td>1) Click the bookmark icon at the bottom of the sidebar</td>
+<td>Bookmarks page opens</td>
+<td>Auto (layout, <code>m3_m4_verify</code>) + manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-02-06</td>
+<td>FR-BKM-02</td>
+<td>Nested folder list</td>
+<td>Folders four levels deep</td>
+<td>1) Open Bookmarks&lt;br&gt;2) Select the top folder</td>
+<td>Folders are indented by level; counts include subfolders; all their bookmarks are listed</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-03-01</td>
+<td>FR-BKM-03</td>
+<td>Import from Chrome bookmark file</td>
+<td>Chrome Bookmarks JSON fixture in profile location</td>
+<td>1) Bookmarks &gt; Import from…&lt;br&gt;2) Choose Chrome</td>
+<td>Bookmarks imported with folders preserved; count matches fixture</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-03-02</td>
+<td>FR-BKM-03</td>
+<td>Import from Safari bookmarks plist</td>
+<td>Safari fixture Bookmarks.plist</td>
+<td>1) Import Safari fixture</td>
+<td>Bookmarks imported; count matches fixture</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-03-03</td>
+<td>FR-BKM-03</td>
+<td>Import with malformed file fails safely</td>
+<td>Truncated JSON fixture</td>
+<td>1) Import truncated fixture</td>
+<td>Error toast shown; no partial import; app stable</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-03-04</td>
+<td>FR-BKM-03</td>
+<td>Import parser (unit)</td>
+<td>Unit test module importers</td>
+<td>1) Run cargo test importers&lt;br&gt;2) Feed Chrome, Safari fixtures and malformed input</td>
+<td>Valid inputs parsed to expected counts; malformed returns Err, no panic</td>
+<td>Auto</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-03-05</td>
+<td>FR-BKM-03</td>
+<td>History only when ticked</td>
+<td>Chrome profile with history</td>
+<td>1) Import without ticking&lt;br&gt;2) Tick &quot;Also import history&quot; and import again</td>
+<td>First: no history added. Second: addresses of the last 90 days appear in History; importing again adds none</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-03-06</td>
+<td>FR-BKM-03</td>
+<td>Every profile, each address once</td>
+<td>Chromium browser with two profiles sharing an address</td>
+<td>1) Import it</td>
+<td>All addresses of both profiles, none twice</td>
+<td>Auto (unit)</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-03-07</td>
+<td>FR-BKM-03</td>
+<td>Import from a bookmarks file</td>
+<td>HTML file exported by any browser</td>
+<td>1) Import from… &gt; Bookmarks file&lt;br&gt;2) Pick the file&lt;br&gt;3) Repeat and cancel</td>
+<td>Bookmarks added with folders; cancel changes nothing and shows no error</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-03-08</td>
+<td>FR-BKM-03</td>
+<td>Import keeps nesting</td>
+<td>Fixture with folders four levels deep and one loose bookmark</td>
+<td>1) Import it</td>
+<td>Same tree; the loose bookmark is at the top level</td>
+<td>Auto (unit)</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-03-09</td>
+<td>FR-BKM-03</td>
+<td>Restore folder structure</td>
+<td>Bookmarks saved flat by an older build</td>
+<td>1) Import from… &gt; Restore folder structure from the same browser&lt;br&gt;2) Repeat</td>
+<td>Bookmarks move into the source's folders, none duplicated, no empty folders left; the second run says the folders already match</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-04-01</td>
+<td>FR-BKM-04</td>
+<td>Section and folders remember their state</td>
+<td>Nested bookmarks</td>
+<td>1) Open Bookmarks in the sidebar and two folders&lt;br&gt;2) Quit and reopen Lethe</td>
+<td>The section and the same folders are open</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-04-02</td>
+<td>FR-BKM-04</td>
+<td>Click opens or reuses a tab</td>
+<td>Tree open</td>
+<td>1) Click a bookmark&lt;br&gt;2) Cmd+click another&lt;br&gt;3) Click the first again</td>
+<td>A new tab; then a background tab; then the first tab is shown without a duplicate</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-04-03</td>
+<td>FR-BKM-04</td>
+<td>Folder actions</td>
+<td>Tree open</td>
+<td>1) Right-click a folder &gt; New bookmark folder, type a name, Enter&lt;br&gt;2) Rename, then Esc&lt;br&gt;3) Delete a folder with content</td>
+<td>Folder created; Esc keeps the old name; delete asks with the item count and removes the content</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-04-04</td>
+<td>FR-BKM-04</td>
+<td>Drag to move</td>
+<td>Nested folders</td>
+<td>1) Drag a bookmark onto a folder&lt;br&gt;2) Drag a folder onto its own subfolder</td>
+<td>The bookmark moves; the folder drop is refused</td>
+<td>Auto (unit, store) + manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-04-05</td>
+<td>FR-BKM-04</td>
+<td>Drag a tab to bookmark it</td>
+<td>One page open, a folder in the tree</td>
+<td>1) Drag the tab onto the folder</td>
+<td>Bookmark saved in that folder</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-05-01</td>
+<td>FR-BKM-05</td>
+<td>Choice of where to import</td>
+<td>A browser with two or more profiles</td>
+<td>1) Import from… that browser</td>
+<td>&quot;This profile&quot; is selected; &quot;Separate profiles&quot; lists each one with its count and new or existing</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-05-02</td>
+<td>FR-BKM-05</td>
+<td>One profile each</td>
+<td>Same</td>
+<td>1) Choose Separate profiles, Import&lt;br&gt;2) Switch to one of them</td>
+<td>Each Lethe profile has its own folders and bookmarks; the profile in use is unchanged and not switched</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-05-03</td>
+<td>FR-BKM-05</td>
+<td>Same name merges</td>
+<td>Lethe profile &quot;work&quot;, browser profile &quot;Work&quot;</td>
+<td>1) Import into separate profiles</td>
+<td>The row says existing profile; no second profile is made</td>
+<td>Auto (unit) + manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-05-04</td>
+<td>FR-BKM-05</td>
+<td>Running it again</td>
+<td>After TC-FR-BKM-05-02</td>
+<td>1) Import again</td>
+<td>Nothing duplicated; the notice says it is already up to date</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-05-05</td>
+<td>FR-BKM-05</td>
+<td>Profile with history only</td>
+<td>A browser profile without bookmarks</td>
+<td>1) Look at its row&lt;br&gt;2) Tick Also import history</td>
+<td>The row is off until history is ticked; then it can be brought</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-BKM-05-06</td>
+<td>FR-BKM-05</td>
+<td>Remove empty folders</td>
+<td>Folders with nothing at any depth</td>
+<td>1) Remove empty folders…, Cancel&lt;br&gt;2) Again, Remove</td>
+<td>Cancel keeps them; Remove deletes only those, keeps bookmarks and the default folder, and the button goes away</td>
+<td>Auto (unit) + manual</td>
+<td>P2</td>
+</tr>
+</tbody>
+</table></div>
+<h3>SEC</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>FR/NFR ID</th>
+<th>Title</th>
+<th>Preconditions</th>
+<th>Steps</th>
+<th>Expected result</th>
+<th>Type</th>
+<th>Priority</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-FR-SEC-01-01</td>
+<td>FR-SEC-01</td>
+<td>Site info shows secure connection and cert details</td>
+<td>Fixture https 8444 trusted CA</td>
+<td>1) Click lock icon&lt;br&gt;2) Read popover&lt;br&gt;3) Show fingerprint, Copy</td>
+<td>Secure connection; issued to, issued by, valid from, valid until; fingerprint equals <code>openssl x509 -fingerprint -sha256</code>; cookie count</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-01-02</td>
+<td>FR-SEC-01</td>
+<td>HTTP site info says not secure</td>
+<td>Fixture http 8080</td>
+<td>1) Click icon&lt;br&gt;2) Read popover</td>
+<td>Shows Not secure; no certificate section</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-01-03</td>
+<td>FR-SEC-01</td>
+<td>Site settings link opens per-site permissions</td>
+<td>Site info open</td>
+<td>1) Click Site settings</td>
+<td>Per-site settings view opens for this host</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-02-01</td>
+<td>FR-SEC-02</td>
+<td>Set camera to block for a site</td>
+<td>Site with camera request</td>
+<td>1) Open Site settings&lt;br&gt;2) Set Camera Block</td>
+<td>Setting saved; subsequent camera request denied without prompt</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-02-02</td>
+<td>FR-SEC-02</td>
+<td>Setting persists across restart and can be revoked</td>
+<td>Permission set to Allow</td>
+<td>1) Quit&lt;br&gt;2) Relaunch&lt;br&gt;3) Open Site settings&lt;br&gt;4) Set Ask</td>
+<td>Allow persisted before revoke; revoke applies to next request</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-02-03</td>
+<td>FR-SEC-02</td>
+<td>Permissions are per-site, not global</td>
+<td>Two sites; site A Block, site B Ask</td>
+<td>1) Trigger microphone request on site B</td>
+<td>Prompt shown for site B; site A setting unchanged</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-03-01</td>
+<td>FR-SEC-03</td>
+<td>A new site asks and Allow is remembered</td>
+<td>Fixture getUserMedia with camera and microphone</td>
+<td>1) Request both&lt;br&gt;2) Click Allow&lt;br&gt;3) Reload and request again</td>
+<td>One prompt naming both; page gets the stream; second request has no prompt; a different site asks again</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-03-02</td>
+<td>FR-SEC-03</td>
+<td>Block denies request</td>
+<td>Prompt open</td>
+<td>1) Click Block</td>
+<td>Page receives NotAllowedError; site set to Block</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-03-03</td>
+<td>FR-SEC-03</td>
+<td>Dismiss leaves permission unset</td>
+<td>Prompt open</td>
+<td>1) Press Esc or Dismiss</td>
+<td>Request denied for this time only; next request prompts again</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-03-04</td>
+<td>FR-SEC-03</td>
+<td>Permission denied at macOS level</td>
+<td>System Settings camera permission for Lethe off</td>
+<td>1) Request camera</td>
+<td>Explanatory message with link to System Settings; no crash</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-04-01</td>
+<td>FR-SEC-04</td>
+<td>Tracker blocking default on</td>
+<td>Fresh profile; fixture page loading tracker host</td>
+<td>1) Load page&lt;br&gt;2) Check blocked-count indicator or console</td>
+<td>Tracker request blocked; default setting shows On</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-04-02</td>
+<td>FR-SEC-04</td>
+<td>Per-site toggle disables blocking for site</td>
+<td>Blocking on; site fixture</td>
+<td>1) Open Site info&lt;br&gt;2) Turn blocking off for site&lt;br&gt;3) Reload</td>
+<td>Tracker request allowed for that site only</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-04-03</td>
+<td>FR-SEC-04</td>
+<td>Blocking rules match URLs (unit)</td>
+<td>Unit test module content_blocking</td>
+<td>1) Run cargo test blocklist&lt;br&gt;2) Match tracker.example and ok.example, with subdomain and path variants</td>
+<td>tracker.example and sub.tracker.example match; ok.example does not</td>
+<td>Auto</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-05-01</td>
+<td>FR-SEC-05</td>
+<td>Certificate error shows interstitial with Go back primary [SMOKE]</td>
+<td>Fixture https 8443 self-signed</td>
+<td>1) Open https://127.0.0.1:8443/</td>
+<td>Interstitial shown; Go back is primary button; Advanced is ghost button</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-05-02</td>
+<td>FR-SEC-05</td>
+<td>Go back returns to previous page</td>
+<td>Prior page /ok then 8443 navigation</td>
+<td>1) Click Go back</td>
+<td>Previous page /ok shown; 8443 not loaded</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-05-03</td>
+<td>FR-SEC-05</td>
+<td>Advanced proceeds only after explicit confirm</td>
+<td>Interstitial shown</td>
+<td>1) Click Advanced&lt;br&gt;2) Click Proceed</td>
+<td>Page loads; address bar shows warning; not silently bypassed</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-05-04</td>
+<td>FR-SEC-05</td>
+<td>Expired certificate on badssl</td>
+<td>External: https://expired.badssl.com (external dependency)</td>
+<td>1) Navigate to https://expired.badssl.com/</td>
+<td>Interstitial shown; no page content</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-05-05</td>
+<td>FR-SEC-05</td>
+<td>Certificate page shows the real code</td>
+<td>Fixture https 8443 self-signed</td>
+<td>1) Open https://127.0.0.1:8443/</td>
+<td>Certificate issuer &quot;Not trusted&quot;, Certificate name &quot;127.0.0.1&quot; (or the fixture's name), the NSURLErrorDomain code received; no ERR_ names (rows also checked by <code>m1_verify</code> FR-SEC-05-rows)</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-06-01</td>
+<td>FR-SEC-06</td>
+<td>Private window shows distinct banner [SMOKE]</td>
+<td>No private window open</td>
+<td>1) Choose File &gt; New Private Window&lt;br&gt;2) Inspect window</td>
+<td>Distinct private banner visible</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-06-02</td>
+<td>FR-SEC-06</td>
+<td>Cookies set in private window are not persisted</td>
+<td>Private window; fixture /cookie sets cookie</td>
+<td>1) Load /cookie&lt;br&gt;2) Close private window&lt;br&gt;3) Open new private window&lt;br&gt;4) Load /cookie-check</td>
+<td>Cookie absent in new private window and in normal window</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-06-03</td>
+<td>FR-SEC-06</td>
+<td>Closing private window wipes history and downloads list</td>
+<td>Private window with visit and download</td>
+<td>1) Visit /ok and download file&lt;br&gt;2) Close window&lt;br&gt;3) Check History and Downloads in normal window</td>
+<td>No entries from private window; download file may exist on disk but not in history</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-06-04</td>
+<td>FR-SEC-06</td>
+<td>Private storage leaves no trace on disk</td>
+<td>Private window visit to /ok; scratch profile dir</td>
+<td>1) Visit /ok&lt;br&gt;2) Close window&lt;br&gt;3) Run grep -r 127.0.0.1:8444 on profile dir</td>
+<td>No matches for the visited URL under the profile directory</td>
+<td>Auto</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-07-01</td>
+<td>FR-SEC-07</td>
+<td>Saved password autofills</td>
+<td>Saved login for the 127.0.0.1:8444 fixture</td>
+<td>1) Open /login&lt;br&gt;2) Focus username field&lt;br&gt;3) Confirm identity</td>
+<td>Autofill offered; filled only after confirmation</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-07-02</td>
+<td>FR-SEC-07</td>
+<td>Password not saved without consent</td>
+<td>Login fixture; no saved login</td>
+<td>1) Submit credentials&lt;br&gt;2) Choose Not now</td>
+<td>Nothing saved</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-07-03</td>
+<td>FR-SEC-07</td>
+<td>Locked secure storage denies autofill</td>
+<td>Secure storage locked</td>
+<td>1) Focus username field</td>
+<td>Autofill not offered; no crash</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-07-04</td>
+<td>FR-SEC-07</td>
+<td>Manage saved logins</td>
+<td>One saved login</td>
+<td>1) Open password manager&lt;br&gt;2) Search&lt;br&gt;3) Edit&lt;br&gt;4) Delete and confirm</td>
+<td>Changes persist; deleted login gone</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-07-05</td>
+<td>FR-SEC-07</td>
+<td>Reveal needs confirmation</td>
+<td>One saved login</td>
+<td>1) Click Show&lt;br&gt;2) Cancel the identity prompt</td>
+<td>Password stays hidden; nothing in logs</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-07-06</td>
+<td>FR-SEC-07</td>
+<td>No save offer in a private window or after Never</td>
+<td>Login fixture</td>
+<td>1) Submit in a private window&lt;br&gt;2) In a normal window choose Never&lt;br&gt;3) Submit again</td>
+<td>No offer in either case; the site is listed under Never saved and can be removed</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-07-07</td>
+<td>FR-SEC-07</td>
+<td>Passwords stay within their profile</td>
+<td>Two profiles; a login saved in the first</td>
+<td>1) Switch to the second profile&lt;br&gt;2) Open Passwords and the login fixture</td>
+<td>The login is not listed or offered</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-08-01</td>
+<td>FR-SEC-08</td>
+<td>Off by default, nothing sent</td>
+<td>Fresh profile; network monitor</td>
+<td>1) Trigger a test crash</td>
+<td>No report leaves the machine</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SEC-08-02</td>
+<td>FR-SEC-08</td>
+<td>Report by email after opt-in</td>
+<td>Switch on; mail app set up with a test account</td>
+<td>1) Trigger a test crash&lt;br&gt;2) Relaunch and choose to send the report</td>
+<td>A mail draft opens, addressed to the project, with the report attached; nothing is sent until the user sends it; the report has no page address, form data or credentials</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+</tbody>
+</table></div>
+<h3>MENU</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>FR/NFR ID</th>
+<th>Title</th>
+<th>Preconditions</th>
+<th>Steps</th>
+<th>Expected result</th>
+<th>Type</th>
+<th>Priority</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-FR-MENU-01-01</td>
+<td>FR-MENU-01</td>
+<td>Page actions menu lists items with shortcuts</td>
+<td>Page loaded</td>
+<td>1) Click ... button&lt;br&gt;2) Read menu</td>
+<td>Items shown: Zoom In, Zoom Out, Reset Zoom, Print, Save, View Source with shortcut hints</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-MENU-01-02</td>
+<td>FR-MENU-01</td>
+<td>View Source opens source of page</td>
+<td>Page /ok</td>
+<td>1) Choose View Source</td>
+<td>Source text for /ok shown</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-MENU-01-03</td>
+<td>FR-MENU-01</td>
+<td>Print item opens print dialog</td>
+<td>Page loaded</td>
+<td>1) Choose Print</td>
+<td>macOS print dialog opens; Cancel returns to page</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-MENU-02-01</td>
+<td>FR-MENU-02</td>
+<td>Copy as Markdown link</td>
+<td>Page titled 'OK Page' at /ok</td>
+<td>1) Open Share menu&lt;br&gt;2) Choose Copy as Markdown link&lt;br&gt;3) Paste in text editor</td>
+<td>Clipboard contains <a href="https://127.0.0.1:8444/ok">OK Page</a></td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-MENU-02-02</td>
+<td>FR-MENU-02</td>
+<td>Copy link copies raw URL</td>
+<td>Page /ok</td>
+<td>1) Share &gt; Copy link&lt;br&gt;2) Paste</td>
+<td>Clipboard equals current URL exactly</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-MENU-02-03</td>
+<td>FR-MENU-02</td>
+<td>QR code shows scannable code for URL</td>
+<td>Page /ok</td>
+<td>1) Share &gt; QR code&lt;br&gt;2) Decode with phone camera</td>
+<td>Decoded text equals current URL</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-MENU-02-04</td>
+<td>FR-MENU-02</td>
+<td>AirDrop, Mail, Messages open system share sheet</td>
+<td>Page /ok</td>
+<td>1) Choose Mail</td>
+<td>Mail compose opens with URL; nothing sent automatically</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-MENU-03-01</td>
+<td>FR-MENU-03</td>
+<td>Success toast auto-dismisses</td>
+<td>Action producing success toast (copy link)</td>
+<td>1) Copy link&lt;br&gt;2) Wait 4 s</td>
+<td>Toast appears and dismisses automatically; error toasts do not auto-dismiss</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-MENU-03-02</td>
+<td>FR-MENU-03</td>
+<td>Error toast stays until dismissed</td>
+<td>Trigger error (download failure)</td>
+<td>1) Trigger error toast&lt;br&gt;2) Wait 10 s&lt;br&gt;3) Click close</td>
+<td>Error toast persists; closes on click</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-MENU-03-03</td>
+<td>FR-MENU-03</td>
+<td>Update banner appears only when update available</td>
+<td>Update check mocked (opt-in, NFR-SEC-02)</td>
+<td>1) Enable update check&lt;br&gt;2) Serve newer version fixture</td>
+<td>Banner shown with version; dismiss hides it until next version</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-MENU-03-04</td>
+<td>FR-MENU-03</td>
+<td>Banner with the sidebar hidden</td>
+<td>Newer release known</td>
+<td>1) Hide the sidebar</td>
+<td>A strip under the toolbar names the release; the page starts below it; dismiss removes the strip</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-MENU-04-01</td>
+<td>FR-MENU-04</td>
+<td>Zoom in persists per site</td>
+<td>Page /ok at 100%</td>
+<td>1) Press Cmd+=&lt;br&gt;2) Quit&lt;br&gt;3) Relaunch&lt;br&gt;4) Open /ok</td>
+<td>Zoom 110% persisted and applied to /ok</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-MENU-04-02</td>
+<td>FR-MENU-04</td>
+<td>Cmd+0 resets zoom</td>
+<td>Page zoomed 150%</td>
+<td>1) Press Cmd+0</td>
+<td>Zoom returns to 100%; stored value cleared</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-MENU-04-03</td>
+<td>FR-MENU-04</td>
+<td>Zoom does not affect other sites</td>
+<td>Zoom set on site A</td>
+<td>1) Open site B</td>
+<td>Site B at 100%</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-MENU-04-04</td>
+<td>FR-MENU-04</td>
+<td>Zoom clamp at min and max</td>
+<td>Page open</td>
+<td>1) Press Cmd+- 15 times&lt;br&gt;2) Press Cmd+= 25 times</td>
+<td>Zoom stops at 25% minimum and 300% maximum</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-MENU-05-01</td>
+<td>FR-MENU-05</td>
+<td>Menu bar contains all shortcuts from spec</td>
+<td>App running</td>
+<td>1) Open each top-level menu&lt;br&gt;2) compare against Settings &gt; Shortcuts list (FR-SET-06)</td>
+<td>All listed shortcuts present with matching key equivalents</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-MENU-05-02</td>
+<td>FR-MENU-05</td>
+<td>Menu items enabled state follows context</td>
+<td>No history entries; no tab selection</td>
+<td>1) Open History menu</td>
+<td>Items enable and disable correctly per state; no grey-out errors</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-MENU-05-03</td>
+<td>FR-MENU-05</td>
+<td>Keyboard-only access to menu bar</td>
+<td>App running</td>
+<td>1) Press Ctrl+F2 (macOS menu focus)&lt;br&gt;2) Arrow through menus&lt;br&gt;3) Enter</td>
+<td>Each menu reachable by keyboard; actions run</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-MENU-06-01</td>
+<td>FR-MENU-06</td>
+<td>Native controls in every window type</td>
+<td>Normal, new, private and Settings windows</td>
+<td>1) Click minimize and restore from Dock&lt;br&gt;2) Open and exit full screen with the green button&lt;br&gt;3) Close the test window</td>
+<td>System actions affect only the target window and use standard macOS behavior</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-MENU-06-02</td>
+<td>FR-MENU-06</td>
+<td>Window shortcuts and tab shortcut stay distinct</td>
+<td>App with two windows and two tabs in one window</td>
+<td>1) Inspect native menu key equivalents&lt;br&gt;2) Run Cmd+M, Ctrl+Cmd+F and Cmd+Shift+W&lt;br&gt;3) Run Cmd+W on a tab and Cmd+Q from a fresh session</td>
+<td>Minimize, full screen, close window, close tab and quit each perform the matching action</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-MENU-06-03</td>
+<td>FR-MENU-06</td>
+<td>Empty drag strip follows macOS</td>
+<td>Sidebar open, collapsed and peek; test system title-bar double-click settings</td>
+<td>1) Drag empty strip and check window moves&lt;br&gt;2) Double-click empty strip with each selected system behavior&lt;br&gt;3) Click adjacent toolbar controls</td>
+<td>Move and double-click use system behavior; adjacent controls still work</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-MENU-06-04</td>
+<td>FR-MENU-06</td>
+<td>N/A (B-17 decided 2026-12-10: closing the last window quits Lethe, so there is no Dock reopen to test). Not run; not a failure</td>
+<td>Kay has approved B-17; temporary regular profile with multiple tabs and a pin</td>
+<td>1) Close last window&lt;br&gt;2) Click Lethe in Dock&lt;br&gt;3) Quit with Cmd+Q</td>
+<td>App stays running without windows; Dock restores tabs, pin and active tab; Cmd+Q quits</td>
+<td>N/A</td>
+<td>P0</td>
+</tr>
+</tbody>
+</table></div>
+<h3>SET</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>FR/NFR ID</th>
+<th>Title</th>
+<th>Preconditions</th>
+<th>Steps</th>
+<th>Expected result</th>
+<th>Type</th>
+<th>Priority</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-FR-SET-01-01</td>
+<td>FR-SET-01</td>
+<td>Settings window shows all nav sections [SMOKE]</td>
+<td>App running</td>
+<td>1) Choose Lethe &gt; Settings&lt;br&gt;2) Read sidebar nav</td>
+<td>Sections present in order: General, Appearance, Privacy &amp; Security, Search, Sidebar &amp; Tabs, Performance (after FR-SET-09), Shortcuts, Profiles, Downloads, Extensions (Soon), About</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-SET-01-02</td>
+<td>FR-SET-01</td>
+<td>Each section opens without error</td>
+<td>Settings open</td>
+<td>1) Click each nav item</td>
+<td>Each view loads; no blank panel or error</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-SET-01-03</td>
+<td>FR-SET-01</td>
+<td>Extensions section marked Soon and not actionable</td>
+<td>Settings open</td>
+<td>1) Click Extensions</td>
+<td>Label Soon; controls disabled</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-SET-02-01</td>
+<td>FR-SET-02</td>
+<td>Default browser button sets Lethe as default</td>
+<td>Another default browser set</td>
+<td>1) Settings &gt; General&lt;br&gt;2) Click Set as default</td>
+<td>macOS confirmation prompt appears; accepted sets Lethe default</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-SET-02-02</td>
+<td>FR-SET-02</td>
+<td>Startup behavior and home page persist</td>
+<td>Settings General</td>
+<td>1) Set startup to Open home page&lt;br&gt;2) Set home to /ok&lt;br&gt;3) Quit&lt;br&gt;4) Relaunch</td>
+<td>App opens /ok on launch</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-SET-02-03</td>
+<td>FR-SET-02</td>
+<td>Invalid home page rejected</td>
+<td>Settings General</td>
+<td>1) Enter 'ht!tp:/bad' as home</td>
+<td>Validation message; previous value kept</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-SET-02-04</td>
+<td>FR-SET-02</td>
+<td>Spell checking off applies to pages</td>
+<td>Settings General; page with a text input</td>
+<td>1) Turn spell checking off&lt;br&gt;2) Type a misspelled word in the page input</td>
+<td>No spelling underline; on again after re-enabling</td>
+<td>Auto (<code>tab_prefs_verify</code>) + manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-SET-02-05</td>
+<td>FR-SET-02</td>
+<td>Link opens Lethe from closed</td>
+<td>Lethe default, not running</td>
+<td>1) Click a link in another app</td>
+<td>Lethe starts with the link in a tab</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-SET-02-06</td>
+<td>FR-SET-02</td>
+<td>HTML file from Finder</td>
+<td>HTML file with an image beside it and one outside its folder</td>
+<td>1) Open the file with Lethe&lt;br&gt;2) Quit and reopen</td>
+<td>Page shown; image beside it loads, the other does not; tab is restored</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-SET-03-01</td>
+<td>FR-SET-03</td>
+<td>Dark-only note shown and no accent selector</td>
+<td>Settings &gt; Appearance</td>
+<td>1) Open Appearance</td>
+<td>Note states dark only; no accent color control present</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SET-03-02</td>
+<td>FR-SET-03</td>
+<td>Density persists</td>
+<td>Settings &gt; Appearance</td>
+<td>1) Set density Compact&lt;br&gt;2) Quit&lt;br&gt;3) Relaunch</td>
+<td>Density stays Compact</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SET-04-01</td>
+<td>FR-SET-04</td>
+<td>Choose default search engine</td>
+<td>Settings &gt; Search lists engines</td>
+<td>1) Select DuckDuckGo&lt;br&gt;2) Type query in address bar</td>
+<td>Query goes to DuckDuckGo</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-SET-04-02</td>
+<td>FR-SET-04</td>
+<td>Add custom engine with %s placeholder</td>
+<td>Settings &gt; Search</td>
+<td>1) Add 'Test' with https://example.test/?q=%s&lt;br&gt;2) Set default&lt;br&gt;3) Search 'abc'</td>
+<td>Navigates to https://example.test/?q=abc</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-SET-04-03</td>
+<td>FR-SET-04</td>
+<td>Custom engine without placeholder rejected</td>
+<td>Settings &gt; Search</td>
+<td>1) Add engine URL https://example.test/ with no %s</td>
+<td>Validation error; not saved</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-SET-05-01</td>
+<td>FR-SET-05</td>
+<td>Closing the active tab selects the chosen neighbor</td>
+<td>Setting: select tab above</td>
+<td>1) Choose it&lt;br&gt;2) Close a middle tab</td>
+<td>Tab above activated</td>
+<td>Auto (unit test) + manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SET-05-02</td>
+<td>FR-SET-05</td>
+<td>Auto-hide sidebar setting applied on launch</td>
+<td>Setting auto-hide on</td>
+<td>1) Enable auto-hide&lt;br&gt;2) Relaunch</td>
+<td>Sidebar starts collapsed</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SET-05-03</td>
+<td>FR-SET-05</td>
+<td>Links from a pinned tab keep the pinned page</td>
+<td>Pinned tab; switch on</td>
+<td>1) Click a link to another site&lt;br&gt;2) Click a link on the same site</td>
+<td>Other site opens in a new tab; same site opens in place</td>
+<td>Auto (<code>tab_prefs_verify</code>) + manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SET-06-01</td>
+<td>FR-SET-06</td>
+<td>Shortcut list shows all bindings</td>
+<td>Settings &gt; Shortcuts</td>
+<td>1) Open Shortcuts</td>
+<td>List includes Cmd+T, Cmd+W, Cmd+L, Cmd+K, Cmd+F, Cmd+S (sidebar), Cmd+Y, Cmd+D with actions (Cmd+Shift+S = Save page)</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SET-06-02</td>
+<td>FR-SET-06</td>
+<td>Shortcut list matches menu bar</td>
+<td>Menu bar and Shortcuts view open</td>
+<td>1) Compare each entry</td>
+<td>No mismatched keys between list and menu</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SET-07-01</td>
+<td>FR-SET-07</td>
+<td>About shows logo, version, and update check</td>
+<td>Settings &gt; About</td>
+<td>1) Open About&lt;br&gt;2) Click Check for updates</td>
+<td>Logo visible; version string shown; check runs only after click</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SET-07-02</td>
+<td>FR-SET-07</td>
+<td>Update check fails offline with error toast</td>
+<td>Network disabled</td>
+<td>1) Click Check for updates</td>
+<td>Error toast; app stable; no retry loop</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SET-08-01</td>
+<td>FR-SET-08</td>
+<td>Settings file written and reloaded</td>
+<td>Fresh profile</td>
+<td>1) Change search engine&lt;br&gt;2) Quit&lt;br&gt;3) Inspect settings file&lt;br&gt;4) Relaunch</td>
+<td>Settings file contains new value and schema version key; value survives restart</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-SET-08-02</td>
+<td>FR-SET-08</td>
+<td>Schema version migration (unit)</td>
+<td>Unit test module settings</td>
+<td>1) Run cargo test settings_migrate&lt;br&gt;2) Load v0 fixture</td>
+<td>Migrated to current schema with defaults for new keys; unknown keys preserved</td>
+<td>Auto</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-SET-08-03</td>
+<td>FR-SET-08</td>
+<td>Corrupt settings file falls back to defaults</td>
+<td>Settings file contains 'not json'</td>
+<td>1) Launch Lethe</td>
+<td>Defaults applied; corrupt file backed up; no crash</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-SET-09-01</td>
+<td>FR-SET-09</td>
+<td>Performance section visible</td>
+<td>Settings open</td>
+<td>1) Open Performance</td>
+<td>Defaults: sleep on, 30 min, localhost awake</td>
+<td>Auto (m3_m4_verify) + Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-SET-09-02</td>
+<td>FR-SET-09</td>
+<td>Values persist</td>
+<td>Settings open</td>
+<td>1) Change delay&lt;br&gt;2) Relaunch</td>
+<td>Value kept</td>
+<td>Auto (unit) + Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-SET-09-03</td>
+<td>FR-SET-09</td>
+<td>Open task manager</td>
+<td>Performance section</td>
+<td>1) Click Open</td>
+<td>Task manager appears</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-SET-10-01</td>
+<td>FR-SET-10</td>
+<td>New profile starts empty</td>
+<td>Signed in on a test site</td>
+<td>1) Create profile&lt;br&gt;2) Open same site</td>
+<td>Not signed in; no shared history</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SET-10-02</td>
+<td>FR-SET-10</td>
+<td>Switch back keeps data</td>
+<td>Two profiles</td>
+<td>1) Switch back</td>
+<td>Original session intact</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SET-10-03</td>
+<td>FR-SET-10</td>
+<td>Delete needs confirmation</td>
+<td>Two profiles</td>
+<td>1) Delete, cancel&lt;br&gt;2) Delete, confirm</td>
+<td>Cancel keeps data; confirm removes only that profile</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SET-10-04</td>
+<td>FR-SET-10</td>
+<td>Switch without opening Settings</td>
+<td>Two profiles</td>
+<td>1) Click the footer chip&lt;br&gt;2) Pick the other profile&lt;br&gt;3) Repeat from the Profiles menu in the menu bar</td>
+<td>Chip shows the active name and avatar; both paths restart Lethe into the chosen profile; Manage profiles opens Settings &gt; Profiles</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SET-11-01</td>
+<td>FR-SET-11</td>
+<td>Change download folder</td>
+<td>Settings Downloads</td>
+<td>1) Choose folder&lt;br&gt;2) Download file</td>
+<td>File saved there</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SET-11-02</td>
+<td>FR-SET-11</td>
+<td>Ask each time</td>
+<td>Option on</td>
+<td>1) Download file</td>
+<td>Save dialog shown</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SET-12-01</td>
+<td>FR-SET-12</td>
+<td>Export data</td>
+<td>Bookmarks exist</td>
+<td>1) Export</td>
+<td>Bookmarks HTML and settings written; no passwords or cookies</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-SET-12-02</td>
+<td>FR-SET-12</td>
+<td>Import backup</td>
+<td>Exported files</td>
+<td>1) Import on fresh profile</td>
+<td>Bookmarks and settings restored</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-SET-13-01</td>
+<td>FR-SET-13</td>
+<td>Open-source entries shown</td>
+<td>Settings About</td>
+<td>1) Open About</td>
+<td>Source code, Report a bug, Contribute, platforms listed</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SET-13-02</td>
+<td>FR-SET-13</td>
+<td>No network before click</td>
+<td>Network monitor on</td>
+<td>1) Open About</td>
+<td>No request until a link is clicked</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SET-13-03</td>
+<td>FR-SET-13</td>
+<td>License notices readable in the app</td>
+<td>Settings About</td>
+<td>1) Open About&lt;br&gt;2) Open source licenses &gt; Read</td>
+<td>The notices appear in a scrollable box (Lucide icons, SQLite, Rust crates); Hide closes it</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SET-04-05</td>
+<td>FR-SET-04</td>
+<td>Google is the default engine</td>
+<td>Fresh profile</td>
+<td>1) Type words in address bar&lt;br&gt;2) Press Enter</td>
+<td>Search opens on Google</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-SET-07-03</td>
+<td>FR-SET-07</td>
+<td>Architecture shown</td>
+<td>Settings About</td>
+<td>1) Read info rows</td>
+<td>Rust, Wry, WebKit (WKWebView) listed; no Chromium</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SET-14-01</td>
+<td>FR-SET-14</td>
+<td>Address bar always in the header</td>
+<td>Settings Appearance; old settings.toml with address_bar_position = &quot;sidebar&quot;</td>
+<td>1) Open Appearance&lt;br&gt;2) Relaunch</td>
+<td>No position control; header toolbar shown and kept</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-SET-14-02</td>
+<td>FR-SET-14</td>
+<td>Show full URL off</td>
+<td>Page with query</td>
+<td>1) Turn off Show full URL</td>
+<td>Shortened address shown; full URL on focus</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+</tbody>
+</table></div>
+<h3>ONB</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>FR/NFR ID</th>
+<th>Title</th>
+<th>Preconditions</th>
+<th>Steps</th>
+<th>Expected result</th>
+<th>Type</th>
+<th>Priority</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-FR-ONB-01-01</td>
+<td>FR-ONB-01</td>
+<td>First-run flow shows Welcome, Import, Search and Default, Privacy</td>
+<td>Fresh profile</td>
+<td>1) Launch&lt;br&gt;2) Step through pages 1 to 4</td>
+<td>Four steps appear in order; Back works from steps 3 and 4; crash reports switch is off on step 4</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-ONB-01-02</td>
+<td>FR-ONB-01</td>
+<td>Onboarding is skippable</td>
+<td>Fresh profile</td>
+<td>1) Click Skip on Welcome</td>
+<td>Main window opens; onboarding not shown again</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-ONB-01-03</td>
+<td>FR-ONB-01</td>
+<td>Onboarding does not reappear after completion</td>
+<td>Onboarding completed</td>
+<td>1) Quit&lt;br&gt;2) Relaunch</td>
+<td>Main window opens directly</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-ONB-02-01</td>
+<td>FR-ONB-02</td>
+<td>Progress shown</td>
+<td>Large import source</td>
+<td>1) Start import</td>
+<td>A progress state names the source browser (bookmarks only)</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-ONB-02-02</td>
+<td>FR-ONB-02</td>
+<td>Success summary</td>
+<td>Valid source</td>
+<td>1) Finish import</td>
+<td>The number of imported bookmarks is shown</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-ONB-02-03</td>
+<td>FR-ONB-02</td>
+<td>Failure offers retry or skip</td>
+<td>One item access denied</td>
+<td>1) Import</td>
+<td>Failed item named; Try again and Skip work; source unchanged</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+</tbody>
+</table></div>
+<h3>ADV</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>FR/NFR ID</th>
+<th>Title</th>
+<th>Preconditions</th>
+<th>Steps</th>
+<th>Expected result</th>
+<th>Type</th>
+<th>Priority</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-FR-ADV-01-01</td>
+<td>FR-ADV-01</td>
+<td>Split view shows two pages side by side</td>
+<td>Two tabs with /ok and /ok2</td>
+<td>1) Choose Split view with second tab</td>
+<td>Two panes visible; both pages load</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-ADV-01-02</td>
+<td>FR-ADV-01</td>
+<td>Divider drag resizes panes</td>
+<td>Split view active</td>
+<td>1) Drag divider 200 px left</td>
+<td>Left pane narrower; right pane wider; content reflows</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-ADV-01-03</td>
+<td>FR-ADV-01</td>
+<td>Focus ring on active pane</td>
+<td>Split view active</td>
+<td>1) Click right pane&lt;br&gt;2) Observe focus ring</td>
+<td>Focus ring on right pane only</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-ADV-01-04</td>
+<td>FR-ADV-01</td>
+<td>Panes keep a minimum width</td>
+<td>Split view active</td>
+<td>1) Drag divider fully to the left, then right</td>
+<td>Neither pane gets narrower than 320 pt</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-ADV-01-05</td>
+<td>FR-ADV-01</td>
+<td>Double click and menu resize</td>
+<td>Split view active, uneven</td>
+<td>1) Double click the divider&lt;br&gt;2) View &gt; Split: Widen Left Pane</td>
+<td>Panes become equal, then the left one wider</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-ADV-01-06</td>
+<td>FR-ADV-01</td>
+<td>Click focuses the pane</td>
+<td>Split view active</td>
+<td>1) Click inside the right page&lt;br&gt;2) Read the address bar</td>
+<td>Outline and address follow the clicked pane, also with the sidebar hidden</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-ADV-01-07</td>
+<td>FR-ADV-01</td>
+<td>Narrow window</td>
+<td>Window 900 pt wide, sidebar open</td>
+<td>1) Toggle split view</td>
+<td>A message says the window is too narrow; one page stays</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-ADV-02-01</td>
+<td>FR-ADV-02</td>
+<td>N/A (dropped): panel hidden in MVP build</td>
+<td>MVP build (A5 closed: AI dropped)</td>
+<td>1) Look for AI assistant entry in menus and settings</td>
+<td>No AI panel entry available; no network calls to AI provider</td>
+<td>N/A</td>
+<td>N/A (dropped)</td>
+</tr>
+<tr>
+<td>TC-FR-ADV-02-02</td>
+<td>FR-ADV-02</td>
+<td>N/A (dropped): provider call not made without opt-in</td>
+<td>Panel enabled build; no provider configured</td>
+<td>1) Open AI panel&lt;br&gt;2) Observe network</td>
+<td>No outbound AI request before user configures provider</td>
+<td>N/A</td>
+<td>N/A (dropped)</td>
+</tr>
+<tr>
+<td>TC-FR-ADV-03-01</td>
+<td>FR-ADV-03</td>
+<td>Picture-in-picture for playing video</td>
+<td>Fixture /video.html playing</td>
+<td>1) Trigger PiP from video context menu</td>
+<td>Floating PiP window shows video; main tab keeps playing</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-ADV-03-02</td>
+<td>FR-ADV-03</td>
+<td>PiP closes when video tab closed</td>
+<td>PiP active</td>
+<td>1) Close source tab</td>
+<td>PiP window closes</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-ADV-03-03</td>
+<td>FR-ADV-03</td>
+<td>PiP on non-video page is unavailable</td>
+<td>Page /ok with no video</td>
+<td>1) Open context menu</td>
+<td>PiP item absent or disabled</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-ADV-04-01</td>
+<td>FR-ADV-04</td>
+<td>New tab page shows clock, greeting, search, six tiles</td>
+<td>Cmd+T</td>
+<td>1) Open new tab</td>
+<td>Clock, greeting, search field, six favorite tiles visible</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-ADV-04-02</td>
+<td>FR-ADV-04</td>
+<td>Search field submits to default engine</td>
+<td>New tab page</td>
+<td>1) Type 'cora'&lt;br&gt;2) Press Enter</td>
+<td>Navigates to default engine search</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-ADV-04-03</td>
+<td>FR-ADV-04</td>
+<td>Edit favorite tile</td>
+<td>New tab page</td>
+<td>1) Edit tile 3 to https://127.0.0.1:8444/ok&lt;br&gt;2) Click tile</td>
+<td>Tile updated and opens fixture page</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-ADV-04-04</td>
+<td>FR-ADV-04</td>
+<td>Invalid favorite URL rejected</td>
+<td>Edit tile dialog</td>
+<td>1) Enter 'not a url'&lt;br&gt;2) Save</td>
+<td>Validation message; tile unchanged</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+</tbody>
+</table></div>
+<h3>ERR</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>FR/NFR ID</th>
+<th>Title</th>
+<th>Preconditions</th>
+<th>Steps</th>
+<th>Expected result</th>
+<th>Type</th>
+<th>Priority</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-FR-ERR-01-01</td>
+<td>FR-ERR-01</td>
+<td>No internet page with Retry [SMOKE]</td>
+<td>Network disabled</td>
+<td>1) Navigate to https://example.com/</td>
+<td>No internet page shown with Retry button</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-ERR-01-02</td>
+<td>FR-ERR-01</td>
+<td>Retry succeeds after network restored</td>
+<td>No internet page shown</td>
+<td>1) Enable network&lt;br&gt;2) Click Retry</td>
+<td>Requested page loads</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-ERR-01-03</td>
+<td>FR-ERR-01</td>
+<td>Retry while still offline keeps page</td>
+<td>No internet page shown; network off</td>
+<td>1) Click Retry</td>
+<td>Same page remains; no crash; no duplicate tabs</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-ERR-01-04</td>
+<td>FR-ERR-01</td>
+<td>Offline detail rows</td>
+<td>Network disabled</td>
+<td>1) Navigate to https://example.com/</td>
+<td>Rows for Network, Wi-Fi, Proxy and Error; Error shows the NSURLErrorDomain code received</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-ERR-02-01</td>
+<td>FR-ERR-02</td>
+<td>Server 404 page is shown as sent [SMOKE]</td>
+<td>Fixture /missing returns 404 with its own body</td>
+<td>1) Navigate to /missing</td>
+<td>The server's own 404 body is shown; no Lethe error page (01 OD-15; built in T-104, checked by <code>m1_verify</code> FR-ERR-02-404-server-page)</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-ERR-02-02</td>
+<td>FR-ERR-02</td>
+<td>Unreachable host shows error page</td>
+<td>Host nonexistent.invalid</td>
+<td>1) Navigate to https://nonexistent.invalid/</td>
+<td>Unreachable host error page shown with Retry and Go back</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-ERR-02-03</td>
+<td>FR-ERR-02</td>
+<td>Go back returns to previous page</td>
+<td>Prior page /ok then /missing</td>
+<td>1) Click Go back</td>
+<td>/ok shown</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-ERR-03-01</td>
+<td>FR-ERR-03</td>
+<td>Crashed tab shows crash page with Reload</td>
+<td>Fixture /crash triggers WebView termination (debug build)</td>
+<td>1) Navigate to /crash&lt;br&gt;2) Observe tab</td>
+<td>Crash page shown with Reload; other tabs unaffected</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-ERR-03-02</td>
+<td>FR-ERR-03</td>
+<td>Reload recovers crashed tab</td>
+<td>Crash page shown</td>
+<td>1) Click Reload</td>
+<td>Tab reloads /crash or safe page; app stable</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-ERR-03-03</td>
+<td>FR-ERR-03</td>
+<td>Crash does not take down browser</td>
+<td>Three tabs, one crashes</td>
+<td>1) Trigger crash on tab 2&lt;br&gt;2) Check other tabs</td>
+<td>Tabs 1 and 3 keep state; window remains</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-ERR-03-04</td>
+<td>FR-ERR-03</td>
+<td>Crash page detail rows and Close tab</td>
+<td>Crash page shown</td>
+<td>1) Read rows&lt;br&gt;2) Click Close tab</td>
+<td>Address and Reason shown; tab closes; other tabs unaffected</td>
+<td>Manual</td>
+<td>P1</td>
+</tr>
+<tr>
+<td>TC-FR-ERR-04-01</td>
+<td>FR-ERR-04</td>
+<td>Diagnose offline</td>
+<td>Network off</td>
+<td>1) Click Diagnose</td>
+<td>Checks listed with results</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-ERR-04-02</td>
+<td>FR-ERR-04</td>
+<td>Run again after recovery</td>
+<td>Network restored</td>
+<td>1) Click Run again</td>
+<td>Checks pass</td>
+<td>Manual</td>
+<td>P2</td>
+</tr>
+<tr>
+<td>TC-FR-ERR-02-04</td>
+<td>FR-ERR-02</td>
+<td>Search instead</td>
+<td>Unreachable host page</td>
+<td>1) Click Search instead</td>
+<td>Default engine searches the address</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+<tr>
+<td>TC-FR-ERR-02-05</td>
+<td>FR-ERR-02</td>
+<td>Unreachable detail rows and long address</td>
+<td>Host nonexistent.invalid with a long path</td>
+<td>1) Navigate</td>
+<td>Rows show the full address (wrapped) and the NSURLErrorDomain code; markup in the address is shown as text, not run</td>
+<td>Manual</td>
+<td>P0</td>
+</tr>
+</tbody>
+</table></div>
+<h3>NFR</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>FR/NFR ID</th>
+<th>Title</th>
+<th>Preconditions</th>
+<th>Steps</th>
+<th>Expected result</th>
+<th>Type</th>
+<th>Priority</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TC-NFR-A11Y-01-01</td>
+<td>NFR-A11Y-01</td>
+<td>Full keyboard operation of core flows</td>
+<td>Lethe running</td>
+<td>1) Using keyboard only: open tab, navigate, find, bookmark, close tab</td>
+<td>All flows completed without pointer</td>
+<td>Manual</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-A11Y-01-02</td>
+<td>NFR-A11Y-01</td>
+<td>VoiceOver labels on icon-only controls</td>
+<td>VoiceOver on</td>
+<td>1) Navigate sidebar controls with VO&lt;br&gt;2) Listen</td>
+<td>Every icon-only control has a non-empty label</td>
+<td>Manual</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-A11Y-01-03</td>
+<td>NFR-A11Y-01</td>
+<td>Text contrast 4.5:1 and UI 3:1</td>
+<td>Design tokens</td>
+<td>1) Compute contrast of text/bg and UI element pairs with script over Lethe token values</td>
+<td>Text &gt;= 4.5:1; UI components &gt;= 3:1</td>
+<td>Auto</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-DIST-01-01</td>
+<td>NFR-DIST-01</td>
+<td>Release .app signed and notarized</td>
+<td>Release build</td>
+<td>1) Run codesign --verify --deep --strict Lethe.app&lt;br&gt;2) spctl -a -vvv Lethe.app&lt;br&gt;3) Staple check xcrun stapler validate Lethe.dmg</td>
+<td>All checks pass</td>
+<td>Auto</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-DIST-01-02</td>
+<td>NFR-DIST-01</td>
+<td>DMG opens and installs</td>
+<td>Release DMG downloaded to clean user</td>
+<td>1) Mount dmg&lt;br&gt;2) Drag to Applications&lt;br&gt;3) Launch from Applications</td>
+<td>App launches without Gatekeeper block</td>
+<td>Manual</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-DIST-02-01</td>
+<td>NFR-DIST-02</td>
+<td>Lethe identifiers and internal pages</td>
+<td>Local .app build with a temporary profile</td>
+<td>1) Check crate, executable, bundle, icon, environment, menu and UI names&lt;br&gt;2) Open new tab and a local error fixture&lt;br&gt;3) Check <code>lethe://</code> and CSP</td>
+<td>Lethe naming and internal routes work; CSP boundaries remain intact</td>
+<td>Manual</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-DIST-02-02</td>
+<td>NFR-DIST-02</td>
+<td>Data of the former name is ignored</td>
+<td>Temporary home directory that also holds a directory and database file named after the former app, plus the former environment variables set</td>
+<td>1) Launch Lethe with the temporary home&lt;br&gt;2) Check the profile path, database name and internal URL scheme&lt;br&gt;3) Check the old directory afterwards</td>
+<td>Lethe uses <code>Lethe/</code> and <code>lethe.db</code> only; the old directory and variables are neither read nor changed; no old-scheme URL loads</td>
+<td>Manual</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-PERF-01-01</td>
+<td>NFR-PERF-01</td>
+<td>Cold start to interactive window &lt;= 1.0 s</td>
+<td>Apple Silicon Mac, Lethe not running, no session restore data, caches cleared (purge)</td>
+<td>1) Run measurement script (to be created in M1) (N=10, time from exec to first window interactive event via os_signpost)&lt;br&gt;2) Report p50 and max</td>
+<td>p50 &lt;= 1.0 s; pass threshold: all 10 runs &lt;= 1.0 s (report p95)</td>
+<td>Auto</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-PERF-01-02</td>
+<td>NFR-PERF-01</td>
+<td>Warm start to interactive window &lt;= 0.5 s</td>
+<td>Lethe run once before; not force quit</td>
+<td>1) Run measurement script (to be created in M1) N=10</td>
+<td>p50 &lt;= 0.5 s</td>
+<td>Auto</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-PERF-01-03</td>
+<td>NFR-PERF-01</td>
+<td>Cold start with 500-tab session still within budget (edge)</td>
+<td>Session file with 500 tabs present</td>
+<td>1) Run cold start with 500 tabs&lt;br&gt;2) Measure interactive time</td>
+<td>Interactive within 1.0 s; tabs may lazy-load</td>
+<td>Manual</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-PERF-02-01</td>
+<td>NFR-PERF-02</td>
+<td>Tab switch &lt;= 100 ms</td>
+<td>10 tabs open with loaded fixture pages</td>
+<td>1) Run UI automation script that clicks each tab 50 times; record os_signpost durations</td>
+<td>p95 &lt;= 100 ms</td>
+<td>Auto</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-PERF-02-02</td>
+<td>NFR-PERF-02</td>
+<td>Command palette opens &lt;= 100 ms</td>
+<td>Lethe running</td>
+<td>1) Script Cmd+K 50 times; measure to first frame of palette</td>
+<td>p95 &lt;= 100 ms</td>
+<td>Auto</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-PERF-02-03</td>
+<td>NFR-PERF-02</td>
+<td>Sidebar animation holds 60 fps</td>
+<td>Sidebar toggle animation</td>
+<td>1) Record with Instruments Animation Hitches or CoreAnimation FPS&lt;br&gt;2) Toggle sidebar 20 times</td>
+<td>Average &gt;= 58 fps and no frame over 33 ms</td>
+<td>Auto (<code>perf_verify</code>) + manual</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-PERF-03-01</td>
+<td>NFR-PERF-03</td>
+<td>Idle shell RAM &lt;= 250 MB with one tab</td>
+<td>Lethe running with one blank tab for 60 s, content process excluded</td>
+<td>1) Measure RSS of browser shell process via ps -o rss= -p PID&lt;br&gt;2) Average over 60 s sampling</td>
+<td>Average RSS &lt;= 250 MB (shell only, excluding WebContent processes)</td>
+<td>Auto</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-PERF-03-02</td>
+<td>NFR-PERF-03</td>
+<td>Measurement baseline recorded after M1</td>
+<td>M1 build available</td>
+<td>1) Record baseline in 06-PROGRESS-TRACKER.md</td>
+<td>Baseline value recorded; target finalized (PRD note)</td>
+<td>Manual</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-PLAT-01-01</td>
+<td>NFR-PLAT-01</td>
+<td>Runs on Apple Silicon macOS minimum</td>
+<td>Apple Silicon Mac, macOS 14+ (A3)</td>
+<td>1) Install build&lt;br&gt;2) Launch&lt;br&gt;3) Run smoke set</td>
+<td>Launches and passes SMOKE set</td>
+<td>Manual</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-PLAT-01-02</td>
+<td>NFR-PLAT-01</td>
+<td>Fails cleanly on unsupported OS (edge)</td>
+<td>macOS 13 VM if available</td>
+<td>1) Launch build</td>
+<td>Clear message or refusal; no undefined crash</td>
+<td>Manual</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-COMPAT-01-01</td>
+<td>NFR-COMPAT-01</td>
+<td>Pages receive Safari's user agent</td>
+<td>Local page</td>
+<td>1) Run <code>privacy_verify</code></td>
+<td><code>navigator.userAgent</code> has <code>Version/</code> and <code>Safari/605.1.15</code></td>
+<td>Auto</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-COMPAT-01-02</td>
+<td>NFR-COMPAT-01</td>
+<td>Search and video sites show their current pages</td>
+<td>Network, new build</td>
+<td>1) Open google.com and youtube.com in a normal and a private tab&lt;br&gt;2) Compare with Safari</td>
+<td>Same page version as Safari</td>
+<td>Manual</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-COMPAT-01-03</td>
+<td>NFR-COMPAT-01</td>
+<td>Page without its own background is white</td>
+<td>Dark mode</td>
+<td>1) Open a page that sets no background</td>
+<td>White page, no dark strip at the edge</td>
+<td>Auto (<code>layout_verify</code>) + manual</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-REL-01-01</td>
+<td>NFR-REL-01</td>
+<td>Force quit preserves bookmarks and history</td>
+<td>Bookmarks and history entries present</td>
+<td>1) Add bookmark, visit page&lt;br&gt;2) kill -9 Lethe&lt;br&gt;3) Relaunch&lt;br&gt;4) Check</td>
+<td>Bookmark and history entry present</td>
+<td>Manual</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-REL-01-02</td>
+<td>NFR-REL-01</td>
+<td>Atomic write under interruption (integration)</td>
+<td>Temp profile dir</td>
+<td>1) Run cargo test --test store_atomic&lt;br&gt;2) Interrupt write mid-way</td>
+<td>Old file intact; no truncated files</td>
+<td>Auto</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-REL-01-03</td>
+<td>NFR-REL-01</td>
+<td>Session restore after force quit</td>
+<td>5 tabs open</td>
+<td>1) kill -9&lt;br&gt;2) Relaunch</td>
+<td>Tabs and active tab restored (see FR-TAB-10)</td>
+<td>Manual</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-SEC-01-01</td>
+<td>NFR-SEC-01</td>
+<td>No unsafe block without SAFETY comment</td>
+<td>Source tree present</td>
+<td>1) Run grep -rn 'unsafe' src/&lt;br&gt;2) For each hit check preceding line for '// SAFETY:'</td>
+<td>Zero unsafe blocks without SAFETY comment</td>
+<td>Auto</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-SEC-01-02</td>
+<td>NFR-SEC-01</td>
+<td>cargo audit clean at release</td>
+<td>Cargo.lock present; cargo-audit installed</td>
+<td>1) Run cargo audit</td>
+<td>Zero vulnerabilities; any warning accepted in writing with ID</td>
+<td>Auto</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-SEC-02-01</td>
+<td>NFR-SEC-02</td>
+<td>No usage telemetry traffic; crash reports off</td>
+<td>Lethe fresh profile; proxy or Little Snitch logging</td>
+<td>1) Start Lethe&lt;br&gt;2) Browse fixture for 5 min with no update check&lt;br&gt;3) Inspect logs</td>
+<td>No connections except to pages the user navigated to</td>
+<td>Manual</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-SEC-02-02</td>
+<td>NFR-SEC-02</td>
+<td>Update check is opt-in and documented</td>
+<td>Fresh profile</td>
+<td>1) Check settings default&lt;br&gt;2) Read docs</td>
+<td>Update check off by default; documented in privacy doc</td>
+<td>Manual</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-SEC-02-03</td>
+<td>NFR-SEC-02</td>
+<td>Update check only after opt-in</td>
+<td>Update check off</td>
+<td>1) Start Lethe&lt;br&gt;2) Monitor network 5 min</td>
+<td>No update request sent</td>
+<td>Auto</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-UX-01-01</td>
+<td>NFR-UX-01</td>
+<td>Dark only; no light theme</td>
+<td>Set system appearance to Light</td>
+<td>1) Switch macOS to light mode&lt;br&gt;2) Observe Lethe</td>
+<td>Lethe stays dark</td>
+<td>Manual</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-UX-01-02</td>
+<td>NFR-UX-01</td>
+<td>Colors come from Lethe tokens only</td>
+<td>Source tree</td>
+<td>1) grep for hex color literals outside token file</td>
+<td>No hard-coded colors outside token file</td>
+<td>Auto</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-UX-01-03</td>
+<td>NFR-UX-01</td>
+<td>SF Pro Rounded only and Lucide 1.5 stroke icons</td>
+<td>App running</td>
+<td>1) Inspect fonts used&lt;br&gt;2) Inspect icon stroke width</td>
+<td>Font SF Pro Rounded (not plain SF Pro); icon stroke 1.5</td>
+<td>Manual</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-PERF-04-01</td>
+<td>NFR-PERF-04</td>
+<td>Memory with 40 tabs</td>
+<td>Release build; fixed local fixtures</td>
+<td>1) Open 40 tabs&lt;br&gt;2) Wait past sleep delay&lt;br&gt;3) Sum footprint of all processes</td>
+<td>Value logged in 06; target: 40 fixture tabs, 39 asleep, at most 150 MB total (<code>PERF_SLEEP=1 cargo run --release -p lethe-platform-macos --example perf_baseline</code>)</td>
+<td>Manual</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-OSS-01-01</td>
+<td>NFR-OSS-01</td>
+<td>Required files present</td>
+<td>Release candidate</td>
+<td>1) Check repository</td>
+<td>LICENSE, README, CONTRIBUTING present</td>
+<td>Manual</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-OSS-01-02</td>
+<td>NFR-OSS-01</td>
+<td>No secrets or personal data</td>
+<td>Full history</td>
+<td>1) Run secret scan&lt;br&gt;2) Search for personal emails and home paths</td>
+<td>No findings</td>
+<td>Manual</td>
+<td>NFR</td>
+</tr>
+<tr>
+<td>TC-NFR-OSS-01-03</td>
+<td>NFR-OSS-01</td>
+<td>Notices ship with the build and are current</td>
+<td>Release candidate</td>
+<td>1) Run <code>scripts/check.sh</code>&lt;br&gt;2) Open <code>Lethe.app/Contents/Resources</code></td>
+<td>Check passes; <code>LICENSE</code> and <code>THIRD_PARTY_LICENSES.txt</code> are in the bundle</td>
+<td>Manual</td>
+<td>NFR</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="5-regression-suite">5. Regression suite</h2>
+<p>Smoke set: 20 cases marked SMOKE in section 4. Run on every release candidate before full regression.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>TC ID</th>
+<th>FR ID</th>
+<th>Title</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>TC-FR-NAV-01-01</td>
+<td>FR-NAV-01</td>
+<td>Navigate to typed HTTPS URL</td>
+</tr>
+<tr>
+<td>2</td>
+<td>TC-FR-NAV-02-01</td>
+<td>FR-NAV-02</td>
+<td>Back and Forward enabled state follows history</td>
+</tr>
+<tr>
+<td>3</td>
+<td>TC-FR-NAV-03-01</td>
+<td>FR-NAV-03</td>
+<td>Lock icon shown for valid HTTPS</td>
+</tr>
+<tr>
+<td>4</td>
+<td>TC-FR-NAV-04-01</td>
+<td>FR-NAV-04</td>
+<td>Cmd+L focuses and selects all address text</td>
+</tr>
+<tr>
+<td>5</td>
+<td>TC-FR-TAB-01-01</td>
+<td>FR-TAB-01</td>
+<td>Cmd+T opens new tab and focuses address bar</td>
+</tr>
+<tr>
+<td>6</td>
+<td>TC-FR-TAB-02-01</td>
+<td>FR-TAB-02</td>
+<td>Click tab in sidebar switches content</td>
+</tr>
+<tr>
+<td>7</td>
+<td>TC-FR-TAB-03-01</td>
+<td>FR-TAB-03</td>
+<td>Pin tab via context menu moves it to pinned grid</td>
+</tr>
+<tr>
+<td>8</td>
+<td>TC-FR-TAB-08-01</td>
+<td>FR-TAB-08</td>
+<td>Cmd+S collapses sidebar to top toolbar</td>
+</tr>
+<tr>
+<td>9</td>
+<td>TC-FR-TAB-10-01</td>
+<td>FR-TAB-10</td>
+<td>Normal quit restores tabs, pins, order, active tab</td>
+</tr>
+<tr>
+<td>10</td>
+<td>TC-FR-CMD-01-01</td>
+<td>FR-CMD-01</td>
+<td>Cmd+K opens palette over scrim</td>
+</tr>
+<tr>
+<td>11</td>
+<td>TC-FR-FIND-01-01</td>
+<td>FR-FIND-01</td>
+<td>Cmd+F opens find bar; highlights incrementally</td>
+</tr>
+<tr>
+<td>12</td>
+<td>TC-FR-DL-01-01</td>
+<td>FR-DL-01</td>
+<td>Link to file downloads to ~/Downloads</td>
+</tr>
+<tr>
+<td>13</td>
+<td>TC-FR-DL-02-01</td>
+<td>FR-DL-02</td>
+<td>Active download shows progress bar</td>
+</tr>
+<tr>
+<td>14</td>
+<td>TC-FR-HIS-01-01</td>
+<td>FR-HIS-01</td>
+<td>Visited page recorded with title, URL, time</td>
+</tr>
+<tr>
+<td>15</td>
+<td>TC-FR-BKM-01-01</td>
+<td>FR-BKM-01</td>
+<td>Cmd+D adds bookmark with name and folder</td>
+</tr>
+<tr>
+<td>16</td>
+<td>TC-FR-SEC-05-01</td>
+<td>FR-SEC-05</td>
+<td>Certificate error shows interstitial with Go back primary</td>
+</tr>
+<tr>
+<td>17</td>
+<td>TC-FR-SEC-06-01</td>
+<td>FR-SEC-06</td>
+<td>Private window shows distinct banner</td>
+</tr>
+<tr>
+<td>18</td>
+<td>TC-FR-ERR-01-01</td>
+<td>FR-ERR-01</td>
+<td>No internet page with Retry</td>
+</tr>
+<tr>
+<td>19</td>
+<td>TC-FR-ERR-02-01</td>
+<td>FR-ERR-02</td>
+<td>404 page shows Retry and Go back</td>
+</tr>
+<tr>
+<td>20</td>
+<td>TC-FR-SET-01-01</td>
+<td>FR-SET-01</td>
+<td>Settings window shows all nav sections</td>
+</tr>
+</tbody>
+</table></div>
+<p>Full regression per milestone (M1–M4): all P0 and P1 cases plus unit and integration suites. Release (M4): all P0, P1 cases and NFR rows, plus P2 cases for enabled features.</p>
+<h2 id="6-traceability-matrix">6. Traceability matrix</h2>
+<p>Generated by script from 02-PRD.md (FR/NFR IDs) and the test case table above. Coverage: FRs with zero TCs = 0; NFRs with zero TCs = 0.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>FR/NFR ID</th>
+<th>Priority</th>
+<th>TC count</th>
+<th>TC IDs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-NAV-01</td>
+<td>P0</td>
+<td>4</td>
+<td>TC-FR-NAV-01-01, TC-FR-NAV-01-02, TC-FR-NAV-01-03, TC-FR-NAV-01-04</td>
+</tr>
+<tr>
+<td>FR-NAV-02</td>
+<td>P0</td>
+<td>3</td>
+<td>TC-FR-NAV-02-01, TC-FR-NAV-02-02, TC-FR-NAV-02-03</td>
+</tr>
+<tr>
+<td>FR-NAV-03</td>
+<td>P0</td>
+<td>4</td>
+<td>TC-FR-NAV-03-01, TC-FR-NAV-03-02, TC-FR-NAV-03-03, TC-FR-NAV-03-04</td>
+</tr>
+<tr>
+<td>FR-NAV-04</td>
+<td>P0</td>
+<td>3</td>
+<td>TC-FR-NAV-04-01, TC-FR-NAV-04-02, TC-FR-NAV-04-03</td>
+</tr>
+<tr>
+<td>FR-NAV-05</td>
+<td>P1</td>
+<td>2</td>
+<td>TC-FR-NAV-05-01, TC-FR-NAV-05-02</td>
+</tr>
+<tr>
+<td>FR-NAV-06</td>
+<td>P0</td>
+<td>4</td>
+<td>TC-FR-NAV-06-01, TC-FR-NAV-06-02, TC-FR-NAV-06-03, TC-FR-NAV-06-04</td>
+</tr>
+<tr>
+<td>FR-NAV-07</td>
+<td>P1</td>
+<td>3</td>
+<td>TC-FR-NAV-07-01, TC-FR-NAV-07-02, TC-FR-NAV-07-03</td>
+</tr>
+<tr>
+<td>FR-NAV-08</td>
+<td>P2</td>
+<td>2</td>
+<td>TC-FR-NAV-08-01, TC-FR-NAV-08-02</td>
+</tr>
+<tr>
+<td>FR-TAB-01</td>
+<td>P0</td>
+<td>5</td>
+<td>TC-FR-TAB-01-01, TC-FR-TAB-01-02, TC-FR-TAB-01-03, TC-FR-TAB-01-04, TC-FR-TAB-01-05</td>
+</tr>
+<tr>
+<td>FR-TAB-02</td>
+<td>P0</td>
+<td>3</td>
+<td>TC-FR-TAB-02-01, TC-FR-TAB-02-02, TC-FR-TAB-02-03</td>
+</tr>
+<tr>
+<td>FR-TAB-03</td>
+<td>P0</td>
+<td>6</td>
+<td>TC-FR-TAB-03-01, TC-FR-TAB-03-02, TC-FR-TAB-03-03, TC-FR-TAB-03-04, TC-FR-TAB-03-05, TC-FR-TAB-03-06</td>
+</tr>
+<tr>
+<td>FR-TAB-04</td>
+<td>P1</td>
+<td>4</td>
+<td>TC-FR-TAB-04-01, TC-FR-TAB-04-02, TC-FR-TAB-04-03, TC-FR-TAB-04-04</td>
+</tr>
+<tr>
+<td>FR-TAB-05</td>
+<td>P1</td>
+<td>5</td>
+<td>TC-FR-TAB-05-01, TC-FR-TAB-05-02, TC-FR-TAB-05-03, TC-FR-TAB-05-04, TC-FR-TAB-05-05</td>
+</tr>
+<tr>
+<td>FR-TAB-06</td>
+<td>P1</td>
+<td>3</td>
+<td>TC-FR-TAB-06-01, TC-FR-TAB-06-02, TC-FR-TAB-06-03</td>
+</tr>
+<tr>
+<td>FR-TAB-07</td>
+<td>P1</td>
+<td>3</td>
+<td>TC-FR-TAB-07-01, TC-FR-TAB-07-02, TC-FR-TAB-07-03</td>
+</tr>
+<tr>
+<td>FR-TAB-08</td>
+<td>P0</td>
+<td>4</td>
+<td>TC-FR-TAB-08-01, TC-FR-TAB-08-02, TC-FR-TAB-08-03, TC-FR-TAB-08-04</td>
+</tr>
+<tr>
+<td>FR-TAB-09</td>
+<td>P1</td>
+<td>2</td>
+<td>TC-FR-TAB-09-01, TC-FR-TAB-09-02</td>
+</tr>
+<tr>
+<td>FR-TAB-10</td>
+<td>P0</td>
+<td>4</td>
+<td>TC-FR-TAB-10-01, TC-FR-TAB-10-02, TC-FR-TAB-10-03, TC-FR-TAB-10-04</td>
+</tr>
+<tr>
+<td>FR-TAB-11</td>
+<td>P1</td>
+<td>3</td>
+<td>TC-FR-TAB-11-01, TC-FR-TAB-11-02, TC-FR-TAB-11-03</td>
+</tr>
+<tr>
+<td>FR-TAB-12</td>
+<td>P2</td>
+<td>2</td>
+<td>TC-FR-TAB-12-01, TC-FR-TAB-12-02, TC-FR-TAB-12-03</td>
+</tr>
+<tr>
+<td>FR-CMD-01</td>
+<td>P0</td>
+<td>3</td>
+<td>TC-FR-CMD-01-01, TC-FR-CMD-01-02, TC-FR-CMD-01-03</td>
+</tr>
+<tr>
+<td>FR-CMD-02</td>
+<td>P0</td>
+<td>4</td>
+<td>TC-FR-CMD-02-01, TC-FR-CMD-02-02, TC-FR-CMD-02-03, TC-FR-CMD-02-04</td>
+</tr>
+<tr>
+<td>FR-CMD-03</td>
+<td>P1</td>
+<td>3</td>
+<td>TC-FR-CMD-03-01, TC-FR-CMD-03-02, TC-FR-CMD-03-03</td>
+</tr>
+<tr>
+<td>FR-CMD-04</td>
+<td>P1</td>
+<td>2</td>
+<td>TC-FR-CMD-04-01, TC-FR-CMD-04-02</td>
+</tr>
+<tr>
+<td>FR-FIND-01</td>
+<td>P0</td>
+<td>5</td>
+<td>TC-FR-FIND-01-01, TC-FR-FIND-01-02, TC-FR-FIND-01-03, TC-FR-FIND-01-04, TC-FR-FIND-01-05</td>
+</tr>
+<tr>
+<td>FR-FIND-02</td>
+<td>P2</td>
+<td>2</td>
+<td>TC-FR-FIND-02-01, TC-FR-FIND-02-02</td>
+</tr>
+<tr>
+<td>FR-DL-01</td>
+<td>P0</td>
+<td>4</td>
+<td>TC-FR-DL-01-01, TC-FR-DL-01-02, TC-FR-DL-01-03, TC-FR-DL-01-04</td>
+</tr>
+<tr>
+<td>FR-DL-02</td>
+<td>P0</td>
+<td>4</td>
+<td>TC-FR-DL-02-01, TC-FR-DL-02-02, TC-FR-DL-02-03, TC-FR-DL-02-04</td>
+</tr>
+<tr>
+<td>FR-DL-03</td>
+<td>P0</td>
+<td>3</td>
+<td>TC-FR-DL-03-01, TC-FR-DL-03-02, TC-FR-DL-03-03</td>
+</tr>
+<tr>
+<td>FR-DL-04</td>
+<td>P1</td>
+<td>3</td>
+<td>TC-FR-DL-04-01, TC-FR-DL-04-02, TC-FR-DL-04-03</td>
+</tr>
+<tr>
+<td>FR-HIS-01</td>
+<td>P0</td>
+<td>4</td>
+<td>TC-FR-HIS-01-01, TC-FR-HIS-01-02, TC-FR-HIS-01-03, TC-FR-HIS-01-04</td>
+</tr>
+<tr>
+<td>FR-HIS-02</td>
+<td>P0</td>
+<td>4</td>
+<td>TC-FR-HIS-02-01, TC-FR-HIS-02-02, TC-FR-HIS-02-03, TC-FR-HIS-02-04</td>
+</tr>
+<tr>
+<td>FR-HIS-03</td>
+<td>P0</td>
+<td>7</td>
+<td>TC-FR-HIS-03-01, TC-FR-HIS-03-02, TC-FR-HIS-03-03, TC-FR-HIS-03-04, TC-FR-HIS-03-05, TC-FR-HIS-03-06, TC-FR-HIS-03-07</td>
+</tr>
+<tr>
+<td>FR-HIS-04</td>
+<td>P2</td>
+<td>2</td>
+<td>TC-FR-HIS-04-01, TC-FR-HIS-04-02</td>
+</tr>
+<tr>
+<td>FR-BKM-01</td>
+<td>P0</td>
+<td>6</td>
+<td>TC-FR-BKM-01-01, TC-FR-BKM-01-02, TC-FR-BKM-01-03, TC-FR-BKM-01-04, TC-FR-BKM-01-05, TC-FR-BKM-01-06</td>
+</tr>
+<tr>
+<td>FR-BKM-02</td>
+<td>P1</td>
+<td>6</td>
+<td>TC-FR-BKM-02-01, TC-FR-BKM-02-02, TC-FR-BKM-02-03, TC-FR-BKM-02-04, TC-FR-BKM-02-05, TC-FR-BKM-02-06</td>
+</tr>
+<tr>
+<td>FR-BKM-03</td>
+<td>P2</td>
+<td>9</td>
+<td>TC-FR-BKM-03-01, TC-FR-BKM-03-02, TC-FR-BKM-03-03, TC-FR-BKM-03-04, TC-FR-BKM-03-05, TC-FR-BKM-03-06, TC-FR-BKM-03-07, TC-FR-BKM-03-08, TC-FR-BKM-03-09</td>
+</tr>
+<tr>
+<td>FR-BKM-04</td>
+<td>P1</td>
+<td>5</td>
+<td>TC-FR-BKM-04-01, TC-FR-BKM-04-02, TC-FR-BKM-04-03, TC-FR-BKM-04-04, TC-FR-BKM-04-05</td>
+</tr>
+<tr>
+<td>FR-BKM-05</td>
+<td>P2</td>
+<td>6</td>
+<td>TC-FR-BKM-05-01, TC-FR-BKM-05-02, TC-FR-BKM-05-03, TC-FR-BKM-05-04, TC-FR-BKM-05-05, TC-FR-BKM-05-06</td>
+</tr>
+<tr>
+<td>FR-SEC-01</td>
+<td>P0</td>
+<td>3</td>
+<td>TC-FR-SEC-01-01, TC-FR-SEC-01-02, TC-FR-SEC-01-03</td>
+</tr>
+<tr>
+<td>FR-SEC-02</td>
+<td>P1</td>
+<td>3</td>
+<td>TC-FR-SEC-02-01, TC-FR-SEC-02-02, TC-FR-SEC-02-03</td>
+</tr>
+<tr>
+<td>FR-SEC-03</td>
+<td>P1</td>
+<td>4</td>
+<td>TC-FR-SEC-03-01, TC-FR-SEC-03-02, TC-FR-SEC-03-03, TC-FR-SEC-03-04</td>
+</tr>
+<tr>
+<td>FR-SEC-04</td>
+<td>P1</td>
+<td>3</td>
+<td>TC-FR-SEC-04-01, TC-FR-SEC-04-02, TC-FR-SEC-04-03</td>
+</tr>
+<tr>
+<td>FR-SEC-05</td>
+<td>P0</td>
+<td>5</td>
+<td>TC-FR-SEC-05-01, TC-FR-SEC-05-02, TC-FR-SEC-05-03, TC-FR-SEC-05-04, TC-FR-SEC-05-05</td>
+</tr>
+<tr>
+<td>FR-SEC-06</td>
+<td>P1</td>
+<td>4</td>
+<td>TC-FR-SEC-06-01, TC-FR-SEC-06-02, TC-FR-SEC-06-03, TC-FR-SEC-06-04</td>
+</tr>
+<tr>
+<td>FR-SEC-07</td>
+<td>P2</td>
+<td>7</td>
+<td>TC-FR-SEC-07-01, TC-FR-SEC-07-02, TC-FR-SEC-07-03, TC-FR-SEC-07-04, TC-FR-SEC-07-05, TC-FR-SEC-07-06, TC-FR-SEC-07-07</td>
+</tr>
+<tr>
+<td>FR-MENU-01</td>
+<td>P1</td>
+<td>3</td>
+<td>TC-FR-MENU-01-01, TC-FR-MENU-01-02, TC-FR-MENU-01-03</td>
+</tr>
+<tr>
+<td>FR-MENU-02</td>
+<td>P1</td>
+<td>4</td>
+<td>TC-FR-MENU-02-01, TC-FR-MENU-02-02, TC-FR-MENU-02-03, TC-FR-MENU-02-04</td>
+</tr>
+<tr>
+<td>FR-MENU-03</td>
+<td>P1</td>
+<td>3</td>
+<td>TC-FR-MENU-03-01, TC-FR-MENU-03-02, TC-FR-MENU-03-03, TC-FR-MENU-03-04</td>
+</tr>
+<tr>
+<td>FR-MENU-04</td>
+<td>P1</td>
+<td>4</td>
+<td>TC-FR-MENU-04-01, TC-FR-MENU-04-02, TC-FR-MENU-04-03, TC-FR-MENU-04-04</td>
+</tr>
+<tr>
+<td>FR-MENU-05</td>
+<td>P0</td>
+<td>3</td>
+<td>TC-FR-MENU-05-01, TC-FR-MENU-05-02, TC-FR-MENU-05-03</td>
+</tr>
+<tr>
+<td>FR-MENU-06</td>
+<td>P0</td>
+<td>4</td>
+<td>TC-FR-MENU-06-01, TC-FR-MENU-06-02, TC-FR-MENU-06-03, TC-FR-MENU-06-04</td>
+</tr>
+<tr>
+<td>FR-SET-01</td>
+<td>P0</td>
+<td>3</td>
+<td>TC-FR-SET-01-01, TC-FR-SET-01-02, TC-FR-SET-01-03</td>
+</tr>
+<tr>
+<td>FR-SET-02</td>
+<td>P0</td>
+<td>6</td>
+<td>TC-FR-SET-02-01, TC-FR-SET-02-02, TC-FR-SET-02-03, TC-FR-SET-02-04, TC-FR-SET-02-05, TC-FR-SET-02-06</td>
+</tr>
+<tr>
+<td>FR-SET-03</td>
+<td>P1</td>
+<td>2</td>
+<td>TC-FR-SET-03-01, TC-FR-SET-03-02</td>
+</tr>
+<tr>
+<td>FR-SET-04</td>
+<td>P0</td>
+<td>4</td>
+<td>TC-FR-SET-04-01, TC-FR-SET-04-02, TC-FR-SET-04-03, TC-FR-SET-04-05</td>
+</tr>
+<tr>
+<td>FR-SET-05</td>
+<td>P1</td>
+<td>3</td>
+<td>TC-FR-SET-05-01, TC-FR-SET-05-02, TC-FR-SET-05-03</td>
+</tr>
+<tr>
+<td>FR-SET-06</td>
+<td>P1</td>
+<td>2</td>
+<td>TC-FR-SET-06-01, TC-FR-SET-06-02</td>
+</tr>
+<tr>
+<td>FR-SET-07</td>
+<td>P1</td>
+<td>3</td>
+<td>TC-FR-SET-07-01, TC-FR-SET-07-02, TC-FR-SET-07-03</td>
+</tr>
+<tr>
+<td>FR-SET-08</td>
+<td>P0</td>
+<td>3</td>
+<td>TC-FR-SET-08-01, TC-FR-SET-08-02, TC-FR-SET-08-03</td>
+</tr>
+<tr>
+<td>FR-ONB-01</td>
+<td>P1</td>
+<td>3</td>
+<td>TC-FR-ONB-01-01, TC-FR-ONB-01-02, TC-FR-ONB-01-03</td>
+</tr>
+<tr>
+<td>FR-ADV-01</td>
+<td>P1</td>
+<td>4</td>
+<td>TC-FR-ADV-01-01, TC-FR-ADV-01-02, TC-FR-ADV-01-03, TC-FR-ADV-01-04, TC-FR-ADV-01-05, TC-FR-ADV-01-06, TC-FR-ADV-01-07</td>
+</tr>
+<tr>
+<td>FR-ADV-02</td>
+<td>P2 (DROPPED)</td>
+<td>2</td>
+<td>TC-FR-ADV-02-01, TC-FR-ADV-02-02</td>
+</tr>
+<tr>
+<td>FR-ADV-03</td>
+<td>P1</td>
+<td>3</td>
+<td>TC-FR-ADV-03-01, TC-FR-ADV-03-02, TC-FR-ADV-03-03</td>
+</tr>
+<tr>
+<td>FR-ADV-04</td>
+<td>P1</td>
+<td>4</td>
+<td>TC-FR-ADV-04-01, TC-FR-ADV-04-02, TC-FR-ADV-04-03, TC-FR-ADV-04-04</td>
+</tr>
+<tr>
+<td>FR-ERR-01</td>
+<td>P0</td>
+<td>4</td>
+<td>TC-FR-ERR-01-01, TC-FR-ERR-01-02, TC-FR-ERR-01-03, TC-FR-ERR-01-04</td>
+</tr>
+<tr>
+<td>FR-ERR-02</td>
+<td>P0</td>
+<td>5</td>
+<td>TC-FR-ERR-02-01, TC-FR-ERR-02-02, TC-FR-ERR-02-03, TC-FR-ERR-02-04, TC-FR-ERR-02-05</td>
+</tr>
+<tr>
+<td>FR-ERR-03</td>
+<td>P1</td>
+<td>4</td>
+<td>TC-FR-ERR-03-01, TC-FR-ERR-03-02, TC-FR-ERR-03-03, TC-FR-ERR-03-04</td>
+</tr>
+<tr>
+<td>NFR-PERF-01</td>
+<td>NFR</td>
+<td>3</td>
+<td>TC-NFR-PERF-01-01, TC-NFR-PERF-01-02, TC-NFR-PERF-01-03</td>
+</tr>
+<tr>
+<td>NFR-PERF-02</td>
+<td>NFR</td>
+<td>3</td>
+<td>TC-NFR-PERF-02-01, TC-NFR-PERF-02-02, TC-NFR-PERF-02-03</td>
+</tr>
+<tr>
+<td>NFR-PERF-03</td>
+<td>NFR</td>
+<td>2</td>
+<td>TC-NFR-PERF-03-01, TC-NFR-PERF-03-02</td>
+</tr>
+<tr>
+<td>NFR-SEC-01</td>
+<td>NFR</td>
+<td>2</td>
+<td>TC-NFR-SEC-01-01, TC-NFR-SEC-01-02</td>
+</tr>
+<tr>
+<td>NFR-SEC-02</td>
+<td>NFR</td>
+<td>3</td>
+<td>TC-NFR-SEC-02-01, TC-NFR-SEC-02-02, TC-NFR-SEC-02-03</td>
+</tr>
+<tr>
+<td>NFR-A11Y-01</td>
+<td>NFR</td>
+<td>3</td>
+<td>TC-NFR-A11Y-01-01, TC-NFR-A11Y-01-02, TC-NFR-A11Y-01-03</td>
+</tr>
+<tr>
+<td>NFR-UX-01</td>
+<td>NFR</td>
+<td>3</td>
+<td>TC-NFR-UX-01-01, TC-NFR-UX-01-02, TC-NFR-UX-01-03</td>
+</tr>
+<tr>
+<td>NFR-REL-01</td>
+<td>NFR</td>
+<td>3</td>
+<td>TC-NFR-REL-01-01, TC-NFR-REL-01-02, TC-NFR-REL-01-03</td>
+</tr>
+<tr>
+<td>NFR-PLAT-01</td>
+<td>NFR</td>
+<td>2</td>
+<td>TC-NFR-PLAT-01-01, TC-NFR-PLAT-01-02</td>
+</tr>
+<tr>
+<td>NFR-COMPAT-01</td>
+<td>NFR</td>
+<td>3</td>
+<td>TC-NFR-COMPAT-01-01, TC-NFR-COMPAT-01-02, TC-NFR-COMPAT-01-03</td>
+</tr>
+<tr>
+<td>NFR-DIST-01</td>
+<td>NFR</td>
+<td>2</td>
+<td>TC-NFR-DIST-01-01, TC-NFR-DIST-01-02</td>
+</tr>
+<tr>
+<td>NFR-DIST-02</td>
+<td>NFR</td>
+<td>2</td>
+<td>TC-NFR-DIST-02-01, TC-NFR-DIST-02-02</td>
+</tr>
+<tr>
+<td>FR-TAB-13</td>
+<td>P0</td>
+<td>5</td>
+<td>TC-FR-TAB-13-01, TC-FR-TAB-13-02, TC-FR-TAB-13-03, TC-FR-TAB-13-04, TC-FR-TAB-13-05</td>
+</tr>
+<tr>
+<td>FR-TAB-14</td>
+<td>P0</td>
+<td>4</td>
+<td>TC-FR-TAB-14-01, TC-FR-TAB-14-02, TC-FR-TAB-14-03, TC-FR-TAB-14-04</td>
+</tr>
+<tr>
+<td>FR-TAB-15</td>
+<td>P1</td>
+<td>2</td>
+<td>TC-FR-TAB-15-01, TC-FR-TAB-15-02</td>
+</tr>
+<tr>
+<td>FR-TAB-16</td>
+<td>P1</td>
+<td>4</td>
+<td>TC-FR-TAB-16-01, TC-FR-TAB-16-02, TC-FR-TAB-16-03, TC-FR-TAB-16-04</td>
+</tr>
+<tr>
+<td>FR-TAB-17</td>
+<td>P2</td>
+<td>2</td>
+<td>TC-FR-TAB-17-01, TC-FR-TAB-17-02</td>
+</tr>
+<tr>
+<td>FR-SET-09</td>
+<td>P0</td>
+<td>3</td>
+<td>TC-FR-SET-09-01, TC-FR-SET-09-02, TC-FR-SET-09-03</td>
+</tr>
+<tr>
+<td>FR-SET-10</td>
+<td>P1</td>
+<td>3</td>
+<td>TC-FR-SET-10-01, TC-FR-SET-10-02, TC-FR-SET-10-03, TC-FR-SET-10-04</td>
+</tr>
+<tr>
+<td>FR-SET-11</td>
+<td>P1</td>
+<td>2</td>
+<td>TC-FR-SET-11-01, TC-FR-SET-11-02</td>
+</tr>
+<tr>
+<td>FR-SET-12</td>
+<td>P2</td>
+<td>2</td>
+<td>TC-FR-SET-12-01, TC-FR-SET-12-02</td>
+</tr>
+<tr>
+<td>FR-SET-13</td>
+<td>P1</td>
+<td>3</td>
+<td>TC-FR-SET-13-01, TC-FR-SET-13-02, TC-FR-SET-13-03</td>
+</tr>
+<tr>
+<td>FR-ONB-02</td>
+<td>P1</td>
+<td>3</td>
+<td>TC-FR-ONB-02-01, TC-FR-ONB-02-02, TC-FR-ONB-02-03</td>
+</tr>
+<tr>
+<td>FR-ERR-04</td>
+<td>P2</td>
+<td>2</td>
+<td>TC-FR-ERR-04-01, TC-FR-ERR-04-02</td>
+</tr>
+<tr>
+<td>NFR-PERF-04</td>
+<td>NFR</td>
+<td>1</td>
+<td>TC-NFR-PERF-04-01</td>
+</tr>
+<tr>
+<td>NFR-OSS-01</td>
+<td>NFR</td>
+<td>3</td>
+<td>TC-NFR-OSS-01-01, TC-NFR-OSS-01-02, TC-NFR-OSS-01-03</td>
+</tr>
+<tr>
+<td>FR-NAV-09</td>
+<td>P1</td>
+<td>6</td>
+<td>TC-FR-NAV-09-01, TC-FR-NAV-09-02, TC-FR-NAV-09-03, TC-FR-NAV-09-04, TC-FR-NAV-09-05, TC-FR-NAV-09-06</td>
+</tr>
+<tr>
+<td>FR-SEC-08</td>
+<td>P1</td>
+<td>2</td>
+<td>TC-FR-SEC-08-01, TC-FR-SEC-08-02</td>
+</tr>
+<tr>
+<td>FR-SET-14</td>
+<td>P1</td>
+<td>2</td>
+<td>TC-FR-SET-14-01, TC-FR-SET-14-02</td>
+</tr>
+</tbody>
+</table></div>
+<p>Count summary:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FRs in PRD</td>
+<td>81</td>
+</tr>
+<tr>
+<td>P0 / P1 / P2 FRs</td>
+<td>33 / 38 / 10</td>
+</tr>
+<tr>
+<td>NFRs in PRD</td>
+<td>14</td>
+</tr>
+<tr>
+<td>Test cases total</td>
+<td>342</td>
+</tr>
+<tr>
+<td>Auto / Auto and manual / Manual / N/A</td>
+<td>29 / 22 / 288 / 3</td>
+</tr>
+<tr>
+<td>SMOKE cases</td>
+<td>20</td>
+</tr>
+<tr>
+<td>FRs with zero TCs</td>
+<td>0</td>
+</tr>
+<tr>
+<td>NFRs with zero TCs</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Minimum TCs on any P0 FR (min 3)</td>
+<td>3</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="7-execution-log-template">7. Execution log template</h2>
+<p>One row per executed TC per build. Empty until execution starts. Result values: Pass, Fail, Blocked.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>TC ID</th>
+<th>Date</th>
+<th>Build</th>
+<th>Result</th>
+<th>Defect ID</th>
+<th>Notes</th>
+</tr>
+</thead>
+</table></div>
+</main>

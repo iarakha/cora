@@ -1,0 +1,1516 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Cora Browser — Progress Tracker</title><style>
+:root{--bg:#0E0E10;--side:#141416;--surf:#1A1A1D;--elev:#222226;--b:#242428;--b2:#34343A;--t1:#F4F4F5;--t2:#A1A1AA;--t3:#6C6C75}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--t1);font:14px/1.6 -apple-system,'SF Pro Text',system-ui,sans-serif;display:flex}
+nav{position:fixed;inset:0 auto 0 0;width:260px;background:var(--side);border-right:1px solid var(--b);padding:20px 12px;overflow:auto}
+nav .brand{font-weight:600;letter-spacing:.14em;font-size:13px;padding:4px 10px 16px}
+nav a{display:block;color:var(--t2);text-decoration:none;padding:7px 10px;border-radius:8px;font-size:13px}
+nav a:hover{background:#1E1E21;color:var(--t1)}nav a.on{background:#2A2A2F;color:var(--t1);font-weight:500}
+nav .toc{margin:6px 0 14px 8px;border-left:1px solid var(--b);padding-left:6px}
+nav .toc a{font-size:12px;padding:4px 8px;color:var(--t3)}nav .toc a:hover{color:var(--t1)}
+main{margin-left:260px;max-width:1080px;padding:48px 56px 120px;width:100%}
+h1{font-size:28px;letter-spacing:-.02em;margin:0 0 8px}h2{font-size:20px;margin:48px 0 12px;padding-top:20px;border-top:1px solid var(--b);letter-spacing:-.01em}
+h3{font-size:15px;margin:28px 0 8px}p,li{color:#D4D4D8}a{color:var(--t1)}hr{border:0;border-top:1px solid var(--b);margin:28px 0}
+code{background:var(--elev);padding:1px 6px;border-radius:5px;font:12px ui-monospace,'SF Mono',monospace;color:var(--t1)}
+pre{background:var(--surf);border:1px solid var(--b);border-radius:12px;padding:14px;overflow:auto}pre code{background:none;padding:0}
+.tw{overflow:auto;border:1px solid var(--b);border-radius:12px;margin:14px 0;background:var(--surf)}
+table{border-collapse:collapse;width:100%;font-size:13px}th{position:sticky;top:0;background:var(--elev);text-align:left;font-weight:600;color:var(--t1)}
+th,td{padding:8px 12px;border-bottom:1px solid var(--b);vertical-align:top}tr:last-child td{border-bottom:0}tr:hover td{background:#1E1E21}
+td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 0;padding:4px 14px;border-left:3px solid var(--b2);color:var(--t2)}
+@media(max-width:900px){nav{display:none}main{margin:0;padding:24px}}
+</style><nav><div class=brand>CORA DOCS</div><a class="" href="01-BRD.html">Business Requirements Document (BRD)<br><span style="color:var(--t3);font-size:11px">01-BRD.md</span></a><a class="" href="02-PRD.html">Product Requirements Document (PRD)<br><span style="color:var(--t3);font-size:11px">02-PRD.md</span></a><a class="" href="03-TECH-ARCHITECTURE.html">Cora Browser: Technical Requirements and Architecture Decisions (TRD)<br><span style="color:var(--t3);font-size:11px">03-TECH-ARCHITECTURE.md</span></a><a class="" href="04-TEST-PLAN-FUNCTIONAL.html">Functional Test Plan<br><span style="color:var(--t3);font-size:11px">04-TEST-PLAN-FUNCTIONAL.md</span></a><a class="" href="05-TEST-PLAN-UIUX.html">UI/UX Test Plan<br><span style="color:var(--t3);font-size:11px">05-TEST-PLAN-UIUX.md</span></a><a class="on" href="06-PROGRESS-TRACKER.html">Progress Tracker<br><span style="color:var(--t3);font-size:11px">06-PROGRESS-TRACKER.md</span></a><div class="toc"><a href="#1-dashboard">1. Dashboard</a><a href="#2-milestones">2. Milestones</a><a href="#3-pre-build-workstreams-completed-so-far">3. Pre-build workstreams (completed so far)</a><a href="#4-blockers-and-open-decisions">4. Blockers and open decisions</a><a href="#5-design-audit-defects-must-close-before-design-sign-off">5. Design audit defects (must close before design sign-off)</a><a href="#6-requirement-tracker-generated-from-prd">6. Requirement tracker (generated from PRD)</a><a href="#7-nfr-tracker">7. NFR tracker</a><a href="#8-test-execution-summary">8. Test execution summary</a><a href="#9-defect-log">9. Defect log</a><a href="#10-change-log">10. Change log</a><a href="#11-session-log">11. Session log</a></div></nav><main><h1>Cora Browser — Progress Tracker</h1>
+<p>Last updated: 2026-12-06 | Owner: Kay | Single source of truth for status. Update this file at the end of every work session.
+Related: 02-PRD.md (scope, IDs), 04-TEST-PLAN-FUNCTIONAL.md, 05-TEST-PLAN-UIUX.md, 03-TECH-ARCHITECTURE.md</p>
+<p>Status legend: <code>TODO</code> not started | <code>DOING</code> in progress | <code>BLOCKED</code> waiting (state why) | <code>DONE</code> implemented and its P0 TCs pass | <code>DROPPED</code> removed from scope (state why)
+Design status legend: <code>NONE</code> no Figma | <code>DRAFT</code> Figma exists, audit defects open | <code>READY</code> design signed off
+Test status legend: <code>-</code> not run | <code>PASS</code> | <code>FAIL</code> | <code>PART</code> some TCs pass</p>
+<h2 id="1-dashboard">1. Dashboard</h2>
+<p>Counts are produced by <code>docs/tools/tracker_stats.py</code> (run it; do not edit by hand).</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Overall phase</td>
+<td>M3 Data + privacy &amp; M4 Polish + release — DONE (auto/E2E); P2 <code>FR-SEC-07</code> Keychain autofill &amp; Apple Developer signing/manual QA pending</td>
+</tr>
+<tr>
+<td>Active milestone</td>
+<td>M4 Polish + release complete (auto/E2E: 63/64 active FRs implemented; <code>FR-SEC-07</code> P2 deferred; <code>FR-ADV-02</code> DROPPED)</td>
+</tr>
+<tr>
+<td>FR rows</td>
+<td>65 (P0 29, P1 29, P2 7); 1 DROPPED (FR-ADV-02), 64 active</td>
+</tr>
+<tr>
+<td>NFR rows</td>
+<td>10</td>
+</tr>
+<tr>
+<td>FR DONE</td>
+<td>63 (12 M1 + 14 M2 + 28 M3 + 9 M4; 1 P2 <code>FR-SEC-07</code> TODO; automated/E2E PASS, <code>Test=PART</code> awaiting manual QA/hardware checks)</td>
+</tr>
+<tr>
+<td>Spikes (M0)</td>
+<td>Closed 2026-12-05 with ADR fallbacks in 03 §9.1</td>
+</tr>
+<tr>
+<td>Open blockers and decisions</td>
+<td>Unsigned dry-run <code>.app</code> bundle ready (<code>scripts/package_release.sh</code>); Developer ID signing/notarization (<code>NFR-DIST-01</code>), Apple Silicon perf/RAM/macOS 14 hardware matrix, VoiceOver/manual UI QA, and P2 <code>FR-SEC-07</code> Keychain form autofill remain open.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="2-milestones">2. Milestones</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Milestone</th>
+<th>Scope</th>
+<th>Target date</th>
+<th>Status</th>
+<th>Exit criteria</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M0</td>
+<td>Foundation</td>
+<td>Install Rust toolchain (done), git repo (done), workspace skeleton (done), window + WebView, CI, 6 spikes S1-S6 from 03-TECH-ARCHITECTURE.md section 9</td>
+<td>2026-12-05</td>
+<td>DONE</td>
+<td>All spikes run; ADR-001 and ADR-002 confirmed with fallbacks in 03 §9.1</td>
+</tr>
+<tr>
+<td>M1</td>
+<td>Core browsing</td>
+<td>NAV basics, TAB basics, FIND, ERR, FR-SEC-05, native menu</td>
+<td>2026-12-05</td>
+<td>DONE (auto/E2E)</td>
+<td>All 12 M1 FRs implemented (<code>cf4292f</code>..<code>af1addc</code>); 28 unit tests + 17/17 <code>m1_verify</code> E2E pass; manual UI walkthrough pending</td>
+</tr>
+<tr>
+<td>M2</td>
+<td>Sidebar + palette</td>
+<td>Pinned, context menu, collapse/peek, command palette, new tab page</td>
+<td>2026-12-05</td>
+<td>DONE (auto/E2E)</td>
+<td>All 14 M2 FRs + DS-01..16 implemented (<code>0a93ae1</code>..<code>1f23cc0</code>); 38/38 unit + 11/11 <code>m2_verify</code> E2E pass; manual UI walkthrough pending</td>
+</tr>
+<tr>
+<td>M3</td>
+<td>Data + privacy</td>
+<td>History, bookmarks, downloads, site info, permissions, settings, session restore</td>
+<td>2026-12-06</td>
+<td>DONE (auto/E2E)</td>
+<td>All 28 M3 FRs implemented (<code>2782f30</code>, <code>ca9b71a</code>); <code>cora-store</code>/settings/blocker/menu unit tests + <code>m3_m4_verify</code> E2E pass; manual QA pending</td>
+</tr>
+<tr>
+<td>M4</td>
+<td>Polish + release</td>
+<td>Onboarding, private window, split view, tab overview, PiP, a11y, signing/notarization</td>
+<td>2026-12-06</td>
+<td>DONE (auto/E2E)</td>
+<td>9/10 active M4 FRs (<code>ca9b71a</code>, <code>b36a411</code>) + unsigned <code>Cora.app</code> release bundle pass; <code>FR-SEC-07</code> P2 autofill, Developer ID signing/notarization, and hardware/VoiceOver QA pending</td>
+</tr>
+</tbody>
+</table></div>
+<p>Dates stay &quot;not set&quot; until M0 spikes finish; do not guess dates.</p>
+<h2 id="3-pre-build-workstreams-completed-so-far">3. Pre-build workstreams (completed so far)</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Task</th>
+<th>Status</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>W-01</td>
+<td>Figma tokens: variable collection <code>Cora</code> (32 vars), 6 text styles</td>
+<td>DONE</td>
+<td>Figma file o58WEkUowypEyP3zud1UU5, page Design System</td>
+</tr>
+<tr>
+<td>W-02</td>
+<td>Figma icon set: 70 Lucide icons as components</td>
+<td>DONE</td>
+<td>frame <code>Icons</code></td>
+</tr>
+<tr>
+<td>W-03</td>
+<td>Figma base components (buttons, tab, pinned tab, address bar)</td>
+<td>DONE</td>
+<td>frame <code>Components</code></td>
+</tr>
+<tr>
+<td>W-04</td>
+<td>Figma screens: Core (5), Panels (9), Advanced (9), Settings (10)</td>
+<td>DONE (DRAFT quality, see design gaps)</td>
+<td>4 sections on page Design System</td>
+</tr>
+<tr>
+<td>W-05</td>
+<td>Frame layout cleanup (no overlaps)</td>
+<td>DONE</td>
+<td>verified by script, 0 overlaps, 0 broken instances</td>
+</tr>
+<tr>
+<td>W-06</td>
+<td>Logo exploration (retired, all exploration frames deleted from Figma)</td>
+<td>DONE</td>
+<td>superseded by W-07</td>
+</tr>
+<tr>
+<td>W-07</td>
+<td>Final logo <code>cora-crescent</code> applied in Figma: components `Brand/Symbol</td>
+<td>Wordmark</td>
+<td>Logo</td>
+</tr>
+<tr>
+<td>W-08</td>
+<td>Design audit defects fix (see section 5)</td>
+<td>DONE</td>
+<td>DD-01..DD-09 fixed in Figma 2026-12-03/04; <code>check.sh</code>-style audit: 0 overlaps, 0 broken instances, 8 app icon instances centered</td>
+</tr>
+<tr>
+<td>W-09</td>
+<td>Documents: PRD</td>
+<td>DONE</td>
+<td>02-PRD.md</td>
+</tr>
+<tr>
+<td>W-10</td>
+<td>Documents: BRD, TRD, test plans, tracker</td>
+<td>DONE (drafts, pending Kay review)</td>
+<td>01, 03, 04, 05, 06</td>
+</tr>
+<tr>
+<td>W-11</td>
+<td>Hermes tooling: figma-console MCP fixed (cache npm clean, v2.5.1)</td>
+<td>DONE</td>
+<td>hermes mcp test passes</td>
+</tr>
+<tr>
+<td>W-12</td>
+<td>Font switched SF Pro -&gt; SF Pro Rounded to match wordmark (6 <code>Cora/*</code> text styles, 1002 texts)</td>
+<td>DONE</td>
+<td>Typography frame header updated</td>
+</tr>
+<tr>
+<td>W-13</td>
+<td>git init (branch main), local identity (<code>iarakha &lt;indra.rakha16@gmail.com&gt;</code>)</td>
+<td>DONE</td>
+<td>17+ commits, one per task (see section 3b)</td>
+</tr>
+<tr>
+<td>W-14</td>
+<td>Rust 1.100.1 installed via rustup (minimal profile + rustfmt + clippy); Cargo workspace skeleton: 4 crates, <code>rust-toolchain.toml</code>, <code>.gitignore</code>, <code>scripts/check.sh</code>; <code>cora-core::resolve_input</code> has 1 unit test; <code>scripts/check.sh</code> (fmt, clippy -D warnings, test) passes</td>
+<td>DONE</td>
+<td><code>Cargo.toml</code>, <code>crates/*</code>; wry/tao pinned in W-16</td>
+</tr>
+<tr>
+<td>W-15</td>
+<td>Figma: frame <code>Error · Tab crashed</code> (FR-ERR-03); AI panel frame, Summarize text and sparkles icon removed (DD-09); token <code>color/border/control #6C6C70</code> applied to 30 form-control sources; set <code>color/hc/*</code> added for increased contrast (Starter plan allows 1 mode, so a second mode is impossible); content card radius 14/16 -&gt; <code>radius/lg</code> 12 bound to variable (GAP-09 recommended default)</td>
+<td>DONE</td>
+<td>Design System page, UI · Advanced; icons 70 -&gt; 69</td>
+</tr>
+<tr>
+<td>W-16</td>
+<td>Spike S1 (log evidence, no screenshots): tao 0.38.0 + wry 0.58.2 (pinned <code>=</code>); 2 child WebViews via <code>build_as_child</code>; <code>cora://chrome/index.html</code> custom protocol served and loaded in sidebar; <code>window.ipc.postMessage</code> works; example.com loaded (<code>probe title=Example Domain</code>); programmatic resize to 1000x700 and 1400x900 fires <code>Resized</code> and <code>set_bounds</code>; clean exit 0; no unsafe. Release binary 2.6 MB. Cold start (sidebar Finished) by subagent: 1409 / 478 / 757 ms; lead rerun first launch after build: 1994 ms. Peak RSS ~85-89 MB main process. NOT proven: visible render, resize flicker (no Screen Recording permission), macOS 14, true first paint (Finished is a proxy), content has no <code>window.ipc</code> (S3). Cold-start target 1.0 s not shown on first launch</td>
+<td>PARTIAL</td>
+<td><code>crates/cora-app</code>, <code>crates/cora-platform-macos</code>; ADR-001/002 not yet confirmed</td>
+</tr>
+<tr>
+<td>W-17</td>
+<td>Spike S4: SQLite session persistence (5 unit tests, 20/20 process-kill checks) and live WKWebView restore, including all four deferred tabs on first activation. See §3a for evidence and remaining gaps.</td>
+<td>PARTIAL</td>
+<td><code>crates/cora-store</code>, <code>scripts/s4_kill.sh</code>, <code>crates/cora-spikes/examples/s4_cross_process.rs</code> (<code>db88d85</code>)</td>
+</tr>
+<tr>
+<td>W-18</td>
+<td>Spike S2 (tabs as child WebViews; <code>crates/cora-spikes/examples/s2_tabs.rs</code>): 10 child WebViews via <code>build_as_child</code> + <code>set_visible</code>/<code>set_bounds</code>. 100 round-robin switches, latency to rAF ack: subagent p95 17.8-25.3 ms (median 14-15), lead rerun min 0.6 / median 16.3 / p95 33.3 / max 82.1 ms (target p95 &lt;= 100 ms: PASS). State preserved after 100 switches (scroll + typed input, 3 tabs). Reparent: wry has NO macOS API; works via raw <code>removeFromSuperview</code>/<code>addSubview</code> on <code>WebViewExtMacOS::webview()</code> (window, bounds, scroll, input OK). RSS leak criterion FAIL as measured: main process +99.8% vs base on lead run (subagent +280% to +730%); plateaus across 3 cycles (looks like one-time WebKit init, not per-tab growth, but not proven). 10 tabs = ~270-330 MB WebKit RSS system-wide (13-14 processes). One unexplained missed rAF ack in 1 of ~9 runs. NOT proven: compositor present/flicker, focused window, real pages</td>
+<td>PARTIAL</td>
+<td>RESULT: FAIL on leak criterion only; fallback per doc 03: explicit removeFromSuperview + drop delegates (already done); needs longer soak. FR-TAB-05 feasible with unsafe AppKit in <code>cora-platform-macos</code></td>
+</tr>
+<tr>
+<td>W-19</td>
+<td>Spike S5 (downloads; <code>s5_download.rs</code>): started/complete/no-overwrite (<code>dup (1).txt</code>)/cancel at ~52% with resume data (7123 B)/progress via <code>WKDownload.progress</code> (23-40 samples, monotonic)/resume with Range header, 50 MB byte-exact/quarantine <code>com.apple.quarantine</code> set natively by WebKit on 4/4 files (set_by_us=0). Lead reran: PARTIAL, same checks pass. FINDINGS: pause is not public API (FR-DL-01 partial: ship cancel + resume-from-data); wry gives no completed path on macOS (compute in started handler); wry only starts a WKDownload for <code>&lt;a download&gt;</code> clicks, plain navigation to an attachment hangs; <code>download_did_finish</code> unwraps nil <code>originalRequest</code> for resumed downloads and aborts (spike swizzles it; real build must patch wry or own the WKDownload delegate); cancel emits no completed callback</td>
+<td>PARTIAL</td>
+<td>ADR needed: own download delegate in <code>cora-platform-macos</code></td>
+</tr>
+<tr>
+<td>W-20</td>
+<td>Spike S6 (<code>s6_find_private.rs</code>): FIND PASS (lead 3 runs): wry has no find API; <code>WKWebView.findString:withConfiguration:</code> via objc2 works; case-insensitive 30 matches, case-sensitive 20; n-of-m from injected script matches WebKit distinct count; next/prev/wrap ok. PRIVATE PASS: <code>with_incognito(true)</code> = nonPersistent data store; after close 0 cookie/host:port hits in <code>~/Library/{WebKit,Caches,HTTPStorages,Cookies}</code>; control (normal webview) 2 cookie + 3 host:port hits, so the check is meaningful. CERT PARTIAL (not built): wry has no auth-challenge hook, load of <code>expired.badssl.com</code> gives no error page; needs custom <code>WKNavigationDelegate</code> (didReceiveAuthenticationChallenge, didFailProvisionalNavigation) in <code>cora-platform-macos</code>. NOT proven: cert page, proceed-once-per-host flow, macOS 14, residue outside Library</td>
+<td>PARTIAL</td>
+<td>find + private fit ADR; cert flow needs M1 delegate</td>
+</tr>
+<tr>
+<td>W-21</td>
+<td>Spike S3 (<code>crates/cora-spikes/examples/s3_ipc.rs</code>): on macOS 26.7.1, chrome IPC callback ran on the main thread; 3 batches of 200 round trips, p95 1 ms (target ≤5 ms). rAF ≈60 fps during resizing (not compositor FPS). DOM and AppKit hit tests select the expanded chrome overlay. Content fixture exposes neither IPC object; CSP blocked inline JS and eval; URI guard rejected the HTTP fixture</td>
+<td>PARTIAL</td>
+<td>Real click and Esc not tested (<code>AXIsProcessTrusted=false</code>); macOS 14 untested. ADR-002 remains open; no measured latency or hit-test failure requiring fallback B</td>
+</tr>
+</tbody>
+</table></div>
+<h3>3a. M0 spike status (docs/03 section 9)</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Spike</th>
+<th>Result</th>
+<th>Passed</th>
+<th>Open / NOT proven</th>
+<th>Task</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S1 window + WebView</td>
+<td>PARTIAL</td>
+<td>window + 2 child WebViews, <code>cora://</code> protocol, ipc, example.com loaded, resize via <code>set_bounds</code>, release 2.6 MB</td>
+<td>first-paint 1.0 s target (first launch 1409-1994 ms), macOS 14. Screen-recorded rerun 2026-12-04 (ffmpeg avfoundation 30 fps, 1280 px): window, sidebar and example.com visibly rendered, content fills window after resize 1000x700 -&gt; 1400x900, aligned, no white/black flash across ~200 frames. One transient frame (window grew, empty dark strip below content) for ~1 frame; not a crash. Visual check by vision model plus frame brightness stats, not a human review</td>
+<td>W-16</td>
+</tr>
+<tr>
+<td>S2 tabs</td>
+<td>PARTIAL</td>
+<td>switch p95 18-33 ms (&lt;=100), state kept, reparent via raw AppKit</td>
+<td>RSS after close +99.8% (criterion &lt;=10%: FAIL; plateau, needs soak), one missed rAF ack</td>
+<td>W-18</td>
+</tr>
+<tr>
+<td>S3 chrome IPC</td>
+<td>PARTIAL</td>
+<td>RTT p95 1 ms (&lt;=5), rAF 60 fps, overlay hit test, content has no <code>window.ipc</code>, CSP, origin guard</td>
+<td>real click/Esc (<code>AXIsProcessTrusted=false</code>), compositor FPS, macOS 14. Rerun 2026-12-04, 9 runs of the release binary: 5 gave ANIM-CADENCE PASS/PARTIAL (rAF 59-60 fps with set_bounds, overlay hit test PASS), 4 FAILED (3x <code>TIMEOUT</code> stuck in <code>AnimBase</code>/<code>AnimBounds</code>, 1x rAF stall with max gap 9887 ms). FLAKY: S3 is NOT stable. In the one failing run that was screen-recorded, the spike window was not visible (another app in front); in 3 later recorded runs the window was visible and all 3 passed, but an <code>osascript</code> activate attempt did not prevent 2 of 3 failures, so the occlusion/rAF-throttling cause is a hypothesis, not proven. RTT p95 1 ms in 8 of 9 runs (one cold run p95 6 ms, max 90 ms: FAIL vs target 5 ms). Follow-up batch (30 sequential runs, 20 s autoexit, binary with an extra <code>win.set_focus()</code> at startup, since reverted): 14 TIMEOUT (<code>NOT-PROVEN</code>), 12 PASS, 2 PARTIAL, 2 FAIL; RTT PASS in 30/30. Failures are clustered, not random: run order <code>TTTTTTTT.TTTTTT...............</code> (T = TIMEOUT). So <code>set_focus()</code> did not fix it, and the cause looks environmental (display just woken at 15:04, window/Space/occlusion state) but is NOT proven. Earlier batches without the recording: 10 runs gave 2 TIMEOUT, 25 runs gave 0. A run that looked like a failure (fps 57, <code>vis=visible</code>) was an ordinary PARTIAL from set_bounds jitter, not a stall. Treat S3 ANIM-CADENCE as unreliable until a run reports <code>document.visibilityState</code> and window occlusion at the moment of a stall. Needs root-cause before ADR-002 can close. Diagnostic run (40 runs, <code>win_diag</code> added to the TIMEOUT line): 34 PASS, 4 PARTIAL, 2 TIMEOUT. Both TIMEOUTs (runs 0 and 11) reported the identical window state <code>occlusion=8192 (visible-bit=false) isVisible=true key=false main=false activeSpace=false</code>: AppKit did not count the window as visible and it was not on the active Space. This supports the rAF-throttling-by-occlusion hypothesis, but only 2 samples and no passing-run control (win_diag is only logged on TIMEOUT), so still NOT proven. Likely trigger: window opened on a different Space than the one in use (e.g. a fullscreen app). Next: log <code>win_diag</code> for every run to compare PASS vs TIMEOUT; mark TIMEOUT with <code>visible-bit=false</code> as invalid-environment instead of FAIL. Control batches (2 x 60 runs, <code>S3 WINDIAG</code> printed at animation start of every run, plus window state at stall in batch 2). Batch 1: visible-bit=false at start 7 runs / 6 TIMEOUT; visible-bit=true 53 runs / 5 TIMEOUT (Fisher exact one-sided p ~ 6e-5). Batch 2: 10 TIMEOUT, 9 with visible-bit=false at stall time (6 occluded from the start, 3 visible at start then occluded), 1 occluded at start but visible at stall; no TIMEOUT was visible throughout. So TIMEOUT is strongly tied to window occlusion (batch 2: 9 of 10 stalls occluded at stall time; batch 1 did not sample state at stall time) but NOT proven causal: no state sample at the end of passing runs, and 5 batch-1 TIMEOUTs were visible at the start sample. Separately 5 FAIL (2 in batch 1, 3 in batch 2) happened with a visible window and are unexplained; the 15-run check showed one more FAIL (cause not captured) and 40 further reruns showed none. Spike now reports a TIMEOUT with <code>visible-bit=false</code> as <code>NOT-PROVEN</code> (&quot;ENV-INVALID window occluded&quot;, exit 0) instead of FAIL; 8 of 8 such TIMEOUTs in a 15-run check took that path. This is reclassification, not a fix: S3 ANIM-CADENCE still needs a visible window. ADR-002 stays open</td>
+<td>W-21</td>
+</tr>
+<tr>
+<td>S4 session restore</td>
+<td>PARTIAL</td>
+<td>SQLite kill -9 20/20; live WKWebView URL/history/scroll restore; all four deferred tabs verified on first activation (<code>db88d85</code>)</td>
+<td>Consistent end-to-end ≤1 s, production UI integration, power loss, 500 ms debounce, store thread; form values did not restore</td>
+<td>W-17</td>
+</tr>
+<tr>
+<td>S5 downloads</td>
+<td>PARTIAL</td>
+<td>start, progress, complete, cancel + resume, no overwrite, quarantine native</td>
+<td>pause (not public API), wry abort on resumed downloads (needs own delegate)</td>
+<td>W-19</td>
+</tr>
+<tr>
+<td>S6 find/private/cert</td>
+<td>PARTIAL</td>
+<td>find 20/30 matches, private no residue (control shows residue)</td>
+<td>cert error page + proceed-per-host (needs custom <code>WKNavigationDelegate</code>)</td>
+<td>W-20</td>
+</tr>
+</tbody>
+</table></div>
+<p>M0 exit rule (doc 03 section 9): all spikes pass or each failure has an accepted fallback in ADR text. <strong>CLOSED 2026-12-05:</strong> accepted fallbacks and deferrals recorded in <code>docs/03-TECH-ARCHITECTURE.md</code> §9.1 (S1 baseline accepted for MVP, S2 steady-state soak, S3 Option A into M1, S4 lazy restore without form values, S5 no pause / M3 delegate, S6 M1 <code>WKNavigationDelegate</code>, macOS 14 check deferred to CI/M4).</p>
+<p>Follow-up (2026-12-04, release builds): S3 animation cadence passed in 4/5 runs (60.0–60.3 fps with <code>set_bounds</code>); one occluded run timed out (<code>NOT-PROVEN</code>). All five overall results were PARTIAL, with real click/Esc still unverified. No visible-window failure reproduced. S2 completed the main scenario plus 30 extra create/close cycles. Main-process RSS after close was 78,160 KB at sample 1, 54,848 KB at sample 10, 54,960 KB at sample 20, and 56,736 KB at sample 31. No sustained growth evident in this run, but final RSS was +488.1% vs the pre-WebKit baseline, so the existing ≤10% criterion still FAILS. Extra cycles did not repeat tab switching or reparenting; this does not rule out leaks in those paths.</p>
+<p>S2 repeatability check: both follow-up runs stopped before the first of 100 switches (<code>no ack from tab 0 in 5s</code>), so neither produced a teardown RSS sample. The reported −100% was a missing-sample artifact, corrected in <code>2ac441c</code>. Neither repeatability run yielded data comparable to the completed 30-cycle soak. A debug rerun and a rerun under <code>caffeinate -di</code> both reproduced the first ACK timeout; tabs 0–2 reported <code>document.visibilityState=hidden</code>, versus <code>visible</code> in the completed soak. Keeping the display awake did not resolve it. In a later three-run release batch, one run timed out on the first ACK with <code>visible-bit=false</code> and <code>activeSpace=false</code> at all four retries and at timeout. The other two reached teardown but failed the existing RSS criterion (+533.7% and +442.3% vs baseline). The visibility evidence applies to the captured timeout, not every historical failure; the RSS issue remains separate. Separately, <code>cargo test -p cora-store</code> passed all 5 S4 unit tests; that rerun did not cover live WKWebView restoration.</p>
+<p>S4 live WebView follow-up: <code>cargo run -p cora-spikes --example s4_interaction_state</code> captured a 784-byte <code>WKWebView.interactionState</code> blob and loaded it byte-for-byte after reopening SQLite. A fresh WebView restored <code>/p2</code>, two history entries (<code>canGoBack=true</code>), and <code>scrollY=700</code>; the input value was empty. Single-tab, in-process proof only; full relaunch, five-tab/pin restoration, and timing remain unverified in this probe.</p>
+<p>S4 cross-process follow-up: <code>cargo run -q -p cora-spikes --example s4_cross_process</code> verified the save child exited by SIGKILL after saving a 784-byte blob. A fresh process reopened SQLite and restored <code>/p2</code>, two history entries (<code>canGoBack=true</code>), and <code>scrollY=700</code>; the input was empty. Still one tab. The probe polls for restored state instead of using a fixed sleep. Four single-tab runs measured 253–468 ms from the start of WebView restore (431 ms on independent rerun), excluding process startup. Five-tab follow-up: the functional probe passed the initial run and all three verification runs after SIGKILL, restoring order, two pins, active tab, distinct URLs, history and scroll. Form values did not restore. The initial WebView restore measured 802 ms, but one verification run took 2,369 ms (excluding process startup, SQLite open and window creation), so the 1 s target is not consistently met. Five subsequent release runs passed: active tab ready in 599–730 ms, all five in 689–794 ms. These timings exclude process spawn, SQLite load and window creation. End-to-end release timings (from before restore process spawn to verified state, including SQLite/window startup and polling, excluding teardown) were 1,351, 853, 1,144 and 992 ms. Functional checks passed in all four; only two met the 1 s timing target. Form values did not restore; S4 remains PARTIAL.</p>
+<p>S2 release soak repeat: both runs completed the initial scenario plus 10 extra create/close cycles without ACK timeouts. Post-close main-process RSS fell from 67,856 to 52,000 KB and from 67,680 to 51,088 KB; neither run showed sustained growth over those cycles, but the original pre-WebKit RSS criterion still failed (+441.7% and +432.2%). This does not cover repeated switching or reparenting. The diagnostic in <code>282bed9</code> compares only the extra cycles. Two three-cycle runs showed opposite changes (+3,520 KB and −10,384 KB); both failed the original cold-baseline criterion (+539.5% and +370.0%). Do not treat this diagnostic as a replacement gate.</p>
+<p>S1 benchmark follow-up (<code>c2d808e</code>, release, one <code>about:blank</code> tab): five launches sampled near 10 s gave 74.50–76.49 MB physical footprint (median 75.64 MB); five separate launches sampled near 60 s gave 74.49–75.48 MB (median 75.39 MB). Each sum includes Cora and four new WebKit PIDs identified by before/after process lists. This is a proxy: chrome and blank-content helpers were not isolated, and these are separate batches, not paired measurements of idle growth. No formal NFR-PERF-03 pass claimed.</p>
+<p>S4 release A/B: interleaved eager and <code>S4X_LAZY=1</code> runs passed 3/3 per mode. Median active-tab readiness from WebView restore start: 441 ms eager, 309 ms lazy. <code>S4X_DEFER=1</code> restored one deferred tab's URL, history and scroll on first activation in 252–282 ms (3/3). A separate six-run release batch with <code>S4X_MEASURE=1</code> found median main-process physical footprint of 23,954,392 bytes eager versus 22,692,800 lazy, and WebContent footprint of 72,944,904 bytes (five processes) versus 21,234,312 (one process). GPU/Networking helper ownership was not verified. These are fixture results at each mode's verification point, not total browser RAM or a production performance guarantee. S4 remains PARTIAL.</p>
+<p>S4 deferred follow-up (<code>db88d85</code>): <code>S4X_DEFER=1</code> verified URL, history and scroll for all four inactive tabs after <code>SIGKILL</code>, including two pinned tabs. Independent release run: tabs 0/1/2/4 took 252/252/253/279 ms respectively from WebView build to verified state. After dropping those four WebViews, the active tab re-verified in 25 ms. Eager and lazy + footprint regression runs also passed. The probe does not verify production UI behavior or memory reclamation after release. S4 and M0 remain open.</p>
+<p>S4 headless writer follow-up (<code>57c3e2b</code>): 10/10 release runs committed the latest of five queued snapshots once after the trailing 500 ms debounce (observed at 560.3–591.4 ms), then committed one pending snapshot on graceful shutdown. Five <code>cora-store</code> regression tests passed. Production event wiring, abrupt termination during debounce, and power-loss durability remain unverified.</p>
+<p>S4 deferred memory follow-up (<code>a5e9a93</code>): in one release run, attributed WebContent footprint was 21.3 MB before activating deferred tabs, 89.8 MB with five live views, and 14.6 MB after dropping four. These are footprint samples for live views, not total browser RAM or proof of helper termination.</p>
+<p>M0 independent code review: fixed the S4 example Clippy blockers and added a wait to reap the save child on timeout (<code>49e3916</code>). <code>bash scripts/check.sh</code> passed with the in-progress S1–S4 changes present. The timeout branch itself was not exercised in that check; runtime evidence is tracked separately from the workspace gate.</p>
+<p>M0 release verification: S1 WebKit reported sidebar FCP at 69.0 ms from page navigation; IPC arrived 1,522.6 ms from main entry (not compositor presentation). Chrome readiness IPC arrived at 1,462.7 ms; one run without cache purge is not formal cold-start evidence. S2 completed 60 extra switches (p95 18.236 ms) and 3 reparent round trips with zero missed reparent ACKs; the unchanged cold-baseline RSS gate failed (+559.7%). S3 cadence passed at 60.0 fps with resize and a visible end-window sample; real click/Esc remained NOT-PROVEN. S4 retained the last committed full snapshot with SQLite integrity intact in 3/3 independent release runs after verified SIGKILL with a newer snapshot queued. This does not prove power-loss durability. M0 remains open.</p>
+<p>S5 release: resume requested byte 27,787,264, matching the partial size at cancel; Range check passed. Pause remains unsupported. S6 local TLS: positive control served the fixture; WebKit sent certificate-unknown alerts, but the body callback did not arrive. Verdict PARTIAL; error page and proceed-once remain unimplemented.</p>
+<p>S4 review follow-up (<code>7bc3ef9</code>): the writer acknowledges the second snapshot after arming its debounce deadline. The independent release run verified SIGKILL, the last committed snapshot and SQLite integrity. Production wiring and power loss remain unverified.</p>
+<p>M0 exit blockers: S1 formal cold-start timing and S3 real click/Esc and compositor evidence are missing; both still need macOS 14 coverage. S2 cold-baseline RSS still fails. S4 consistently meeting the end-to-end target is unproven. S5 pause and production resume handling, and S6 certificate error UI and proceed-once, are unresolved. No fallback approval or threshold change is implied by the spike results.</p>
+<p>Review follow-up: S1 benchmark runner self-test covers silent child timeout and cleanup. Two non-purged release launches took 1935.4 ms and 487.2 ms; warm verdict FAIL (500 ms limit). No cold result. S5 release verified HTTP Range starts <code>[0, 26476544]</code>, with the resumed offset exactly matching bytes on disk at cancellation. S6 release rejected incomplete fixture arguments (exit 1); fixture mode cannot report full S6 PASS. S3 local preflight: Accessibility not trusted and <code>xctrace</code> unavailable.</p>
+<p>S2 warm-init diagnostic (<code>CORA_S2_WARM=1</code>, release order control/warm/warm/control): all four runs completed teardown and failed the unchanged pre-WebKit RSS gate (+375.9%, +775.6%, +515.6%, +566.6%). Warm-only comparisons changed by +16.1% and −18.9% after the full workload, relative to one throwaway view dropped and sampled after a fixed settle. These single RSS samples do not establish stability, isolate helper memory, or prove or disprove a leak.</p>
+<p>S4 release active-tab end-to-end comparison (eager/lazy/lazy/eager/eager/lazy): all 6 passed functional restore. Active tab verified at 1014/564/589 ms eager (median 589 ms) and 930/623/476 ms lazy (median 623 ms), measured from pre-spawn in both modes. Full eager restore took 1014/763/789 ms. Lazy validates metadata for five tabs but restores only the active WebView in this batch. Three runs per mode do not establish a speedup or consistent compliance with the 1000 ms target.</p>
+<p>S5 release follow-up: direct top-level <code>Content-Disposition: attachment</code> navigation passed on Wry 0.58.2 using only public API. The isolated probe verified one GET, one start, one successful completion and exact file bytes. The existing resume probe passed the exact offset check (26738688 bytes), and all four targets had native quarantine without fixture markers. Overall S5 remains PARTIAL: public pause is unsupported and the resume probe is not production wiring.</p>
+<p>S5 attachment rerun passed with a private destination and a two-second observation window after completion. S6 reproducible fixture: the Python positive control read the marker, and WebKit sent certificate-unknown alerts. WebKit did not deliver the body callback; the probe returned PARTIAL (exit 2). No OS trust changes, certificate error UI, or proceed-once.</p>
+<p>S1 chrome-first experiment (<code>CORA_BENCH_DEFER_CONTENT=1</code> with <code>CORA_BENCH=1</code>): eight interleaved release runs without cache purge. Median chrome-ready IPC was 536.55 ms control and 470.25 ms deferred; median content page-finished was 466.55 ms control and 537.8 ms deferred. Both clocks start in main. Deferred content trades earlier chrome readiness for later content completion in this sample; default startup and acceptance gates are unchanged. This is not cold-start or compositor evidence.</p>
+<p>S6 correlated rerun (<code>python3 scripts/s6_tls_fixture.py --webkit-probe target/release/examples/s6_find_private --probe-timeout 35</code>): the Python control read the marker. During the separate WebKit interval, the server recorded two <code>SSLV3_ALERT_CERTIFICATE_UNKNOWN</code> alerts. The probe exited 2 without timing out; body inspection remained unverified. This does not close S6.</p>
+<p>S2 release follow-up: a forced early deadline reports final teardown RSS as unavailable. A complete run measured main-process physical footprint at 20579264 bytes after warm-up and 26264512 bytes after final teardown. RSS still failed the unchanged gate (+566.1%). S6 runner self-test verifies fail-open/timeout status handling separately from the Python fixture verdict; WebKit remains PARTIAL.</p>
+<p>S1 operator-run cold benchmark (<code>scripts/s1_cold_start.py --cold --runs 5</code>): 1520.3/1556.7/1483.5/1214.3/416.3 ms from main entry to chrome-ready IPC. All five produced timing samples; only one met 1000 ms. Median 1483.5 ms, p95/max 1556.7 ms. Verdict FAIL. Cache preparation was operator-attested, not instrumented; this is not compositor evidence.</p>
+<p>S1 second operator-run cold batch: 1218.0/1125.1/1173.6/1216.1/1128.3 ms. Median 1173.6 ms, p95/max 1218.0 ms. All five produced timings; none met 1000 ms. Verdict FAIL. The lower median does not establish a code-level improvement.</p>
+<p>S1 operator cold phase diagnostic (<code>--cold --runs 2 --phases</code>): 1294.5/1352.3 ms (median 1323.4 ms), both over 1000 ms. Main entry to native window built: 369.9/412.6 ms; native window to sidebar WebView built: 283.4/315.7 ms; sidebar build to window/Views ready: 33.8/35.6 ms; then to chrome-ready IPC: 607.4/588.4 ms. The post-build interval is the largest measured segment, not a root-cause attribution or compositor timing.</p>
+<p>S1 cold protocol diagnostic (<code>39d7140</code>): 1147.8/1251.0 ms, both over 1000 ms. Run 2 phase trace shows 593.9 ms from Views ready to sidebar protocol entry, then 17.7 ms to chrome-ready IPC. The protocol response was built within the same 0.1 ms timestamp resolution. Only run 2 phase detail was supplied; the delay before protocol entry is not yet attributed.</p>
+<p>S1 operator cold A/B (<code>d298f91</code>, <code>--cold --ab --runs 10 --phases</code>): all ten runs captured both milestones; neither arm met the 1000 ms chrome-ready limit in any run. A (eager): chrome median 1256.6 ms, p95/max 1305.0 ms; content median 1152.7 ms. B (deferred): chrome median 1222.2 ms, p95/max 1314.3 ms; content median 1319.9 ms. B lowered the chrome median by 34.4 ms and raised the content median by 167.2 ms. Keep the default eager path; cold-start gate remains FAIL.</p>
+<p>S1 standalone window-only screen (<code>spikes/s1-window-compare</code>): 10 interleaved release runs per toolkit, without purge. Main to window handle median: tao 114.86 ms, winit 127.22 ms. Window creation call median: tao 49.56 ms, winit 44.63 ms. Both create inside their event loop, at tao Init and winit resumed respectively. No overall advantage was observed for winit in this screen. Keep tao; WebView, compositor, and cold-start acceptance were not tested by this probe.</p>
+<p>S3 Accessibility-enabled release batch: click and Esc delivery passed 4/5. One run received neither click nor Esc despite a visible key window on the active Space. Overall probe: 3 PASS, 1 PARTIAL (animation cadence), 1 FAIL (input delivery). Delivery is demonstrated but not reliable yet. Compositor FPS and macOS 14 remain unverified.</p>
+<p>S3 guarded input follow-up: 4/5 release runs passed. In the failed run the probe posted the click with the window visible, key and on the active Space, but received no DOM click. Esc was not sent. Window readiness alone did not resolve the failure; compositor FPS and macOS 14 remain unverified.</p>
+<p>S3 automated local-input diagnostic (<code>CORA_SPIKE_LOCAL_CLICK=1</code>): window-targeted NSEvent clicks reached the DOM in 3/5 release runs. Two calls to <code>NSWindow sendEvent:</code> produced no DOM click. Global dispatch was skipped in all five. The intermittent miss is not exclusive to global injection; this diagnostic does not establish the root cause or satisfy real click/Esc acceptance.</p>
+<p>S3 local viewport gate: 8/10 release runs received the DOM click. In both misses the viewport gate passed and <code>NSWindow sendEvent:</code> was called, but no DOM click arrived. Matching viewport dimensions alone does not resolve the miss. Stop this diagnostic branch; real input acceptance remains open.</p>
+<h3>3b. Commits by task</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Commit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Toolchain pin + gitignore</td>
+<td><code>6105c36</code></td>
+</tr>
+<tr>
+<td>Brand assets (W-07)</td>
+<td><code>4d56a7f</code></td>
+</tr>
+<tr>
+<td>BRD, PRD, architecture (W-09, W-10)</td>
+<td><code>853a6a3</code></td>
+</tr>
+<tr>
+<td>Test plans</td>
+<td><code>c0cdb23</code></td>
+</tr>
+<tr>
+<td>Tracker + tooling</td>
+<td><code>7107b2a</code></td>
+</tr>
+<tr>
+<td>Workspace + S1 skeleton (W-14)</td>
+<td><code>b337b9a</code></td>
+</tr>
+<tr>
+<td>Empty asset dirs</td>
+<td><code>5a2e3b8</code></td>
+</tr>
+<tr>
+<td>S1 protocol, logging, resize (W-16)</td>
+<td><code>f76e04d</code></td>
+</tr>
+<tr>
+<td>S4 session store (W-17)</td>
+<td><code>d94615b</code></td>
+</tr>
+<tr>
+<td>Tracker S1/S4</td>
+<td><code>8b6c756</code></td>
+</tr>
+<tr>
+<td><code>cora-spikes</code> crate</td>
+<td><code>eaf93b0</code></td>
+</tr>
+<tr>
+<td>S2 tabs (W-18)</td>
+<td><code>e0367ca</code></td>
+</tr>
+<tr>
+<td>S5 downloads (W-19)</td>
+<td><code>6944888</code></td>
+</tr>
+<tr>
+<td>S6 find/private (W-20)</td>
+<td><code>a44fc89</code></td>
+</tr>
+<tr>
+<td>Tracker S2/S5/S6</td>
+<td><code>23ed7b9</code></td>
+</tr>
+<tr>
+<td>S3 IPC (W-21)</td>
+<td><code>39b7200</code></td>
+</tr>
+<tr>
+<td>Tracker + doc 03 S3</td>
+<td><code>c5e8ab4</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Figma work (W-01..W-08, W-12, W-15) lives in the Figma file, not in git.</p>
+<h2 id="4-blockers-and-open-decisions">4. Blockers and open decisions</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Type</th>
+<th>Item</th>
+<th>Needed from</th>
+<th>Impact</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>B-01</td>
+<td>Blocker</td>
+<td>Rust toolchain: rustup stable (rustc/cargo 1.100.1, rustfmt, clippy) installed 2026-12-04</td>
+<td>Kay approved</td>
+<td>-</td>
+<td>CLOSED 2026-12-04</td>
+</tr>
+<tr>
+<td>B-02</td>
+<td>Decision</td>
+<td>Wry + WKWebView with HTML chrome for macOS MVP (ADR-001/002)</td>
+<td>Kay</td>
+<td>Engine and chrome selected; M0 gates unchanged</td>
+<td>CLOSED</td>
+</tr>
+<tr>
+<td>B-03</td>
+<td>Decision</td>
+<td>Final logo</td>
+<td>Kay</td>
+<td>-</td>
+<td>CLOSED (cora-crescent)</td>
+</tr>
+<tr>
+<td>B-04</td>
+<td>Decision</td>
+<td>AI assistant panel: DROPPED by Kay 2026-12-03 (no AI features; PRD A5, BRD OD-04)</td>
+<td>Kay</td>
+<td>-</td>
+<td>CLOSED (dropped)</td>
+</tr>
+<tr>
+<td>B-05</td>
+<td>Constraint</td>
+<td>Figma Starter plan: max 3 pages, UI frames are Sections on page Design System</td>
+<td>Kay (upgrade or new file)</td>
+<td>Cosmetic</td>
+<td>ACCEPTED</td>
+</tr>
+<tr>
+<td>B-06</td>
+<td>Decision</td>
+<td>Minimum macOS version (PRD A3): macOS 14+ on Apple Silicon, recommendation accepted</td>
+<td>Kay</td>
+<td>Build target</td>
+<td>CLOSED 2026-12-03</td>
+</tr>
+<tr>
+<td>B-07</td>
+<td>Decision</td>
+<td>Shortcuts confirmed by Kay: palette Cmd+K, sidebar toggle Cmd+Shift+S, Cmd+T new tab, Cmd+S Save page</td>
+<td>Kay</td>
+<td>FR-TAB-08, FR-CMD-01, tests 04/05</td>
+<td>CLOSED 2026-12-03 (confirmed)</td>
+</tr>
+<tr>
+<td>B-08</td>
+<td>Blocker</td>
+<td>Cora Figma file must be open with Desktop Bridge plugin to continue Figma work. Blocks FR-ERR-03 frame, GAP-12 tokens, DD-09</td>
+<td>Kay (open Cora file, run bridge)</td>
+<td>Design work</td>
+<td>CLOSED 2026-12-04 (Cora file connected)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="5-design-audit-defects-must-close-before-design-sign-off">5. Design audit defects (must close before design sign-off)</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Defect</th>
+<th>Frames</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DD-01</td>
+<td>Empty favicon squares</td>
+<td>Tab and PinnedTab components; mock screens</td>
+<td>FIXED IN FIGMA &amp; APP: Lucide globe fallback (<code>makeGlobeSvg</code>)</td>
+</tr>
+<tr>
+<td>DD-02</td>
+<td>Address bar URL wraps</td>
+<td>Shared AddressBar variants and instances</td>
+<td>FIXED IN FIGMA &amp; APP (<code>4437281</code>): single-line <code>text-overflow: ellipsis</code> + URL tooltip</td>
+</tr>
+<tr>
+<td>DD-03</td>
+<td>Hero image looks broken</td>
+<td>Main frames</td>
+<td>FIXED IN FIGMA: editorial illustration (M4 Onboarding)</td>
+</tr>
+<tr>
+<td>DD-04</td>
+<td>Excess blank space and unloaded-looking content</td>
+<td>Settings, New Tab, Split view</td>
+<td>UPDATED IN FIGMA &amp; APP (<code>c28ff9b</code>, <code>4437281</code>): centered New Tab with Title 20/28 clock &amp; Lucide favorite icons; Settings/Split view in M3/M4</td>
+</tr>
+<tr>
+<td>DD-05</td>
+<td>Active tab relies on fill alone</td>
+<td>Shared Tab/active and instances</td>
+<td>FIXED IN FIGMA &amp; APP: 2 px accent indicator + <code>bg/active</code> fill</td>
+</tr>
+<tr>
+<td>DD-06</td>
+<td>Collapsed peek looks like expanded sidebar</td>
+<td>Main / Sidebar Collapsed + Peek</td>
+<td>FIXED IN FIGMA &amp; APP (<code>4437281</code>): floating <code>260px</code> <code>bg/elevated</code> card (<code>top: 56px</code>, <code>1px border/default</code>, <code>--shadow-popover</code>), left-edge hover/backdrop dismiss verified in <code>m2_verify</code></td>
+</tr>
+<tr>
+<td>DD-07</td>
+<td>New Tab favorite tiles have no icons</td>
+<td>New Tab page</td>
+<td>FIXED IN FIGMA &amp; APP (<code>c28ff9b</code>, <code>4437281</code>): six distinct 20 px Lucide 1.5 px stroke glyphs + edit modal with <code>border/control</code> &amp; focus rings</td>
+</tr>
+<tr>
+<td>DD-08</td>
+<td>App icon off-center and instances not scaling</td>
+<td>Logo, Settings / About, Onboarding</td>
+<td>FIXED IN FIGMA: all 8 app icon instances centered and proportional; source ICO at 16/32/48 px shown on Logo board</td>
+</tr>
+<tr>
+<td>DD-09</td>
+<td>Remove AI assistant panel (FR-ADV-02 dropped 2026-12-03): AI assistant panel frame, Summarize chip, sparkles icon</td>
+<td>AI assistant panel frame; Summarize chip and sparkles icon wherever used</td>
+<td>FIXED IN FIGMA 2026-12-04: AI frame, Summarize text and sparkles icon removed (update banner now uses refresh-cw)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Design gap GAP-09 (content card radius): RESOLVED 2026-12-04, radius 12 (<code>radius/lg</code>) applied in Figma (recommended default; Kay may still override).</p>
+<h2 id="6-requirement-tracker-generated-from-prd">6. Requirement tracker (generated from PRD)</h2>
+<p>Columns: Milestone is the planned delivery; Design = Figma status; Build = implementation; Test = result of its test cases (see 04/05); Notes = blockers, PR/commit, date done.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Pri</th>
+<th>Milestone</th>
+<th>Design</th>
+<th>Build</th>
+<th>Test</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-NAV-01</td>
+<td>Enter URL or search text in address bar; Enter navigates; invalid URL falls back to def...</td>
+<td>P0</td>
+<td>M1</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>d2a9505</code>, <code>cf4292f</code>: <code>resolve_to_url</code> (IDN, malformed IPv6, length cap, scheme block) + <code>m1_verify</code> PASS</td>
+</tr>
+<tr>
+<td>FR-NAV-02</td>
+<td>Back, Forward, Reload (Stop while loading) controls with correct enabled/disabled state</td>
+<td>P0</td>
+<td>M1</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>bd05472</code>: Back/Forward/Reload/Stop (<code>WKWebView::stopLoading</code>) + <code>m1_verify</code> PASS</td>
+</tr>
+<tr>
+<td>FR-NAV-03</td>
+<td>Address bar shows lock icon for HTTPS, warning for HTTP/invalid cert; click opens site...</td>
+<td>P0</td>
+<td>M1</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>a50e839</code>: lock/warning icon in address bar + <code>m1_verify</code> PASS (Site info popover is M3 <code>FR-SEC-01</code>)</td>
+</tr>
+<tr>
+<td>FR-NAV-04</td>
+<td>Cmd+L focuses address bar and selects all; Esc restores URL</td>
+<td>P0</td>
+<td>M1</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>cf4292f</code>: native menu <code>Cmd+L</code> + <code>FocusAddressBar</code> + <code>Esc</code> restores URL &amp; returns content focus (collapsed M2 <code>FR-TAB-08</code> pending)</td>
+</tr>
+<tr>
+<td>FR-NAV-05</td>
+<td>Inline autocomplete from history/bookmarks/open tabs</td>
+<td>P1</td>
+<td>M2</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>2025a8f</code>, <code>1f23cc0</code>: <code>palette::autocomplete_prefix</code> + inline URL selection &amp; <code>inputType</code> guard (<code>m2_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-NAV-06</td>
+<td>Loading indicator for the active tab; title and favicon update after load</td>
+<td>P0</td>
+<td>M1</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>bd05472</code>: 60fps CSS spinner, title update, favicon extraction + globe fallback (<code>m1_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-NAV-07</td>
+<td>HTTPS-first: try https before http when scheme omitted; interstitial before http-only load</td>
+<td>P1</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>: HTTPS-first upgrade attempt with HTTP warning fallback in navigation/handlers</td>
+</tr>
+<tr>
+<td>FR-NAV-08</td>
+<td>Link hover shows destination URL in status pill</td>
+<td>P2</td>
+<td>M4</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: <code>#hover-url-pill</code> via <code>poll_hover_url</code> (<code>m3_m4_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-TAB-01</td>
+<td>Open new tab (Cmd+T), close tab (Cmd+W), reopen closed tab (Cmd+Shift+T)</td>
+<td>P0</td>
+<td>M1</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>e73ebb7</code>: 50-entry closed stack, index restore, <code>Cmd+T</code> focuses address bar + <code>m1_verify</code> PASS</td>
+</tr>
+<tr>
+<td>FR-TAB-02</td>
+<td>Vertical tab list in sidebar; click to switch; active tab visually distinct (contrast AA)</td>
+<td>P0</td>
+<td>M1</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>d2a9505</code>: sidebar tab list + 2px <code>#F4F4F5</code> indicator + <code>m1_verify</code> PASS</td>
+</tr>
+<tr>
+<td>FR-TAB-03</td>
+<td>Pinned tabs grid (one level) above tab list; pin/unpin from context menu or drag</td>
+<td>P0</td>
+<td>M2</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>fbff123</code>: 4-col pinned grid (<code>#pinned-grid</code>), Pin/Unpin context menu, single-level drag reorder + <code>m2_verify</code> PASS</td>
+</tr>
+<tr>
+<td>FR-TAB-04</td>
+<td>Tab states: loading spinner, audio playing, muted, hover with close button, unread dot...</td>
+<td>P1</td>
+<td>M2</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>e389bf7</code>: loading spinner, live audio poll (<code>poll_audio_state</code>), muted badge, hover close button, pinned unread dot (<code>m2_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-TAB-05</td>
+<td>Tab context menu: Pin/Unpin, Duplicate, Mute/Unmute, Copy link, Move to new window, Clo...</td>
+<td>P1</td>
+<td>M2</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>fbff123</code>, <code>e389bf7</code>: full 8-item context menu incl. Mute/Unmute, Move to new window (<code>reparent_webview</code>), Close others, Close below (<code>m2_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-TAB-06</td>
+<td>Drag to reorder tabs; drag between pinned and normal area</td>
+<td>P1</td>
+<td>M2</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>fbff123</code>, <code>e389bf7</code>: <code>TabManager::move_tab</code> + HTML5 drag-and-drop reorder across pinned grid and normal tab list (<code>m2_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-TAB-07</td>
+<td>Cmd+1..9 jump to tab; Cmd+Shift+[ / ] prev/next</td>
+<td>P1</td>
+<td>M2</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>e389bf7</code>: <code>menu.rs</code> accelerators <code>Cmd+1..9</code> &amp; <code>Cmd+Shift+[ / ]</code> + <code>tabs.rs</code> unit tests PASS</td>
+</tr>
+<tr>
+<td>FR-TAB-08</td>
+<td>Sidebar collapse/expand (Cmd+Shift+S or toggle button); collapsed shows top toolbar; hover left edge...</td>
+<td>P0</td>
+<td>M2</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>6686bdd</code>: <code>Cmd+Shift+S</code> + toggle btn, 48px topbar, left-edge <code>&lt;=8px</code> hover peek overlay (<code>m2_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-TAB-09</td>
+<td>Sidebar width fixed 260px (resizable 220-360 in P2); persisted</td>
+<td>P1</td>
+<td>M2</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>6686bdd</code>: 260px <code>--sidebar-width</code> (<code>DS-TOKENS-COMPUTED</code>), <code>cora-core::ui_prefs</code> persisted collapse state (<code>ui_prefs</code> unit tests PASS)</td>
+</tr>
+<tr>
+<td>FR-TAB-10</td>
+<td>Session restore: reopen last tabs, pinned tabs, order, active tab after quit/crash</td>
+<td>P0</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>2782f30</code>, <code>ca9b71a</code>, <code>b36a411</code>: SQLite session persistence (500 ms debounce + close flush) &amp; lazy discarded restore (<code>cora-store</code> + <code>m3_m4_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-TAB-11</td>
+<td>Tab overview grid with search (Cmd+Shift+A)</td>
+<td>P1</td>
+<td>M2</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>c28ff9b</code>: <code>Cmd+Shift+A</code> + <code>#overview-overlay</code> searchable card grid, click switch &amp; close (<code>m2_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-TAB-12</td>
+<td>Tab discard of inactive tabs under memory pressure (setting)</td>
+<td>P2</td>
+<td>M4</td>
+<td>NONE</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: <code>TabManager::set_discarded</code>, <code>capture_interaction_state</code>/<code>restore_interaction_state</code> &amp; <code>discard_tab</code> (<code>m3_m4_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-CMD-01</td>
+<td>Cmd+K opens palette over scrim (Cmd+T = new tab); Esc closes</td>
+<td>P0</td>
+<td>M2</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>2025a8f</code>: <code>Cmd+K</code> / <code>Cmd+T</code> palette modal over backdrop scrim + <code>Esc</code> dismiss (<code>m2_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-CMD-02</td>
+<td>Result groups: Search, Open tabs, History, Bookmarks, Commands, ranked, keyboard naviga...</td>
+<td>P0</td>
+<td>M2</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>2025a8f</code>: <code>cora-core::palette</code> ranked 5-group results + Up/Down/Enter/Cmd+Enter (<code>palette</code> unit + <code>m2_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-CMD-03</td>
+<td>Commands: toggle sidebar, open settings, clear data, toggle private window, etc. with s...</td>
+<td>P1</td>
+<td>M2</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>2025a8f</code>: built-in command registry with macOS shortcut hints (<code>palette</code> unit + <code>m2_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-CMD-04</td>
+<td>Enter on tab result switches to the tab instead of opening a duplicate</td>
+<td>P1</td>
+<td>M2</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>2025a8f</code>: <code>PaletteAction::ActivateTab</code> activates existing tab (<code>tabs.len()</code> unchanged, <code>m2_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-FIND-01</td>
+<td>Cmd+F opens find bar; incremental match highlight; count &quot;n of m&quot;; Enter/Shift+Enter ne...</td>
+<td>P0</td>
+<td>M1</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>87554d5</code>, <code>af1addc</code>: <code>WKWebView.findString</code> + <code>n of m</code> + empty/0-of-0 states + <code>m1_verify</code> wrap PASS</td>
+</tr>
+<tr>
+<td>FR-FIND-02</td>
+<td>Case-sensitive toggle</td>
+<td>P2</td>
+<td>M4</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: <code>#find-case-btn</code> (<code>Aa</code>) + <code>WKFindConfiguration</code> <code>case_sensitive</code> (<code>m3_m4_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-DL-01</td>
+<td>Downloads start from links; progress, pause/resume/cancel; default folder ~/Downloads</td>
+<td>P0</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>2782f30</code>, <code>ca9b71a</code>, <code>b36a411</code>: <code>WKDownload</code> start/progress/cancel/resume + SQLite persistence + <code>~/Downloads</code> (<code>m3_m4_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-DL-02</td>
+<td>Downloads popover: active (progress bar), completed, failed with Retry; Show in Finder;...</td>
+<td>P0</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: <code>#downloads-panel</code> active/completed/failed, Retry, Show in Finder, Open (<code>m3_m4_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-DL-03</td>
+<td>Filename collisions get numeric suffix; no overwrite</td>
+<td>P0</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>a50e839</code>, <code>ca9b71a</code>: safe path reservation with numeric suffix (<code>download</code> unit tests PASS)</td>
+</tr>
+<tr>
+<td>FR-DL-04</td>
+<td>Warn before opening executables; quarantine attribute set</td>
+<td>P1</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: <code>blocker::is_executable_filename</code> + confirmation warning modal (<code>blocker</code> unit + <code>m3_m4_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-HIS-01</td>
+<td>Record visited pages (title, URL, time) except private window</td>
+<td>P0</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>2782f30</code>, <code>ca9b71a</code>: SQLite <code>history</code> recording skipping <code>is_private</code> tabs (<code>cora-store</code> unit PASS)</td>
+</tr>
+<tr>
+<td>FR-HIS-02</td>
+<td>History page: search, group by Today/Yesterday/date, remove single entry</td>
+<td>P0</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: History panel search, date groups (<code>Today</code>/<code>Yesterday</code>/date), single delete (<code>m3_m4_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-HIS-03</td>
+<td>Clear browsing data: range (hour/day/week/all) and types (history, cache, cookies)</td>
+<td>P0</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>: Clear Browsing Data dialog clearing SQLite history + <code>WKWebsiteDataStore</code> cache/cookies</td>
+</tr>
+<tr>
+<td>FR-HIS-04</td>
+<td>Cmd+Y opens history</td>
+<td>P2</td>
+<td>M4</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>: <code>Cmd+Y</code> native menu item + Chrome handler opens History panel</td>
+</tr>
+<tr>
+<td>FR-BKM-01</td>
+<td>Add bookmark (Cmd+D) popover with name and folder; Save/Cancel/Remove</td>
+<td>P0</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: <code>Cmd+D</code> Add Bookmark popover w/ name, folder selector, Save/Cancel/Remove (<code>m3_m4_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-BKM-02</td>
+<td>Bookmarks page: folder list with counts, rows, search, edit/delete</td>
+<td>P1</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: Bookmarks panel w/ folders + counts, search, edit/delete (<code>m3_m4_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-BKM-03</td>
+<td>Import bookmarks/history from Chrome/Safari/Arc during onboarding or settings</td>
+<td>P2</td>
+<td>M4</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>: <code>web_ops::import_bookmarks</code> Chrome/Arc JSON + Safari plist parser in Settings &amp; Onboarding</td>
+</tr>
+<tr>
+<td>FR-SEC-01</td>
+<td>Site info popover: connection secure/not, certificate details, cookies count, site sett...</td>
+<td>P0</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: Site info popover (security state, cert host, <code>WKHTTPCookieStore</code> count, site permissions/zoom/tracker toggle; <code>m3_m4_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-SEC-02</td>
+<td>Per-site permissions (camera, microphone, location, notifications): ask/allow/block, pe...</td>
+<td>P1</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>2782f30</code>, <code>ca9b71a</code>: SQLite <code>site_permissions</code> per-origin Ask/Allow/Block persistence (<code>cora-store</code> tests PASS)</td>
+</tr>
+<tr>
+<td>FR-SEC-03</td>
+<td>Permission request prompt with device selection and Allow/Block/Dismiss</td>
+<td>P1</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>: <code>WKUIDelegate</code> media capture hook + <code>#perm-prompt</code> w/ device selector &amp; Allow/Block/Dismiss</td>
+</tr>
+<tr>
+<td>FR-SEC-04</td>
+<td>Tracker/ad-content blocking default on, per-site toggle</td>
+<td>P1</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>: <code>blocker.rs</code> <code>WKContentRuleListStore</code> default-on rules + SQLite <code>content_block_exceptions</code></td>
+</tr>
+<tr>
+<td>FR-SEC-05</td>
+<td>Certificate error interstitial: Go back (primary), Advanced (ghost)</td>
+<td>P0</td>
+<td>M1</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>a50e839</code>: <code>CoraNavigationDelegate</code> + Go back/Advanced/Proceed + <code>m1_verify</code> self-signed TLS PASS</td>
+</tr>
+<tr>
+<td>FR-SEC-06</td>
+<td>Private window: no history/cookie persistence, distinct banner, closes wipes data</td>
+<td>P1</td>
+<td>M4</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: <code>with_incognito(true)</code> non-persistent store, <code>#private-banner</code>, history exclusion (<code>m3_m4_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-SEC-07</td>
+<td>Saved passwords via macOS Keychain (autofill)</td>
+<td>P2</td>
+<td>M4</td>
+<td>DRAFT</td>
+<td>TODO</td>
+<td>-</td>
+<td>Deferred P2: Settings Privacy displays <code>Saved passwords: macOS Keychain (Soon)</code> note; form autofill deferred</td>
+</tr>
+<tr>
+<td>FR-MENU-01</td>
+<td>Page actions (...) menu with items and shortcuts (zoom, print, save, view source, etc.)</td>
+<td>P1</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>: Page Actions (<code>...</code>) popover with zoom, Print, Save Page, View Source, Find, Split, PiP, Share</td>
+</tr>
+<tr>
+<td>FR-MENU-02</td>
+<td>Share menu: Copy link, Copy as Markdown link, AirDrop, Mail, Messages, Print, QR code</td>
+<td>P1</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: Share popover w/ Copy link, Markdown link, OS targets, Print, pure-Rust SVG QR (<code>qr</code> unit + <code>m3_m4_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-MENU-03</td>
+<td>Toasts (success, info, warning, error) and update banner; auto-dismiss rules</td>
+<td>P1</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: <code>#toast-stack</code> Info/Success/Warning/Error levels + 4s non-error auto-dismiss (<code>m3_m4_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-MENU-04</td>
+<td>Page zoom (Cmd +/-/0) persisted per site</td>
+<td>P1</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>2782f30</code>, <code>ca9b71a</code>, <code>b36a411</code>: <code>Cmd +/-/0</code> + UI controls persisted in SQLite <code>site_zoom</code> (<code>cora-store</code> + <code>m3_m4_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-MENU-05</td>
+<td>Native macOS menu bar with all shortcuts</td>
+<td>P0</td>
+<td>M1</td>
+<td>NONE</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>bd05472</code>, <code>ca9b71a</code>: <code>muda</code> menu bar synced across M1-M4 commands (<code>menu</code> unit tests + <code>m1_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-SET-01</td>
+<td>Settings window with nav: General, Appearance, Privacy &amp; Security, Search, Sidebar &amp; Ta...</td>
+<td>P0</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: <code>#settings-modal</code> 10-section Settings view (<code>m3_m4_verify</code> <code>settingsNav: 10</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-SET-02</td>
+<td>General: default browser, startup behavior, home page, open links in, language, spellch...</td>
+<td>P0</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>2782f30</code>, <code>ca9b71a</code>: General settings UI + TOML persistence (startup, homepage, links, language, spellcheck, default browser check)</td>
+</tr>
+<tr>
+<td>FR-SET-03</td>
+<td>Appearance: dark-only note, sidebar width/position, density; accent not selectable</td>
+<td>P1</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>: Appearance section w/ dark-only note, sidebar width, density, fixed accent</td>
+</tr>
+<tr>
+<td>FR-SET-04</td>
+<td>Search: default engine list (add custom), suggestions toggle</td>
+<td>P0</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>2782f30</code>, <code>ca9b71a</code>: 4 seeded search engines + custom engine add + suggestions toggle</td>
+</tr>
+<tr>
+<td>FR-SET-05</td>
+<td>Sidebar and Tabs: auto-hide, pinned behavior, tab close behavior</td>
+<td>P1</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>: Sidebar &amp; Tabs section (auto-hide, pinned behavior, tab close/discard controls)</td>
+</tr>
+<tr>
+<td>FR-SET-06</td>
+<td>Shortcuts: view list of shortcuts (P1); remap (P2)</td>
+<td>P1</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>: P1 DONE (macOS shortcuts list rendered in Settings); P2 interactive remap deferred</td>
+</tr>
+<tr>
+<td>FR-SET-07</td>
+<td>About: logo, version, check for update</td>
+<td>P1</td>
+<td>M3</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>: About section w/ Cora logo, version, opt-in update toggle &amp; local <code>CheckForUpdates</code> toast flow</td>
+</tr>
+<tr>
+<td>FR-SET-08</td>
+<td>Settings persisted in a local file; schema versioned</td>
+<td>P0</td>
+<td>M3</td>
+<td>NONE</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>2782f30</code>: <code>cora_core::settings</code> v1 TOML atomic save + future-schema read-only guard (<code>settings</code> unit tests PASS)</td>
+</tr>
+<tr>
+<td>FR-ONB-01</td>
+<td>First-run flow: Welcome, Import, Choose search engine + set default browser; skippable</td>
+<td>P1</td>
+<td>M4</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: 3-step skippable <code>#onboarding-modal</code> (<code>m3_m4_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-ADV-01</td>
+<td>Split view: two pages side by side, draggable divider, focus ring on active pane</td>
+<td>P1</td>
+<td>M4</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: <code>SplitLayout</code> side-by-side WKWebViews + draggable <code>#split-divider</code> + focus ring (<code>m3_m4_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-ADV-02</td>
+<td>DROPPED (Kay, 2026-12-03): no AI features. Former: AI assistant side panel (summary chip, chat, attach)</td>
+<td>P2</td>
+<td>M4</td>
+<td>DROPPED</td>
+<td>DROPPED</td>
+<td>DROPPED (N/A)</td>
+<td>B-04 closed; Figma removal DD-09 (BLOCKED B-08)</td>
+</tr>
+<tr>
+<td>FR-ADV-03</td>
+<td>Picture-in-picture for video</td>
+<td>P1</td>
+<td>M4</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>: <code>Views::request_pip</code> HTML5 video PiP request/exit wired to Page Actions &amp; palette</td>
+</tr>
+<tr>
+<td>FR-ADV-04</td>
+<td>New tab page: clock, greeting, search field, 6 favorite tiles (editable)</td>
+<td>P1</td>
+<td>M2</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>c28ff9b</code>: isolated <code>cora://newtab/</code> (<code>NEWTAB_CSP</code>, no <code>window.ipc</code>), live clock, greeting, search submit, 6 editable favorite tiles (<code>m2_verify</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-ERR-01</td>
+<td>No internet page with Retry</td>
+<td>P0</td>
+<td>M1</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>a50e839</code>: <code>-1009</code>/<code>-1005</code> <code>CoraNavigationDelegate</code> + Retry page (<code>cert_error</code> unit tests PASS; live Wi-Fi-off manual test pending)</td>
+</tr>
+<tr>
+<td>FR-ERR-02</td>
+<td>404 / unreachable host page with Retry and Go back</td>
+<td>P0</td>
+<td>M1</td>
+<td>DRAFT</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>a50e839</code>: HTTP 404 + <code>-1003</code>/<code>-1001</code>/<code>-1004</code> + Retry/Go back (<code>m1_verify</code> 404 &amp; <code>nonexistent.invalid</code> PASS)</td>
+</tr>
+<tr>
+<td>FR-ERR-03</td>
+<td>Crashed-tab page with Reload</td>
+<td>P1</td>
+<td>M3</td>
+<td>DONE (Figma <code>Error · Tab crashed</code>)</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ca9b71a</code>, <code>b36a411</code>: <code>webViewWebContentProcessDidTerminate:</code> -&gt; <code>ErrorKind::Crashed</code> w/ Reload (<code>m3_m4_verify</code> PASS)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="7-nfr-tracker">7. NFR tracker</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+<th>Verified how</th>
+<th>Build</th>
+<th>Test</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NFR-PERF-01</td>
+<td>Cold start to interactive window &lt;= 1.0 s on Apple Silicon (M-series), warm &lt;= 0.5 s.</td>
+<td>see 04/05 test plans</td>
+<td>TODO</td>
+<td>-</td>
+<td></td>
+</tr>
+<tr>
+<td>NFR-PERF-02</td>
+<td>UI interaction (tab switch, palette open) &lt;= 100 ms; 60 fps sidebar animation.</td>
+<td>see 04/05 test plans</td>
+<td>TODO</td>
+<td>-</td>
+<td></td>
+</tr>
+<tr>
+<td>NFR-PERF-03</td>
+<td>Browser shell idle RAM &lt;= 250 MB with 1 tab (measured, excluding page content); target set after...</td>
+<td>see 04/05 test plans</td>
+<td>TODO</td>
+<td>-</td>
+<td></td>
+</tr>
+<tr>
+<td>NFR-SEC-01</td>
+<td>No unsafe Rust in app code without <code>// SAFETY:</code> justification; cargo audit clean at release.</td>
+<td>see 04/05 test plans</td>
+<td>PART</td>
+<td>PART</td>
+<td><code>#![forbid(unsafe_code)]</code> outside <code>cora-platform-macos</code>; <code>clippy -D warnings</code> clean (<code>cargo audit</code> pending)</td>
+</tr>
+<tr>
+<td>NFR-SEC-02</td>
+<td>No telemetry in MVP; any network call besides user navigation (update check) is opt-in and docume...</td>
+<td>see 04/05 test plans</td>
+<td>PART</td>
+<td>PART</td>
+<td>Zero telemetry; opt-in <code>updates.check_enabled</code> defaults false</td>
+</tr>
+<tr>
+<td>NFR-A11Y-01</td>
+<td>Full keyboard operation; VoiceOver labels on all icon-only controls; contrast WCAG 2.2 AA (text 4...</td>
+<td>see 04/05 test plans</td>
+<td>PART</td>
+<td>PART</td>
+<td>Tokens, <code>prefers-contrast: more</code>, <code>prefers-reduced-motion</code>, ARIA labels in code (<code>4437281</code>, <code>ca9b71a</code>); manual VoiceOver walkthrough pending</td>
+</tr>
+<tr>
+<td>NFR-UX-01</td>
+<td>Dark only; all colors from <code>Cora</code> variables; SF Pro Rounded only; Lucide icons 1.5 stroke.</td>
+<td>see 04/05 test plans</td>
+<td>DONE</td>
+<td>PART</td>
+<td><code>ds_tokens_and_css_conform</code> + <code>m2_verify</code> <code>DS-TOKENS-COMPUTED</code> PASS</td>
+</tr>
+<tr>
+<td>NFR-REL-01</td>
+<td>Session restore after force-quit; no data loss of bookmarks/history on crash (atomic writes).</td>
+<td>see 04/05 test plans</td>
+<td>DONE</td>
+<td>PART</td>
+<td>SQLite WAL + atomic TOML (<code>settings</code>) + <code>cora-store</code> tests + <code>s4_kill</code> 20/20 + <code>m3_m4_verify</code> PASS</td>
+</tr>
+<tr>
+<td>NFR-PLAT-01</td>
+<td>macOS (Apple Silicon); universal binary P2.</td>
+<td>see 04/05 test plans</td>
+<td>PART</td>
+<td>PART</td>
+<td>Verified on macOS dev host (<code>26.7.1</code>); macOS 14+ hardware matrix pending</td>
+</tr>
+<tr>
+<td>NFR-DIST-01</td>
+<td>Signed and notarized .app/.dmg for release.</td>
+<td>see 04/05 test plans</td>
+<td>PART</td>
+<td>PART</td>
+<td><code>scripts/package_release.sh</code> builds ad-hoc signed <code>Cora.app</code> + <code>Cora.icns</code> + <code>http/https</code> schemes (<code>CORA_BUILD_DMG=1</code> for ad-hoc DMG); Developer ID <code>codesign</code> + <code>notarytool</code> require Apple credentials</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="8-test-execution-summary">8. Test execution summary</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Build</th>
+<th>Suite</th>
+<th>Run</th>
+<th>Pass</th>
+<th>Fail</th>
+<th>Blocked</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2026-12-05</td>
+<td><code>af1addc</code></td>
+<td><code>scripts/check.sh</code> (fmt + clippy + unit)</td>
+<td>28</td>
+<td>28</td>
+<td>0</td>
+<td>0</td>
+<td><code>cora-core</code> 8, <code>cora-platform-macos</code> 15, <code>cora-store</code> 5</td>
+</tr>
+<tr>
+<td>2026-12-05</td>
+<td><code>af1addc</code></td>
+<td><code>m1_verify</code> (live WKWebView E2E, 3 runs)</td>
+<td>17</td>
+<td>17</td>
+<td>0</td>
+<td>0</td>
+<td>3/3 runs PASS (1.16–1.50 s): NAV, TAB, FIND wrap/zero, 404, unreachable, self-signed TLS block+proceed</td>
+</tr>
+<tr>
+<td>2026-12-05</td>
+<td><code>d4c1bf8</code></td>
+<td><code>scripts/check.sh</code> + <code>m1_verify</code> + <code>m1_ui_verify</code></td>
+<td>53</td>
+<td>53</td>
+<td>0</td>
+<td>0</td>
+<td>28/28 unit + 17/17 <code>m1_verify</code> + 8/8 <code>m1_ui_verify</code> (Chrome UI DOM, address submit, new tab, 404 Retry &amp; Go back click, Find UI DOM)</td>
+</tr>
+<tr>
+<td>2026-12-05</td>
+<td><code>a50e839</code></td>
+<td><code>cora-app</code> autoexit smoke (<code>4000 ms</code>)</td>
+<td>1</td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+<td>Exit 0; <code>cora://chrome</code> CSP + <code>content</code> <code>ipc=undefined</code> + resize OK</td>
+</tr>
+<tr>
+<td>2026-12-05</td>
+<td><code>fbff123</code></td>
+<td><code>scripts/check.sh</code> + <code>m2_verify</code> + <code>m1_ui_verify</code> + <code>m1_verify</code> + <code>cora-app</code> smoke</td>
+<td>65</td>
+<td>65</td>
+<td>0</td>
+<td>0</td>
+<td>33/33 unit (<code>ds_tokens_and_css_conform</code> + <code>tabs</code>/<code>ipc</code> pin tests) + 6/6 <code>m2_verify</code> + 8/8 <code>m1_ui_verify</code> + 17/17 <code>m1_verify</code> + 1/1 <code>cora-app</code> (<code>2500 ms</code>)</td>
+</tr>
+<tr>
+<td>2026-12-05</td>
+<td><code>1f23cc0</code></td>
+<td><code>scripts/check.sh</code> + <code>m2_verify</code> + <code>m1_ui_verify</code> + <code>m1_verify</code> + <code>cora-app</code> smoke</td>
+<td>75</td>
+<td>75</td>
+<td>0</td>
+<td>0</td>
+<td>38/38 unit (<code>palette</code>/<code>ui_prefs</code>/<code>tabs</code>/<code>ipc</code>/<code>ds_tokens</code>) + 11/11 <code>m2_verify</code> (all M2 FRs &amp; DS tokens) + 8/8 <code>m1_ui_verify</code> + 17/17 <code>m1_verify</code> + 1/1 <code>cora-app</code> (<code>2500 ms</code>); 0 DOM XSS sinks in <code>chrome/</code></td>
+</tr>
+<tr>
+<td>2026-12-05</td>
+<td><code>4437281</code></td>
+<td><code>scripts/check.sh</code> + <code>m2_verify</code> + <code>m1_ui_verify</code> + <code>m1_verify</code> + <code>cora-app</code> smoke</td>
+<td>75</td>
+<td>75</td>
+<td>0</td>
+<td>0</td>
+<td>38/38 unit (<code>ds_tokens_and_css_conform</code> w/ <code>--shadow-popover</code>, <code>prefers-contrast</code>, <code>prefers-reduced-motion</code>, <code>cert_error</code> token tests) + 11/11 <code>m2_verify</code> (incl. <code>peekShadow</code>) + 8/8 <code>m1_ui_verify</code> + 17/17 <code>m1_verify</code> + 1/1 <code>cora-app</code> (<code>2500 ms</code>)</td>
+</tr>
+<tr>
+<td>2026-12-06</td>
+<td><code>b36a411</code></td>
+<td><code>scripts/check.sh</code> + <code>m3_m4_verify</code> + <code>m2_verify</code> + <code>m1_ui_verify</code> + <code>m1_verify</code> + <code>cora-app</code> smoke + <code>package_release.sh</code> (unsigned dry-run)</td>
+<td>89</td>
+<td>89</td>
+<td>0</td>
+<td>0</td>
+<td>45/45 unit (<code>cora-core</code> 21, <code>cora-platform-macos</code> 17, <code>cora-store</code> 7) + 6/6 <code>m3_m4_verify</code> + 11/11 <code>m2_verify</code> + 8/8 <code>m1_ui_verify</code> + 17/17 <code>m1_verify</code> + 1/1 <code>cora-app</code> (<code>2500 ms</code>) + 1/1 unsigned <code>Cora.app</code> bundle; 0 DOM XSS sinks in <code>chrome/</code></td>
+</tr>
+<tr>
+<td>2026-12-06</td>
+<td>HEAD (audit fixes)</td>
+<td><code>scripts/check.sh</code> + <code>m3_m4_verify</code> + <code>m2_verify</code> + <code>m1_ui_verify</code> + <code>m1_verify</code> + <code>cora-app</code> smoke + <code>package_release.sh</code> (ad-hoc + <code>Cora.icns</code>)</td>
+<td>89</td>
+<td>89</td>
+<td>0</td>
+<td>0</td>
+<td>Post-build <code>Cora.app</code> audit: <code>target=_blank</code> handler, native <code>NSPasteboard</code> clipboard &amp; AirDrop share, live History/Bookmarks search fix, Bookmark Edit, Split View Pane 2 focus/navigation + ratio controls, Private Duplicate/Home URL/auto-hide/density fixes, <code>Cora.icns</code> + <code>CFBundleURLTypes</code> + ad-hoc <code>codesign</code>; 89/89 PASS, 0 XSS sinks</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="9-defect-log">9. Defect log</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Date</th>
+<th>Severity S1-S4</th>
+<th>FR/NFR</th>
+<th>Summary</th>
+<th>Status</th>
+<th>Fix ref</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DEF-01</td>
+<td>2026-12-05</td>
+<td>S2</td>
+<td>FR-ERR-02, FR-SEC-05</td>
+<td>Go back from error page was disabled/no-op after 1 committed page because <code>loadHTMLString</code> keeps <code>currentItem</code> without pushing to <code>backList</code></td>
+<td>FIXED</td>
+<td><code>d4c1bf8</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="10-change-log">10. Change log</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2026-12-03</td>
+<td>Tracker created from PRD v0.1; pre-build workstreams W-01..W-11 recorded</td>
+</tr>
+<tr>
+<td>2026-12-03</td>
+<td>Kay decisions applied: B-06/OD-03 macOS 14+ confirmed; B-07 shortcuts confirmed; B-04/OD-04/A5 FR-ADV-02 DROPPED (no AI); M0 spikes fixed to 6 (S1-S6); W-13 git init; B-08 Figma bridge blocker; DD-09 added</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="11-session-log">11. Session log</h2>
+<p>Append one line per working session: date, what moved, what is next.</p>
+<ul>
+<li>2026-12-03: Figma design system + 33 screens done (draft), docs 01-06 written. Next: Kay approves Rust install (B-01), then M0 spikes.</li>
+<li>2026-12-03 (later): all docs 01-06 written and cross-checked: 240 functional TCs, 129 UI TCs, 75/75 PRD IDs traced. Shortcut conflicts in PRD resolved (B-07). Next: Kay reviews docs, decides B-01..B-07.</li>
+<li>2026-12-03 (decisions): Kay confirmed shortcuts (B-07), macOS 14+ (B-06), dropped AI (B-04). Git init done (W-13). Next: Kay opens Cora Figma file for B-08 (FR-ERR-03 frame, GAP-12 tokens, DD-09, GAP-09 radius); B-01 Rust install still pending.</li>
+<li>2026-12-03 (later): logo replaced by <code>cora-crescent</code> (single logo family in Figma), font changed to SF Pro Rounded. Open: favicon fallback, 16px logo check, contrast fixes (tertiary text).</li>
+<li>2026-12-04: Rust 1.100.1 installed, workspace skeleton added and passing <code>scripts/check.sh</code>; B-01 closed. Next: spike S1 (tao window + wry WebView), then S2-S6. Figma tasks blocked by B-08.</li>
+<li>2026-12-04 (later): B-08 closed. Figma: crash page, DD-09, GAP-12 tokens, GAP-09 radius 12 applied. Next: S1 result, then S2-S6.</li>
+<li>2026-12-04 (S1): window + 2 child WebViews run without panic; render unverified (no screen capture permission). Next: grant Screen Recording to terminal, re-capture, test resize, release build + first-paint measure, then S2-S6.</li>
+<li>2026-12-04 (S1/S4): S1 log evidence and S4 kill test 20/20. Next: grant Screen Recording (render proof), S2, S3, S5, S6.</li>
+<li>2026-12-04 (S2, S5, S6): S2 latency/state/reparent ok but RSS leak criterion fails (needs soak); S5 partial (no pause, wry crash on resumed downloads); S6 find + private pass, cert flow not built. S3 still TODO (first subagent returned only a plan; rerun dispatched). Screen Recording still not granted: S1 render unproven. Spike crate <code>cora-spikes</code> added.</li>
+<li>2026-12-04 (S3): IPC, CSP and overlay hit tests verified. M0 stays open: verify real click/Esc, compositor behavior and macOS 14; resolve the remaining spike gaps or accept fallbacks.</li>
+<li>2026-12-05: Isolated <code>content</code> WebView from <code>window.ipc</code> and <code>cora://</code>, wired <code>download.rs</code> and <code>cert_error.rs</code>, fixed <code>s5_attach.rs</code> clippy gate. Closed M0 with ADR resolutions in <code>03-TECH-ARCHITECTURE.md</code> §9.1 (macOS 14 test deferred to CI/M4; dev runs natively on macOS 26.7.1). Next: M1 core browsing (IPC contract, multi-tab, address bar navigation).</li>
+<li>2026-12-05 (M1 slice 1 &amp; 2): Added <code>cora-core</code> IPC + <code>TabManager</code> + URL/search sanitizer, interactive <code>chrome/</code> dark sidebar (<code>d2a9505</code>), native macOS menu bar (<code>muda</code> in <code>menu.rs</code>, FR-MENU-05), and Find in Page (<code>WKWebView.findString</code> + <code>n of m</code> count in <code>find.rs</code>, FR-FIND-01); 23 workspace unit tests pass. Next: error pages (<code>FR-ERR-01/02</code>, <code>FR-SEC-05</code> <code>WKNavigationDelegate</code>), Stop button/lock icon (<code>FR-NAV-02/03</code>), and formal M1 P0 manual/automated test execution (<code>04/05</code>).</li>
+<li>2026-12-05 (M1 complete): Completed all 12 M1 FRs across itemized commits (<code>cf4292f</code> FR-NAV-01/04, <code>e73ebb7</code> FR-TAB-01, <code>87554d5</code> FR-FIND-01 UI, <code>bd05472</code> FR-NAV-02/06 &amp; FR-MENU-05, <code>a50e839</code> FR-NAV-03, FR-ERR-01/02 &amp; FR-SEC-05, <code>af1addc</code> <code>m1_verify</code> E2E). <code>scripts/check.sh</code> (28/28 unit) and <code>m1_verify</code> (17/17 x 3 runs) pass. Next: Kay manual/visual UI sign-off on M1, then start M2 Sidebar + palette (<code>FR-TAB-03/08</code>, <code>FR-CMD-01..04</code>, <code>FR-ADV-04</code>).</li>
+<li>2026-12-05 (M1 UI/DOM QA): Added <code>m1_ui_verify</code> testing live Chrome DOM, IPC round-trips, Find UI DOM, and <code>cora://err/retry</code> + <code>cora://err/back</code> clicks; caught and fixed <code>DEF-01</code> (Go back from error page when <code>loadHTMLString</code> keeps <code>currentItem</code>, <code>d4c1bf8</code>). Next: Kay visual check of <code>cora-app</code>, then M2.</li>
+<li>2026-12-05 (M2 Design System + FR-TAB-03): Applied Figma <code>Cora</code> tokens (<code>chrome/tokens.css</code>, <code>tokens.json</code>, zero hex/rgb literals in <code>style.css</code>), <code>cora-crescent</code> sidebar SVG, macOS DarkAqua window + <code>#141416</code> backdrop + 8 px inset / 12 px radius <code>CALayer</code> content card (<code>0a93ae1</code>), and implemented <code>FR-TAB-03</code> 4-column pinned grid, right-click Pin/Unpin/Duplicate/Copy/Close context menu, and single-level drag reorder (<code>fbff123</code>). Verified with 33/33 unit + 6/6 <code>m2_verify</code> + 8/8 <code>m1_ui_verify</code> + 17/17 <code>m1_verify</code> + <code>cora-app</code> smoke. Next: <code>FR-TAB-08</code> (sidebar collapse/peek) and <code>FR-CMD-01/02</code> (command palette).</li>
+<li>2026-12-05 (M2 complete): Implemented remaining all 14 M2 FRs across itemized commits — <code>e389bf7</code> (<code>FR-TAB-04..07</code> audio/mute/unread, 8-item context menu, move-to-new-window reparenting, drag reorder, <code>Cmd+1..9</code> &amp; <code>Cmd+Shift+[/]</code>), <code>6686bdd</code> (<code>FR-TAB-08,09</code> sidebar collapse topbar, hover peek, persisted <code>ui_prefs</code>), <code>2025a8f</code> (<code>FR-CMD-01..04, FR-NAV-05</code> command palette + inline URL autocomplete), <code>c28ff9b</code> (<code>FR-TAB-11, FR-ADV-04</code> <code>Cmd+Shift+A</code> tab overview + isolated <code>cora://newtab/</code>), and <code>1f23cc0</code> (autocomplete <code>inputType</code> fix, <code>m1_verify</code> <code>MainEventsCleared</code> timer fix, expanded 11-check <code>m2_verify</code>). Verified clean HEAD with 38/38 unit + 11/11 <code>m2_verify</code> + 8/8 <code>m1_ui_verify</code> + 17/17 <code>m1_verify</code> + <code>cora-app</code> smoke (<code>2500 ms</code>) + 0 DOM XSS sinks. Next: Kay manual/visual walkthrough of M1+M2, then M3 Data + privacy.</li>
+<li>2026-12-05 (Design audit fixes <code>4437281</code>): Closed M1/M2 app-side design audit defects — added <code>--shadow-popover</code> (<code>DS-15</code>) across floating overlays &amp; peek sidebar (<code>DD-06</code>, <code>top: 56px</code>), <code>--color-border-control</code> (<code>#6C6C70</code>) &amp; focus rings on <code>newtab.css</code>/<code>cert_error.rs</code>, replaced hardcoded hex palette in <code>cert_error.rs</code> with embedded <code>tokens.css</code> + Lucide <code>1.5px</code> error icons, added <code>@media (prefers-contrast: more)</code> (<code>GAP-12</code>, <code>TC-A11Y-CONTRAST-01</code>) and <code>@media (prefers-reduced-motion: reduce)</code> (<code>TC-A11Y-MOTION-01</code>), matched <code>newtab</code> clock to Title 20/28 &amp; icons to 16/20 px (<code>DS-08</code>, <code>DS-11</code>), added <code>#address-input</code> ellipsis + tooltip (<code>DD-02</code>), danger count tint on find 0-of-0, and VoiceOver labels (<code>§5.1</code>). Re-verified 75/75 checks PASS (<code>38</code> unit + <code>11</code> <code>m2_verify</code> + <code>8</code> <code>m1_ui_verify</code> + <code>17</code> <code>m1_verify</code> + <code>cora-app</code> smoke). Next: Kay visual sign-off on M1+M2, then M3 Data + privacy.</li>
+<li>2026-12-06 (M3 + M4 implementation &amp; verification <code>2782f30</code>, <code>ca9b71a</code>, <code>b36a411</code>): Implemented all 28 M3 FRs and 9/10 active M4 FRs — persistent SQLite v2 store (history, bookmarks/folders, downloads, site permissions/zoom, search engines, content-blocker exceptions), atomic v1 TOML settings (<code>cora_core::settings</code>), HTTPS-first upgrade, session restore w/ lazy discarded tabs, executable download warning + quarantine, History/Bookmarks/Add-Bookmark/Downloads/Clear-Data/Site-Info/Page-Actions/Share (+ pure-Rust SVG QR)/Permission-Prompt/View-Source/Toasts/Settings (10 sections)/Onboarding panels (<code>chrome/panels.js</code>), tracker blocking (<code>WKContentRuleListStore</code>), private windows (<code>with_incognito</code>), side-by-side split view, HTML5 video PiP, link hover URL pill, case-sensitive find, and tab-crash recovery (<code>ErrorKind::Crashed</code>). Added <code>m3_m4_verify</code> E2E suite &amp; <code>scripts/package_release.sh</code>. Verified clean HEAD <code>b36a411</code>: 89/89 checks PASS (<code>45</code> unit + <code>6</code> <code>m3_m4_verify</code> + <code>11</code> <code>m2_verify</code> + <code>8</code> <code>m1_ui_verify</code> + <code>17</code> <code>m1_verify</code> + <code>cora-app</code> smoke + unsigned <code>Cora.app</code> bundle + 0 XSS sinks). Remaining: P2 <code>FR-SEC-07</code> Keychain form autofill, Developer ID signing/notarization (<code>NFR-DIST-01</code>), and Kay manual/VoiceOver/hardware QA.</li>
+<li>2026-12-06 (Live <code>Cora.app</code> audit &amp; UX fixes): Audited full function, UI, and UX flows against <code>Cora.app</code>. Fixed <code>target=_blank</code> / <code>window.open</code> handling (<code>with_new_window_req_handler</code> + <code>open_links_in</code>), History/Bookmarks search losing input/focus on keystroke, Bookmark Manager row Edit action, native <code>NSPasteboard</code> clipboard &amp; <code>NSSharingService</code> AirDrop share + percent-encoded Mail/Messages URIs, Split View Pane 2 targeting + exit cleanup on tab close + ratio/close buttons in <code>#split-bar</code>, Private Window leak on <code>TabDuplicate</code>, Settings <code>auto_hide</code>/<code>density</code>/real <code>NSWorkspace</code> default-browser detection, <code>StartupBehavior::Home</code> URL resolution, and <code>Cora.icns</code> + <code>http</code>/<code>https</code> <code>CFBundleURLTypes</code> + ad-hoc <code>codesign</code> in <code>scripts/package_release.sh</code>. Re-verified 89/89 PASS and launched <code>Cora.app</code>.</li>
+</ul>
+</main>

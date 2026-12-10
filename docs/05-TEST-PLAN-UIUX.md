@@ -460,7 +460,7 @@ Common checks for all Settings frames (applied to every case below):
 | Error · Site can’t be reached | 2 | D, F |
 | Error · Insecure connection | 3 | D, F |
 
-Total: 33 frames, 129 visual cases (before 1.0.0). Added in §3.10: 21 frames, 22 visual cases. Added 2026-12-09 in §3.8: 4 shared error page cases. Added 2026-12-10: 1 sleeping tab case and 1 sidebar bookmarks case. Frames with a state missing from Figma (e.g. error on Add bookmark) are marked GAP and not counted as passed.
+Total: 33 frames, 129 visual cases (before 1.0.0). Added in §3.10: 21 frames, 22 visual cases. Added 2026-12-09 in §3.8: 4 shared error page cases. Added 2026-12-10: 1 sleeping tab case, 1 sidebar bookmarks case and 1 import by profile case. Frames with a state missing from Figma (e.g. error on Add bookmark) are marked GAP and not counted as passed.
 
 ---
 
@@ -476,6 +476,7 @@ Total: 33 frames, 129 visual cases (before 1.0.0). Added in §3.10: 21 frames, 2
 | TC-UI-CLEAR-DATA-01 | FR-HIS-03 | Dialog / Clear browsing data | Default state | Scrim; range selector and four switches per PRD 13.2 | TOL-POS, TOL-COLOR, TOL-TYPE |
 | TC-UI-CLOSE-TABS-01 | FR-TAB-17 | Dialog / Close multiple tabs | Default state | Scrim, Cancel and Close tabs | TOL-POS, TOL-COLOR, TOL-TYPE |
 | TC-UI-NEW-PROFILE-01 | FR-SET-10 | Dialog / New profile | Default state | Name and copy-bookmarks option | TOL-POS, TOL-COLOR, TOL-TYPE |
+| TC-UI-IMPORT-PROFILES-01 | FR-BKM-05 | Dialog / Import from browser | Separate profiles chosen | Two radio choices, indented checkbox rows with count and target, history box, Cancel and Import | TOL-POS, TOL-COLOR, TOL-TYPE |
 | TC-UI-DELETE-PROFILE-01 | FR-SET-10 | Dialog / Delete profile | Default state | Warning text, Cancel and Delete | TOL-POS, TOL-COLOR, TOL-TYPE |
 | TC-UI-SAVE-PASSWORD-01 | FR-SEC-07 | Dialog / Save password | Default state | Never, Not now, Save; "Saved securely on this device."; title says Update when the login exists | TOL-POS, TOL-COLOR, TOL-TYPE |
 | TC-UI-AUTOFILL-01 | FR-SEC-07 | Dialog / Autofill password | Default state | Account list and Fill | TOL-POS, TOL-COLOR, TOL-TYPE |
