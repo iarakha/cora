@@ -1,3 +1,4 @@
+mod downloads;
 mod handlers;
 mod passwords;
 mod permissions;
@@ -37,6 +38,7 @@ use tao::{
 };
 
 const AUDIO_POLL_INTERVAL: Duration = Duration::from_millis(900);
+const DOWNLOAD_POLL_INTERVAL: Duration = Duration::from_millis(250);
 const SESSION_DEBOUNCE: Duration = Duration::from_millis(500);
 /// How often idle tabs are checked for sleep (FR-TAB-13). A tab can sleep up to this much early.
 const SLEEP_SCAN_INTERVAL: Duration = Duration::from_secs(15);
@@ -68,6 +70,8 @@ pub(crate) struct WindowState {
     pub(crate) views: Views,
     pub(crate) chrome_ready: bool,
     pub(crate) private: bool,
+    /// The app's private download list, shown only in private windows.
+    pub(crate) private_downloads: downloads::PrivateList,
     pub(crate) sidebar_collapsed: bool,
     /// Settings > Auto-hide sidebar is "Never": the sidebar cannot be collapsed (toggle button, shortcut, menu, palette).
     pub(crate) sidebar_locked: bool,
@@ -113,7 +117,7 @@ pub(crate) struct App {
     /// Set by a profile switch: save the session and leave the event loop.
     pub(crate) quit_requested: bool,
     pub(crate) dirty_session_at: Option<Instant>,
-    pub(crate) active_downloads: HashMap<String, i64>,
+    pub(crate) downloads: downloads::Downloads,
     pub(crate) session_index: SessionIndex,
     pub(crate) passwords: passwords::PasswordState,
     pub(crate) permissions: permissions::PermissionState,
@@ -1350,6 +1354,7 @@ impl App {
             views: new_views,
             chrome_ready: false,
             private: is_private,
+            private_downloads: self.downloads.private.clone(),
             sidebar_collapsed: false,
             sidebar_locked: self.settings.sidebar.auto_hide == SidebarAutoHide::Never,
             address_top: self.settings.appearance.address_bar_position == AddressBarPosition::Top,
@@ -1982,6 +1987,15 @@ fn resolve_home_page(url: &str, search_template: &str) -> Option<String> {
 }
 
 fn close_window(app: &mut App, window_id: WindowId, flow: &mut ControlFlow) {
+    let last_private = app.windows.get(&window_id).is_some_and(|w| w.private)
+        && app.windows.values().filter(|w| w.private).count() == 1;
+    if last_private {
+        let unfinished = app.unfinished_private_downloads();
+        if unfinished > 0 && !lethe_platform_macos::confirm_cancel_private_downloads(unfinished) {
+            return;
+        }
+        app.drop_private_downloads(window_id);
+    }
     app.flush_session_now();
     app.windows.remove(&window_id);
     app.forget_private_permissions_if_done();
@@ -2084,6 +2098,11 @@ fn main() -> anyhow::Result<()> {
         }
     };
 
+    let downloads = downloads::Downloads::new(&profile_dir);
+    if let Some(store) = &store {
+        // Nothing runs yet, so a row still "active" was cut off (a crash or a forced quit).
+        let _ = store.pause_interrupted_downloads(downloads::WILL_RESTART);
+    }
     handlers::apply_download_config(&settings);
     handlers::cleanup_download_list(store.as_ref(), &settings);
 
@@ -2103,6 +2122,7 @@ fn main() -> anyhow::Result<()> {
         views,
         chrome_ready: false,
         private: false,
+        private_downloads: Default::default(),
         sidebar_collapsed: collapsed,
         sidebar_locked: settings.sidebar.auto_hide == SidebarAutoHide::Never,
         address_top: settings.appearance.address_bar_position == AddressBarPosition::Top,
@@ -2209,7 +2229,7 @@ fn main() -> anyhow::Result<()> {
         profiles_supported,
         quit_requested: false,
         dirty_session_at: None,
-        active_downloads: HashMap::new(),
+        downloads,
         session_index,
         passwords: Default::default(),
         permissions: Default::default(),
@@ -2227,6 +2247,7 @@ fn main() -> anyhow::Result<()> {
     let mut initial_loads = 0u8;
     let mut steps: Vec<(Instant, f64, f64)> = vec![];
     let mut next_audio_poll = Instant::now() + AUDIO_POLL_INTERVAL;
+    let mut next_download_poll = Instant::now();
     let mut next_sleep_scan = Instant::now() + SLEEP_SCAN_INTERVAL;
     let mut next_archive_scan = Instant::now() + ARCHIVE_SCAN_FIRST;
     event_loop.run(move |event, target, flow| {
@@ -2237,6 +2258,7 @@ fn main() -> anyhow::Result<()> {
             .chain(exit_at)
             .chain(app.dirty_session_at)
             .chain(std::iter::once(next_audio_poll))
+            .chain(app.downloads.any_running().then_some(next_download_poll))
             .chain(std::iter::once(next_sleep_scan))
             .chain(std::iter::once(next_archive_scan))
             .min();
@@ -2544,9 +2566,7 @@ fn main() -> anyhow::Result<()> {
                     });
                 }
             }
-            TaoEvent::UserEvent(Ev::Download(event)) => {
-                handlers::handle_download_event(&mut app, event)
-            }
+            TaoEvent::UserEvent(Ev::Download(event)) => app.handle_download_event(event),
             TaoEvent::UserEvent(Ev::WebProcessTerminated { tab }) => {
                 if let Some(wid) = app.window_for_tab(tab) {
                     let focused = app.focused_window == Some(wid);
@@ -2709,6 +2729,10 @@ fn main() -> anyhow::Result<()> {
                         }
                     }
                 }
+                if app.downloads.any_running() && now >= next_download_poll {
+                    next_download_poll = now + DOWNLOAD_POLL_INTERVAL;
+                    app.poll_downloads();
+                }
                 if now >= next_audio_poll {
                     next_audio_poll = now + AUDIO_POLL_INTERVAL;
                     if !bench {
@@ -2781,6 +2805,10 @@ fn main() -> anyhow::Result<()> {
                         active: win.window.fullscreen().is_some(),
                     });
                 }
+            }
+            TaoEvent::LoopDestroyed => {
+                app.suspend_downloads_for_quit();
+                app.flush_session_now();
             }
             _ => {}
         }

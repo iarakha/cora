@@ -21,7 +21,7 @@ use lethe_core::{
     tabs::TabManager,
 };
 use lethe_platform_macos::{
-    DownloadConfig, DownloadEvent, Ev, Views, blocker, cert_error, set_download_config, web_ops,
+    DownloadConfig, Ev, Views, blocker, cert_error, set_download_config, web_ops,
 };
 use lethe_store::{
     ClearRange, DownloadState, PermissionDecision, PermissionKind, SessionTab, Store,
@@ -227,10 +227,19 @@ pub fn push_bookmarks_data(
 }
 
 pub fn push_downloads(win: &WindowState, store: Option<&Store>) {
-    let items = store
-        .and_then(|s| s.list_downloads().ok())
-        .unwrap_or_default()
+    // A private window lists its own downloads first; a normal window never sees them.
+    let own = if win.private {
+        win.private_downloads.borrow().clone()
+    } else {
+        Vec::new()
+    };
+    let items = own
         .into_iter()
+        .chain(
+            store
+                .and_then(|s| s.list_downloads().ok())
+                .unwrap_or_default(),
+        )
         .map(|d| {
             let state = match d.state {
                 DownloadState::Active => "active",
@@ -250,6 +259,7 @@ pub fn push_downloads(win: &WindowState, store: Option<&Store>) {
                 state,
                 error: d.error,
                 is_executable: blocker::is_executable_filename(&d.filename),
+                private: d.id < 0,
             }
         })
         .collect();
@@ -805,6 +815,7 @@ pub fn create_private_window(
         views,
         chrome_ready: false,
         private: true,
+        private_downloads: app.downloads.private.clone(),
         sidebar_collapsed: false,
         sidebar_locked: app.settings.sidebar.auto_hide == SidebarAutoHide::Never,
         address_top: app.settings.appearance.address_bar_position == AddressBarPosition::Top,
@@ -858,79 +869,6 @@ pub fn cleanup_download_list(store: Option<&Store>, settings: &Settings) -> bool
         Err(e) => {
             tracing::warn!(%e, "download list cleanup failed");
             false
-        }
-    }
-}
-
-pub fn handle_download_event(app: &mut App, event: DownloadEvent) {
-    let Some(store) = &app.store else {
-        return;
-    };
-    match event {
-        DownloadEvent::Started { url, path } => {
-            let fname = path
-                .file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or("download")
-                .to_owned();
-            if let Ok(id) =
-                store.record_download_started(&url, path.to_string_lossy().as_ref(), &fname)
-            {
-                app.active_downloads.insert(url, id);
-            }
-            for win in app.windows.values() {
-                push_downloads(win, app.store.as_ref());
-            }
-        }
-        DownloadEvent::Rejected { url, reason } => {
-            let _ = store.record_download_rejected(&url, "download", &reason);
-            for win in app.windows.values() {
-                push_downloads(win, app.store.as_ref());
-                win.push_event(&Event::Toast {
-                    level: ToastLevel::Error,
-                    message: "Download failed".into(),
-                    detail: Some(reason.clone()),
-                });
-            }
-        }
-        DownloadEvent::Cancelled { .. } => {
-            // The person closed the save dialog: no row, no toast.
-        }
-        DownloadEvent::Completed { url, path, success } => {
-            let state = if success {
-                DownloadState::Completed
-            } else {
-                DownloadState::Failed
-            };
-            let path_str = path.as_ref().map(|p| p.to_string_lossy().into_owned());
-            if let Some(id) = app.active_downloads.remove(&url) {
-                let _ = store.finish_download(
-                    id,
-                    state,
-                    path_str.as_deref(),
-                    (!success).then_some("Download failed"),
-                );
-            }
-            let notify = app.settings.downloads.notify_on_complete;
-            for win in app.windows.values() {
-                push_downloads(win, app.store.as_ref());
-                if success && !notify {
-                    continue;
-                }
-                win.push_event(&Event::Toast {
-                    level: if success {
-                        ToastLevel::Success
-                    } else {
-                        ToastLevel::Error
-                    },
-                    message: if success {
-                        "Download complete".into()
-                    } else {
-                        "Download failed".into()
-                    },
-                    detail: path_str.clone(),
-                });
-            }
         }
     }
 }
@@ -1214,26 +1152,16 @@ pub fn handle_m3_m4_command(
             }
             return Some(Ok(()));
         }
-        Command::DownloadRetry { id } => {
-            if let Some(dl) = app
-                .store
-                .as_ref()
-                .and_then(|s| s.list_downloads().ok())
-                .and_then(|v| v.into_iter().find(|d| d.id == id))
-                && let Some(win) = app.windows.get(&wid)
-                && let Some(active) = win.tabs.active_id()
-            {
-                let _ = win.views.navigate_tab(active, &dl.source_url);
-            }
+        Command::DownloadRetry { id } | Command::DownloadResume { id } => {
+            app.resume_download(wid, id);
+            return Some(Ok(()));
+        }
+        Command::DownloadPause { id } => {
+            app.pause_download(wid, id);
             return Some(Ok(()));
         }
         Command::DownloadCancel { id } => {
-            if let Some(s) = &app.store {
-                let _ = s.finish_download(id, DownloadState::Cancelled, None, Some("Cancelled"));
-            }
-            if let Some(win) = app.windows.get(&wid) {
-                push_downloads(win, app.store.as_ref());
-            }
+            app.cancel_download(wid, id);
             return Some(Ok(()));
         }
         Command::BackupExport => {
@@ -1349,6 +1277,12 @@ pub fn handle_m3_m4_command(
             return Some(Ok(()));
         }
         Command::DownloadsClear => {
+            if app.windows.get(&wid).is_some_and(|w| w.private) {
+                app.downloads
+                    .private
+                    .borrow_mut()
+                    .retain(|d| matches!(d.state, DownloadState::Active | DownloadState::Paused));
+            }
             if let Some(s) = &app.store {
                 let _ = s.clear_completed_downloads();
             }

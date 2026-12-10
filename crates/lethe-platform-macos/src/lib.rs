@@ -29,6 +29,7 @@ mod cert_trust;
 pub mod diagnose;
 mod dialogs;
 mod download;
+mod download_native;
 mod find;
 pub mod keychain;
 pub mod menu;
@@ -51,6 +52,26 @@ pub fn set_titlebar_hidden(window: &tao::window::Window, hidden: bool) -> Result
 
 pub use dialogs::{choose_backup_file, choose_export_folder};
 pub use download::{DownloadConfig, DownloadEvent, choose_folder, set_download_config};
+
+/// An id for a download the app resumes after a restart.
+pub fn new_download_id() -> u64 {
+    download_native::new_id()
+}
+
+/// (id, received, total) of every running download.
+pub fn download_progress() -> Vec<(u64, u64, Option<u64>)> {
+    download_native::progress()
+}
+
+/// At quit: stop every download and wait briefly for its resume data.
+pub fn suspend_downloads(wait: std::time::Duration) -> Vec<(u64, Option<Vec<u8>>)> {
+    download_native::suspend_all(wait)
+}
+
+/// Ask whether closing the last private window may stop its downloads.
+pub fn confirm_cancel_private_downloads(count: usize) -> bool {
+    dialogs::confirm_cancel_downloads(count)
+}
 pub use menu::{MenuAction, MenuHandle, install_menu};
 pub use permissions::{is_permission_waiting, system_capture_refused};
 pub use profile::{profiles_supported, remove_profile_data_store, set_profile_data_store};
@@ -546,7 +567,6 @@ fn content_builder(
 ) -> WebViewBuilder<'static> {
     let title_tx = tx.clone();
     let new_win_tx = tx.clone();
-    let dl_tx = tx.clone();
     download::with_downloads(
         profile::with_profile_store(WebViewBuilder::new(), incognito)
             .with_incognito(incognito)
@@ -584,9 +604,6 @@ fn content_builder(
                 tracing::info!(tab = tab.0, ms, started, %url, "content page load");
                 let _ = tx.send_event(Ev::PageLoad { tab, started, url });
             }),
-        move |event| {
-            let _ = dl_tx.send_event(Ev::Download(event));
-        },
     )
 }
 
@@ -789,6 +806,35 @@ impl Views {
 
     pub fn has_tab_view(&self, tab: TabId) -> bool {
         self.tabs.contains_key(&tab)
+    }
+
+    /// Stop a running download and keep what was received (FR-DL-02).
+    pub fn pause_download(&self, id: u64) -> bool {
+        download_native::pause(id)
+    }
+
+    /// Stop a download for good and delete its partial file.
+    pub fn cancel_download(&self, id: Option<u64>, path: Option<std::path::PathBuf>) {
+        download_native::cancel(id, path);
+    }
+
+    /// Continue (or restart, without `resume`) a download in a view of this window, so it uses
+    /// the window's cookies. False when the window has no page view to run it in.
+    pub fn resume_download(
+        &self,
+        id: u64,
+        url: &str,
+        path: Option<std::path::PathBuf>,
+        resume: Option<&[u8]>,
+    ) -> bool {
+        use wry::WebViewExtMacOS;
+        let view = self
+            .active
+            .and_then(|tab| self.tabs.get(&tab))
+            .or_else(|| self.tabs.values().next());
+        view.is_some_and(|view| {
+            download_native::resume(&view.webview(), id, url, path, resume, self.tx.clone())
+        })
     }
 
     /// Memory and CPU time of the process showing `tab` (FR-TAB-15); `None` for a sleeping tab.

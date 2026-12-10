@@ -196,6 +196,12 @@ pub enum Command {
     DownloadCancel {
         id: i64,
     },
+    DownloadPause {
+        id: i64,
+    },
+    DownloadResume {
+        id: i64,
+    },
     DownloadsClear,
     /// Write bookmarks (HTML) and settings into a folder the person picks.
     BackupExport,
@@ -406,6 +412,15 @@ pub struct DownloadView {
     pub state: String,
     pub error: Option<String>,
     pub is_executable: bool,
+    /// Started in a private window; kept in memory only.
+    pub private: bool,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct DownloadProgressView {
+    pub id: i64,
+    pub received_bytes: i64,
+    pub total_bytes: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -582,6 +597,9 @@ pub enum Event {
     },
     DownloadsList {
         items: Vec<DownloadView>,
+    },
+    DownloadProgress {
+        items: Vec<DownloadProgressView>,
     },
     SiteInfo {
         origin: String,

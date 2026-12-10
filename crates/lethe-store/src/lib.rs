@@ -375,6 +375,23 @@ impl Store {
         downloads::mark_finished(&self.conn, id, state, target_path, error)
     }
 
+    pub fn set_download_state(
+        &self,
+        id: i64,
+        state: DownloadState,
+        note: Option<&str>,
+    ) -> Result<(), Error> {
+        downloads::set_state(&self.conn, id, state, note)
+    }
+
+    pub fn set_download_target(&self, id: i64, path: &str, filename: &str) -> Result<(), Error> {
+        downloads::set_target(&self.conn, id, path, filename)
+    }
+
+    pub fn pause_interrupted_downloads(&self, note: &str) -> Result<(), Error> {
+        downloads::pause_interrupted(&self.conn, note)
+    }
+
     pub fn list_downloads(&self) -> Result<Vec<DownloadEntry>, Error> {
         downloads::list_downloads(&self.conn)
     }

@@ -1209,12 +1209,14 @@
     image: ["M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z", "M9 10a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z", "m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"],
     alert: ["m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3", "M12 9v4", "M12 17h.01"],
     trash: ["M3 6h18", "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6", "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2", "M10 11v6", "M14 11v6"],
+    pause: ["M9 5v14", "M15 5v14"],
+    play: ["m7 4 12 8-12 8Z"],
     retry: ["M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8", "M21 3v5h-5", "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16", "M8 16H3v5"],
   };
 
   function downloadIconFor(dl) {
     if (dl.state === "failed" || dl.state === "cancelled") return DL_ICONS.alert;
-    if (dl.state === "active") return DL_ICONS.download;
+    if (dl.state === "active" || dl.state === "paused") return DL_ICONS.download;
     return /\.(png|jpe?g|gif|webp|svg|heic|avif)$/i.test(dl.filename || "") ? DL_ICONS.image : DL_ICONS.file;
   }
 
@@ -1229,6 +1231,42 @@
       onClick();
     });
     return b;
+  }
+
+  function downloadMeta(dl) {
+    const sizes = dl.total_bytes
+      ? `${formatBytes(dl.received_bytes)} of ${formatBytes(dl.total_bytes)}`
+      : `${formatBytes(dl.received_bytes || 0)} downloaded`;
+    let text;
+    if (dl.state === "active") text = sizes;
+    else if (dl.state === "paused") text = dl.error === "restart" ? "Paused, will restart" : `Paused · ${sizes}`;
+    else if (dl.state === "completed") text = dl.total_bytes ? `${formatBytes(dl.total_bytes)} · Completed` : "Completed";
+    else if (dl.state === "cancelled") text = "Cancelled";
+    else text = dl.error ? `Failed — ${dl.error}` : "Failed";
+    return dl.private ? `Private · ${text}` : text;
+  }
+
+  // Without a known size the bar moves instead of claiming a share.
+  function setDownloadBar(bar, dl) {
+    const known = dl.total_bytes > 0;
+    bar.classList.toggle("unknown", !known && dl.state === "active");
+    bar.style.width = known ? `${Math.min(100, Math.round((dl.received_bytes / dl.total_bytes) * 100))}%` : "";
+  }
+
+  // Progress changes four times a second: update the rows in place so buttons keep their focus.
+  function updateDownloadProgress(items) {
+    for (const item of items) {
+      const dl = state.downloads.find((d) => d.id === item.id);
+      if (!dl) continue;
+      dl.received_bytes = item.received_bytes;
+      dl.total_bytes = item.total_bytes;
+      if (currentPanel !== "downloads") continue;
+      const row = modal.querySelector(`.dl-item[data-id="${item.id}"]`);
+      if (!row) continue;
+      row.querySelector(".dl-meta").textContent = downloadMeta(dl);
+      const bar = row.querySelector(".dl-progress-bar");
+      if (bar) setDownloadBar(bar, dl);
+    }
   }
 
   function renderDownloads() {
@@ -1246,33 +1284,25 @@
     if (state.downloads.length === 0) {
       list.appendChild(el("div", "panel-empty", "No downloads"));
     }
+    const unfinished = (d) => d.state === "active" || d.state === "paused";
+    const ordered = [...state.downloads.filter(unfinished), ...state.downloads.filter((d) => !unfinished(d))];
     let sawFinished = false;
-    for (const dl of state.downloads) {
-      if (dl.state !== "active" && !sawFinished) {
+    for (const dl of ordered) {
+      if (!unfinished(dl) && !sawFinished) {
         sawFinished = true;
-        if (state.downloads.some((d) => d.state === "active")) list.appendChild(el("div", "dl-label", "Earlier"));
+        if (state.downloads.some(unfinished)) list.appendChild(el("div", "dl-label", "Earlier"));
       }
       const row = el("div", `panel-dl-row dl-item${dl.state === "completed" ? " clickable" : ""}`);
       const tile = el("div", `dl-tile${dl.state === "failed" || dl.state === "cancelled" ? " failed" : ""}`);
       tile.appendChild(svgIcon(downloadIconFor(dl), 18));
       const info = el("div", "dl-info");
       info.appendChild(el("div", "dl-name", dl.filename));
-      let meta;
-      if (dl.state === "active") {
-        meta = dl.total_bytes ? `${formatBytes(dl.received_bytes)} of ${formatBytes(dl.total_bytes)}` : `${formatBytes(dl.received_bytes || 0)} downloaded`;
-      } else if (dl.state === "completed") {
-        meta = dl.total_bytes ? `${formatBytes(dl.total_bytes)} · Completed` : "Completed";
-      } else {
-        meta = dl.error ? `Failed — ${dl.error}` : dl.state === "cancelled" ? "Cancelled" : "Failed";
-      }
-      info.appendChild(el("div", `dl-meta${dl.state === "failed" || dl.state === "cancelled" ? " bad" : ""}`, meta));
-      if (dl.state === "active") {
+      info.appendChild(el("div", `dl-meta${dl.state === "failed" || dl.state === "cancelled" ? " bad" : ""}`, downloadMeta(dl)));
+      row.dataset.id = dl.id;
+      if (unfinished(dl)) {
         const track = el("div", "dl-progress-track");
         const bar = el("div", "dl-progress-bar");
-        const pct = dl.total_bytes && dl.total_bytes > 0
-          ? Math.min(100, Math.round((dl.received_bytes / dl.total_bytes) * 100))
-          : 45;
-        bar.style.width = `${pct}%`;
+        setDownloadBar(bar, dl);
         track.appendChild(bar);
         info.appendChild(track);
       }
@@ -1286,7 +1316,13 @@
         retry.append(svgIcon(DL_ICONS.retry, 13), el("span", null, "Retry"));
         retry.addEventListener("click", () => sendFn("download_retry", { id: dl.id }));
         actions.appendChild(retry);
-      } else if (dl.state === "active") {
+      } else {
+        const paused = dl.state === "paused";
+        actions.appendChild(
+          paused
+            ? dlIconButton("Resume download", DL_ICONS.play, () => sendFn("download_resume", { id: dl.id }))
+            : dlIconButton("Pause download", DL_ICONS.pause, () => sendFn("download_pause", { id: dl.id })),
+        );
         actions.appendChild(dlIconButton("Cancel download", ["M18 6 6 18M6 6l12 12"], () => sendFn("download_cancel", { id: dl.id })));
       }
       row.append(tile, info, actions);
@@ -2432,6 +2468,10 @@
           if (nav && rows) renderBookmarksNavAndRows(nav, rows);
           else renderCurrentPanel();
         }
+        return true;
+      }
+      if (ev.type === "download_progress") {
+        updateDownloadProgress(ev.items || []);
         return true;
       }
       if (ev.type === "downloads_list") {

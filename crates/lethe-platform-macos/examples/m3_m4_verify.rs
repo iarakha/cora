@@ -341,6 +341,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     state: "completed".into(),
                                     error: d.error,
                                     is_executable: blocker::is_executable_filename(&d.filename),
+                                    private: false,
                                 })
                                 .collect();
                             let _ = views.push_chrome_event(&Event::DownloadsList { items });

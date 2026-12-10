@@ -1798,6 +1798,20 @@ body[data-sidebar="collapsed"] .split-bar {
   background: var(--color-text-primary);
 }
 
+.dl-progress-bar.unknown {
+  width: 30%;
+  animation: dl-indeterminate 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes dl-indeterminate {
+  from { transform: translateX(0); }
+  to { transform: translateX(233%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dl-progress-bar.unknown { animation: none; }
+}
+
 .qr-box {
   display: flex;
   flex-direction: column;

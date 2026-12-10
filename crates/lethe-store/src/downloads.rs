@@ -115,6 +115,37 @@ pub fn mark_finished(
     Ok(())
 }
 
+/// Move an unfinished download between active and paused. `note` marks one that must restart.
+pub fn set_state(
+    conn: &Connection,
+    id: i64,
+    state: DownloadState,
+    note: Option<&str>,
+) -> Result<(), Error> {
+    conn.execute(
+        "UPDATE downloads SET state = ?1, error = ?2, finished_at = NULL WHERE id = ?3",
+        params![state.as_str(), note, id],
+    )?;
+    Ok(())
+}
+
+pub fn set_target(conn: &Connection, id: i64, path: &str, filename: &str) -> Result<(), Error> {
+    conn.execute(
+        "UPDATE downloads SET target_path = ?1, filename = ?2 WHERE id = ?3",
+        params![path, filename, id],
+    )?;
+    Ok(())
+}
+
+/// At launch nothing is running yet: rows still marked active were interrupted without resume data.
+pub fn pause_interrupted(conn: &Connection, note: &str) -> Result<(), Error> {
+    conn.execute(
+        "UPDATE downloads SET state = 'paused', error = ?1 WHERE state = 'active'",
+        params![note],
+    )?;
+    Ok(())
+}
+
 pub fn list_downloads(conn: &Connection) -> Result<Vec<DownloadEntry>, Error> {
     let mut st = conn.prepare(
         "SELECT id, source_url, target_path, filename, total_bytes, received_bytes, state, error, started_at, finished_at

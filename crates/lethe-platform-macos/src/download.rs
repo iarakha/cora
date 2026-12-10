@@ -1,12 +1,10 @@
-//! Ordinary WebKit downloads via Wry's public callbacks.
+//! Where downloads go (FR-DL-04, FR-SET-11). The transfer itself is in download_native.rs.
 #![forbid(unsafe_code)]
 
 use std::{
-    cell::RefCell,
     collections::HashMap,
     fs, io,
     path::{Path, PathBuf},
-    rc::Rc,
     sync::Mutex,
 };
 use wry::WebViewBuilder;
@@ -62,84 +60,65 @@ fn choose_save_path(dir: Option<&Path>, suggested: &str) -> Option<PathBuf> {
 #[derive(Debug, Clone)]
 pub enum DownloadEvent {
     Started {
+        id: u64,
         url: String,
         path: PathBuf,
+        private: bool,
     },
     Rejected {
         url: String,
         reason: String,
+        private: bool,
     },
-    /// The person dismissed the save dialog ("ask each time"); nothing was written.
-    Cancelled {
-        url: String,
-    },
-    Completed {
-        url: String,
-        /// Selected destination if known, not proof that a file exists on failure.
+    /// The transfer ended; `error` is `None` when the file is complete.
+    Finished {
+        id: u64,
         path: Option<PathBuf>,
-        success: bool,
+        error: Option<String>,
     },
+    /// Stopped by the person. `resume` is empty when the server cannot continue later.
+    Paused { id: u64, resume: Option<Vec<u8>> },
 }
 
-/// Install only on the normal content view. Let WebKit write/quarantine the file.
-pub(crate) fn with_downloads<'a>(
-    builder: WebViewBuilder<'a>,
-    emit: impl Fn(DownloadEvent) + 'static,
-) -> WebViewBuilder<'a> {
-    let pending = Rc::new(RefCell::new(Pending::default()));
-    let started = pending.clone();
-    let emit_started = Rc::new(emit);
-    let emit_completed = emit_started.clone();
+/// Wry only lets WebKit turn a response into a download when these are set. Lethe's own delegate
+/// takes the download before wry's is attached, so they are never called.
+pub(crate) fn with_downloads(builder: WebViewBuilder<'_>) -> WebViewBuilder<'_> {
     builder
-        .with_download_started_handler(move |url, destination| {
-            let config = current_config();
-            let mut dir = config.directory.or_else(default_directory);
-            let mut suggested = destination.clone();
-            if config.ask_each_time {
-                let name = destination
-                    .file_name()
-                    .and_then(|n| n.to_str())
-                    .unwrap_or("download")
-                    .to_owned();
-                match choose_save_path(dir.as_deref(), &name) {
-                    Some(chosen) => {
-                        dir = chosen.parent().map(Path::to_path_buf);
-                        suggested = chosen;
-                    }
-                    None => {
-                        emit_started(DownloadEvent::Cancelled { url });
-                        return false;
-                    }
-                }
+        .with_download_started_handler(|_, _| false)
+        .with_download_completed_handler(|_, _, _| {})
+}
+
+/// Pick the file for a new download: the configured folder or the save dialog, never an existing
+/// file. `Ok(None)` when the person closed the dialog.
+pub(crate) fn destination(
+    pending: &mut Pending,
+    id: u64,
+    suggested: &str,
+) -> io::Result<Option<PathBuf>> {
+    let config = current_config();
+    let mut dir = config.directory.or_else(default_directory);
+    let mut suggested = PathBuf::from(suggested);
+    if config.ask_each_time {
+        let name = suggested
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("download")
+            .to_owned();
+        match choose_save_path(dir.as_deref(), &name) {
+            Some(chosen) => {
+                dir = chosen.parent().map(Path::to_path_buf);
+                suggested = chosen;
             }
-            let result = started.borrow_mut().start(dir.as_deref(), &url, &suggested);
-            match result {
-                Ok(path) => {
-                    *destination = path.clone();
-                    emit_started(DownloadEvent::Started { url, path });
-                    true
-                }
-                Err(error) => {
-                    emit_started(DownloadEvent::Rejected {
-                        url,
-                        reason: error.to_string(),
-                    });
-                    false
-                }
-            }
-        })
-        .with_download_completed_handler(move |url, native_path, success| {
-            let selected_path = pending.borrow_mut().finish(&url);
-            emit_completed(DownloadEvent::Completed {
-                url,
-                path: native_path.or(selected_path),
-                success,
-            });
-        })
+            None => return Ok(None),
+        }
+    }
+    pending
+        .start(dir.as_deref(), &id.to_string(), &suggested)
+        .map(Some)
 }
 
 #[derive(Default)]
-struct Pending {
+pub(crate) struct Pending {
     by_url: HashMap<String, Flight>,
 }
 
@@ -221,7 +200,7 @@ impl Pending {
         ))
     }
 
-    fn finish(&mut self, url: &str) -> Option<PathBuf> {
+    pub(crate) fn finish(&mut self, url: &str) -> Option<PathBuf> {
         let flight = self.by_url.get_mut(url)?;
         flight.remaining -= 1;
         if flight.remaining != 0 {

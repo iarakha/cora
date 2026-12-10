@@ -237,38 +237,20 @@ define_class!(
         fn navigation_download_action(
             &self,
             web_view: &WKWebView,
-            navigation_action: &WKNavigationAction,
+            _navigation_action: &WKNavigationAction,
             download: &WKDownload,
         ) {
-            if let Some(inner) = &self.ivars().inner {
-                // SAFETY: Forwarding to Wry's navigation delegate on the main thread.
-                unsafe {
-                    inner.webView_navigationAction_didBecomeDownload(
-                        web_view,
-                        navigation_action,
-                        download,
-                    );
-                }
-            }
+            crate::download_native::adopt(web_view, download, self.ivars().tx.clone());
         }
 
         #[unsafe(method(webView:navigationResponse:didBecomeDownload:))]
         fn navigation_download_response(
             &self,
             web_view: &WKWebView,
-            navigation_response: &WKNavigationResponse,
+            _navigation_response: &WKNavigationResponse,
             download: &WKDownload,
         ) {
-            if let Some(inner) = &self.ivars().inner {
-                // SAFETY: Forwarding to Wry's navigation delegate on the main thread.
-                unsafe {
-                    inner.webView_navigationResponse_didBecomeDownload(
-                        web_view,
-                        navigation_response,
-                        download,
-                    );
-                }
-            }
+            crate::download_native::adopt(web_view, download, self.ivars().tx.clone());
         }
 
         #[unsafe(method(webViewWebContentProcessDidTerminate:))]
