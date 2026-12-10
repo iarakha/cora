@@ -1,6 +1,6 @@
 //! NFR-PERF-02: time from a tab switch, and from opening the command palette, until the view has
 //! drawn again (two animation frames). Runs unseen with local fixture pages, so the screen's own
-//! refresh is the only part not measured.
+//! refresh is the only part not measured. The first opening of the palette is checked on its own.
 #![allow(clippy::unwrap_used)]
 
 use lethe_core::ipc::{Event, TabId};
@@ -79,6 +79,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut switches = Vec::new();
     let mut palettes = Vec::new();
     let mut failures = 0usize;
+    let mut first_palette = f64::NAN;
     let deadline = Instant::now() + Duration::from_secs(90);
     let mut settle = Instant::now();
 
@@ -122,6 +123,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     step = Step::Palette(0);
                 }
                 Step::Palette(n) => {
+                    if n == 0 {
+                        first_palette = ms;
+                    }
                     if ms > LIMIT_MS {
                         println!("PERF_VERIFY info slow palette sample {n}: {ms:.0}ms");
                     }
@@ -192,8 +196,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             at(1.0),
         );
     }
-    println!("PERF_VERIFY_SUMMARY total=2 pass={passed}");
-    if passed != 2 {
+    // The interface prepares the palette shortly after start-up, so the first opening is quick.
+    let ok = first_palette <= LIMIT_MS;
+    passed += usize::from(ok);
+    println!("PERF_VERIFY check=FIRST-PALETTE-OPEN pass={ok} detail={first_palette:.1}ms");
+    println!("PERF_VERIFY_SUMMARY total=3 pass={passed}");
+    if passed != 3 {
         std::process::exit(1);
     }
     Ok(())

@@ -685,7 +685,36 @@
     overviewSearch.focus();
   }
 
+  // The first drawing of the palette costs 100 to 200 ms (fonts and styles), so it is drawn once,
+  // unseen, soon after start-up.
+  let warmingPalette = false;
+
+  function endPaletteWarmUp() {
+    if (!warmingPalette) {
+      return;
+    }
+    warmingPalette = false;
+    paletteOverlay.hidden = true;
+    paletteOverlay.style.visibility = "";
+    paletteResults.replaceChildren();
+    paletteItems = [];
+  }
+
+  function warmUpPalette() {
+    if (!paletteOverlay.hidden) {
+      return;
+    }
+    warmingPalette = true;
+    paletteOverlay.style.visibility = "hidden";
+    renderPaletteGroups([
+      { label: "Tabs", items: [{ title: "Aa Bb 123", subtitle: "https://", shortcut: "K", action: {} }] },
+    ]);
+    paletteOverlay.hidden = false;
+    setTimeout(endPaletteWarmUp, 100);
+  }
+
   function openPalette(mode) {
+    endPaletteWarmUp();
     closeContextMenu();
     if (window.LethePanels) window.LethePanels.closePanel();
     overviewOverlay.hidden = true;
@@ -708,6 +737,7 @@
   }
 
   function hideOverlays() {
+    endPaletteWarmUp();
     let closed = false;
     if (!paletteOverlay.hidden) {
       paletteOverlay.hidden = true;
@@ -1297,6 +1327,7 @@
   // The toolbar view is announced by its page load; only the sidebar view runs the app start-up.
   if (REGION === "sidebar") {
     send("chrome_ready", { fcp_ms: null });
+    setTimeout(warmUpPalette, 400);
   }
   if (REGION === "sidebar" && typeof PerformanceObserver !== "undefined") {
     let fcpSent = false;
