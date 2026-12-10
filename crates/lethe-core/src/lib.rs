@@ -135,7 +135,7 @@ mod tests {
         assert_eq!(resolve_input("data:text/html,hi"), None);
         assert_eq!(resolve_input("DATA:text/html,hi"), None);
         assert_eq!(resolve_input("file:///etc/passwd"), None);
-        assert_eq!(resolve_input("lethe://chrome/index.html"), None);
+        assert_eq!(resolve_input("lethe://ui/index.html"), None);
         assert_eq!(resolve_input(&"a".repeat(MAX_INPUT_LEN + 1)), None);
     }
 

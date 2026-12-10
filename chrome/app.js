@@ -469,7 +469,7 @@
       securityIcon.setAttribute("aria-label", "Lethe page");
       securityIcon.title = "";
       const img = document.createElement("img");
-      img.src = "lethe://chrome/lethe-icon-transparent.svg";
+      img.src = "lethe://ui/lethe-icon-transparent.svg";
       img.alt = "";
       securityIcon.replaceChildren(img);
       return;

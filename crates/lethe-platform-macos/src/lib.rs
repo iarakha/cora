@@ -154,7 +154,7 @@ pub const SLEEP_CHECK_JS: &str = r#"(() => {
   } catch (_) { return 'error'; }
 })()"#;
 
-const CHROME_CSP: &str = "default-src 'none'; script-src lethe://chrome; style-src lethe://chrome; font-src lethe://chrome; img-src lethe://chrome https: http: data:";
+const CHROME_CSP: &str = "default-src 'none'; script-src lethe://ui; style-src lethe://ui; font-src lethe://ui; img-src lethe://ui https: http: data:";
 const NEWTAB_CSP: &str = "default-src 'none'; script-src lethe://newtab; style-src lethe://newtab; img-src lethe://newtab https: http: data:";
 
 /// Events sent from platform WebViews to the app event loop.
@@ -467,7 +467,7 @@ fn content_rects_for_split(
 }
 
 fn is_chrome_origin(uri: &Uri) -> bool {
-    uri.scheme_str() == Some("lethe") && uri.host() == Some("chrome")
+    uri.scheme_str() == Some("lethe") && uri.host() == Some("ui")
 }
 
 fn is_newtab_origin(uri: &Uri) -> bool {
@@ -584,7 +584,7 @@ fn sidebar_builder(
             bench_mark(t0, "sidebar_protocol_response_built");
             resp
         })
-        .with_navigation_handler(|url| url.starts_with("lethe://chrome/"))
+        .with_navigation_handler(|url| url.starts_with("lethe://ui/"))
         .with_new_window_req_handler(|_, _| NewWindowResponse::Deny)
         .with_ipc_handler(move |req| {
             if !is_chrome_origin(req.uri()) {
@@ -683,7 +683,7 @@ impl Views {
         let s = window.inner_size().to_logical::<f64>(window.scale_factor());
         let sidebar = sidebar_builder(window.id(), t0, tx.clone(), false)
             .with_bounds(rect(0.0, 0.0, SIDEBAR_W, s.height))
-            .with_url("lethe://chrome/index.html")
+            .with_url("lethe://ui/index.html")
             .build_as_child(window)?;
         bench_mark(t0, "sidebar_webview_built");
         let blocker = blocker::BlockerHandle::default();
@@ -796,7 +796,7 @@ impl Views {
         if show && self.toolbar.is_none() {
             let tb = sidebar_builder(self.window_id, self.t0, self.tx.clone(), true)
                 .with_bounds(toolbar_rect(window))
-                .with_url("lethe://chrome/index.html?region=toolbar")
+                .with_url("lethe://ui/index.html?region=toolbar")
                 .build_as_child(window)?;
             appearance::apply_card_style(&tb, appearance::TOP_CORNERS)?;
             self.toolbar = Some(tb);
@@ -1695,18 +1695,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn chrome_origin_matches_only_lethe_chrome() {
-        assert!(is_chrome_origin(&Uri::from_static(
-            "lethe://chrome/index.html"
-        )));
-        assert!(is_chrome_origin(&Uri::from_static("lethe://chrome/")));
-        assert!(!is_chrome_origin(&Uri::from_static("other://chrome/")));
+    fn chrome_origin_matches_only_lethe_ui() {
+        assert!(is_chrome_origin(&Uri::from_static("lethe://ui/index.html")));
+        assert!(is_chrome_origin(&Uri::from_static("lethe://ui/")));
+        assert!(!is_chrome_origin(&Uri::from_static("other://ui/")));
         assert!(!is_chrome_origin(&Uri::from_static("lethe://newtab/")));
         assert!(!is_chrome_origin(&Uri::from_static(
-            "lethe://other/index.html"
+            "lethe://chrome/index.html"
         )));
         assert!(!is_chrome_origin(&Uri::from_static("https://example.com/")));
-        assert!(!is_chrome_origin(&Uri::from_static("http://chrome/")));
+        assert!(!is_chrome_origin(&Uri::from_static("http://ui/")));
     }
 
     #[test]
@@ -1716,7 +1714,7 @@ mod tests {
         assert!(is_allowed_content_url("lethe://newtab/index.html"));
         assert!(is_allowed_content_url("about:blank"));
         assert!(!is_allowed_content_url("other://newtab/index.html"));
-        assert!(!is_allowed_content_url("lethe://chrome/index.html"));
+        assert!(!is_allowed_content_url("lethe://ui/index.html"));
         assert!(!is_allowed_content_url("lethe://cert-error/back"));
         assert!(!is_allowed_content_url("file:///etc/passwd"));
         assert!(!is_allowed_content_url("javascript:alert(1)"));
@@ -1800,7 +1798,7 @@ mod tests {
             CHROME_CSS.contains("prefers-reduced-motion: reduce"),
             "style.css missing prefers-reduced-motion"
         );
-        assert!(CHROME_HTML.contains("lethe://chrome/tokens.css"));
+        assert!(CHROME_HTML.contains("lethe://ui/tokens.css"));
         // The open sidebar follows Figma 17:12297 and no longer shows the logo or wordmark,
         // but the assets stay served for other chrome surfaces.
         assert_eq!(chrome_asset("/lethe-icon-transparent.svg").0, 200);

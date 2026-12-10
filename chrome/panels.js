@@ -1902,7 +1902,7 @@
     } else if (settingsSection === "about") {
       const hero = el("div", "about-hero");
       const icon = el("img");
-      icon.src = "lethe://chrome/lethe-app-icon.svg";
+      icon.src = "lethe://ui/lethe-app-icon.svg";
       icon.width = 96;
       icon.height = 96;
       icon.alt = "";
@@ -1999,7 +1999,7 @@
     const step = state.onboardingStep;
     const page = el("div", "onb-page");
     const symbol = el("img", `onb-symbol${step === 1 ? " large" : ""}`);
-    symbol.src = "lethe://chrome/lethe-icon-transparent.svg";
+    symbol.src = "lethe://ui/lethe-icon-transparent.svg";
     symbol.alt = "";
     page.appendChild(symbol);
 

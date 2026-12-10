@@ -3164,7 +3164,7 @@ mod tests {
             Some("lethe://newtab/index.html")
         );
         assert_eq!(
-            resolve_home_page("lethe://chrome/", lethe_core::DEFAULT_SEARCH_TEMPLATE),
+            resolve_home_page("lethe://ui/", lethe_core::DEFAULT_SEARCH_TEMPLATE),
             None
         );
     }

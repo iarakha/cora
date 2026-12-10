@@ -563,7 +563,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             let _ = views.inspect_sidebar_cb(
                                 r#"(() => {
                                     const settingsNav = document.querySelectorAll('#panel-modal .panel-nav-item').length;
-                                    const aboutIcon = document.querySelector('#panel-modal img[src="lethe://chrome/lethe-app-icon.svg"]');
+                                    const aboutIcon = document.querySelector('#panel-modal img[src="lethe://ui/lethe-app-icon.svg"]');
                                     const aboutIconLoaded = Boolean(aboutIcon?.complete && aboutIcon.naturalWidth > 0);
                                     // Third-party notices open in About and show what the app sends (T-503).
                                     document.querySelector('#panel-modal button[aria-label="Open source licenses"]')?.click();

@@ -265,7 +265,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         bg: cs.backgroundColor,
                                         font: cs.fontFamily,
                                         noBrandRow: !document.querySelector('.brand-row') && !!document.getElementById('btn-sidebar-toggle') && !!document.getElementById('btn-new-tab'),
-                                        brandedChrome: document.title === 'Lethe' && location.href === 'lethe://chrome/index.html'
+                                        brandedChrome: document.title === 'Lethe' && location.href === 'lethe://ui/index.html'
                                     });
                                 })()"#,
                                 move |res| {

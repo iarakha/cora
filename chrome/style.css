@@ -2836,7 +2836,7 @@ body[data-sidebar="collapsed"] #panel-overlay.is-page {
 /* Onboarding: full-window page (Figma "Onboarding / 1..4"). Lethe Hand is the display face of the symbol set. */
 @font-face {
   font-family: "Lethe Hand";
-  src: url("lethe://chrome/LetheHand-Regular.woff2") format("woff2");
+  src: url("lethe://ui/LetheHand-Regular.woff2") format("woff2");
   font-weight: 400;
   font-display: swap;
 }
