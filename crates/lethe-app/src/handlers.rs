@@ -1047,7 +1047,7 @@ pub fn handle_m3_m4_command(
                     win.push_event(&Event::Toast {
                         level: ToastLevel::Warning,
                         message: "Saved passwords were not removed".into(),
-                        detail: Some("The Keychain refused access.".into()),
+                        detail: Some("The system password store refused access.".into()),
                     });
                     return Some(Ok(()));
                 }

@@ -1625,7 +1625,7 @@
         "HTTPS-First mode",
       )));
       const pw = addSection(col, "Passwords");
-      pw.appendChild(mkRow("Offer to save passwords", "Stored in the macOS Keychain.", mkSwitch(
+      pw.appendChild(mkRow("Offer to save passwords", "Stored securely on this device.", mkSwitch(
         s.passwords.offer_to_save,
         (v) => patch({ passwords: { offer_to_save: v } }),
         false,
@@ -2094,7 +2094,7 @@
     const items = data.items.filter((i) => `${i.site} ${i.username}`.toLowerCase().includes(needle));
     if (!items.length) {
       const why = data.locked
-        ? "The Keychain is locked or refused access."
+        ? "The system password store is locked or refused access."
         : needle ? "No saved login matches." : "No saved passwords yet.";
       list.appendChild(el("div", "settings-sub", why));
       return;
