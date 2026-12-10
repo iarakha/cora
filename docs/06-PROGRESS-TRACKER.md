@@ -352,6 +352,8 @@ Columns: Milestone is the planned delivery; Design = Figma status; Build = imple
 
 | 2026-12-10 | `2d69a2d` | `cargo audit` + `scripts/check.sh` + `m1_verify` + `m1_ui_verify` + `m2_verify` + `m3_m4_verify` + `password_verify` | 177 | 177 | 0 | 0 | 111 workspace tests + 18 + 8 + 11 + 24 + 5 WKWebView checks; `m2_verify` passed at its normal limit. Audit: 322 crates, no findings. |
 
+| 2026-12-10 | `09f62a6` | `scripts/check.sh` + all 15 harnesses + `scripts/build_local.sh` | 280 | 280 | 0 | 0 | 136 workspace tests (1 ignored: Keychain) + 144 harness checks, run unseen. Layout of the new banner, certificate rows and import checkbox also looked at in a browser mock. No manual QA of the built app. |
+
 ## 9. Defect log
 
 | ID | Date | Severity S1-S4 | FR/NFR | Summary | Status | Fix ref |
@@ -473,3 +475,4 @@ Append one line per working session: date, what moved, what is next.
 - 2026-12-10 (`layout_verify`, new): AppKit hit testing on the real views confirms which view takes a click: toolbar with the sidebar open and over Lethe pages, popover layer over the toolbar, bar and page with the sidebar hidden. 5 of 5 pass (14 harnesses, 131 checks).
 - 2026-12-10 (re-check of open work, no code change): DEF-20 recorded (split pane focus); DD-22 and the NFR-DIST-02 note brought up to date.
 - 2026-12-10 (Kay: finish the remaining code work): DEF-15..DEF-20 fixed; NFR-PERF-02 first measurement. Choices by an Opus subagent: certificate fields, 320 pt split minimum, banner placement and daily check, history checkbox with 90 days/10,000, memory pressure on by default. Added by the implementer: View menu split resizing (keyboard access) and the privacy policy line about the update check.
+- 2026-12-10: Figma NOT updated for the DEF-15..20 work (Desktop Bridge plugin not connected). Pending in Figma: certificate rows in Site info; update banner (sidebar card and hidden-sidebar strip); history checkbox on Onboarding / 2 Import and Bookmarks; "Free memory when macOS runs low" in Settings / Performance; Split view without the narrower/even/wider buttons, with the divider hover line.
