@@ -776,6 +776,14 @@ pub fn toggle_split_view(
         });
         return Ok(());
     }
+    if !win.views.split_fits(&win.window) {
+        win.push_event(&Event::Toast {
+            level: ToastLevel::Info,
+            message: "The window is too narrow for split view".into(),
+            detail: Some("Make it wider, or hide the sidebar.".into()),
+        });
+        return Ok(());
+    }
     let Some(active) = win.target_tab_id() else {
         return Ok(());
     };

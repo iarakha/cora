@@ -878,6 +878,19 @@ impl Views {
         self.layout_divider(window)
     }
 
+    /// Whether the page area is wide enough for two panes.
+    pub fn split_fits(&self, window: &Window) -> bool {
+        let (_, second) = content_rects_for_split(
+            window,
+            self.sidebar_collapsed,
+            self.top_active(),
+            true,
+            self.split_ratio_pct,
+            self.update_strip,
+        );
+        second.is_some()
+    }
+
     /// The two pane rectangles, when two panes are on screen.
     fn pane_rects(&self, window: &Window) -> Option<(Rect, Rect)> {
         if !(self.split_active && self.secondary.is_some()) {

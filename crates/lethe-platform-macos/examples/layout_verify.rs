@@ -89,6 +89,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     views.set_update_strip(&window, false)?;
     check("UPDATE-STRIP-GONE", &views, &[(700.0, 70.0, "page")]);
 
+    // Two 320 pt panes need 648 pt of page area.
+    views.set_chrome_layout(&window, false, false)?;
+    let wide_fits = views.split_fits(&window);
+    window.set_inner_size(LogicalSize::new(900.0, 800.0));
+    let narrow_fits = views.split_fits(&window);
+    window.set_inner_size(LogicalSize::new(1200.0, 800.0));
+    let check_split_room = wide_fits && !narrow_fits;
+
     // Split view (FR-ADV-01): at 1200 pt the panes are 268..726 and 734..1192, 56..792 down.
     views.set_chrome_layout(&window, false, false)?;
     views.open_tab(&window, TabId(2), "about:blank")?;
@@ -120,6 +128,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         extra_passed += usize::from(ok);
         println!("LAYOUT_VERIFY check={name} pass={ok} detail={detail}");
     };
+    report(
+        "SPLIT-NEEDS-ROOM",
+        check_split_room,
+        "fits at 1200 pt wide, not at 900".into(),
+    );
     let panes: Vec<_> = [500.0, 730.0, 900.0, 100.0]
         .iter()
         .map(|&x| views.pane_at(&window, x, height - 400.0))
