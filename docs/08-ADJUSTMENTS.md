@@ -13,7 +13,7 @@ Tanggal: 2026-12-10. Versi: 1.0.0. Daftar kerja untuk hal yang perlu dibetulkan 
 | ID | Halaman atau fitur | Yang terjadi sekarang | Yang diinginkan | Jenis | Prioritas | Status |
 |---|---|---|---|---|---|---|
 | U-01 | Alamat internal antarmuka | `lethe://chrome` terbaca seperti Google Chrome | Nama lain: sekarang `lethe://ui` | Adjust | Rendah | Selesai |
-| U-02 | | | | | | Baru |
+| U-02 | Berat saat dipakai | CPU tidak tenang saat diam; semua tab tetap aktif 30 menit | Lebih ringan: CPU diam turun, maksimal 4 tab latar aktif (8 situs: 1.066 menjadi 553 MB setelah 7 menit) | Enhance | Sedang | Selesai |
 | U-03 | | | | | | Baru |
 | U-04 | | | | | | Baru |
 | U-05 | | | | | | Baru |

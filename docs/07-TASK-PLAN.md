@@ -109,6 +109,7 @@ All on branch `feat/lethe-1.0.0`, not pushed. Defects are in 06 section 9.
 | Findings in 08 (display and use) | Saved site icons (`f95d2da`), white page background (`3942f71`), sleeping tab mark (`a1f7b39`), faster first palette (`a22b465`), sidebar frames measured (`0535719`) |
 | Findings in 08 (technical) | Audio detection checked (`68d0439`), gentler memory pressure rule (`3fe7116`), real Chrome history import tried, harnesses made steadier (`375c411`, `c6ece23`), test data moved to the Trash |
 | Former name | Cora app bundle and data moved to the Trash |
+| Lighter browser | Hovered-link polling only when needed (`b1ea311`), at most four background tabs awake (`272bf0f`), compared with Chrome, Safari and Twig (see 06) |
 
 ## Remaining work
 
