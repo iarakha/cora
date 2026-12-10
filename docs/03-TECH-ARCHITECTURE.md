@@ -90,7 +90,7 @@ No. Evidence supports Wry + WKWebView for MVP. Three findings to watch:
 | Picture-in-picture for video | HTML `requestPictureInPicture` / `webkitSetPresentationMode` exist in WebKit [V Apple, Safari docs]; availability in WKWebView on macOS [U] | Test in S2/M4; FR-ADV-03 yellow |
 | Tab discard | No API [I] | Tear down WKWebView, keep URL + interaction state; FR-TAB-12 (P2) |
 | Web notifications | Not confirmed [U] | Treat FR-SEC-02 notifications as unsupported until verified |
-| Translation engine | None in WebKit public API [I] | Out of scope; FR-SET-02 "translate" toggle stays disabled or hidden |
+| Translation engine | None in WebKit public API [I] | Out of scope; no translate setting (01 OD-06) |
 | Extensions | None [I] | Out of scope (PRD §9) |
 
 ### ADR-002 Chrome UI rendering
@@ -419,7 +419,7 @@ language       = "system"          # BCP 47 tag or "system"
 
 [search]
 default_engine = "google"      # keyword in search_engines table (FR-SET-04)
-suggestions    = true
+suggestions    = true              # read from old files, unused in 1.0.0
 
 [appearance]
 sidebar_width  = 260               # 220..=360; only 260 honored until P2 (FR-TAB-09)
@@ -428,7 +428,8 @@ density        = "comfortable"     # comfortable | compact (FR-SET-03)
 
 [sidebar]
 auto_hide      = "never"           # never | on_hover (FR-SET-05)
-close_behavior = "next"            # next | previous | none
+close_behavior = "next"            # next | previous ("none" is read as next)
+pinned_links_new_tab = true        # FR-SET-05
 
 [privacy]
 content_blocking = true            # FR-SEC-04
@@ -672,10 +673,10 @@ Feasibility: green = standard public API or Cora-owned logic; yellow = works wit
 | FR-MENU-04 | WebView host, Store | `pageZoom` per origin in `site_zoom` | green | None |
 | FR-MENU-05 | Window (AppKit menu) | Native `NSMenu` via objc2-app-kit or `muda` crate [U] | yellow | Menu wiring is manual; `muda` unverified |
 | FR-SET-01 | Chrome UI | Settings as `lethe://settings/*` pages in chrome WebView, or separate window | green | None |
-| FR-SET-02 | Settings store, Platform | Default browser via `NSWorkspace.setDefaultApplication` [U, macOS 12+ API name]; spellcheck via WebKit flag [U] | yellow | Translate not available (ADR-001 gaps) |
+| FR-SET-02 | Settings store, Platform | Default browser via `NSWorkspace`; links from other apps arrive as `application:openURLs:` (tao `Event::Opened`); spell checking by setting `spellcheck="false"` on the page root | green | A page element that sets its own `spellcheck` keeps it |
 | FR-SET-03 | Chrome UI, Settings store | Appearance page; dark-only note | green | None |
-| FR-SET-04 | Settings store, Store | `search_engines` CRUD; suggestions toggle | green | None |
-| FR-SET-05 | Chrome UI, Settings store | Toggles stored in TOML | green | None |
+| FR-SET-04 | Settings store, Store | `search_engines` CRUD | green | None |
+| FR-SET-05 | Chrome UI, Settings store, Platform | Navigation delegate cancels a clicked link that leaves a pinned tab's site and opens a new tab; `TabManager` picks the tab below or above | green | Links followed by page scripts navigate in place |
 | FR-SET-06 | Chrome UI | Static shortcut list from table; remap in P2 | green | None |
 | FR-SET-07 | Chrome UI, Updater | About page; opt-in check (§5.10) | green | Update check needs HTTP client [U]; decide tokio/ureq in M4 |
 | FR-SET-08 | Settings store | TOML with `schema_version`; atomic write (§4.2) | green | None |

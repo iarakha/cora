@@ -255,10 +255,9 @@ Common checks for all Settings frames (applied to every case below):
 
 | TC ID | PRD FR ID | Figma frame | Check | Expected | Tolerance |
 |---|---|---|---|---|---|
-| TC-UI-SETTINGS-GENERAL-01 | FR-SET-02 | Settings / General | Row layout (D): default browser, startup behavior, home page, open links in, language, spellcheck, translate | Label left, control right, row separators border/subtle; 8 px row padding multiples | TOL-POS ±1 px, TOL-COLOR |
+| TC-UI-SETTINGS-GENERAL-01 | FR-SET-02 | Settings / General | Row layout (D): default browser, startup behavior, home page, open links in, spellcheck | Label left, control right, row separators border/subtle; 8 px row padding multiples | TOL-POS ±1 px, TOL-COLOR |
 | TC-UI-SETTINGS-GENERAL-02 | FR-SET-02 | Settings / General | Set-as-default button (D, F) | Primary button; focus ring visible | TOL-COLOR |
 | TC-UI-SETTINGS-GENERAL-03 | FR-TAB-10 | Settings / General | Startup behavior control (restore last session) | Radio or select; explanatory Caption in text/secondary | TOL-TYPE |
-| TC-UI-SETTINGS-GENERAL-04 | FR-SET-02 | Settings / General | Language row disabled state (Dis) | Disabled token; exemption per §5.2 | TOL-COLOR |
 
 #### SETTINGS-APPEARANCE (Figma frame: `Settings / Appearance`)
 
@@ -284,14 +283,13 @@ Common checks for all Settings frames (applied to every case below):
 |---|---|---|---|---|---|
 | TC-UI-SETTINGS-SEARCH-01 | FR-SET-04 | Settings / Search | Default engine list with radio (D, A) | Selected engine accent radio; names Body Medium; URL style for template | TOL-COLOR, TOL-TYPE |
 | TC-UI-SETTINGS-SEARCH-02 | FR-SET-04 | Settings / Search | Add custom engine form (F, E) | Validation error in danger below field; Save disabled until valid | TOL-COLOR |
-| TC-UI-SETTINGS-SEARCH-03 | FR-SET-04 | Settings / Search | Suggestions toggle | Toggle per §3.5 common rules | TOL-COLOR |
 
 #### SETTINGS-SIDEBAR-TABS (Figma frame: `Settings / Sidebar & Tabs`)
 
 | TC ID | PRD FR ID | Figma frame | Check | Expected | Tolerance |
 |---|---|---|---|---|---|
 | TC-UI-SETTINGS-SIDEBAR-TABS-01 | FR-SET-05 | Settings / Sidebar & Tabs | Auto-hide option set (D) | Segmented control with Never and On hover (no Always); selected in accent | TOL-COLOR |
-| TC-UI-SETTINGS-SIDEBAR-TABS-02 | FR-SET-05 | Settings / Sidebar & Tabs | Pinned behavior and tab close behavior | Labels and helper Captions readable (text/secondary) | TOL-TYPE |
+| TC-UI-SETTINGS-SIDEBAR-TABS-02 | FR-SET-05 | Settings / Sidebar & Tabs | Pinned tabs switch and tab close choice | Labels and helper Captions readable (text/secondary) | TOL-TYPE |
 
 #### SETTINGS-SHORTCUTS (Figma frame: `Settings / Shortcuts`)
 
@@ -475,8 +473,8 @@ Total: 33 frames, 129 visual cases (before 1.0.0). Added in §3.10: 21 frames, 2
 | TC-UI-CLOSE-TABS-01 | FR-TAB-17 | Dialog / Close multiple tabs | Default state | Scrim, Cancel and Close tabs | TOL-POS, TOL-COLOR, TOL-TYPE |
 | TC-UI-NEW-PROFILE-01 | FR-SET-10 | Dialog / New profile | Default state | Name and copy-bookmarks option | TOL-POS, TOL-COLOR, TOL-TYPE |
 | TC-UI-DELETE-PROFILE-01 | FR-SET-10 | Dialog / Delete profile | Default state | Warning text, Cancel and Delete | TOL-POS, TOL-COLOR, TOL-TYPE |
-| TC-UI-SAVE-PASSWORD-01 | FR-SEC-07 | Dialog / Save password | Default state | Never, Not now, Save; generic storage wording (blocked: FR-SEC-07 TODO) | TOL-POS, TOL-COLOR, TOL-TYPE |
-| TC-UI-AUTOFILL-01 | FR-SEC-07 | Dialog / Autofill password | Default state | Account list and Fill (blocked: FR-SEC-07 TODO) | TOL-POS, TOL-COLOR, TOL-TYPE |
+| TC-UI-SAVE-PASSWORD-01 | FR-SEC-07 | Dialog / Save password | Default state | Never, Not now, Save; "Saved securely on this device."; title says Update when the login exists | TOL-POS, TOL-COLOR, TOL-TYPE |
+| TC-UI-AUTOFILL-01 | FR-SEC-07 | Dialog / Autofill password | Default state | Account list and Fill | TOL-POS, TOL-COLOR, TOL-TYPE |
 | TC-UI-IMPORT-PROGRESS-01 | FR-ONB-02 | Onboarding / Import progress | Default state | Per-item status | TOL-POS, TOL-COLOR, TOL-TYPE |
 | TC-UI-IMPORT-DONE-01 | FR-ONB-02 | Onboarding / Import done | Default state | Counts and Continue | TOL-POS, TOL-COLOR, TOL-TYPE |
 | TC-UI-IMPORT-FAILED-01 | FR-ONB-02 | Onboarding / Import failed | Default state | Failed item, Skip, Try again | TOL-POS, TOL-COLOR, TOL-TYPE |
@@ -946,9 +944,9 @@ Usability session log (fill per participant, after sessions):
 | FR-MENU-06 | TC-UI-NATIVE-WINDOW-01..02 |
 | NFR-DIST-02 | TC-UI-LETHE-BRAND-01 |
 | FR-SET-01 | §3.5 (all Settings cases) |
-| FR-SET-02 | TC-UI-SETTINGS-GENERAL-01, -02, -04 |
+| FR-SET-02 | TC-UI-SETTINGS-GENERAL-01, -02 |
 | FR-SET-03 | TC-UI-SETTINGS-APPEARANCE-01, -03, -04 |
-| FR-SET-04 | TC-UI-SETTINGS-SEARCH-01..03; TC-UI-ONBOARDING-3-SEARCH-DEFAULT-01 |
+| FR-SET-04 | TC-UI-SETTINGS-SEARCH-01..02; TC-UI-ONBOARDING-3-SEARCH-DEFAULT-01 |
 | FR-SET-05 | TC-UI-SETTINGS-SIDEBAR-TABS-01..02 |
 | FR-SET-06 | TC-UI-SETTINGS-SHORTCUTS-01, -03 |
 | FR-SET-07 | TC-UI-SETTINGS-ABOUT-01..03 |

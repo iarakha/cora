@@ -125,10 +125,10 @@ Format: ID | Requirement | Priority | Figma frame.
 
 ### 6.10 Settings (FR-SET)
 - FR-SET-01 | Settings window with nav: General, Appearance, Privacy & Security, Search, Sidebar & Tabs, Performance (FR-SET-09), Shortcuts, Profiles, Downloads, Extensions (Soon), About | P0 | Settings / *
-- FR-SET-02 | General: default browser, startup behavior, home page, open links in, language, spellcheck, translate | P0 | Settings / General
-- FR-SET-03 | Appearance: dark-only note, sidebar width/position, density; accent not selectable | P1 | Settings / Appearance
-- FR-SET-04 | Search: default engine list (add custom), suggestions toggle; default engine is Google | P0 | Settings / Search
-- FR-SET-05 | Sidebar and Tabs: auto-hide, pinned behavior, tab close behavior | P1 | Settings / Sidebar & Tabs
+- FR-SET-02 | General: default browser, startup behavior, home page (a web address; anything else keeps the old one), open links in (new or current tab, for links from other apps; links in pages that ask for a new window always get a new tab), spell checking. Display language and translate are not part of 1.0.0 (2026-12-10) | P0 | Settings / General
+- FR-SET-03 | Appearance: dark-only note, sidebar width/position, density; accent not selectable | P1 | Settings / Appearance. Built: dark-only note and density; no accent control. Sidebar width and position are not built (decision pending, 2026-12-10)
+- FR-SET-04 | Search: default engine list (add custom); default engine is Google. Lethe sends no search suggestions requests in 1.0.0, so there is no toggle (2026-12-10) | P0 | Settings / Search
+- FR-SET-05 | Sidebar and Tabs: auto-hide; a link to another site clicked in a pinned tab opens a new tab (switch, on by default); closing the active tab selects the tab below or above | P1 | Settings / Sidebar & Tabs
 - FR-SET-06 | Shortcuts: view list of shortcuts (P1); remap (P2) | P1 | Settings / Shortcuts
 - FR-SET-07 | About: logo, version, architecture (Rust, Wry, WebKit WKWebView, HTML/CSS interface), check for update | P1 | Settings / About
 - FR-SET-08 | Settings persisted in a local file; schema versioned | P0 | n/a

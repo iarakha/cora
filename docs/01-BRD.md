@@ -288,7 +288,7 @@ No usage analytics or telemetry (NFR-SEC-02). All metrics are measured locally b
 | OD-03 | Confirm minimum macOS version | RESOLVED 2026-12-03: macOS 14+ on Apple Silicon (recommendation accepted) | Kay | Closed | A3, NFR-PLAT-01 |
 | OD-04 | AI assistant provider and whether FR-ADV-02 enters MVP | RESOLVED 2026-12-03: FR-ADV-02 dropped, no AI features | Kay | Closed | A5, R3 |
 | OD-05 | Final logo | SUPERSEDED 2026-12-08: Lethe ripple logo replaces `cora-crescent` | Kay | Closed | A6, FR-SET-07 |
-| OD-06 | Translate option in FR-SET-02 versus translation engine out of scope (PRD 9) | Keep toggle as a no-op setting, remove toggle, or implement | Kay | Before M3 | FR-SET-02, PRD 9 |
+| OD-06 | Translate option in FR-SET-02 versus translation engine out of scope (PRD 9) | RESOLVED 2026-12-10: translate and display language removed from 1.0.0; search suggestions toggle removed from FR-SET-04 | Kay | Closed | FR-SET-02, FR-SET-04, PRD 9 |
 | OD-07 | Idle RAM target for NFR-PERF-03 | Keep 250 MB or revise after M1 baseline | Kay | After M1 | NFR-PERF-03, R6 |
 | OD-08 | Apple Developer Program membership and signing identity available | Yes or not yet; if not, enrol before M4 | Kay | Before M4 | NFR-DIST-01, R8 |
 | OD-09 | Default search engine list | Set of engines to ship | Kay | Before M3 | FR-SET-04 |
