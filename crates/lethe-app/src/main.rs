@@ -70,6 +70,8 @@ pub(crate) struct WindowState {
     pub(crate) views: Views,
     pub(crate) chrome_ready: bool,
     pub(crate) private: bool,
+    /// Zoom chosen in this private window, never written down (FR-SEC-06).
+    pub(crate) private_zoom: HashMap<String, f64>,
     /// The app's private download list, shown only in private windows.
     pub(crate) private_downloads: downloads::PrivateList,
     pub(crate) sidebar_collapsed: bool,
@@ -156,6 +158,15 @@ pub(crate) fn build_browser_window(target: &EventLoopWindowTarget<Ev>) -> anyhow
 }
 
 impl WindowState {
+    /// The zoom to use for `origin`: this private window's own choice, else the saved one.
+    pub(crate) fn site_zoom(&self, store: Option<&Store>, origin: &str) -> f64 {
+        self.private_zoom
+            .get(origin)
+            .copied()
+            .or_else(|| store.and_then(|s| s.get_site_zoom(origin).ok()))
+            .unwrap_or(1.0)
+    }
+
     /// Move tabs unused for `days` days into the archive (FR-TAB-16). Pinned tabs, the active tab,
     /// a split pane and tabs playing audio stay. A tab is only closed once it is saved, so nothing
     /// is lost when the store fails. Returns how many tabs were archived.
@@ -725,12 +736,26 @@ impl WindowState {
             code,
             cert,
         } = error;
-        if let Some(http_fallback) = self.pending_https_upgrades.remove(&tab)
+        // The secure address of an upgrade failed. A name that does not exist stays "can't be
+        // reached"; otherwise the plain address is loaded (local) or offered with a warning.
+        let name_unknown = code.as_deref().is_some_and(|c| c.ends_with("\u{2212}1003"));
+        if let Some(plain) = self.pending_https_upgrades.remove(&tab)
             && kind == ErrorKind::UnreachableHost
+            && !name_unknown
         {
-            self.tabs.set_loading(tab, true, Some(&http_fallback));
-            let _ = self.views.navigate_tab(tab, &http_fallback);
-            self.sync_chrome(menu, focused);
+            if lethe_core::https::plain_http_expected(&plain) {
+                self.tabs.set_loading(tab, true, Some(&plain));
+                let _ = self.views.navigate_tab(tab, &plain);
+                self.sync_chrome(menu, focused);
+            } else {
+                let warning = TabError {
+                    kind: ErrorKind::Insecure,
+                    url: plain,
+                    code: None,
+                    cert: None,
+                };
+                self.handle_navigation_failed(tab, warning, menu, focused);
+            }
             return;
         }
         let failed_url = if raw_url.is_empty() {
@@ -839,6 +864,19 @@ impl WindowState {
                     tracing::error!(%e, "show advanced cert page failed");
                 }
             }
+            ErrorAction::ContinueInsecure => {
+                // Only from the warning page itself.
+                if kind == ErrorKind::Insecure {
+                    lethe_platform_macos::allow_http(&failed_url, self.private);
+                    self.tab_errors.remove(&tab);
+                    self.tabs.set_security(tab, SecurityState::Warning);
+                    self.tabs.set_loading(tab, true, Some(&failed_url));
+                    if let Err(e) = self.views.navigate_tab(tab, &failed_url) {
+                        tracing::error!(%e, "continue to http failed");
+                    }
+                    self.sync_chrome(menu, focused);
+                }
+            }
             ErrorAction::CertProceed => {
                 let host = cert_error::extract_host(&failed_url);
                 self.views.allow_insecure_host(&host);
@@ -936,8 +974,15 @@ impl App {
             win.tabs.set_loading(tab, true, Some(&upgraded));
             let _ = win.views.navigate_tab(tab, &upgraded);
             win.sync_chrome(&self.menu, true);
-        } else if let Err(e) = win.open_tab(upgraded, &self.menu, true) {
-            tracing::error!(%e, "open external link failed");
+        } else {
+            let changed = upgraded != url;
+            match win.open_tab(upgraded, &self.menu, true) {
+                Ok(tab) if changed => {
+                    win.pending_https_upgrades.insert(tab, url.to_owned());
+                }
+                Ok(_) => {}
+                Err(e) => tracing::error!(%e, "open external link failed"),
+            }
         }
         win.window.set_focus();
         self.mark_session_dirty();
@@ -1354,6 +1399,7 @@ impl App {
             views: new_views,
             chrome_ready: false,
             private: is_private,
+            private_zoom: HashMap::new(),
             private_downloads: self.downloads.private.clone(),
             sidebar_collapsed: false,
             sidebar_locked: self.settings.sidebar.auto_hide == SidebarAutoHide::Never,
@@ -1619,13 +1665,13 @@ impl App {
                     win.send_response(req.id, error);
                     return;
                 };
-                let url = handlers::maybe_upgrade_https(&raw_url, &settings_snapshot);
+                // An address typed with http:// is not upgraded: the warning page asks first.
+                let url = raw_url;
                 if let Some(active) = win.target_tab_id() {
-                    if url != raw_url {
-                        win.pending_https_upgrades.insert(active, raw_url);
-                    } else {
-                        win.pending_https_upgrades.remove(&active);
-                    }
+                    match handlers::typed_fallback(&input, &url, &settings_snapshot) {
+                        Some(plain) => win.pending_https_upgrades.insert(active, plain),
+                        None => win.pending_https_upgrades.remove(&active),
+                    };
                     win.tabs.set_loading(active, true, Some(&url));
                     if let Err(e) = win.views.navigate_tab(active, &url) {
                         error = Some(err_info("navigate_failed", e));
@@ -1859,20 +1905,12 @@ impl App {
                             message: "unsupported or empty input".into(),
                         }
                     })?;
-                let url = handlers::maybe_upgrade_https(&raw_url, ctx.settings);
-                Self::open_or_navigate_url(win, ctx.menu, ctx.focused, url, Some(raw_url), new_tab)
+                let plain = handlers::typed_fallback(&input, &raw_url, ctx.settings);
+                Self::open_or_navigate_url(win, ctx.menu, ctx.focused, raw_url, plain, new_tab)
             }
             PaletteAction::ActivateTab { tab } => win.activate_tab(tab, ctx.menu, ctx.focused),
             PaletteAction::OpenUrl { url, new_tab: nt } => {
-                let upgraded = handlers::maybe_upgrade_https(&url, ctx.settings);
-                Self::open_or_navigate_url(
-                    win,
-                    ctx.menu,
-                    ctx.focused,
-                    upgraded,
-                    Some(url),
-                    new_tab || nt,
-                )
+                Self::open_or_navigate_url(win, ctx.menu, ctx.focused, url, None, new_tab || nt)
             }
             PaletteAction::RunCommand { id } => match id.as_str() {
                 "toggle_sidebar" if win.sidebar_locked => Ok(()),
@@ -1931,9 +1969,13 @@ impl App {
         new_tab: bool,
     ) -> Result<(), ErrorInfo> {
         if new_tab {
-            win.open_tab(url, menu, focused)
-                .map(|_| ())
-                .map_err(|e| err_info("tab_new_failed", e))
+            let tab = win
+                .open_tab(url, menu, focused)
+                .map_err(|e| err_info("tab_new_failed", e))?;
+            if let Some(plain) = raw_fallback {
+                win.pending_https_upgrades.insert(tab, plain);
+            }
+            Ok(())
         } else if let Some(active) = win.target_tab_id() {
             if let Some(raw) = raw_fallback
                 && raw != url
@@ -1995,6 +2037,7 @@ fn close_window(app: &mut App, window_id: WindowId, flow: &mut ControlFlow) {
             return;
         }
         app.drop_private_downloads(window_id);
+        lethe_platform_macos::forget_private_http();
     }
     app.flush_session_now();
     app.windows.remove(&window_id);
@@ -2103,7 +2146,7 @@ fn main() -> anyhow::Result<()> {
         // Nothing runs yet, so a row still "active" was cut off (a crash or a forced quit).
         let _ = store.pause_interrupted_downloads(downloads::WILL_RESTART);
     }
-    handlers::apply_download_config(&settings);
+    handlers::apply_platform_settings(&settings);
     if let Some(store) = &store {
         lethe_platform_macos::set_newtab_search(&store.default_search_template());
     }
@@ -2125,6 +2168,7 @@ fn main() -> anyhow::Result<()> {
         views,
         chrome_ready: false,
         private: false,
+        private_zoom: HashMap::new(),
         private_downloads: Default::default(),
         sidebar_collapsed: collapsed,
         sidebar_locked: settings.sidebar.auto_hide == SidebarAutoHide::Never,
@@ -2325,6 +2369,31 @@ fn main() -> anyhow::Result<()> {
                     );
                 }
             }
+            TaoEvent::UserEvent(Ev::PlainHttp { tab, url, clicked }) => {
+                if let Some(wid) = app.window_for_tab(tab) {
+                    let focused = app.focused_window == Some(wid);
+                    if let Some(win) = app.windows.get_mut(&wid) {
+                        // A clicked link is tried over HTTPS; anything else asks right away, so
+                        // a site that redirects back to HTTP cannot loop.
+                        if clicked && url.starts_with("http://") {
+                            let secure = format!("https://{}", &url["http://".len()..]);
+                            win.pending_https_upgrades.insert(tab, url);
+                            win.tabs.set_loading(tab, true, Some(&secure));
+                            let _ = win.views.navigate_tab(tab, &secure);
+                            win.sync_chrome(&app.menu, focused);
+                        } else {
+                            win.pending_https_upgrades.remove(&tab);
+                            let warning = TabError {
+                                kind: ErrorKind::Insecure,
+                                url,
+                                code: None,
+                                cert: None,
+                            };
+                            win.handle_navigation_failed(tab, warning, &app.menu, focused);
+                        }
+                    }
+                }
+            }
             TaoEvent::UserEvent(Ev::LatestRelease { status, body }) => {
                 handlers::on_latest_release(&mut app, status, &body);
             }
@@ -2399,7 +2468,7 @@ fn main() -> anyhow::Result<()> {
                             }
                             let (origin, host) = handlers::origin_and_host(&url);
                             if let Some(ref s) = app.store {
-                                let zoom = s.get_site_zoom(&origin).unwrap_or(1.0);
+                                let zoom = win.site_zoom(Some(s), &origin);
                                 let _ = win.views.set_tab_zoom(tab, zoom);
                                 let exempt = s.is_blocker_exempt(&host).unwrap_or(false);
                                 let _ =
@@ -2662,10 +2731,15 @@ fn main() -> anyhow::Result<()> {
                 if let Some(wid) = app.window_for_tab(source_tab) {
                     let focused = app.focused_window == Some(wid);
                     let upgraded = handlers::maybe_upgrade_https(&url, &app.settings);
-                    if let Some(win) = app.windows.get_mut(&wid)
-                        && let Err(e) = win.open_tab(upgraded, &app.menu, focused)
-                    {
-                        tracing::error!(%e, "open link in new tab failed");
+                    if let Some(win) = app.windows.get_mut(&wid) {
+                        let changed = upgraded != url;
+                        match win.open_tab(upgraded, &app.menu, focused) {
+                            Ok(tab) if changed => {
+                                win.pending_https_upgrades.insert(tab, url);
+                            }
+                            Ok(_) => {}
+                            Err(e) => tracing::error!(%e, "open link in new tab failed"),
+                        }
                     }
                     app.mark_session_dirty();
                 }

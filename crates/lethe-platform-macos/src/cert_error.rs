@@ -13,6 +13,7 @@ pub const ERR_BACK_URL: &str = "lethe://err/back";
 pub const ERR_SEARCH_URL: &str = "lethe://err/search";
 pub const ERR_CLOSE_TAB_URL: &str = "lethe://err/close";
 pub const ERR_DIAGNOSE_URL: &str = "lethe://err/diagnose";
+pub const ERR_CONTINUE_URL: &str = "lethe://err/continue";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ErrorKind {
@@ -20,6 +21,8 @@ pub enum ErrorKind {
     UnreachableHost,
     Certificate,
     Crashed,
+    /// Plain HTTP: nothing was loaded yet.
+    Insecure,
 }
 
 /// What the app could determine about a failed certificate. Unknown facts stay `None`/`false`.
@@ -50,6 +53,7 @@ pub enum ErrorAction {
     SearchInstead,
     CloseTab,
     Diagnose,
+    ContinueInsecure,
 }
 
 /// Match only Foundation's explicit server-certificate navigation errors.
@@ -88,6 +92,7 @@ pub fn parse_error_action(url: &str) -> Option<ErrorAction> {
         ERR_SEARCH_URL => Some(ErrorAction::SearchInstead),
         ERR_CLOSE_TAB_URL => Some(ErrorAction::CloseTab),
         ERR_DIAGNOSE_URL => Some(ErrorAction::Diagnose),
+        ERR_CONTINUE_URL => Some(ErrorAction::ContinueInsecure),
         _ => None,
     }
 }
@@ -149,6 +154,7 @@ pub fn error_title(kind: ErrorKind) -> &'static str {
         ErrorKind::UnreachableHost => "This site can’t be reached",
         ErrorKind::Certificate => "Your connection isn’t private",
         ErrorKind::Crashed => "This tab crashed",
+        ErrorKind::Insecure => "This connection isn’t secure",
     }
 }
 
@@ -310,6 +316,18 @@ fn page_content(
                     ],
                 )
             }
+        }
+        ErrorKind::Insecure => {
+            rows.push(DetailRow::new("Address", failed_url));
+            rows.push(DetailRow::new("Connection", "Plain HTTP, not encrypted").failed());
+            (
+                "Others on the network can read or change what you see and send here. Nothing \
+                 has been loaded yet.",
+                vec![
+                    go_back(ActionStyle::Primary),
+                    PageAction::new("Continue to site", ERR_CONTINUE_URL, ActionStyle::Danger),
+                ],
+            )
         }
         ErrorKind::Crashed => {
             if !failed_url.is_empty() {

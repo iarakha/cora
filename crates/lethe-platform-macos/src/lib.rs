@@ -31,6 +31,7 @@ mod dialogs;
 mod download;
 mod download_native;
 mod find;
+mod https_first;
 pub mod keychain;
 pub mod menu;
 mod navigation;
@@ -54,6 +55,7 @@ pub fn set_titlebar_hidden(window: &tao::window::Window, hidden: bool) -> Result
 
 pub use dialogs::{choose_backup_file, choose_export_folder};
 pub use download::{DownloadConfig, DownloadEvent, choose_folder, set_download_config};
+pub use https_first::{allow_http, forget_private_http, set_https_first};
 
 /// An id for a download the app resumes after a restart.
 pub fn new_download_id() -> u64 {
@@ -167,6 +169,12 @@ pub enum Ev {
     LatestRelease {
         status: u16,
         body: String,
+    },
+    /// A page was about to load over plain HTTP and was stopped. `clicked` for a link.
+    PlainHttp {
+        tab: TabId,
+        url: String,
+        clicked: bool,
     },
     /// A login field got focus on a page whose origin may hold passwords.
     LoginFieldFocused {

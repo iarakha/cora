@@ -21,7 +21,8 @@ use lethe_core::{
     tabs::TabManager,
 };
 use lethe_platform_macos::{
-    DownloadConfig, Ev, Views, blocker, cert_error, set_download_config, set_newtab_search, web_ops,
+    DownloadConfig, Ev, Views, blocker, cert_error, set_download_config, set_https_first,
+    set_newtab_search, web_ops,
 };
 use lethe_store::{
     ClearRange, DownloadState, PermissionDecision, PermissionKind, SessionTab, Store,
@@ -109,13 +110,22 @@ pub fn maybe_upgrade_https(url: &str, settings: &Settings) -> String {
     if !settings.privacy.https_first || !url.starts_with("http://") {
         return url.to_owned();
     }
-    if let Ok(parsed) = url::Url::parse(url)
-        && let Some(host) = parsed.host_str()
-        && matches!(host, "localhost" | "127.0.0.1" | "::1")
-    {
+    if lethe_core::https::plain_http_expected(url) {
         return url.to_owned();
     }
     format!("https://{}", &url["http://".len()..])
+}
+
+/// A host typed without a scheme is loaded over HTTPS; this is the plain address to offer if
+/// that fails (FR-NAV-07). `None` for searches and for addresses typed with a scheme.
+pub fn typed_fallback(input: &str, url: &str, settings: &Settings) -> Option<String> {
+    let rest = url.strip_prefix("https://")?;
+    let bare = !input.contains("://")
+        && matches!(
+            lethe_core::resolve_input(input),
+            Some(lethe_core::Target::Url(_))
+        );
+    (settings.privacy.https_first && bare).then(|| format!("http://{rest}"))
 }
 
 pub fn search_template(app: &App) -> String {
@@ -280,10 +290,9 @@ pub fn push_site_info(
         return;
     };
     let (origin, host) = origin_and_host(&tab.url);
-    let mut zoom = 1.0f64;
+    let zoom = win.site_zoom(store, &origin);
     let mut exempt = false;
     if let Some(s) = store {
-        zoom = s.get_site_zoom(&origin).unwrap_or(1.0);
         exempt = s.is_blocker_exempt(&host).unwrap_or(false);
     }
     let perms = permissions.rows(store, win.private, &origin);
@@ -500,7 +509,7 @@ fn import_backup_file(app: &mut App, path: &Path) -> Result<String, String> {
 
 /// Apply restored settings to the running windows and tell the chrome.
 fn apply_restored_settings(app: &mut App) {
-    apply_download_config(&app.settings);
+    apply_platform_settings(&app.settings);
     let enabled = app.settings.privacy.content_blocking;
     let top = app.settings.appearance.address_bar_position == AddressBarPosition::Top;
     let collapsed = app.settings.sidebar.auto_hide != SidebarAutoHide::Never;
@@ -712,16 +721,18 @@ pub fn step_zoom(
         return;
     };
     let (origin, _) = origin_and_host(&tab.url);
-    let cur = store
-        .and_then(|s| s.get_site_zoom(&origin).ok())
-        .unwrap_or(1.0);
+    let tab_id = tab.id;
+    let cur = win.site_zoom(store, &origin);
     let cur_pct = (cur * 100.0).round() as i16;
     let next_pct = target_pct.unwrap_or((cur_pct + delta).clamp(50, 300) as u16);
     let next_zoom = f64::from(next_pct) / 100.0;
-    if let Some(s) = store {
+    if win.private {
+        // A private window leaves no trace of which sites it showed.
+        win.private_zoom.insert(origin, next_zoom);
+    } else if let Some(s) = store {
         let _ = s.set_site_zoom(&origin, next_zoom);
     }
-    let _ = win.views.set_tab_zoom(tab.id, next_zoom);
+    let _ = win.views.set_tab_zoom(tab_id, next_zoom);
     win.push_event(&Event::Toast {
         level: ToastLevel::Info,
         message: format!("Zoom: {next_pct}%"),
@@ -818,6 +829,7 @@ pub fn create_private_window(
         views,
         chrome_ready: false,
         private: true,
+        private_zoom: HashMap::new(),
         private_downloads: app.downloads.private.clone(),
         sidebar_collapsed: false,
         sidebar_locked: app.settings.sidebar.auto_hide == SidebarAutoHide::Never,
@@ -887,7 +899,8 @@ pub fn on_latest_release(app: &mut App, status: u16, body: &str) {
     }
 }
 
-pub fn apply_download_config(settings: &Settings) {
+pub fn apply_platform_settings(settings: &Settings) {
+    set_https_first(settings.privacy.https_first);
     let home = std::env::var_os("HOME").map(PathBuf::from);
     let directory = home
         .as_deref()
@@ -1309,7 +1322,7 @@ pub fn handle_m3_m4_command(
             {
                 app.settings.downloads.directory = text.to_owned();
                 let _ = app.settings.save_atomic(&app.settings_path);
-                apply_download_config(&app.settings);
+                apply_platform_settings(&app.settings);
             }
             if let Some(win) = app.windows.get(&wid) {
                 push_settings_state(
@@ -1572,10 +1585,11 @@ pub fn handle_m3_m4_command(
                     }
                 }
                 if patch.get("privacy").is_some() {
+                    apply_platform_settings(&app.settings);
                     apply_crash_reporting(app.settings.privacy.crash_reports, &app.settings_path);
                 }
                 if patch.get("downloads").is_some() {
-                    apply_download_config(&app.settings);
+                    apply_platform_settings(&app.settings);
                     if cleanup_download_list(app.store.as_ref(), &app.settings) {
                         for win in app.windows.values() {
                             push_downloads(win, app.store.as_ref());

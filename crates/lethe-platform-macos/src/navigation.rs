@@ -105,6 +105,24 @@ define_class!(
                     return;
                 }
             }
+            if is_main {
+                // SAFETY: plain getters on the action and the web view that WebKit passed in.
+                let (clicked, private) = unsafe {
+                    (
+                        navigation_action.navigationType() == WKNavigationType::LinkActivated,
+                        !web_view.configuration().websiteDataStore().isPersistent(),
+                    )
+                };
+                if crate::https_first::must_stop(&url_str, private) {
+                    decision_handler.call((WKNavigationActionPolicy::Cancel,));
+                    let _ = self.ivars().tx.send_event(Ev::PlainHttp {
+                        tab: self.ivars().tab,
+                        url: url_str,
+                        clicked,
+                    });
+                    return;
+                }
+            }
             if is_main && (url_str.starts_with("http://") || url_str.starts_with("https://")) {
                 self.ivars().showing_error.set(false);
             }

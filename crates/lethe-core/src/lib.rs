@@ -4,6 +4,7 @@
 pub mod archive;
 pub mod backup;
 pub mod crash_report;
+pub mod https;
 pub mod ipc;
 pub mod palette;
 pub mod passwords;
