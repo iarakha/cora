@@ -1822,6 +1822,11 @@
       );
       delaySel.disabled = !perf.sleep_enabled;
       memCard.appendChild(mkRow("Put tabs to sleep after", "Time without activity.", delaySel));
+      memCard.appendChild(mkRow(
+        "Free memory when macOS runs low",
+        "Puts the least used background tabs to sleep, even if the timer above is off.",
+        mkSwitch(perf.discard_on_pressure, (v) => patch({ performance: { discard_on_pressure: v } }), false, "Free memory when macOS runs low"),
+      ));
 
       const editor = el("div", "setting-editor");
       editor.hidden = true;

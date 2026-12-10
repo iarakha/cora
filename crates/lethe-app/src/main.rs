@@ -14,7 +14,7 @@ use lethe_core::{
         AddressBarPosition, OpenLinksIn, PerformanceSettings, Settings, SidebarAutoHide,
         StartupBehavior, TabCloseBehavior,
     },
-    sleep::{SleepPolicy, SleepTab, SleepTracker, SleepVerdict},
+    sleep::{Pressure, SleepPolicy, SleepTab, SleepTracker, SleepVerdict},
     tabs::{TabManager, TabRecord, security_for_url},
     ui_prefs::{self, DEFAULT_SIDEBAR_WIDTH, UiPrefs},
 };
@@ -43,6 +43,7 @@ const DOWNLOAD_POLL_INTERVAL: Duration = Duration::from_millis(250);
 const SESSION_DEBOUNCE: Duration = Duration::from_millis(500);
 /// How often idle tabs are checked for sleep (FR-TAB-13). A tab can sleep up to this much early.
 const SLEEP_SCAN_INTERVAL: Duration = Duration::from_secs(15);
+const PRESSURE_CHECK_INTERVAL: Duration = Duration::from_secs(30);
 const ARCHIVE_SCAN_FIRST: Duration = Duration::from_secs(20);
 const ARCHIVE_SCAN_INTERVAL: Duration = Duration::from_secs(600);
 
@@ -63,6 +64,24 @@ pub(crate) struct TabError {
     url: String,
     code: Option<String>,
     cert: Option<CertReport>,
+}
+
+/// The tabs of a window as the sleep rules see them.
+fn sleep_candidates<'a>(
+    live: &Views,
+    tabs: &'a [lethe_core::ipc::TabView],
+    active: Option<TabId>,
+    secondary: Option<TabId>,
+) -> Vec<SleepTab<'a>> {
+    tabs.iter()
+        .map(|t| SleepTab {
+            id: t.id,
+            url: &t.url,
+            awake: live.has_tab_view(t.id) && !t.loading,
+            in_use: Some(t.id) == active || Some(t.id) == secondary,
+            audio_playing: t.audio_playing,
+        })
+        .collect()
 }
 
 pub(crate) struct WindowState {
@@ -100,6 +119,8 @@ pub(crate) struct WindowState {
     pub(crate) sleep: SleepTracker,
     /// Tabs the user asked to sleep from the task manager, waiting for the page's answer.
     pub(crate) manual_sleep: std::collections::HashSet<TabId>,
+    /// Tabs whose sleep check was started because memory is short (FR-TAB-12).
+    pub(crate) pressure_sleep: std::collections::HashSet<TabId>,
     pub(crate) cpu: lethe_core::task_stats::CpuMeter,
 }
 
@@ -246,18 +267,34 @@ impl WindowState {
         } else {
             None
         };
-        let candidates: Vec<SleepTab<'_>> = views
-            .iter()
-            .map(|t| SleepTab {
-                id: t.id,
-                url: &t.url,
-                awake: self.views.has_tab_view(t.id) && !t.loading,
-                in_use: Some(t.id) == active || Some(t.id) == secondary,
-                audio_playing: t.audio_playing,
-            })
-            .collect();
+        let candidates = sleep_candidates(&self.views, &views, active, secondary);
         let due = self.sleep.due(&policy, &candidates, now);
         for id in due {
+            self.sleep.begin_check(id, now);
+            let _ = self.views.check_sleep(id);
+        }
+    }
+
+    /// Memory is short: ask the least recently used background tabs whether they may sleep.
+    pub(crate) fn pressure_scan(
+        &mut self,
+        perf: &PerformanceSettings,
+        level: Pressure,
+        now: Instant,
+    ) {
+        let policy = SleepPolicy::from_settings(perf);
+        let (views, active) = self.tabs.snapshot();
+        let secondary = if self.split_active {
+            self.split_secondary
+        } else {
+            None
+        };
+        let candidates = sleep_candidates(&self.views, &views, active, secondary);
+        for id in self
+            .sleep
+            .due_under_pressure(&policy, &candidates, now, level)
+        {
+            self.pressure_sleep.insert(id);
             self.sleep.begin_check(id, now);
             let _ = self.views.check_sleep(id);
         }
@@ -273,6 +310,8 @@ impl WindowState {
         now: Instant,
     ) -> bool {
         let manual = self.manual_sleep.remove(&tab);
+        // Memory pressure sleeps tabs even with time-based sleep switched off.
+        let pressure = self.pressure_sleep.remove(&tab);
         if !self.sleep.finish_check(tab, verdict, now) {
             if manual {
                 self.push_event(&Event::Toast {
@@ -293,7 +332,7 @@ impl WindowState {
             return false;
         };
         // A tab the user put to sleep by hand skips the automatic rules, but never the page check.
-        if (!manual && (!policy.enabled || policy.exempt(&rec.url)))
+        if (!manual && ((!policy.enabled && !pressure) || policy.exempt(&rec.url)))
             || rec.audio_playing
             || self.tabs.active_id() == Some(tab)
             || secondary == Some(tab)
@@ -1540,6 +1579,7 @@ impl App {
             pending_https_upgrades: HashMap::new(),
             sleep: SleepTracker::default(),
             manual_sleep: Default::default(),
+            pressure_sleep: Default::default(),
             cpu: Default::default(),
         };
         self.windows.insert(new_wid, state);
@@ -2330,6 +2370,7 @@ fn main() -> anyhow::Result<()> {
         pending_https_upgrades: HashMap::new(),
         sleep: SleepTracker::default(),
         manual_sleep: Default::default(),
+        pressure_sleep: Default::default(),
         cpu: Default::default(),
     };
     main_state.apply_window_buttons();
@@ -2443,6 +2484,7 @@ fn main() -> anyhow::Result<()> {
     let mut next_audio_poll = Instant::now() + AUDIO_POLL_INTERVAL;
     let mut next_download_poll = Instant::now();
     let mut next_sleep_scan = Instant::now() + SLEEP_SCAN_INTERVAL;
+    let mut next_pressure_check = Instant::now() + PRESSURE_CHECK_INTERVAL;
     let mut next_archive_scan = Instant::now() + ARCHIVE_SCAN_FIRST;
     handlers::check_updates_at_launch(&mut app);
     event_loop.run(move |event, target, flow| {
@@ -2455,6 +2497,7 @@ fn main() -> anyhow::Result<()> {
             .chain(std::iter::once(next_audio_poll))
             .chain(app.downloads.any_running().then_some(next_download_poll))
             .chain(std::iter::once(next_sleep_scan))
+            .chain(std::iter::once(next_pressure_check))
             .chain(std::iter::once(next_archive_scan))
             .min();
         *flow = next_tick.map_or(ControlFlow::Wait, ControlFlow::WaitUntil);
@@ -2938,6 +2981,20 @@ fn main() -> anyhow::Result<()> {
                         for win in app.windows.values_mut() {
                             win.tabs.stamp_active(wall);
                             win.sleep_scan(&perf, now);
+                        }
+                    }
+                }
+                if now >= next_pressure_check {
+                    next_pressure_check = now + PRESSURE_CHECK_INTERVAL;
+                    let level = lethe_platform_macos::process_stats::memory_pressure_level()
+                        .map_or(Pressure::Normal, Pressure::from_level);
+                    if !bench
+                        && level != Pressure::Normal
+                        && app.settings.performance.discard_on_pressure
+                    {
+                        let perf = app.settings.performance.clone();
+                        for win in app.windows.values_mut() {
+                            win.pressure_scan(&perf, level, now);
                         }
                     }
                 }

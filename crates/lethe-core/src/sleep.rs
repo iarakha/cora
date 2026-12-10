@@ -43,6 +43,25 @@ impl SleepVerdict {
     }
 }
 
+/// How short of memory macOS says it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pressure {
+    Normal,
+    Warning,
+    Critical,
+}
+
+impl Pressure {
+    /// The value of `kern.memorystatus_vm_pressure_level`; anything unknown counts as normal.
+    pub fn from_level(level: i32) -> Self {
+        match level {
+            2 => Self::Warning,
+            4 => Self::Critical,
+            _ => Self::Normal,
+        }
+    }
+}
+
 /// Host of an `http(s)` style URL, lowercase, as `url` reports it (IPv6 in brackets).
 pub fn host_of(url: &str) -> Option<String> {
     Url::parse(url)
@@ -208,6 +227,37 @@ impl SleepTracker {
         out
     }
 
+    /// Tabs to sleep because memory is short (FR-TAB-12): a quarter of those allowed to sleep,
+    /// least recently used first (at least one), or all of them when it is critical. The idle time
+    /// and the time-based switch do not count here; every other rule does.
+    pub fn due_under_pressure(
+        &mut self,
+        policy: &SleepPolicy,
+        tabs: &[SleepTab<'_>],
+        now: Instant,
+        pressure: Pressure,
+    ) -> Vec<TabId> {
+        let mut allowed = Vec::new();
+        for t in tabs {
+            if t.in_use {
+                self.touch(t.id, now);
+                continue;
+            }
+            let last = *self.last_active.entry(t.id).or_insert(now);
+            let waiting = self.not_before.get(&t.id).is_some_and(|nb| now < *nb);
+            if t.awake && !t.audio_playing && !waiting && !policy.exempt(t.url) {
+                allowed.push((last, t.id));
+            }
+        }
+        allowed.sort_by_key(|&(last, id)| (last, id.0));
+        let count = match pressure {
+            Pressure::Normal => 0,
+            Pressure::Warning => allowed.len().div_ceil(4),
+            Pressure::Critical => allowed.len(),
+        };
+        allowed.into_iter().take(count).map(|(_, id)| id).collect()
+    }
+
     /// A page check was sent for this tab; do not ask again until it answers or `GUARD_TTL` passes.
     pub fn begin_check(&mut self, id: TabId, now: Instant) {
         self.not_before.insert(id, now + GUARD_TTL);
@@ -246,6 +296,43 @@ mod tests {
             in_use: false,
             audio_playing: false,
         }
+    }
+
+    #[test]
+    fn memory_pressure_takes_the_least_recently_used_allowed_tabs() {
+        let start = Instant::now();
+        let mut policy = policy();
+        // Time-based sleep off must not switch this off.
+        policy.enabled = false;
+        policy.never_sleep = vec!["keep.example".into()];
+        let mut tracker = SleepTracker::default();
+        for (n, id) in [5, 1, 2, 3, 4].into_iter().enumerate() {
+            tracker.touch(TabId(id), start + Duration::from_secs(n as u64));
+        }
+        let mut tabs: Vec<SleepTab<'_>> = (1..=5).map(|id| tab(id, "https://a.example/")).collect();
+        tabs.push(tab(6, "https://keep.example/"));
+        tabs.push(SleepTab {
+            audio_playing: true,
+            ..tab(7, "https://a.example/")
+        });
+        tabs.push(SleepTab {
+            in_use: true,
+            ..tab(8, "https://a.example/")
+        });
+        let now = start + Duration::from_secs(10);
+        let mut due = |p| tracker.due_under_pressure(&policy, &tabs, now, p);
+        assert_eq!(due(Pressure::Normal), Vec::<TabId>::new());
+        // 5 allowed tabs: a quarter rounds up to 2.
+        assert_eq!(due(Pressure::Warning), vec![TabId(5), TabId(1)]);
+        assert_eq!(due(Pressure::Critical).len(), 5);
+        tracker.finish_check(TabId(5), SleepVerdict::FormEdited, now);
+        assert_eq!(
+            tracker.due_under_pressure(&policy, &tabs, now, Pressure::Warning),
+            vec![TabId(1)]
+        );
+        assert_eq!(Pressure::from_level(2), Pressure::Warning);
+        assert_eq!(Pressure::from_level(4), Pressure::Critical);
+        assert_eq!(Pressure::from_level(1), Pressure::Normal);
     }
 
     #[test]

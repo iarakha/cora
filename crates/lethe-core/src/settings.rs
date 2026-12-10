@@ -178,6 +178,9 @@ pub struct PerformanceSettings {
     /// Normalized hosts; a host also covers its subdomains (see `sleep::normalize_site`).
     pub never_sleep: Vec<String>,
     pub keep_localhost_awake: bool,
+    /// Sleep background tabs when macOS runs short of memory (FR-TAB-12). Separate from the
+    /// time-based sleep above.
+    pub discard_on_pressure: bool,
 }
 
 impl Default for PerformanceSettings {
@@ -188,6 +191,7 @@ impl Default for PerformanceSettings {
             sleep_after_minutes: DEFAULT_SLEEP_AFTER_MINUTES,
             never_sleep: Vec::new(),
             keep_localhost_awake: true,
+            discard_on_pressure: true,
         }
     }
 }
@@ -513,8 +517,12 @@ impl Settings {
             serde_json::to_string(&self.performance.never_sleep).unwrap_or_else(|_| "[]".into())
         ));
         out.push_str(&format!(
-            "keep_localhost_awake = {}\n\n",
+            "keep_localhost_awake = {}\n",
             self.performance.keep_localhost_awake
+        ));
+        out.push_str(&format!(
+            "discard_on_pressure = {}\n\n",
+            self.performance.discard_on_pressure
         ));
 
         out.push_str("[downloads]\n");
@@ -784,6 +792,11 @@ fn apply_kv(s: &mut Settings, section: &str, key: &str, val: &str, warnings: &mu
             Ok(list) => s.performance.never_sleep = crate::sleep::normalize_site_list(&list),
             Err(_) => warnings.push("invalid performance.never_sleep; using empty list".into()),
         },
+        ("performance", "discard_on_pressure") => {
+            if let Some(b) = parse_bool(val) {
+                s.performance.discard_on_pressure = b;
+            }
+        }
         ("performance", "keep_localhost_awake") => {
             if let Some(b) = parse_bool(val) {
                 s.performance.keep_localhost_awake = b;
@@ -993,6 +1006,7 @@ mod tests {
         s.performance.sleep_after_minutes = 5;
         s.performance.never_sleep = vec!["music.example.com".into(), "meet.example.org".into()];
         s.performance.keep_localhost_awake = false;
+        s.performance.discard_on_pressure = false;
         let res = Settings::from_toml_str(&s.to_toml_string());
         assert!(res.warnings.is_empty());
         assert_eq!(res.settings.performance, s.performance);

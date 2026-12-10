@@ -866,6 +866,7 @@ pub fn create_private_window(
         pending_https_upgrades: HashMap::new(),
         sleep: SleepTracker::default(),
         manual_sleep: Default::default(),
+        pressure_sleep: Default::default(),
         cpu: Default::default(),
     };
     app.windows.insert(wid, state);
@@ -2080,6 +2081,9 @@ fn apply_settings_patch(s: &mut Settings, patch: &serde_json::Value) {
             s.performance.sleep_after_minutes = u32::try_from(m)
                 .unwrap_or(MAX_SLEEP_AFTER_MINUTES)
                 .clamp(MIN_SLEEP_AFTER_MINUTES, MAX_SLEEP_AFTER_MINUTES);
+        }
+        if let Some(b) = p.get("discard_on_pressure").and_then(|x| x.as_bool()) {
+            s.performance.discard_on_pressure = b;
         }
         if let Some(b) = p.get("keep_localhost_awake").and_then(|x| x.as_bool()) {
             s.performance.keep_localhost_awake = b;
