@@ -1,9 +1,9 @@
 //! Command palette ranking & inline URL autocomplete (FR-CMD-01..04, FR-NAV-05).
 
 use crate::{
-    DEFAULT_SEARCH_TEMPLATE,
+    Target,
     ipc::{TabId, TabView},
-    resolve_to_url,
+    resolve_input,
 };
 use serde::{Deserialize, Serialize};
 
@@ -296,8 +296,11 @@ pub fn query_palette(
     let mut groups = Vec::new();
 
     if !q.is_empty() {
-        let subtitle =
-            resolve_to_url(q, DEFAULT_SEARCH_TEMPLATE).unwrap_or_else(|| format!("Search \"{q}\""));
+        // Only show an address when the input is one: a search goes to the chosen engine.
+        let subtitle = match resolve_input(q) {
+            Some(Target::Url(url)) => url,
+            _ => "Search with your default engine".to_owned(),
+        };
         groups.push(PaletteGroup {
             label: "Search".into(),
             items: vec![PaletteItem {

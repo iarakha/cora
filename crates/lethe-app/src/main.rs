@@ -2104,6 +2104,9 @@ fn main() -> anyhow::Result<()> {
         let _ = store.pause_interrupted_downloads(downloads::WILL_RESTART);
     }
     handlers::apply_download_config(&settings);
+    if let Some(store) = &store {
+        lethe_platform_macos::set_newtab_search(&store.default_search_template());
+    }
     handlers::cleanup_download_list(store.as_ref(), &settings);
 
     let prefs_path = data_dir.join("ui_prefs.json");

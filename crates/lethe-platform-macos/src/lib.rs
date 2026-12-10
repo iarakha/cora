@@ -454,6 +454,27 @@ fn favicon_asset(path: &str) -> (u16, &'static str, &'static [u8]) {
     (200, "image/svg+xml", svg)
 }
 
+/// The search address of the chosen engine, for the New Tab page (FR-ADV-04).
+static NEWTAB_SEARCH: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+pub fn set_newtab_search(template: &str) {
+    if let Ok(mut current) = NEWTAB_SEARCH.lock() {
+        template.clone_into(&mut current);
+    }
+}
+
+fn newtab_engine_script() -> Vec<u8> {
+    let template = NEWTAB_SEARCH.lock().map(|t| t.clone()).unwrap_or_default();
+    let template = if template.is_empty() {
+        lethe_core::DEFAULT_SEARCH_TEMPLATE
+    } else {
+        &template
+    };
+    // A JSON string is a valid script literal, whatever the template contains.
+    let literal = serde_json::to_string(template).unwrap_or_else(|_| "\"\"".into());
+    format!("window.LETHE_SEARCH = {literal};\n").into_bytes()
+}
+
 fn newtab_asset(path: &str) -> (u16, &'static str, &'static [u8]) {
     match path {
         "/index.html" | "/" => (200, "text/html; charset=utf-8", NEWTAB_HTML.as_bytes()),
@@ -574,16 +595,27 @@ fn content_builder(
             .with_background_color((14, 14, 16, 255))
             .with_back_forward_navigation_gestures(true)
             .with_custom_protocol("lethe".into(), move |_id, req| {
-                let (status, mime, body) = if is_newtab_origin(req.uri()) {
-                    newtab_asset(req.uri().path())
+                let (status, mime, body) = if !is_newtab_origin(req.uri()) {
+                    (
+                        404,
+                        "text/plain; charset=utf-8",
+                        Cow::Borrowed(b"not found".as_slice()),
+                    )
+                } else if req.uri().path() == "/engine.js" {
+                    (
+                        200,
+                        "text/javascript; charset=utf-8",
+                        Cow::Owned(newtab_engine_script()),
+                    )
                 } else {
-                    (404, "text/plain; charset=utf-8", b"not found".as_slice())
+                    let (status, mime, body) = newtab_asset(req.uri().path());
+                    (status, mime, Cow::Borrowed(body))
                 };
                 Response::builder()
                     .status(status)
                     .header(CONTENT_TYPE, mime)
                     .header("Content-Security-Policy", NEWTAB_CSP)
-                    .body(Cow::Borrowed(body))
+                    .body(body)
                     .unwrap_or_default()
             })
             .with_navigation_handler(|url| is_allowed_content_url(&url))

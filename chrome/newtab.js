@@ -170,7 +170,8 @@
     } else if (/^[^\s]+\.[^\s]+$/.test(raw)) {
       window.location.href = `https://${raw}`;
     } else {
-      window.location.href = `https://duckduckgo.com/?q=${encodeURIComponent(raw)}`;
+      const template = window.LETHE_SEARCH || "https://www.google.com/search?q={query}";
+      window.location.href = template.replace(/\{(query|searchTerms)\}/g, encodeURIComponent(raw));
     }
   });
 

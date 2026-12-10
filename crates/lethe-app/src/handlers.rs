@@ -21,7 +21,7 @@ use lethe_core::{
     tabs::TabManager,
 };
 use lethe_platform_macos::{
-    DownloadConfig, Ev, Views, blocker, cert_error, set_download_config, web_ops,
+    DownloadConfig, Ev, Views, blocker, cert_error, set_download_config, set_newtab_search, web_ops,
 };
 use lethe_store::{
     ClearRange, DownloadState, PermissionDecision, PermissionKind, SessionTab, Store,
@@ -1621,6 +1621,7 @@ pub fn handle_m3_m4_command(
         Command::SearchEngineSetDefault { keyword } => {
             if let Some(s) = &app.store {
                 let _ = s.set_default_search_engine(&keyword);
+                set_newtab_search(&s.default_search_template());
             }
             app.settings.search.default_engine = keyword;
             if app.settings_read_only_version.is_none() {
