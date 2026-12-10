@@ -796,7 +796,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         { id: 'dia', name: 'Dia', detail: '86 bookmarks' },
                                         { id: 'file', name: 'Bookmarks file', detail: 'HTML exported from any browser' } ] });
                                     const menu = document.querySelector('select[aria-label="Import bookmarks from"]');
-                                    const bkmImport = Array.from(menu?.options || []).map((o) => o.textContent).join('|') === 'Import from…|Dia|Bookmarks file';
+                                    const bkmImport = Array.from(menu?.options || []).map((o) => o.value).join('|') === '|dia|file|restore:dia|restore:file';
                                     if (menu) { menu.value = 'dia'; menu.dispatchEvent(new Event('change')); }
 
                                     window.lethe.onEvent({ type: 'open_panel', panel: 'onboarding' });

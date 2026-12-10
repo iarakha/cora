@@ -466,7 +466,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     Stage::CheckUnreadAndContextMenu => {
                         if let Some(dom) = dom_slot.lock().unwrap().take() {
                             let ok = dom.contains(r#"unreadTiles\":1"#)
-                                && dom.contains(r#"menuCount\":8"#)
+                                // A pinned tab: no "Close others/below", but "Close and unpin".
+                                && dom.contains(r#"menuCount\":7"#)
                                 && dom.contains(r#"hasMutedIcon\":true"#)
                                 && dom.contains(r#"unmuteLabel\":true"#);
                             results.push(("FR-TAB-04/05-UNREAD-MUTE-MENU", ok, dom));
