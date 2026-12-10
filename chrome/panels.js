@@ -478,7 +478,10 @@
       del.type = "button";
       del.setAttribute("aria-label", `Remove ${item.title || item.url} from history`);
       del.appendChild(svgIcon(["M18 6 6 18M6 6l12 12"]));
-      del.addEventListener("click", () => sendFn("history_delete", { id: item.id }));
+      del.addEventListener("click", () => {
+        sendFn("history_delete", { id: item.id });
+        sendFn("history_query", { query: state.historyQuery });
+      });
       row.append(pick, main, open, del);
       card.appendChild(row);
     }
@@ -501,6 +504,8 @@
         for (const id of state.historySelected) sendFn("history_delete", { id });
         state.historySelected.clear();
         renderSelection();
+        // The search stays applied to what is left.
+        sendFn("history_query", { query: state.historyQuery });
       }),
     );
   }

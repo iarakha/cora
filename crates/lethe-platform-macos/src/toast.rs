@@ -3,8 +3,10 @@
 
 use crate::{ChromeView, Error, Views, appearance, navigation, rect, sidebar_builder};
 use lethe_core::ipc::{self, Event};
-use tao::window::Window;
-use wry::{Rect, WebView};
+use objc2::{ClassType, msg_send, rc::Retained, runtime::AnyObject};
+use objc2_app_kit::NSView;
+use tao::{platform::macos::WindowExtMacOS, window::Window};
+use wry::{Rect, WebView, WebViewExtMacOS};
 
 const WIDTH: f64 = 360.0;
 const RIGHT: f64 = 16.0;
@@ -36,6 +38,24 @@ fn bounds(window: &Window, height: f64) -> Rect {
         width,
         height,
     )
+}
+
+fn has_focus(window: &Window, view: &WebView) -> bool {
+    let ns_window = window.ns_window().cast::<AnyObject>();
+    let inner = view.webview();
+    // SAFETY: tao's window is live on the main thread; the first responder is only asked what it
+    // is and where it sits.
+    unsafe {
+        let Some(ns_window) = ns_window.as_ref() else {
+            return false;
+        };
+        let responder: Option<Retained<AnyObject>> = msg_send![ns_window, firstResponder];
+        let Some(responder) = responder else {
+            return false;
+        };
+        let is_view: bool = msg_send![&*responder, isKindOfClass: NSView::class()];
+        is_view && msg_send![&*responder, isDescendantOf: &*inner]
+    }
 }
 
 impl Views {
@@ -79,6 +99,14 @@ impl Views {
                 shown.evaluate_script(&script)?;
             }
         } else if height == 0 {
+            // A clicked notice holds the keyboard; give it back before the view goes.
+            if has_focus(window, shown) {
+                if self.overlay_open {
+                    self.sidebar.focus()?;
+                } else {
+                    self.focus_active_tab()?;
+                }
+            }
             *view = None;
             *ready = false;
         } else {
