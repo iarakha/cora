@@ -14,7 +14,6 @@ use tao::{
     dpi::LogicalSize,
     event::Event as TaoEvent,
     event_loop::{ControlFlow, EventLoopBuilder},
-    window::WindowBuilder,
 };
 
 /// Store id used only by this harness.
@@ -48,9 +47,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let t0 = Instant::now();
     let url = format!("http://127.0.0.1:{}/", fixture()?);
 
-    let event_loop = EventLoopBuilder::<Ev>::with_user_event().build();
+    let mut event_loop = EventLoopBuilder::<Ev>::with_user_event().build();
+    let hidden = lethe_platform_macos::background_window(&mut event_loop);
     let _menu = lethe_platform_macos::install_menu(event_loop.create_proxy())?;
-    let window = WindowBuilder::new()
+    let window = hidden
         .with_title("Lethe Privacy Verify")
         .with_inner_size(LogicalSize::new(900.0, 700.0))
         .build(&event_loop)?;

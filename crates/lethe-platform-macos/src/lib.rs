@@ -31,6 +31,8 @@ mod dialogs;
 mod download;
 mod download_native;
 mod find;
+#[cfg(debug_assertions)]
+mod harness;
 mod https_first;
 pub mod keychain;
 pub mod menu;
@@ -55,6 +57,8 @@ pub fn set_titlebar_hidden(window: &tao::window::Window, hidden: bool) -> Result
 
 pub use dialogs::{choose_backup_file, choose_export_folder};
 pub use download::{DownloadConfig, DownloadEvent, choose_folder, set_download_config};
+#[cfg(debug_assertions)]
+pub use harness::background_window;
 pub use https_first::{allow_http, forget_private_http, set_https_first};
 pub use web_ops::mute_script;
 

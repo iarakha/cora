@@ -21,7 +21,6 @@ use tao::{
     dpi::LogicalSize,
     event::{Event as TaoEvent, StartCause},
     event_loop::{ControlFlow, EventLoopBuilder},
-    window::WindowBuilder,
 };
 
 const OVERALL_TIMEOUT: Duration = Duration::from_secs(60);
@@ -125,8 +124,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let port = start_server();
     let base = format!("http://127.0.0.1:{port}");
     let t0 = Instant::now();
-    let event_loop = EventLoopBuilder::<Ev>::with_user_event().build();
-    let window = WindowBuilder::new()
+    let mut event_loop = EventLoopBuilder::<Ev>::with_user_event().build();
+    let hidden = lethe_platform_macos::background_window(&mut event_loop);
+    let window = hidden
         .with_title("Lethe sleep verify")
         .with_inner_size(LogicalSize::new(1000.0, 700.0))
         .build(&event_loop)?;

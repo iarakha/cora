@@ -17,10 +17,10 @@ use std::{
 };
 use tao::{
     dpi::{LogicalPosition, LogicalSize},
-    event::{Event as TaoEvent, StartCause},
+    event::Event as TaoEvent,
     event_loop::{ControlFlow, EventLoopBuilder},
     platform::macos::WindowBuilderExtMacOS,
-    window::{Theme, WindowBuilder},
+    window::Theme,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,9 +56,10 @@ fn parse_dom_json(raw: &str) -> serde_json::Value {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let t0 = Instant::now();
-    let event_loop = EventLoopBuilder::<Ev>::with_user_event().build();
+    let mut event_loop = EventLoopBuilder::<Ev>::with_user_event().build();
+    let hidden = lethe_platform_macos::background_window(&mut event_loop);
     let (_menu, _menu_handle) = lethe_platform_macos::install_menu(event_loop.create_proxy())?;
-    let window = WindowBuilder::new()
+    let window = hidden
         .with_title("Lethe M2 Verify")
         .with_theme(Some(Theme::Dark))
         .with_titlebar_transparent(true)
@@ -87,7 +88,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     views.open_tab(&window, t1, "lethe://newtab/index.html")?;
 
     let mut stage = Stage::WaitChrome;
-    let deadline = Instant::now() + Duration::from_secs(16);
+    // WebKit throttles timers in a window that is not on screen, so allow for slow steps.
+    let deadline = Instant::now() + Duration::from_secs(60);
     let mut results: Vec<(&'static str, bool, String)> = Vec::new();
     let dom_slot: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
     let pending_check = Arc::new(AtomicBool::new(false));
@@ -97,8 +99,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut newtab_loaded = false;
     let mut dispatched_substep = false;
 
+    // WebKit wakes the loop about every 33 ms here, so the 60 ms step keeps its own due time: a
+    // wait restarted by each event would never expire.
+    let mut next_step = Instant::now();
+
     event_loop.run(move |event, _, flow| {
-        *flow = ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(60));
+        let step_due = matches!(event, TaoEvent::NewEvents(_)) && Instant::now() >= next_step;
+        if step_due {
+            next_step = Instant::now() + Duration::from_millis(60);
+        }
+        *flow = ControlFlow::WaitUntil(next_step);
         if Instant::now() > deadline {
             for (name, ok, detail) in &results {
                 println!("M2_VERIFY check={name} pass={ok} detail={detail}");
@@ -206,7 +216,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     error: None,
                 });
             }
-            TaoEvent::NewEvents(StartCause::ResumeTimeReached { .. }) => {
+            TaoEvent::NewEvents(_) if step_due => {
                 if pending_check.load(Ordering::SeqCst) {
                     if pending_since.is_some_and(|t| t.elapsed() > Duration::from_millis(600)) {
                         pending_check.store(false, Ordering::SeqCst);
@@ -242,6 +252,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         }
                         if step_started.elapsed() > Duration::from_millis(80) {
                             pending_check.store(true, Ordering::SeqCst);
+                            pending_since = Some(Instant::now());
                             let slot = dom_slot.clone();
                             let flag = pending_check.clone();
                             let _ = views.inspect_sidebar_cb(
@@ -288,6 +299,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             && tabs.get(t2).is_some_and(|t| t.pinned)
                         {
                             pending_check.store(true, Ordering::SeqCst);
+                            pending_since = Some(Instant::now());
                             let slot = dom_slot.clone();
                             let flag = pending_check.clone();
                             let _ = views.inspect_sidebar_cb(
@@ -328,6 +340,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             && tabs.get(t2).is_some_and(|t| !t.pinned)
                         {
                             pending_check.store(true, Ordering::SeqCst);
+                            pending_since = Some(Instant::now());
                             let slot = dom_slot.clone();
                             let flag = pending_check.clone();
                             let _ = views.inspect_sidebar_cb(
@@ -368,6 +381,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             && tabs.get(t1).is_some_and(|t| t.pinned)
                         {
                             pending_check.store(true, Ordering::SeqCst);
+                            pending_since = Some(Instant::now());
                             let slot = dom_slot.clone();
                             let flag = pending_check.clone();
                             let _ = views.inspect_sidebar_cb(
@@ -404,6 +418,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             && snap.first().is_some_and(|t| t.id == t3)
                         {
                             pending_check.store(true, Ordering::SeqCst);
+                            pending_since = Some(Instant::now());
                             let slot = dom_slot.clone();
                             let flag = pending_check.clone();
                             let _ = views.inspect_sidebar_cb(
@@ -433,6 +448,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             && tabs.snapshot().0.len() == 4
                         {
                             pending_check.store(true, Ordering::SeqCst);
+                            pending_since = Some(Instant::now());
                             let slot = dom_slot.clone();
                             let flag = pending_check.clone();
                             let _ = views.inspect_sidebar_cb(
@@ -483,6 +499,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             && tabs.get(t1).is_some_and(|t| t.muted)
                         {
                             pending_check.store(true, Ordering::SeqCst);
+                            pending_since = Some(Instant::now());
                             let slot = dom_slot.clone();
                             let flag = pending_check.clone();
                             let _ = views.inspect_sidebar_cb(
@@ -678,6 +695,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         if dispatched_substep && step_started.elapsed() > Duration::from_millis(160)
                         {
                             pending_check.store(true, Ordering::SeqCst);
+                            pending_since = Some(Instant::now());
                             let slot = dom_slot.clone();
                             let flag = pending_check.clone();
                             let _ = views.inspect_sidebar_cb(

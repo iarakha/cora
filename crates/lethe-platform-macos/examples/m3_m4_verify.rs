@@ -29,7 +29,6 @@ use tao::{
     dpi::LogicalSize,
     event::{Event as TaoEvent, StartCause},
     event_loop::{ControlFlow, EventLoopBuilder},
-    window::WindowBuilder,
 };
 
 fn start_fixture() -> (u16, Arc<AtomicBool>) {
@@ -125,9 +124,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let reloaded_cfg = Settings::load(&settings_path)?;
     assert!(reloaded_cfg.settings.privacy.content_blocking);
 
-    let event_loop = EventLoopBuilder::<Ev>::with_user_event().build();
+    let mut event_loop = EventLoopBuilder::<Ev>::with_user_event().build();
+    let hidden = lethe_platform_macos::background_window(&mut event_loop);
     let _menu = lethe_platform_macos::install_menu(event_loop.create_proxy())?;
-    let window = WindowBuilder::new()
+    let window = hidden
         .with_title("Lethe M3+M4 Verify")
         .with_inner_size(LogicalSize::new(1200.0, 820.0))
         .build(&event_loop)?;

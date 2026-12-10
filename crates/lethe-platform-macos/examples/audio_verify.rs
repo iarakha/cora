@@ -14,7 +14,6 @@ use std::{
 use tao::{
     dpi::LogicalSize,
     event_loop::{ControlFlow, EventLoopBuilder},
-    window::WindowBuilder,
 };
 
 /// Eight seconds of near silence, 8 kHz 16-bit mono.
@@ -73,9 +72,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let t0 = Instant::now();
     let page = format!("http://127.0.0.1:{}/", fixture()?);
 
-    let event_loop = EventLoopBuilder::<Ev>::with_user_event().build();
+    let mut event_loop = EventLoopBuilder::<Ev>::with_user_event().build();
+    let hidden = lethe_platform_macos::background_window(&mut event_loop);
     let _menu = lethe_platform_macos::install_menu(event_loop.create_proxy())?;
-    let window = WindowBuilder::new()
+    let window = hidden
         .with_title("Lethe Audio Verify")
         .with_inner_size(LogicalSize::new(900.0, 700.0))
         .build(&event_loop)?;
