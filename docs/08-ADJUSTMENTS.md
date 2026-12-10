@@ -88,7 +88,7 @@ Onboarding juga belum menawarkan impor per profil.
 Catatan teknis: Firefox dan Zen perlu pembaca baru (`places.sqlite`); susunan folder Opera berbeda dari Chrome.
 
 **U-27 Hasil pemeriksaan Settings:**
-- Belum ada di Settings: impor dari browser lain, izin per situs (kamera, mikrofon, lokasi dan lainnya), pengecualian pemblokir per situs, zoom per situs.
+- Belum ada di Settings: impor dari browser lain, izin per situs (kamera, mikrofon, lokasi), pengecualian pemblokir per situs, zoom per situs.
 - Lebar sidebar belum bisa diatur (U-14).
 - Dua pengaturan tersimpan tetapi belum berpengaruh: `language` dan `suggestions`. Jangan ditampilkan sebelum berfungsi.
 - Izin situs yang ada di aplikasi hanya kamera, mikrofon dan lokasi, jadi notifikasi, pop-up dan autoplay tidak dimasukkan.
