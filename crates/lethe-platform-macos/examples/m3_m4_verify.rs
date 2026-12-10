@@ -790,9 +790,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
                                     window.lethe.onEvent({ type: 'open_panel', panel: 'onboarding' });
                                     const onbSkip = Boolean(button('Skip')) && Boolean(button('Get started'));
+                                    window.lethe.onEvent({ type: 'import_sources', sources: [
+                                        { id: 'chrome', name: 'Google Chrome', detail: 'No bookmarks, history only' },
+                                        { id: 'dia', name: 'Dia', detail: '86 bookmarks' },
+                                        { id: 'file', name: 'Bookmarks file', detail: 'HTML exported from any browser' } ] });
                                     button('Get started').click();
+                                    const radios = () => Array.from(modal().querySelectorAll('[role=radio]'));
+                                    const listed = radios().length === 3 && modal().textContent.includes('86 bookmarks');
+                                    radios()[2].click();
                                     button('Import').click();
-                                    const impRunning = modal().textContent.includes('Importing from Google Chrome');
+                                    window.lethe.onEvent({ type: 'import_result', source: 'file', imported: 0, already: 0, error: null, cancelled: true });
+                                    const cancelled = listed && radios().length === 3;
+                                    radios()[0].click();
+                                    button('Import').click();
+                                    const impRunning = cancelled && modal().textContent.includes('Importing from Google Chrome');
                                     window.lethe.onEvent({ type: 'import_result', source: 'chrome', imported: 0, error: 'Could not open file' });
                                     const impFailed = modal().textContent.includes('Nothing in your old browser was changed')
                                         && Boolean(button('Try again')) && Boolean(button('Skip'));

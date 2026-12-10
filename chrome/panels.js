@@ -43,6 +43,7 @@
     importState: null,
     importHistory: false,
     onboardingSource: "chrome",
+    importSources: [],
     passwords: null,
     passwordSearch: "",
     passwordOffer: null,
@@ -224,6 +225,7 @@
     if (name === "profile_menu") sendFn("profiles_query", {});
     if (name === "site_info") sendFn("site_info_query", {});
     if (name === "settings") sendFn("settings_query", {});
+    if (name === "onboarding" || name === "bookmarks") sendFn("import_sources_query", {});
     if (name === "settings" && settingsSection === "profiles") sendFn("profiles_query", {});
     if (name === "share") sendFn("share_action", { service: "qr" });
   }
@@ -1065,19 +1067,22 @@
     const nav = el("nav", "bkm-nav");
     nav.id = "bkm-folders-nav";
 
-    const impRow = el("div", "panel-inline-group");
-    for (const src of ["chrome", "arc", "safari"]) {
-      const b = el("button", "panel-btn ghost sm", `Import ${src[0].toUpperCase()}${src.slice(1)}`);
-      b.type = "button";
-      b.addEventListener("click", () => sendFn("bookmarks_import", { source: src, history: state.importHistory }));
-      impRow.appendChild(b);
-    }
+    // One menu for every place to import from; the app says which ones this Mac has.
+    const impMenu = mkSelect(
+      [["", "Import from…"], ...state.importSources.map((s) => [s.id, s.name])],
+      "",
+      (source) => {
+        impMenu.value = "";
+        if (source) sendFn("bookmarks_import", { source, history: state.importHistory });
+      },
+      "Import bookmarks from",
+    );
     const scroll = el("div", "page-scroll");
     const col = el("div", "page-column");
     const head = el("div", "page-header");
     const heading = el("h2", "settings-title", "All bookmarks");
     heading.id = "bkm-heading";
-    head.append(heading, impRow);
+    head.append(heading, impMenu);
     col.append(head, historyChoice());
     const { wrap } = pageSearch("Search bookmarks", state.bookmarksQuery, "Search bookmarks", (value) => {
       state.bookmarksQuery = value;
@@ -1977,12 +1982,6 @@
   // Onboarding (Figma "Onboarding / 1..4"): a full-window page of the symbol, a Lethe Hand title, one choice
   // per step and step dots. No sidebar, no close button; Skip and Start browsing both finish it.
   const ONBOARDING_STEPS = 4;
-  const ONBOARDING_SOURCES = [
-    ["chrome", "Google Chrome", "Bookmarks"],
-    ["safari", "Safari", "Bookmarks"],
-    ["arc", "Arc", "Bookmarks"],
-  ];
-
   function finishOnboarding() {
     sendFn("onboarding_finish", {});
     closeAllFn();
@@ -2035,7 +2034,7 @@
     } else if (step === 2 && state.importState) {
       // FR-ONB-02 (Figma "Onboarding / Import progress, done, failed").
       const run = state.importState;
-      const source = (ONBOARDING_SOURCES.find(([id]) => id === run.source) || [run.source, run.source])[1];
+      const source = (state.importSources.find((s) => s.id === run.source) || { name: run.source }).name;
       const leave = () => {
         state.importState = null;
         go(1);
@@ -2048,7 +2047,7 @@
       } else if (run.status === "done") {
         const withHistory = run.history !== null && run.history !== undefined;
         title("Everything is here", `Your ${withHistory ? "bookmarks and history" : "bookmarks"} were imported from ${source}.`);
-        detail = `${run.imported} imported${withHistory ? ` · ${run.history} history entries` : ""}`;
+        detail = `${run.imported} imported${run.already ? ` · ${run.already} already here` : ""}${withHistory ? ` · ${run.history} history entries` : ""}`;
         actions.appendChild(next("Continue", leave));
       } else {
         title("Some items didn’t import", "Nothing in your old browser was changed.");
@@ -2068,7 +2067,7 @@
       title("Bring your stuff along", "Import from another browser.");
       const list = el("div", "onb-list");
       list.setAttribute("role", "radiogroup");
-      for (const [id, name, hint] of ONBOARDING_SOURCES) {
+      for (const { id, name, detail: hint } of state.importSources) {
         const row = el("button", `onb-option${state.onboardingSource === id ? " active" : ""}`, null);
         row.type = "button";
         row.setAttribute("role", "radio");
@@ -2506,12 +2505,26 @@
         }
         return true;
       }
+      if (ev.type === "import_sources") {
+        state.importSources = ev.sources || [];
+        if (!state.importSources.some((s) => s.id === state.onboardingSource)) {
+          state.onboardingSource = state.importSources[0]?.id || "file";
+        }
+        if (currentPanel === "onboarding" || currentPanel === "bookmarks") renderCurrentPanel();
+        return true;
+      }
       if (ev.type === "import_result") {
+        if (ev.cancelled) {
+          state.importState = null;
+          if (currentPanel === "onboarding") renderCurrentPanel();
+          return true;
+        }
         if (state.importState && state.importState.source === ev.source) {
           state.importState = {
             source: ev.source,
             status: ev.error ? "failed" : "done",
             imported: ev.imported,
+            already: ev.already,
             history: ev.history,
             error: ev.error,
           };

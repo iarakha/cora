@@ -59,7 +59,7 @@ pub fn set_titlebar_hidden(window: &tao::window::Window, hidden: bool) -> Result
     appearance::set_titlebar_hidden(window, hidden)
 }
 
-pub use dialogs::{choose_backup_file, choose_export_folder};
+pub use dialogs::{choose_backup_file, choose_bookmarks_file, choose_export_folder};
 pub use download::{DownloadConfig, DownloadEvent, choose_folder, set_download_config};
 #[cfg(debug_assertions)]
 pub use harness::{Mouse, background_window, draw_unseen, post_mouse};

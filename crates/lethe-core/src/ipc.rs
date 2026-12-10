@@ -178,6 +178,8 @@ pub enum Command {
         folder_id: Option<i64>,
         query: String,
     },
+    /// Which browsers can be imported from; answered with `ImportSources`.
+    ImportSourcesQuery,
     BookmarksImport {
         source: String,
         /// Also bring over recent history (FR-BKM-03); only when the user ticked it.
@@ -450,6 +452,13 @@ pub struct SitePermissionView {
     pub decision: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ImportSourceView {
+    pub id: String,
+    pub name: String,
+    pub detail: String,
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct SearchEngineView {
     pub name: String,
@@ -531,9 +540,17 @@ pub enum Event {
         source: String,
         /// Bookmarks saved.
         imported: usize,
+        /// Bookmarks that were here already and stay as they are.
+        already: usize,
         /// History addresses added; `None` when history was not asked for.
         history: Option<usize>,
         error: Option<String>,
+        /// The person closed the file dialog.
+        cancelled: bool,
+    },
+    /// Answer to `ImportSourcesQuery`.
+    ImportSources {
+        sources: Vec<ImportSourceView>,
     },
     Response {
         id: u64,

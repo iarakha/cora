@@ -273,56 +273,165 @@ pub fn save_html_to_downloads(title: &str, html: &str) -> Result<PathBuf, String
     Err("could not allocate filename".into())
 }
 
-/// Import bookmarks from local Chrome, Arc, or Safari stores (`FR-BKM-03`).
-/// Returns `Vec<(folder_name, title, url)>`.
-pub fn import_bookmarks(source: &str) -> Result<Vec<(String, String, String)>, String> {
-    let home = std::env::var_os("HOME").ok_or_else(|| "HOME unset".to_owned())?;
-    let lib = PathBuf::from(home).join("Library");
-    match source {
-        "chrome" => {
-            let p = lib.join("Application Support/Google/Chrome/Default/Bookmarks");
-            parse_chromium_bookmarks(&p, "Imported Chrome")
-        }
-        "arc" => {
-            let p = lib.join("Application Support/Arc/User Data/Default/Bookmarks");
-            parse_chromium_bookmarks(&p, "Imported Arc")
-        }
-        "safari" => {
-            let p = lib.join("Safari/Bookmarks.plist");
-            if !p.exists() {
-                return Err(
-                    "Safari bookmarks not accessible or absent (Full Disk Access required)".into(),
-                );
-            }
-            let out = Command::new("/usr/bin/plutil")
-                .args(["-convert", "json", "-o", "-", p.to_string_lossy().as_ref()])
-                .output()
-                .map_err(|e| format!("plutil failed: {e}"))?;
-            if !out.status.success() {
-                return Err(
-                    "Could not read Safari Bookmarks.plist (grant Full Disk Access)".into(),
-                );
-            }
-            let val: serde_json::Value = serde_json::from_slice(&out.stdout)
-                .map_err(|e| format!("invalid Safari JSON: {e}"))?;
-            let mut items = Vec::new();
-            collect_safari_nodes(&val, "Imported Safari", &mut items);
-            Ok(items)
-        }
-        _ => Err(format!("Unsupported import source: {source}")),
-    }
+/// Chromium browsers Lethe can import from: id, name, data folder under Application Support.
+const CHROMIUM_BROWSERS: [(&str, &str, &str); 5] = [
+    ("chrome", "Google Chrome", "Google/Chrome"),
+    ("dia", "Dia", "Dia/User Data"),
+    ("brave", "Brave", "BraveSoftware/Brave-Browser"),
+    ("edge", "Microsoft Edge", "Microsoft Edge"),
+    ("arc", "Arc", "Arc/User Data"),
+];
+
+/// A place the Import screens can offer (`FR-BKM-03`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImportSource {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub detail: String,
 }
 
-/// Where another browser keeps its history (`FR-BKM-03`).
-pub fn history_file(source: &str) -> Option<PathBuf> {
-    let lib = PathBuf::from(std::env::var_os("HOME")?).join("Library");
-    let file = match source {
-        "chrome" => "Application Support/Google/Chrome/Default/History",
-        "arc" => "Application Support/Arc/User Data/Default/History",
-        "safari" => "Safari/History.db",
-        _ => return None,
+type Imported = Vec<(String, String, String)>;
+
+fn library() -> Option<PathBuf> {
+    Some(PathBuf::from(std::env::var_os("HOME")?).join("Library"))
+}
+
+fn chromium_browser(source: &str) -> Option<(&'static str, &'static str)> {
+    CHROMIUM_BROWSERS
+        .iter()
+        .find(|(id, ..)| *id == source)
+        .map(|(_, name, folder)| (*name, *folder))
+}
+
+/// The `Default` and `Profile N` folders of a Chromium browser.
+fn profile_folders(lib: &std::path::Path, folder: &str) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(lib.join("Application Support").join(folder)) else {
+        return Vec::new();
     };
-    Some(lib.join(file))
+    let mut found: Vec<PathBuf> = entries
+        .filter_map(Result::ok)
+        .filter(|entry| {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            name == "Default" || name.starts_with("Profile ")
+        })
+        .map(|entry| entry.path())
+        .collect();
+    found.sort();
+    found
+}
+
+/// Bookmarks of every profile, each address once. `None` when no profile has a bookmarks file.
+fn chromium_bookmarks(profiles: &[PathBuf], name: &str) -> Option<Result<Imported, String>> {
+    let files: Vec<PathBuf> = profiles
+        .iter()
+        .map(|p| p.join("Bookmarks"))
+        .filter(|p| p.is_file())
+        .collect();
+    if files.is_empty() {
+        return None;
+    }
+    let mut items = Vec::new();
+    let mut failure = None;
+    for file in files {
+        match parse_chromium_bookmarks(&file, &format!("Imported {name}")) {
+            Ok(found) => items.extend(found),
+            Err(message) => failure = Some(message),
+        }
+    }
+    let mut seen = std::collections::HashSet::new();
+    items.retain(|(_, _, url): &(String, String, String)| seen.insert(url.clone()));
+    Some(match failure {
+        Some(message) if items.is_empty() => Err(message),
+        _ => Ok(items),
+    })
+}
+
+/// The browsers with something to import on this Mac, then Safari and a bookmarks file.
+pub fn import_sources() -> Vec<ImportSource> {
+    library().map_or_else(Vec::new, |lib| import_sources_in(&lib))
+}
+
+fn import_sources_in(lib: &std::path::Path) -> Vec<ImportSource> {
+    let mut sources = Vec::new();
+    for (id, name, folder) in CHROMIUM_BROWSERS {
+        let profiles = profile_folders(lib, folder);
+        let count = match chromium_bookmarks(&profiles, name) {
+            Some(Ok(items)) => items.len(),
+            _ => 0,
+        };
+        let detail = match count {
+            0 if profiles.iter().any(|p| p.join("History").is_file()) => {
+                "No bookmarks, history only".to_owned()
+            }
+            0 => continue,
+            1 => "1 bookmark".to_owned(),
+            n => format!("{n} bookmarks"),
+        };
+        sources.push(ImportSource { id, name, detail });
+    }
+    // Opening is the test: macOS refuses without Full Disk Access although the file is there.
+    let safari = std::fs::File::open(lib.join("Safari/Bookmarks.plist")).is_ok();
+    sources.push(ImportSource {
+        id: "safari",
+        name: "Safari",
+        detail: if safari {
+            "Bookmarks".to_owned()
+        } else {
+            "macOS blocks this: export from Safari, then pick the file".to_owned()
+        },
+    });
+    sources.push(ImportSource {
+        id: "file",
+        name: "Bookmarks file",
+        detail: "HTML exported from any browser".to_owned(),
+    });
+    sources
+}
+
+/// Import bookmarks from another browser's local files (`FR-BKM-03`).
+/// Returns `Vec<(folder_name, title, url)>`.
+pub fn import_bookmarks(source: &str) -> Result<Imported, String> {
+    let lib = library().ok_or_else(|| "HOME unset".to_owned())?;
+    if let Some((name, folder)) = chromium_browser(source) {
+        return chromium_bookmarks(&profile_folders(&lib, folder), name)
+            .unwrap_or_else(|| Err(format!("{name} has no bookmarks on this Mac")));
+    }
+    if source != "safari" {
+        return Err(format!("Unsupported import source: {source}"));
+    }
+    const BLOCKED: &str = "macOS does not let Lethe read Safari's bookmarks. In Safari, export them \
+        from the File menu, then import that HTML file here";
+    let p = lib.join("Safari/Bookmarks.plist");
+    let out = Command::new("/usr/bin/plutil")
+        .args(["-convert", "json", "-o", "-", p.to_string_lossy().as_ref()])
+        .output()
+        .map_err(|e| format!("plutil failed: {e}"))?;
+    if !out.status.success() {
+        return Err(BLOCKED.into());
+    }
+    let val: serde_json::Value =
+        serde_json::from_slice(&out.stdout).map_err(|e| format!("invalid Safari JSON: {e}"))?;
+    let mut items = Vec::new();
+    collect_safari_nodes(&val, "Imported Safari", &mut items);
+    Ok(items)
+}
+
+/// Where another browser keeps its history, one file per profile (`FR-BKM-03`).
+pub fn history_files(source: &str) -> Vec<PathBuf> {
+    let Some(lib) = library() else {
+        return Vec::new();
+    };
+    if source == "safari" {
+        return vec![lib.join("Safari/History.db")];
+    }
+    chromium_browser(source).map_or_else(Vec::new, |(_, folder)| {
+        profile_folders(&lib, folder)
+            .iter()
+            .map(|p| p.join("History"))
+            .filter(|p| p.is_file())
+            .collect()
+    })
 }
 
 fn parse_chromium_bookmarks(
@@ -530,5 +639,43 @@ pub fn is_default_browser() -> bool {
         };
         let bid: Option<Retained<NSString>> = msg_send![&*target_bundle, bundleIdentifier];
         bid.is_some_and(|s| s.to_string() == "app.lethebrowser.Lethe")
+    }
+}
+
+#[cfg(test)]
+mod import_tests {
+    use super::*;
+
+    fn bookmarks(urls: &[&str]) -> String {
+        let children: Vec<String> = urls
+            .iter()
+            .map(|u| format!(r#"{{"type":"url","name":"n","url":"{u}"}}"#))
+            .collect();
+        format!(
+            r#"{{"roots":{{"bookmark_bar":{{"type":"folder","name":"Bar","children":[{}]}}}}}}"#,
+            children.join(",")
+        )
+    }
+
+    #[test]
+    fn every_profile_is_read_and_each_address_once() -> std::io::Result<()> {
+        let lib = std::env::temp_dir().join(format!("lethe-import-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&lib);
+        let dia = lib.join("Application Support/Dia/User Data");
+        for (profile, urls) in [
+            ("Default", vec!["https://a.test/", "https://b.test/"]),
+            ("Profile 3", vec!["https://b.test/", "https://c.test/"]),
+            ("System Profile", vec!["https://hidden.test/"]),
+        ] {
+            std::fs::create_dir_all(dia.join(profile))?;
+            std::fs::write(dia.join(profile).join("Bookmarks"), bookmarks(&urls))?;
+        }
+        let sources = import_sources_in(&lib);
+        let ids: Vec<&str> = sources.iter().map(|s| s.id).collect();
+        assert_eq!(ids, ["dia", "safari", "file"]);
+        assert_eq!(sources[0].detail, "3 bookmarks");
+        assert!(sources[1].detail.starts_with("macOS blocks"));
+        std::fs::remove_dir_all(&lib)?;
+        Ok(())
     }
 }

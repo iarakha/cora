@@ -1031,24 +1031,51 @@ pub fn cleanup_download_list(store: Option<&Store>, settings: &Settings) -> bool
 fn import_from_browser(app: &mut App, wid: WindowId, source: &str, with_history: bool) {
     let mut problems = Vec::new();
     let mut imported = 0;
-    match web_ops::import_bookmarks(source) {
+    let mut already = 0;
+    let found = if source == "file" {
+        let Some(path) = lethe_platform_macos::choose_bookmarks_file() else {
+            if let Some(win) = app.windows.get(&wid) {
+                win.push_event(&Event::ImportResult {
+                    source: source.to_owned(),
+                    imported: 0,
+                    already: 0,
+                    history: None,
+                    error: None,
+                    cancelled: true,
+                });
+            }
+            return;
+        };
+        read_bookmarks_file(&path)
+    } else {
+        web_ops::import_bookmarks(source)
+    };
+    match found {
         Ok(items) => {
             let total = items.len();
             if let Some(s) = &app.store {
                 for (folder, title, url) in items {
+                    // A bookmark that is already here keeps its folder and title.
+                    if s.find_bookmark_by_url(&url).ok().flatten().is_some() {
+                        already += 1;
+                        continue;
+                    }
                     let folder = s.create_bookmark_folder(&folder).ok();
                     if s.save_bookmark(&url, &title, folder).is_ok() {
                         imported += 1;
                     }
                 }
             }
-            if imported < total {
-                problems.push(format!("{} bookmarks could not be saved", total - imported));
+            if imported + already < total {
+                problems.push(format!(
+                    "{} bookmarks could not be saved",
+                    total - imported - already
+                ));
             }
         }
         Err(message) => problems.push(message),
     }
-    let history = with_history.then(|| {
+    let history = (with_history && source != "file").then(|| {
         import_history(app, source).unwrap_or_else(|message| {
             problems.push(message);
             0
@@ -1064,16 +1091,21 @@ fn import_from_browser(app: &mut App, wid: WindowId, source: &str, with_history:
     win.push_event(&Event::ImportResult {
         source: source.to_owned(),
         imported,
+        already,
         history,
         error: error.clone(),
+        cancelled: false,
     });
     push_bookmarks_data(win, app.store.as_ref(), None, "");
     let mut summary = format!("Imported {imported} bookmarks");
+    if already > 0 {
+        summary.push_str(&format!(" ({already} already here)"));
+    }
     if let Some(count) = history {
         summary.push_str(&format!(" and {count} history entries"));
     }
     win.push_event(&match error {
-        Some(detail) if imported == 0 && history.unwrap_or(0) == 0 => Event::Toast {
+        Some(detail) if imported + already == 0 && history.unwrap_or(0) == 0 => Event::Toast {
             level: ToastLevel::Warning,
             message: "Import unavailable".into(),
             detail: Some(detail),
@@ -1086,6 +1118,18 @@ fn import_from_browser(app: &mut App, wid: WindowId, source: &str, with_history:
     });
 }
 
+fn read_bookmarks_file(path: &Path) -> Result<Vec<(String, String, String)>, String> {
+    let raw = std::fs::read_to_string(path).map_err(|e| format!("Could not read the file: {e}"))?;
+    let items = lethe_core::backup::parse_bookmarks_html(&raw);
+    if items.is_empty() {
+        return Err("No bookmarks found in that file".into());
+    }
+    Ok(items
+        .into_iter()
+        .map(|item| (item.folder, item.title, item.url))
+        .collect())
+}
+
 fn import_history(app: &mut App, source: &str) -> Result<usize, String> {
     use lethe_store::import::{HistoryFormat, read_history};
     let unreadable = if source == "safari" {
@@ -1093,7 +1137,6 @@ fn import_history(app: &mut App, source: &str) -> Result<usize, String> {
     } else {
         "History could not be read"
     };
-    let file = web_ops::history_file(source).ok_or(unreadable)?;
     // The copy holds browsing history, so it stays inside Lethe's own folder until removed.
     let scratch = app.settings_path.with_file_name("import-tmp");
     let format = if source == "safari" {
@@ -1101,11 +1144,25 @@ fn import_history(app: &mut App, source: &str) -> Result<usize, String> {
     } else {
         HistoryFormat::Chromium
     };
-    let visits =
-        read_history(format, &file, &scratch, lethe_core::archive::now_ms()).map_err(|e| {
-            tracing::warn!(%e, "history import failed");
-            unreadable.to_owned()
-        })?;
+    let mut visits = Vec::new();
+    let mut read_any = false;
+    for file in web_ops::history_files(source) {
+        match read_history(format, &file, &scratch, lethe_core::archive::now_ms()) {
+            Ok(found) => {
+                read_any = true;
+                visits.extend(found);
+            }
+            Err(e) => tracing::warn!(%e, "history import failed"),
+        }
+    }
+    if !read_any {
+        return Err(unreadable.to_owned());
+    }
+    // Several profiles: newest first, each address once, within the same limit.
+    visits.sort_by_key(|visit| std::cmp::Reverse(visit.visited_at_ms));
+    let mut seen = std::collections::HashSet::new();
+    visits.retain(|visit| seen.insert(visit.url.clone()));
+    visits.truncate(lethe_store::import::MAX_VISITS);
     let store = app.store.as_mut().ok_or(unreadable)?;
     store.import_history(&visits).map_err(|e| {
         tracing::warn!(%e, "history import not saved");
@@ -1296,6 +1353,20 @@ pub fn handle_m3_m4_command(
         Command::BookmarksQuery { folder_id, query } => {
             if let Some(win) = app.windows.get(&wid) {
                 push_bookmarks_data(win, app.store.as_ref(), folder_id, &query);
+            }
+            return Some(Ok(()));
+        }
+        Command::ImportSourcesQuery => {
+            if let Some(win) = app.windows.get(&wid) {
+                let sources = web_ops::import_sources()
+                    .into_iter()
+                    .map(|s| lethe_core::ipc::ImportSourceView {
+                        id: s.id.to_owned(),
+                        name: s.name.to_owned(),
+                        detail: s.detail,
+                    })
+                    .collect();
+                win.push_event(&Event::ImportSources { sources });
             }
             return Some(Ok(()));
         }

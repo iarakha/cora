@@ -18,6 +18,14 @@ pub fn choose_backup_file() -> Option<PathBuf> {
         .pick_file()
 }
 
+/// Ask for a bookmarks HTML file exported by another browser. `None` when the person cancels.
+pub fn choose_bookmarks_file() -> Option<PathBuf> {
+    rfd::FileDialog::new()
+        .set_title("Choose a bookmarks file")
+        .add_filter("Bookmarks (HTML)", &["html", "htm"])
+        .pick_file()
+}
+
 /// Closing the last private window would stop `count` downloads. True when the person agrees.
 pub(crate) fn confirm_cancel_downloads(count: usize) -> bool {
     let title = if count == 1 {

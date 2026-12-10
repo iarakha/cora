@@ -2863,7 +2863,8 @@ body[data-sidebar="collapsed"] #panel-overlay.is-page {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  /* `safe`: a long list of browsers scrolls from the top instead of being cut off. */
+  justify-content: safe center;
   gap: var(--space-xl);
   height: 100%;
   padding: var(--space-2xl);
