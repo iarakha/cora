@@ -400,7 +400,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     dim: getComputedStyle(rows[0].querySelector('.tab-icon-slot')).opacity,
                                     pin: pin.getAttribute('aria-label'),
                                     letter: rows[0].querySelector('.tab-letter')?.textContent,
-                                    tip: rows[0].title.endsWith('Sleeping · Click to wake')
+                                    tip: rows[0].title.endsWith('Sleeping · Click to wake'),
+                                    // A normal window shows neither the private banner nor the split bar.
+                                    quiet: ['.private-banner', '.split-bar'].every(
+                                        s => getComputedStyle(document.querySelector(s)).display === 'none')
                                 });
                             })()"#,
                             move |res| {
@@ -415,7 +418,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             && plain.contains(r#", asleep","activeLabel":null"#)
                             && plain.contains(r#""dim":"0.5""#)
                             && plain.contains("pinned tab, asleep")
-                            && plain.contains(r#""letter":"S","tip":true"#);
+                            && plain.contains(r#""letter":"S","tip":true,"quiet":true"#);
                         results.push(("FR-TAB-13-ASLEEP-MARK", ok, dom));
                         stage = Stage::Done;
                     }

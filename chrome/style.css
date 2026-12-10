@@ -1586,7 +1586,10 @@ body[data-fullscreen="true"] .win-min svg { display: none !important; }
 
 .private-banner[hidden],
 .split-bar[hidden],
-.sidebar-footer[hidden],
+.sidebar-footer[hidden] {
+  display: none;
+}
+
 .split-bar {
   display: flex;
   align-items: center;
