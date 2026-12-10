@@ -191,6 +191,8 @@ enum Command {
     FindStep { forward: bool },
     HistoryList { query: Option<String>, limit: u32 },
     BookmarkAdd { url: String, title: String, folder: Option<i64> },
+    // Sidebar tree (FR-BKM-04): BookmarkTreeQuery, BookmarkTreeView, BookmarkOpen, BookmarkRename,
+    // BookmarkMove, BookmarkFolderNew / Rename / Move / Delete
     SettingsGet { key: String },
     SettingsSet { key: String, value: serde_json::Value },
     DownloadAction { id: i64, action: DownloadOp }, // pause, resume, cancel, retry, show, clear
@@ -405,7 +407,7 @@ Notes:
 - Private window writes nothing to these tables (FR-SEC-06).
 - Passwords (FR-SEC-07, P2) live in the operating system's secure storage (macOS Keychain in 1.0.0), not in SQLite.
 - Cookies and cache belong to WebKit's `WKWebsiteDataStore`, not to Lethe's DB. FR-HIS-03 clears them through the data store API, and deletes matching `history` rows in SQL.
-- Migration `user_version = 1` is this schema. Later versions add tables; `user_version = 4` adds `session_icons(position, icon)` for the icons of restored tabs.
+- Migration `user_version = 1` is this schema. Later versions add tables; `user_version = 4` adds `session_icons(position, icon)` for the icons of restored tabs; `user_version = 5` adds `ui_state(key, value)` for which bookmark folders are open and the folder used last. Folders nest through `parent_id`; the top-level folder named `Bookmarks` holds what has no folder and is drawn as the top level of the sidebar tree (`chrome/tree.js`). A folder cannot be moved into its own subtree, and deleting one deletes its content.
 
 ### 4.2 Settings schema (`settings.toml`, schema_version = 1)
 

@@ -114,6 +114,7 @@ Conventions:
 | TC-UI-MAIN-SIDEBAR-OPEN-11 | FR-NAV-01 | Main / Sidebar Open (address bar in the header) | Address bar with long URL (D) | URL in URL style 13/18; host visible, path truncated end; no wrapping onto a second line (GAP-02) | TOL-TYPE |
 | TC-UI-MAIN-SIDEBAR-OPEN-12 | FR-TAB-01 | Main / Sidebar Open | New tab control (D, H) | "New tab" row at the end of the tab list (16 px plus icon and the text "New tab", text/tertiary, 34 px high, hover fill bg/hover) as in Figma 17:12297; tooltip with the shortcut. Replaces the former icon-only button in the brand row (changed 2026-12-09 on Kay's request) | TOL-COLOR |
 | TC-UI-MAIN-SIDEBAR-OPEN-13 | FR-TAB-01 | Main / Sidebar Open | Empty tab list (Em) | Tab list area shows Caption text in text/tertiary only if contrast passes (see §5.2; currently fails, use text/secondary) | TOL-COLOR |
+| TC-UI-MAIN-SIDEBAR-OPEN-14 | FR-BKM-04 | Main / Address Bar on Top | Bookmarks section under the pinned tabs (D, H, F, A) | Header in Caption text/secondary with a chevron; rows 28 px, 12 px indent per level, folder or site icon and title; at most 40% of the window; one divider above the tab list | TOL-POS, TOL-COLOR |
 
 #### MAIN-SIDEBAR-COLLAPSED-PEEK (Figma frame: `Main / Sidebar Collapsed + Peek`)
 
@@ -153,7 +154,7 @@ Conventions:
 
 | TC ID | PRD FR ID | Figma frame | Check | Expected | Tolerance |
 |---|---|---|---|---|---|
-| TC-UI-SIDEBAR-TAB-CONTEXT-MENU-STATES-01 | FR-TAB-05 | Sidebar / Tab Context Menu + States | Menu items: Pin/Unpin, Duplicate, Mute/Unmute, Copy link, Move to new window, Close, Close others, Close below | Eight items in order; separators per Figma; Close in danger only if Figma says so (otherwise text/primary) | Visual |
+| TC-UI-SIDEBAR-TAB-CONTEXT-MENU-STATES-01 | FR-TAB-05 | Sidebar / Tab Context Menu + States | Menu items: Pin/Unpin, Duplicate, Mute/Unmute, Copy link, Move to new window, Close, Close others, Close below | Eight items in order (pinned tab: seven, ending in Close and unpin); separators per Figma; Close in danger only if Figma says so (otherwise text/primary) | Visual |
 | TC-UI-SIDEBAR-TAB-CONTEXT-MENU-STATES-02 | FR-TAB-05 | Sidebar / Tab Context Menu + States | Item hover (H) and keyboard highlight (F) | Fill bg/elevated; focus ring on keyboard highlight | TOL-COLOR |
 | TC-UI-SIDEBAR-TAB-CONTEXT-MENU-STATES-03 | FR-TAB-05 | Sidebar / Tab Context Menu + States | Disabled item (Dis), e.g. Close below on last tab | Text tertiary is not sufficient (3.05:1 on elevated); use disabled token per §5.2 with exemption note | TOL-COLOR |
 | TC-UI-SIDEBAR-TAB-CONTEXT-MENU-STATES-04 | FR-TAB-02 | Sidebar / Tab Context Menu + States | Tab row states: D, H, A, F, Loading, Muted, Pinned unread dot | Each state matches its Figma variant; active indicator ≥ 3:1 (§5.2) | TOL-COLOR, TOL-POS |
@@ -459,7 +460,7 @@ Common checks for all Settings frames (applied to every case below):
 | Error · Site can’t be reached | 2 | D, F |
 | Error · Insecure connection | 3 | D, F |
 
-Total: 33 frames, 129 visual cases (before 1.0.0). Added in §3.10: 21 frames, 22 visual cases. Added 2026-12-09 in §3.8: 4 shared error page cases. Added 2026-12-10: 1 sleeping tab case. Frames with a state missing from Figma (e.g. error on Add bookmark) are marked GAP and not counted as passed.
+Total: 33 frames, 129 visual cases (before 1.0.0). Added in §3.10: 21 frames, 22 visual cases. Added 2026-12-09 in §3.8: 4 shared error page cases. Added 2026-12-10: 1 sleeping tab case and 1 sidebar bookmarks case. Frames with a state missing from Figma (e.g. error on Add bookmark) are marked GAP and not counted as passed.
 
 ---
 

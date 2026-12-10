@@ -161,6 +161,8 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-TAB-03-02 | FR-TAB-03 | Drag tab into pinned area pins it | Two unpinned tabs | 1) Drag tab 1 onto pinned area | Tab 1 pinned; drop outside areas cancels with no change | Manual | P0 |
 | TC-FR-TAB-03-03 | FR-TAB-03 | Unpin returns tab to list at its position | Pinned tab 2 of list ordering | 1) Right-click pinned tab<br>2) Choose Unpin | Tab returns to normal list at previous index | Manual | P0 |
 | TC-FR-TAB-03-04 | FR-TAB-03 | Pinned tabs stay single level (no nesting) | Pinned grid with 4 tabs | 1) Attempt to drag a pinned tab onto another pinned tab | No nesting, folders, or second grid level created; order changes only | Manual | P0 |
+| TC-FR-TAB-03-05 | FR-TAB-03 | Closing a pinned tab keeps the pin | One pinned tab, active | 1) Press Cmd+W<br>2) Click the dimmed tile<br>3) Quit and reopen Lethe after closing it again | Another tab is shown and the tile stays, dimmed; the click loads its address; after restart the pin is still there, dimmed | Manual | P0 |
+| TC-FR-TAB-03-06 | FR-TAB-03 | Closing another tab does not load a closed pin | A closed pin and one other tab | 1) Close the other tab | A new tab opens; the pin stays unloaded | Auto (unit) | P0 |
 | TC-FR-TAB-04-01 | FR-TAB-04 | Loading spinner and audio indicator | Fixture /media.html auto-plays audio | 1) Open /media.html<br>2) Observe row during load<br>3) Observe after audio starts | Spinner during load; audio icon while playing | Manual | P1 |
 | TC-FR-TAB-04-02 | FR-TAB-04 | Mute from context menu shows muted icon | Audio playing in tab 1 | 1) Right-click tab 1<br>2) Choose Mute | Muted icon shown; audio silent; Unmute reverses it | Manual | P1 |
 | TC-FR-TAB-04-03 | FR-TAB-04 | Unread dot on pinned tab after background change | Pinned tab on /counter.html; another tab active | 1) Pin /counter.html<br>2) Switch to other tab<br>3) Trigger page update | Unread dot appears on pinned tab; clears when tab is activated | Manual | P1 |
@@ -169,6 +171,7 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-TAB-05-02 | FR-TAB-05 | Close below closes only tabs below | Tabs 1 to 5; right-click tab 2 | 1) Choose Close below | Tabs 3 to 5 close; tabs 1 and 2 remain | Manual | P1 |
 | TC-FR-TAB-05-03 | FR-TAB-05 | Move to new window keeps history | Tab with 3 history entries | 1) Right-click tab<br>2) Choose Move to new window<br>3) Press Back twice | Tab moves into new window; Back navigates through original history | Manual | P1 |
 | TC-FR-TAB-05-04 | FR-TAB-05 | Mute and Unmute toggle label | Tab playing audio | 1) Open context menu<br>2) Choose Mute<br>3) Reopen context menu | Menu item now reads Unmute | Manual | P1 |
+| TC-FR-TAB-05-05 | FR-TAB-05 | Pinned tab menu | One pinned tab | 1) Right-click the tile<br>2) Choose Close and unpin | No Close others or Close below; the tab and its pin are removed | Auto (`m2_verify`, item count) + manual | P1 |
 | TC-FR-TAB-06-01 | FR-TAB-06 | Drag reorders tabs within list | Tabs A B C in order | 1) Drag C above A | Order becomes C A B; active tab unchanged; order persists after relaunch | Manual | P1 |
 | TC-FR-TAB-06-02 | FR-TAB-06 | Drag between pinned and normal areas | One pinned, two normal tabs | 1) Drag normal tab into pinned grid<br>2) Drag pinned tab into list | Both moves succeed; pinned state follows area | Manual | P1 |
 | TC-FR-TAB-06-03 | FR-TAB-06 | Drop on own position is no-op | Tabs A B C | 1) Drag B and drop at its own position | No change in order; no duplicate or lost tab | Manual | P1 |
@@ -288,11 +291,13 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-BKM-01-03 | FR-BKM-01 | Remove deletes existing bookmark | Bookmark for /ok exists | 1) Cmd+D on /ok<br>2) Click Remove | Bookmark deleted; star unfilled | Manual | P0 |
 | TC-FR-BKM-01-04 | FR-BKM-01 | Empty name rejected | Popover open | 1) Clear name<br>2) Click Save | Save disabled or validation message; no bookmark stored | Manual | P0 |
 | TC-FR-BKM-01-05 | FR-BKM-01 | Bookmark file write atomic (integration) | Temp profile dir | 1) Run cargo test --test bookmarks_store atomic<br>2) Simulate failure during write | Previous bookmark file intact; no truncated file | Auto | P0 |
+| TC-FR-BKM-01-06 | FR-BKM-01 | Last folder offered again | Nested folders | 1) Cmd+D, save into a subfolder<br>2) Cmd+D on another page | The same subfolder is preselected | Manual | P1 |
 | TC-FR-BKM-02-01 | FR-BKM-02 | Folder list shows counts | Folders Work (3), Read (1) | 1) Open Bookmarks | Folder list shows Work 3 and Read 1 | Manual | P1 |
 | TC-FR-BKM-02-02 | FR-BKM-02 | Search filters rows | Bookmarks include 'Lethe docs' | 1) Type 'cora' in search | Only matching rows shown across folders | Manual | P1 |
 | TC-FR-BKM-02-03 | FR-BKM-02 | Edit name and delete row | Bookmark row present | 1) Edit name to 'Renamed'<br>2) Delete a different row | Name updated; deleted row gone; counts update | Manual | P1 |
 | TC-FR-BKM-02-04 | FR-BKM-02 | Edge: folder with 2000 bookmarks scrolls and searches | Fixture import of 2000 bookmarks | 1) Open folder<br>2) Scroll to end<br>3) Search 'bm-1999' | Scroll smooth; search returns single row | Manual | P1 |
 | TC-FR-BKM-02-05 | FR-BKM-02 | Sidebar button opens Bookmarks | Sidebar open | 1) Click the bookmark icon at the bottom of the sidebar | Bookmarks page opens | Auto (layout, `m3_m4_verify`) + manual | P1 |
+| TC-FR-BKM-02-06 | FR-BKM-02 | Nested folder list | Folders four levels deep | 1) Open Bookmarks<br>2) Select the top folder | Folders are indented by level; counts include subfolders; all their bookmarks are listed | Manual | P1 |
 | TC-FR-BKM-03-01 | FR-BKM-03 | Import from Chrome bookmark file | Chrome Bookmarks JSON fixture in profile location | 1) Bookmarks > Import from…<br>2) Choose Chrome | Bookmarks imported with folders preserved; count matches fixture | Manual | P2 |
 | TC-FR-BKM-03-02 | FR-BKM-03 | Import from Safari bookmarks plist | Safari fixture Bookmarks.plist | 1) Import Safari fixture | Bookmarks imported; count matches fixture | Manual | P2 |
 | TC-FR-BKM-03-03 | FR-BKM-03 | Import with malformed file fails safely | Truncated JSON fixture | 1) Import truncated fixture | Error toast shown; no partial import; app stable | Manual | P2 |
@@ -300,6 +305,13 @@ Auto cases name the Rust test target or script they require. Those targets are c
 | TC-FR-BKM-03-05 | FR-BKM-03 | History only when ticked | Chrome profile with history | 1) Import without ticking<br>2) Tick "Also import history" and import again | First: no history added. Second: addresses of the last 90 days appear in History; importing again adds none | Manual | P2 |
 | TC-FR-BKM-03-06 | FR-BKM-03 | Every profile, each address once | Chromium browser with two profiles sharing an address | 1) Import it | All addresses of both profiles, none twice | Auto (unit) | P2 |
 | TC-FR-BKM-03-07 | FR-BKM-03 | Import from a bookmarks file | HTML file exported by any browser | 1) Import from… > Bookmarks file<br>2) Pick the file<br>3) Repeat and cancel | Bookmarks added with folders; cancel changes nothing and shows no error | Manual | P2 |
+| TC-FR-BKM-03-08 | FR-BKM-03 | Import keeps nesting | Fixture with folders four levels deep and one loose bookmark | 1) Import it | Same tree; the loose bookmark is at the top level | Auto (unit) | P1 |
+| TC-FR-BKM-03-09 | FR-BKM-03 | Restore folder structure | Bookmarks saved flat by an older build | 1) Import from… > Restore folder structure from the same browser<br>2) Repeat | Bookmarks move into the source's folders, none duplicated, no empty folders left; the second run says the folders already match | Manual | P2 |
+| TC-FR-BKM-04-01 | FR-BKM-04 | Section and folders remember their state | Nested bookmarks | 1) Open Bookmarks in the sidebar and two folders<br>2) Quit and reopen Lethe | The section and the same folders are open | Manual | P1 |
+| TC-FR-BKM-04-02 | FR-BKM-04 | Click opens or reuses a tab | Tree open | 1) Click a bookmark<br>2) Cmd+click another<br>3) Click the first again | A new tab; then a background tab; then the first tab is shown without a duplicate | Manual | P1 |
+| TC-FR-BKM-04-03 | FR-BKM-04 | Folder actions | Tree open | 1) Right-click a folder > New bookmark folder, type a name, Enter<br>2) Rename, then Esc<br>3) Delete a folder with content | Folder created; Esc keeps the old name; delete asks with the item count and removes the content | Manual | P1 |
+| TC-FR-BKM-04-04 | FR-BKM-04 | Drag to move | Nested folders | 1) Drag a bookmark onto a folder<br>2) Drag a folder onto its own subfolder | The bookmark moves; the folder drop is refused | Auto (unit, store) + manual | P1 |
+| TC-FR-BKM-04-05 | FR-BKM-04 | Drag a tab to bookmark it | One page open, a folder in the tree | 1) Drag the tab onto the folder | Bookmark saved in that folder | Manual | P2 |
 
 ### SEC
 
@@ -548,9 +560,9 @@ Generated by script from 02-PRD.md (FR/NFR IDs) and the test case table above. C
 | FR-NAV-08 | P2 | 2 | TC-FR-NAV-08-01, TC-FR-NAV-08-02 |
 | FR-TAB-01 | P0 | 5 | TC-FR-TAB-01-01, TC-FR-TAB-01-02, TC-FR-TAB-01-03, TC-FR-TAB-01-04, TC-FR-TAB-01-05 |
 | FR-TAB-02 | P0 | 3 | TC-FR-TAB-02-01, TC-FR-TAB-02-02, TC-FR-TAB-02-03 |
-| FR-TAB-03 | P0 | 4 | TC-FR-TAB-03-01, TC-FR-TAB-03-02, TC-FR-TAB-03-03, TC-FR-TAB-03-04 |
+| FR-TAB-03 | P0 | 6 | TC-FR-TAB-03-01, TC-FR-TAB-03-02, TC-FR-TAB-03-03, TC-FR-TAB-03-04, TC-FR-TAB-03-05, TC-FR-TAB-03-06 |
 | FR-TAB-04 | P1 | 4 | TC-FR-TAB-04-01, TC-FR-TAB-04-02, TC-FR-TAB-04-03, TC-FR-TAB-04-04 |
-| FR-TAB-05 | P1 | 4 | TC-FR-TAB-05-01, TC-FR-TAB-05-02, TC-FR-TAB-05-03, TC-FR-TAB-05-04 |
+| FR-TAB-05 | P1 | 5 | TC-FR-TAB-05-01, TC-FR-TAB-05-02, TC-FR-TAB-05-03, TC-FR-TAB-05-04, TC-FR-TAB-05-05 |
 | FR-TAB-06 | P1 | 3 | TC-FR-TAB-06-01, TC-FR-TAB-06-02, TC-FR-TAB-06-03 |
 | FR-TAB-07 | P1 | 3 | TC-FR-TAB-07-01, TC-FR-TAB-07-02, TC-FR-TAB-07-03 |
 | FR-TAB-08 | P0 | 4 | TC-FR-TAB-08-01, TC-FR-TAB-08-02, TC-FR-TAB-08-03, TC-FR-TAB-08-04 |
@@ -572,9 +584,10 @@ Generated by script from 02-PRD.md (FR/NFR IDs) and the test case table above. C
 | FR-HIS-02 | P0 | 4 | TC-FR-HIS-02-01, TC-FR-HIS-02-02, TC-FR-HIS-02-03, TC-FR-HIS-02-04 |
 | FR-HIS-03 | P0 | 7 | TC-FR-HIS-03-01, TC-FR-HIS-03-02, TC-FR-HIS-03-03, TC-FR-HIS-03-04, TC-FR-HIS-03-05, TC-FR-HIS-03-06, TC-FR-HIS-03-07 |
 | FR-HIS-04 | P2 | 2 | TC-FR-HIS-04-01, TC-FR-HIS-04-02 |
-| FR-BKM-01 | P0 | 5 | TC-FR-BKM-01-01, TC-FR-BKM-01-02, TC-FR-BKM-01-03, TC-FR-BKM-01-04, TC-FR-BKM-01-05 |
-| FR-BKM-02 | P1 | 5 | TC-FR-BKM-02-01, TC-FR-BKM-02-02, TC-FR-BKM-02-03, TC-FR-BKM-02-04, TC-FR-BKM-02-05 |
-| FR-BKM-03 | P2 | 6 | TC-FR-BKM-03-01, TC-FR-BKM-03-02, TC-FR-BKM-03-03, TC-FR-BKM-03-04, TC-FR-BKM-03-05, TC-FR-BKM-03-06, TC-FR-BKM-03-07 |
+| FR-BKM-01 | P0 | 6 | TC-FR-BKM-01-01, TC-FR-BKM-01-02, TC-FR-BKM-01-03, TC-FR-BKM-01-04, TC-FR-BKM-01-05, TC-FR-BKM-01-06 |
+| FR-BKM-02 | P1 | 6 | TC-FR-BKM-02-01, TC-FR-BKM-02-02, TC-FR-BKM-02-03, TC-FR-BKM-02-04, TC-FR-BKM-02-05, TC-FR-BKM-02-06 |
+| FR-BKM-03 | P2 | 9 | TC-FR-BKM-03-01, TC-FR-BKM-03-02, TC-FR-BKM-03-03, TC-FR-BKM-03-04, TC-FR-BKM-03-05, TC-FR-BKM-03-06, TC-FR-BKM-03-07, TC-FR-BKM-03-08, TC-FR-BKM-03-09 |
+| FR-BKM-04 | P1 | 5 | TC-FR-BKM-04-01, TC-FR-BKM-04-02, TC-FR-BKM-04-03, TC-FR-BKM-04-04, TC-FR-BKM-04-05 |
 | FR-SEC-01 | P0 | 3 | TC-FR-SEC-01-01, TC-FR-SEC-01-02, TC-FR-SEC-01-03 |
 | FR-SEC-02 | P1 | 3 | TC-FR-SEC-02-01, TC-FR-SEC-02-02, TC-FR-SEC-02-03 |
 | FR-SEC-03 | P1 | 4 | TC-FR-SEC-03-01, TC-FR-SEC-03-02, TC-FR-SEC-03-03, TC-FR-SEC-03-04 |
@@ -641,8 +654,8 @@ Count summary:
 | FRs in PRD | 81 |
 | P0 / P1 / P2 FRs | 33 / 38 / 10 |
 | NFRs in PRD | 14 |
-| Test cases total | 324 |
-| Auto / Auto and manual / Manual / N/A | 27 / 18 / 276 / 3 |
+| Test cases total | 336 |
+| Auto / Auto and manual / Manual / N/A | 29 / 20 / 284 / 3 |
 | SMOKE cases | 20 |
 | FRs with zero TCs | 0 |
 | NFRs with zero TCs | 0 |

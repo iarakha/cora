@@ -111,6 +111,7 @@ All on branch `feat/lethe-1.0.0`, not pushed. Defects are in 06 section 9.
 | Former name | Cora app bundle and data moved to the Trash |
 | Lighter browser | Hovered-link polling only when needed (`b1ea311`), at most four background tabs awake (`272bf0f`), compared with Chrome, Safari and Twig (see 06) |
 | Default browser and import | Import from every browser on the Mac or a file (`3ef17c8`); "Make default" asks macOS, HTML files open (`52744fe`); Bookmarks button in the sidebar (`31cfab2`) |
+| Bookmarks and pins | Nested folders and a restore choice (`0722b1a`, `f6fc8c5`), bookmark tree in the sidebar (`e8b2718`), pins that survive closing (`b3d9f4d`) |
 
 ## Remaining work
 

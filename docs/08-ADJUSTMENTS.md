@@ -17,6 +17,7 @@ Tanggal: 2026-12-10. Versi: 1.0.0. Daftar kerja untuk hal yang perlu dibetulkan 
 | U-03 | Impor dari browser lain | Tidak ada yang terimpor: Dia dan Brave tidak ada di pilihan, Safari ditolak macOS | Semua browser di Mac ini bisa dipilih, atau dari file HTML | Perbaikan | Tinggi | Selesai |
 | U-04 | Browser default | Tombol hanya membuka System Settings | Lethe bisa dijadikan browser default | Perbaikan | Tinggi | Selesai, konfirmasi macOS belum dicoba |
 | U-05 | Bookmark hasil impor | Bookmark tidak terlihat di Lethe: tidak ada tombol menuju halamannya | Bookmark mudah dibuka dari jendela utama | Perbaikan | Tinggi | Selesai |
+| U-06 | Pin dan bookmark seperti Dia | Pin hilang saat ditutup; folder bookmark hasil impor jadi satu tingkat dan tidak ada di sidebar | Folder bertingkat di sidebar; pin tetap ada saat ditutup | Fitur | Tinggi | Selesai |
 
 ## 2. Tampilan dan pemakaian
 
@@ -56,7 +57,7 @@ Tanggal: 2026-12-10. Versi: 1.0.0. Daftar kerja untuk hal yang perlu dibetulkan 
 
 Sengaja di luar lingkup saat ini (PRD bagian 9). Pindahkan ke bagian 1 bila ingin diprioritaskan.
 
-- Spaces atau folder tab
+- Spaces atau folder tab (grup pin)
 - Ekstensi
 - Sinkronisasi antar perangkat
 - Tema terang dan pilihan warna aksen

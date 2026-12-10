@@ -18,7 +18,7 @@ Goals
 - G5 Stays light with many tabs open (tab sleep, archive, task manager). Brand message: "Stays light, however many tabs you open." (01 OD-13).
 - G6 Open source, free for everyone to use and contribute to.
 Non-goals (MVP)
-- Windows/Linux builds (planned after 1.0.0), mobile, extensions ecosystem, sync accounts, Spaces/folders in sidebar, light theme, custom accent colors, AI assistant/features.
+- Windows/Linux builds (planned after 1.0.0), mobile, extensions ecosystem, sync accounts, Spaces and tab folders (bookmark folders in the sidebar are in, FR-BKM-04), light theme, custom accent colors, AI assistant/features.
 
 ## 3. Target users
 - U1 PRIMARY (Kay, 2026-12-08): developer on Mac who keeps many tabs open, runs local dev servers, and wants the browser to stay light.
@@ -62,9 +62,9 @@ Format: ID | Requirement | Priority | Figma frame.
 ### 6.2 Tabs and sidebar (FR-TAB)
 - FR-TAB-01 | Open new tab (Cmd+T), close tab (Cmd+W), reopen closed tab (Cmd+Shift+T) | P0 | Main / Sidebar Open
 - FR-TAB-02 | Vertical tab list in sidebar; click to switch; active tab visually distinct (contrast AA) | P0 | Sidebar / Tab States
-- FR-TAB-03 | Pinned tabs grid (one level) above tab list; pin/unpin from context menu or drag | P0 | Sidebar / Tab States
+- FR-TAB-03 | Pinned tabs grid (one level) above tab list; pin/unpin from context menu or drag. Closing a pinned tab (Cmd+W, Close) keeps the pin: the page is unloaded, the tile dims and the click loads its address again; only Unpin or "Close and unpin" removes it. Closing another tab never loads a closed pin | P0 | Sidebar / Tab States
 - FR-TAB-04 | Tab states: loading spinner, audio playing, muted, hover with close button, unread dot on pinned | P1 | Sidebar / Tab States. Built 2026-12-10: the audio icon follows every awake tab, not only the visible one
-- FR-TAB-05 | Tab context menu: Pin/Unpin, Duplicate, Mute/Unmute, Copy link, Move to new window, Close, Close others, Close below | P1 | Sidebar / Tab States. Built 2026-12-10: Mute covers the whole page, including media that starts later
+- FR-TAB-05 | Tab context menu: Pin/Unpin, Duplicate, Mute/Unmute, Copy link, Move to new window, Close, Close others, Close below | P1 | Sidebar / Tab States. Built 2026-12-10: Mute covers the whole page, including media that starts later. A pinned tab has "Close and unpin" instead of Close others and Close below
 - FR-TAB-06 | Drag to reorder tabs; drag between pinned and normal area | P1 | Main / Sidebar Open
 - FR-TAB-07 | Cmd+1..9 jump to tab; Cmd+Shift+[ / ] prev/next | P1 | Settings / Shortcuts
 - FR-TAB-08 | Sidebar collapse/expand (Cmd+S or toggle button; Save page is Cmd+Shift+S); collapsed keeps the toolbar row as the first row of the content card (FR-NAV-09); hover left edge peeks sidebar as overlay | P0 | Main / Sidebar Collapsed + Peek
@@ -101,9 +101,10 @@ Format: ID | Requirement | Priority | Figma frame.
 - FR-HIS-04 | Cmd+Y opens history | P2 | History
 
 ### 6.7 Bookmarks (FR-BKM)
-- FR-BKM-01 | Add bookmark (Cmd+D) popover with name and folder; Save/Cancel/Remove | P0 | Add bookmark
-- FR-BKM-02 | Bookmarks page: folder list with counts, rows, search, edit/delete; opened from the Bookmarks button at the bottom of the sidebar, Option+Cmd+B, or the Bookmarks menu | P1 | Bookmarks
-- FR-BKM-03 | Import bookmarks/history during onboarding or from the Bookmarks page, from Chrome, Dia, Brave, Edge, Arc (every profile), Safari, or a bookmarks HTML file. Only browsers with data on this Mac are listed. Bookmarks already saved keep their folder and title. History is a separate checkbox, off by default: last 90 days, at most 10,000 addresses | P2 | Onboarding / 2 Import
+- FR-BKM-01 | Add bookmark (Cmd+D) popover with name and folder (nested folders shown indented, the one used last preselected); Save/Cancel/Remove | P0 | Add bookmark
+- FR-BKM-02 | Bookmarks page: folder list with counts, indented as folders nest, rows, search, edit/delete; opened from the Bookmarks button at the bottom of the sidebar, Option+Cmd+B, or the Bookmarks menu | P1 | Bookmarks
+- FR-BKM-03 | Import bookmarks/history during onboarding or from the Bookmarks page, from Chrome, Dia, Brave, Edge, Arc (every profile), Safari, or a bookmarks HTML file. Only browsers with data on this Mac are listed. Folders keep their nesting at any depth; the bookmarks bar is the top level. Bookmarks already saved keep their folder and title, unless "Restore folder structure from" is chosen: then they move into the source's folders and folders left empty are removed. History is a separate checkbox, off by default: last 90 days, at most 10,000 addresses | P2 | Onboarding / 2 Import
+- FR-BKM-04 | Bookmark tree in the sidebar, under the pinned tabs: a collapsible "Bookmarks" section, at most 40% of the window with its own scroll; the section and open folders are remembered. A click goes to the tab already on that address or opens one, Cmd+click opens it in the background. Right-click creates, renames and deletes folders (with the item count) and bookmarks; drag reorders and moves them, never a folder into its own subfolder; a tab dragged onto a folder is bookmarked there | P1 | Main / Address Bar on Top
 
 ### 6.8 Site info, permissions, security (FR-SEC)
 - FR-SEC-01 | Site info popover: connection secure/not, certificate details (issued to and how many more names, issued by, valid from, valid until, SHA-256 fingerprint on request with Copy), cookies count, site settings link | P0 | Site info
@@ -177,7 +178,7 @@ Format: ID | Requirement | Priority | Figma frame.
 - Sidebar 260px; content card radius 12 (`radius/lg`) inset 8px; frame 1512x982.
 
 ## 9. Out of scope (MVP) and deferred
-AI assistant/features (FR-ADV-02 dropped), Spaces/folders, extensions, sync, light theme, accent colors, Windows/Linux (after 1.0.0), usage telemetry and analytics (NFR-SEC-02), DevTools UI beyond engine inspector, reading mode, translation engine, ad-blocking filter list management UI.
+AI assistant/features (FR-ADV-02 dropped), Spaces and tab folders, extensions, sync, light theme, accent colors, Windows/Linux (after 1.0.0), usage telemetry and analytics (NFR-SEC-02), DevTools UI beyond engine inspector, reading mode, translation engine, ad-blocking filter list management UI.
 
 ## 10. Risks (summary; full list in 01-BRD.md and 03-TECH-ARCHITECTURE.md)
 - R1 WKWebView limits (extensions, download API, content blocking) vs Chromium engines.
