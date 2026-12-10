@@ -1,9 +1,14 @@
 //! T-201 memory baseline: 40 live tabs on fixed local fixtures, before tab sleep exists (NFR-PERF-04).
 //!
-//! Run (release, as TC-NFR-PERF-04-01 asks): `cargo run --release -p lethe-platform-macos --example perf_baseline`
+//! Run (release, as TC-NFR-PERF-04-01 asks; debug assertions only bring in the unseen-window helpers):
+//! `CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true cargo run --release -p lethe-platform-macos --example perf_baseline`
 //!
 //! Optional: `PERF_TABS=<n>` changes the tab count (default 40).
 //! `PERF_SLEEP=1` puts every tab except the last to sleep after loading (T-205), the same way the app does.
+//! `PERF_URLS="<url> <url> ..."` loads these pages, one tab each, instead of the fixtures; a page that has not
+//! finished within the load timeout is measured as it is. The window is never shown.
+//! `PERF_BLOCK=0` opens the tabs without Lethe's content blocker (on by default, as in the app).
+//! The CPU time used by all those processes between the first and the last sample is printed too.
 //!
 //! What it measures: physical footprint (`footprint`, bytes) of this process plus every WebKit helper
 //! process that appeared after the window was built (a before/after process list, because no public API maps a
@@ -12,7 +17,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use lethe_core::tabs::TabManager;
-use lethe_platform_macos::{Ev, Views};
+use lethe_platform_macos::{Ev, Views, background_window, draw_unseen};
 use std::{
     collections::HashSet,
     io::{Read, Write},
@@ -25,7 +30,6 @@ use tao::{
     dpi::LogicalSize,
     event::{Event as TaoEvent, StartCause},
     event_loop::{ControlFlow, EventLoopBuilder},
-    window::WindowBuilder,
 };
 
 const SAMPLES: usize = 3;
@@ -121,6 +125,32 @@ fn helper_kind(path: &str) -> &'static str {
     }
 }
 
+/// CPU seconds used so far by this process and the helpers that are not in `before`.
+fn cpu_seconds(before: &HashSet<u32>) -> f64 {
+    let mut pids: Vec<String> = vec![std::process::id().to_string()];
+    pids.extend(
+        webkit_helpers()
+            .into_iter()
+            .filter(|(p, _)| !before.contains(p))
+            .map(|(p, _)| p.to_string()),
+    );
+    let Ok(out) = Command::new("ps")
+        .args(["-o", "time=", "-p", &pids.join(",")])
+        .output()
+    else {
+        return 0.0;
+    };
+    // `[hours:]minutes:seconds.hundredths`
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .map(|l| {
+            l.trim()
+                .split(':')
+                .fold(0.0, |t, part| t * 60.0 + part.parse::<f64>().unwrap_or(0.0))
+        })
+        .sum()
+}
+
 /// Physical footprint in bytes via `footprint`, killed after 5 s.
 fn footprint(pid: u32) -> Option<u64> {
     let mut c = Command::new("footprint")
@@ -207,29 +237,33 @@ fn median(mut v: Vec<u64>) -> u64 {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let tab_count: usize = std::env::var("PERF_TABS")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(40);
+    let urls: Vec<String> = std::env::var("PERF_URLS")
+        .map(|v| v.split_whitespace().map(str::to_owned).collect())
+        .unwrap_or_default();
+    let tab_count: usize = if urls.is_empty() {
+        std::env::var("PERF_TABS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(40)
+    } else {
+        urls.len()
+    };
     let sleep_mode = std::env::var("PERF_SLEEP").is_ok_and(|v| v == "1");
+    let block = std::env::var("PERF_BLOCK").map_or(true, |v| v != "0");
     let port = start_server();
     let hosts_resolve = "t1.localhost:80".to_socket_addrs().is_ok();
     println!(
-        "PERF_BASELINE setup tabs={tab_count} port={port} per_tab_hosts={hosts_resolve} sleep={sleep_mode} build={}",
-        if cfg!(debug_assertions) {
-            "debug"
-        } else {
-            "release"
-        }
+        "PERF_BASELINE setup tabs={tab_count} port={port} per_tab_hosts={hosts_resolve} sleep={sleep_mode}"
     );
 
     let before: HashSet<u32> = webkit_helpers().into_iter().map(|(p, _)| p).collect();
     let t0 = Instant::now();
-    let event_loop = EventLoopBuilder::<Ev>::with_user_event().build();
-    let window = WindowBuilder::new()
+    let mut event_loop = EventLoopBuilder::<Ev>::with_user_event().build();
+    let window = background_window(&mut event_loop)
         .with_title("Lethe perf baseline")
         .with_inner_size(LogicalSize::new(1100.0, 760.0))
         .build(&event_loop)?;
+    draw_unseen(&window);
     let mut views = Views::new(&window, t0, event_loop.create_proxy())?;
     let mut tabs = TabManager::new();
     let mut tab_ids = Vec::new();
@@ -239,6 +273,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut settled_at: Option<Instant> = None;
     let mut samples: Vec<Sample> = Vec::new();
     let mut next_sample_at: Option<Instant> = None;
+    let mut cpu_start = (0.0, Instant::now());
 
     event_loop.run(move |event, _, flow| {
         *flow = ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(100));
@@ -246,14 +281,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             TaoEvent::NewEvents(StartCause::Init) if !started => {
                 started = true;
                 for n in 0..tab_count {
-                    let url = if hosts_resolve {
+                    let url = if let Some(url) = urls.get(n) {
+                        url.clone()
+                    } else if hosts_resolve {
                         format!("http://t{n}.localhost:{port}/p/{n}")
                     } else {
                         format!("http://127.0.0.1:{port}/p/{n}")
                     };
                     let id = tabs.open_tab(url.clone());
                     tab_ids.push(id);
-                    views.open_tab(&window, id, &url).expect("open tab");
+                    views
+                        .open_tab_with_options(&window, id, &url, false, block, None)
+                        .expect("open tab");
                 }
                 load_deadline = Instant::now() + LOAD_TIMEOUT;
             }
@@ -271,7 +310,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         let now = Instant::now();
         if settled_at.is_none() {
-            if loaded.len() >= tab_count {
+            // Real pages may never report an end; measure them as they are then.
+            if loaded.len() >= tab_count || (!urls.is_empty() && now > load_deadline) {
                 if sleep_mode {
                     // Same steps as the app's tab sleep: keep the page state, drop the view.
                     let keep = tab_ids.last().copied();
@@ -301,6 +341,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             && now >= at
         {
             let s = measure(&before);
+            if samples.is_empty() {
+                cpu_start = (cpu_seconds(&before), Instant::now());
+            }
             println!(
                 "PERF_BASELINE sample={} loaded={} live_views={} main={} webcontent={} webcontent_procs={} gpu={} networking={} other={} helpers={} missing={} total={}",
                 samples.len() + 1,
@@ -326,6 +369,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     totals.iter().min().unwrap(),
                     totals.iter().max().unwrap(),
                     samples.iter().any(|s| s.missing > 0)
+                );
+                println!(
+                    "PERF_BASELINE CPU seconds={:.2} over={:.0}s",
+                    cpu_seconds(&before) - cpu_start.0,
+                    cpu_start.1.elapsed().as_secs_f64()
                 );
                 std::process::exit(0);
             }
