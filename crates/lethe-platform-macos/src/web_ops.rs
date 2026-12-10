@@ -313,6 +313,18 @@ pub fn import_bookmarks(source: &str) -> Result<Vec<(String, String, String)>, S
     }
 }
 
+/// Where another browser keeps its history (`FR-BKM-03`).
+pub fn history_file(source: &str) -> Option<PathBuf> {
+    let lib = PathBuf::from(std::env::var_os("HOME")?).join("Library");
+    let file = match source {
+        "chrome" => "Application Support/Google/Chrome/Default/History",
+        "arc" => "Application Support/Arc/User Data/Default/History",
+        "safari" => "Safari/History.db",
+        _ => return None,
+    };
+    Some(lib.join(file))
+}
+
 fn parse_chromium_bookmarks(
     path: &std::path::Path,
     default_folder: &str,

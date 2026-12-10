@@ -39,6 +39,7 @@
     onboardingStep: 1,
     showPolicy: false,
     importState: null,
+    importHistory: false,
     onboardingSource: "chrome",
     passwords: null,
     passwordSearch: "",
@@ -1044,6 +1045,19 @@
     list.appendChild(card);
   }
 
+  /** Off by default: history is more private than bookmarks (FR-BKM-03). */
+  function historyChoice() {
+    const label = el("label", "import-history");
+    const box = el("input");
+    box.type = "checkbox";
+    box.checked = state.importHistory;
+    box.addEventListener("change", () => {
+      state.importHistory = box.checked;
+    });
+    label.append(box, el("span", null, "Also import history (last 90 days)"));
+    return label;
+  }
+
   function renderBookmarks() {
     const layout = el("div", "bkm-layout");
     const nav = el("nav", "bkm-nav");
@@ -1053,7 +1067,7 @@
     for (const src of ["chrome", "arc", "safari"]) {
       const b = el("button", "panel-btn ghost sm", `Import ${src[0].toUpperCase()}${src.slice(1)}`);
       b.type = "button";
-      b.addEventListener("click", () => sendFn("bookmarks_import", { source: src }));
+      b.addEventListener("click", () => sendFn("bookmarks_import", { source: src, history: state.importHistory }));
       impRow.appendChild(b);
     }
     const scroll = el("div", "page-scroll");
@@ -1062,7 +1076,7 @@
     const heading = el("h2", "settings-title", "All bookmarks");
     heading.id = "bkm-heading";
     head.append(heading, impRow);
-    col.appendChild(head);
+    col.append(head, historyChoice());
     const { wrap } = pageSearch("Search bookmarks", state.bookmarksQuery, "Search bookmarks", (value) => {
       state.bookmarksQuery = value;
       sendFn("bookmarks_query", { folder_id: selectedFolderId, query: value });
@@ -1956,7 +1970,7 @@
 
   function startImport(source) {
     state.importState = { source, status: "running", imported: 0, error: null };
-    sendFn("bookmarks_import", { source });
+    sendFn("bookmarks_import", { source, history: state.importHistory });
     renderCurrentPanel();
   }
 
@@ -1999,7 +2013,7 @@
       page.appendChild(actions);
       page.appendChild(el("div", "onb-note", "Takes about a minute. You can change everything later in Settings."));
     } else if (step === 2 && state.importState) {
-      // FR-ONB-02 (Figma "Onboarding / Import progress, done, failed"). Only bookmarks are imported.
+      // FR-ONB-02 (Figma "Onboarding / Import progress, done, failed").
       const run = state.importState;
       const source = (ONBOARDING_SOURCES.find(([id]) => id === run.source) || [run.source, run.source])[1];
       const leave = () => {
@@ -2012,8 +2026,9 @@
         detail = "Importing…";
         actions.appendChild(next("Continue", leave));
       } else if (run.status === "done") {
-        title("Everything is here", `Your bookmarks were imported from ${source}.`);
-        detail = `${run.imported} imported`;
+        const withHistory = run.history !== null && run.history !== undefined;
+        title("Everything is here", `Your ${withHistory ? "bookmarks and history" : "bookmarks"} were imported from ${source}.`);
+        detail = `${run.imported} imported${withHistory ? ` · ${run.history} history entries` : ""}`;
         actions.appendChild(next("Continue", leave));
       } else {
         title("Some items didn’t import", "Nothing in your old browser was changed.");
@@ -2030,7 +2045,7 @@
       list.appendChild(row);
       page.append(list, actions);
     } else if (step === 2) {
-      title("Bring your stuff along", "Import bookmarks from another browser.");
+      title("Bring your stuff along", "Import from another browser.");
       const list = el("div", "onb-list");
       list.setAttribute("role", "radiogroup");
       for (const [id, name, hint] of ONBOARDING_SOURCES) {
@@ -2047,7 +2062,7 @@
         });
         list.appendChild(row);
       }
-      page.appendChild(list);
+      page.append(list, historyChoice());
       actions.append(
         plain("Skip for now", () => go(1)),
         next("Import", () => startImport(state.onboardingSource)),
@@ -2477,6 +2492,7 @@
             source: ev.source,
             status: ev.error ? "failed" : "done",
             imported: ev.imported,
+            history: ev.history,
             error: ev.error,
           };
           if (currentPanel === "onboarding") renderCurrentPanel();

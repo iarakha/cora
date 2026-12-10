@@ -1009,6 +1009,93 @@ pub fn cleanup_download_list(store: Option<&Store>, settings: &Settings) -> bool
     }
 }
 
+/// Bring bookmarks, and history when asked, over from another browser. Its files are only read;
+/// nothing there is changed (FR-ONB-02, FR-BKM-03).
+fn import_from_browser(app: &mut App, wid: WindowId, source: &str, with_history: bool) {
+    let mut problems = Vec::new();
+    let mut imported = 0;
+    match web_ops::import_bookmarks(source) {
+        Ok(items) => {
+            let total = items.len();
+            if let Some(s) = &app.store {
+                for (folder, title, url) in items {
+                    let folder = s.create_bookmark_folder(&folder).ok();
+                    if s.save_bookmark(&url, &title, folder).is_ok() {
+                        imported += 1;
+                    }
+                }
+            }
+            if imported < total {
+                problems.push(format!("{} bookmarks could not be saved", total - imported));
+            }
+        }
+        Err(message) => problems.push(message),
+    }
+    let history = with_history.then(|| {
+        import_history(app, source).unwrap_or_else(|message| {
+            problems.push(message);
+            0
+        })
+    });
+    if let Some(s) = &app.store {
+        load_palette_from_store(s, &mut app.session_index);
+    }
+    let Some(win) = app.windows.get(&wid) else {
+        return;
+    };
+    let error = (!problems.is_empty()).then(|| problems.join(". "));
+    win.push_event(&Event::ImportResult {
+        source: source.to_owned(),
+        imported,
+        history,
+        error: error.clone(),
+    });
+    push_bookmarks_data(win, app.store.as_ref(), None, "");
+    let mut summary = format!("Imported {imported} bookmarks");
+    if let Some(count) = history {
+        summary.push_str(&format!(" and {count} history entries"));
+    }
+    win.push_event(&match error {
+        Some(detail) if imported == 0 && history.unwrap_or(0) == 0 => Event::Toast {
+            level: ToastLevel::Warning,
+            message: "Import unavailable".into(),
+            detail: Some(detail),
+        },
+        detail => Event::Toast {
+            level: ToastLevel::Success,
+            message: summary,
+            detail,
+        },
+    });
+}
+
+fn import_history(app: &mut App, source: &str) -> Result<usize, String> {
+    use lethe_store::import::{HistoryFormat, read_history};
+    let unreadable = if source == "safari" {
+        "History could not be read (Safari needs Full Disk Access)"
+    } else {
+        "History could not be read"
+    };
+    let file = web_ops::history_file(source).ok_or(unreadable)?;
+    // The copy holds browsing history, so it stays inside Lethe's own folder until removed.
+    let scratch = app.settings_path.with_file_name("import-tmp");
+    let format = if source == "safari" {
+        HistoryFormat::Safari
+    } else {
+        HistoryFormat::Chromium
+    };
+    let visits =
+        read_history(format, &file, &scratch, lethe_core::archive::now_ms()).map_err(|e| {
+            tracing::warn!(%e, "history import failed");
+            unreadable.to_owned()
+        })?;
+    let store = app.store.as_mut().ok_or(unreadable)?;
+    store.import_history(&visits).map_err(|e| {
+        tracing::warn!(%e, "history import not saved");
+        "History could not be saved".to_owned()
+    })
+}
+
 pub fn handle_m3_m4_command(
     app: &mut App,
     wid: WindowId,
@@ -1195,53 +1282,8 @@ pub fn handle_m3_m4_command(
             }
             return Some(Ok(()));
         }
-        Command::BookmarksImport { source } => {
-            // Only reads the other browser's files; nothing there is changed (FR-ONB-02).
-            let res = web_ops::import_bookmarks(&source);
-            match res {
-                Ok(items) => {
-                    let total = items.len();
-                    let mut imported = 0;
-                    if let Some(s) = &app.store {
-                        for (folder, title, url) in items {
-                            let fid = s.create_bookmark_folder(&folder).ok();
-                            if s.save_bookmark(&url, &title, fid).is_ok() {
-                                imported += 1;
-                            }
-                        }
-                        load_palette_from_store(s, &mut app.session_index);
-                    }
-                    if let Some(win) = app.windows.get(&wid) {
-                        win.push_event(&Event::ImportResult {
-                            source: source.clone(),
-                            imported,
-                            error: (imported < total).then(|| {
-                                format!("{} bookmarks could not be saved", total - imported)
-                            }),
-                        });
-                        push_bookmarks_data(win, app.store.as_ref(), None, "");
-                        win.push_event(&Event::Toast {
-                            level: ToastLevel::Success,
-                            message: format!("Imported {imported} bookmarks"),
-                            detail: None,
-                        });
-                    }
-                }
-                Err(msg) => {
-                    if let Some(win) = app.windows.get(&wid) {
-                        win.push_event(&Event::ImportResult {
-                            source: source.clone(),
-                            imported: 0,
-                            error: Some(msg.clone()),
-                        });
-                        win.push_event(&Event::Toast {
-                            level: ToastLevel::Warning,
-                            message: "Import unavailable".into(),
-                            detail: Some(msg),
-                        });
-                    }
-                }
-            }
+        Command::BookmarksImport { source, history } => {
+            import_from_browser(app, wid, &source, history);
             return Some(Ok(()));
         }
         Command::DownloadsQuery => {

@@ -1872,6 +1872,14 @@ body[data-sidebar="collapsed"] .split-bar {
 .site-status.secure { border-color: var(--color-state-success); }
 .site-status.warning { border-color: var(--color-state-warning); }
 
+.import-history {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
 .cert-block {
   display: flex;
   flex-direction: column;

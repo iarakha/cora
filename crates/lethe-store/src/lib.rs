@@ -5,6 +5,7 @@ pub mod archive;
 pub mod bookmarks;
 pub mod downloads;
 pub mod history;
+pub mod import;
 pub mod site_data;
 
 use std::path::Path;
@@ -29,6 +30,8 @@ pub enum Error {
     Version(i64),
     #[error("invalid input: {0}")]
     InvalidInput(String),
+    #[error("file: {0}")]
+    Io(#[from] std::io::Error),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -261,6 +264,11 @@ impl Store {
     }
 
     // History (FR-HIS-01..03)
+    /// Add visits read from another browser; returns how many addresses were new (FR-BKM-03).
+    pub fn import_history(&mut self, visits: &[import::ImportedVisit]) -> Result<usize, Error> {
+        import::add(&mut self.conn, visits)
+    }
+
     pub fn record_visit(&self, url: &str, title: &str) -> Result<(), Error> {
         history::record_visit(&self.conn, url, title, now_epoch_ms())
     }

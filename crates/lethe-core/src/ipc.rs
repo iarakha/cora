@@ -180,6 +180,9 @@ pub enum Command {
     },
     BookmarksImport {
         source: String,
+        /// Also bring over recent history (FR-BKM-03); only when the user ticked it.
+        #[serde(default)]
+        history: bool,
     },
     // M3: Downloads (FR-DL-01..04)
     DownloadsQuery,
@@ -524,7 +527,10 @@ pub enum Event {
     /// Outcome of `BookmarksImport` (FR-ONB-02). `error` is set when nothing or only part was saved.
     ImportResult {
         source: String,
+        /// Bookmarks saved.
         imported: usize,
+        /// History addresses added; `None` when history was not asked for.
+        history: Option<usize>,
         error: Option<String>,
     },
     Response {
