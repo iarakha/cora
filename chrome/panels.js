@@ -40,6 +40,11 @@
     showPolicy: false,
     importState: null,
     onboardingSource: "chrome",
+    passwords: null,
+    passwordSearch: "",
+    passwordOffer: null,
+    passwordAccounts: null,
+    passwordEdit: null,
   };
 
   function el(tag, className, text) {
@@ -170,6 +175,7 @@
 
   function openPanel(name, section) {
     stopTaskTimer();
+    closeDialog();
     currentPanel = name;
     if (name === "task_manager") {
       state.taskStats = null;
@@ -194,6 +200,13 @@
       state.historyRange = "all";
     }
     if (name === "archived_tabs") state.archivedQuery = "";
+    if (name === "passwords") {
+      state.passwords = null;
+      state.passwordSearch = "";
+      sendFn("passwords_query", {});
+    }
+    if (name === "password_save") state.passwordOffer = null;
+    if (name === "password_fill") state.passwordAccounts = null;
     if (name === "bookmarks") state.bookmarksQuery = "";
     modal.className = `panel-modal panel-size-${panelSizeClass(name)}`;
     modal.setAttribute("role", "dialog");
@@ -216,7 +229,7 @@
   function panelLayoutClass(name) {
     if (name === "settings") return "is-full";
     if (name === "onboarding") return "is-onb";
-    if (name === "history" || name === "bookmarks" || name === "archived_tabs" || name === "task_manager") return "is-page";
+    if (name === "history" || name === "bookmarks" || name === "archived_tabs" || name === "task_manager" || name === "passwords") return "is-page";
     if (name === "downloads") return "is-popover-bl";
     if (name === "add_bookmark") return "is-popover-tl";
     if (name === "profile_menu") return "is-popover-tr";
@@ -224,7 +237,7 @@
   }
 
   function panelSizeClass(name) {
-    if (name === "settings" || name === "bookmarks" || name === "history" || name === "archived_tabs" || name === "task_manager" || name === "view_source") {
+    if (name === "settings" || name === "bookmarks" || name === "history" || name === "archived_tabs" || name === "task_manager" || name === "passwords" || name === "view_source") {
       return "wide";
     }
     if (name === "onboarding") return "medium";
@@ -233,6 +246,13 @@
 
   function closePanel() {
     stopTaskTimer();
+    closeDialog();
+    state.passwordEdit = null;
+    // Dismissing the save offer any other way means "Not now".
+    if (currentPanel === "password_save" && state.passwordOffer) {
+      state.passwordOffer = null;
+      sendFn("password_save_decide", { choice: "not_now" });
+    }
     if (!overlay.hidden) {
       overlay.hidden = true;
       modal.replaceChildren();
@@ -1097,8 +1117,12 @@
     const cHist = mkSwitch("Browsing history", true);
     const cCookies = mkSwitch("Cookies and site data", true);
     const cCache = mkSwitch("Cached images and files", true);
-    // Applies once the password manager exists (FR-SEC-07); until then it cannot be turned on.
-    const cPasswords = mkSwitch("Saved passwords", false, true);
+    const cPasswords = mkSwitch("Saved passwords", false);
+    const passwordsNote = el("div", "panel-note", "All saved passwords are removed, whatever the time range.");
+    passwordsNote.hidden = true;
+    cPasswords.inp.addEventListener("change", () => {
+      passwordsNote.hidden = !cPasswords.inp.checked;
+    });
 
     const actions = el("div", "panel-actions");
     const cancel = el("button", "panel-btn ghost", "Cancel");
@@ -1106,7 +1130,7 @@
     cancel.addEventListener("click", closeAllFn);
     const clear = el("button", "panel-btn primary", "Clear data");
     clear.type = "button";
-    const switches = [cHist, cCookies, cCache];
+    const switches = [cHist, cCookies, cCache, cPasswords];
     const syncClear = () => {
       clear.disabled = !switches.some((sw) => sw.inp.checked);
     };
@@ -1119,6 +1143,7 @@
         history: cHist.inp.checked,
         cache: cCache.inp.checked,
         cookies: cCookies.inp.checked,
+        passwords: cPasswords.inp.checked,
       });
       closeAllFn();
     });
@@ -1130,6 +1155,7 @@
       cCookies.row,
       cCache.row,
       cPasswords.row,
+      passwordsNote,
       actions,
     );
     modal.appendChild(body);
@@ -1593,7 +1619,9 @@
         "HTTPS-First mode",
       )));
       const pw = addSection(col, "Passwords");
-      pw.appendChild(mkRow("Saved passwords", "Stored in the macOS Keychain. Not built yet (Soon)."));
+      pw.appendChild(mkRow("Saved passwords", "Stored in the macOS Keychain.", mkButton(
+        "Manage", "secondary", () => sendFn("open_panel", { panel: "passwords" }), "Manage saved passwords",
+      )));
       const diag = addSection(col, "Diagnostics");
       diag.appendChild(mkRow("Send crash reports", "Helps fix bugs in Lethe.", mkSwitch(
         s.privacy.crash_reports,
@@ -1792,9 +1820,10 @@
   const PRIVACY_POLICY = [
     ["No telemetry", "Lethe collects no usage data and has no telemetry, accounts or advertising."],
     ["Stored on this Mac", "Your history, bookmarks, open tabs, downloads list, settings and cookies stay on this Mac. Pages you visit in a private window are not added to history."],
+    ["Saved passwords", "Passwords you save are kept in the macOS Keychain, not in Lethe's files. Lethe asks before saving one, and asks you to confirm it is you before it fills, shows or copies one."],
     ["Network", "Lethe connects to the sites you open, including their icons, and to your search engine when you search. It does not contact any Lethe server. Pages are shown by Apple's WebKit, whose own safety features, such as fraudulent website warnings, may contact Apple's services."],
     ["Crash reports", "Crash reports are off unless you turn them on. A report holds the Lethe version, the macOS version, the time and where in the code it failed. It never holds page addresses, page content, form data or passwords. Nothing is sent automatically: Lethe prepares an email with the report attached and you decide whether to send it."],
-    ["Your control", "You can clear browsing data at any time in Settings."],
+    ["Your control", "You can clear browsing data and saved passwords at any time in Settings."],
   ];
 
   function privacyPolicyBlock() {
@@ -2030,6 +2059,204 @@
     modal.appendChild(body);
   }
 
+  // Passwords (FR-SEC-07); Figma "Passwords" and "Dialog / Save, Autofill, Edit password".
+  const MASK = "\u2022".repeat(10);
+
+  function renderPasswordRows(list) {
+    list.replaceChildren();
+    const data = state.passwords;
+    const needle = state.passwordSearch.trim().toLowerCase();
+    const items = data.items.filter((i) => `${i.site} ${i.username}`.toLowerCase().includes(needle));
+    if (!items.length) {
+      const why = data.locked
+        ? "The Keychain is locked or refused access."
+        : needle ? "No saved login matches." : "No saved passwords yet.";
+      list.appendChild(el("div", "settings-sub", why));
+      return;
+    }
+    const card = addSection(list, "Saved logins");
+    for (const item of items) {
+      const buttons = el("div", "setting-row-actions");
+      buttons.append(
+        mkButton("Copy", "ghost", () => sendFn("password_copy", { origin: item.origin, username: item.username }), `Copy password for ${item.site}`),
+        mkButton("Edit", "ghost", () => showPasswordDialog(item), `Edit login for ${item.site}`),
+      );
+      card.appendChild(mkRow(item.site, `${item.username || "No user name"} \u00b7 ${MASK}`, buttons));
+    }
+  }
+
+  function renderPasswords() {
+    const col = pageShell("Passwords", null);
+    col.appendChild(el("div", "settings-sub", "Saved securely on this device. Lethe asks you to confirm before showing a password."));
+    const data = state.passwords;
+    if (!data) return;
+    const list = el("div", null);
+    const search = pageSearch("Search passwords", state.passwordSearch, "Search passwords", (value) => {
+      state.passwordSearch = value;
+      renderPasswordRows(list);
+    });
+    col.append(search.wrap, list);
+    renderPasswordRows(list);
+    if (data.never.length) {
+      const card = addSection(col, "Never saved");
+      for (const origin of data.never) {
+        const site = origin.replace(/^[a-z]+:\/\//, "");
+        card.appendChild(mkRow(site, null, mkButton("Remove", "ghost", () => sendFn("password_never_remove", { origin }), `Ask again for ${site}`)));
+      }
+    }
+    const add = mkButton("Add password", "secondary", () => showPasswordDialog(null));
+    add.disabled = data.locked;
+    col.appendChild(add);
+  }
+
+  function showPasswordDialog(item) {
+    const field = (label, value, type) => {
+      const input = el("input", "panel-input");
+      input.type = type || "text";
+      input.value = value;
+      input.placeholder = label;
+      input.spellcheck = false;
+      input.autocapitalize = "off";
+      input.setAttribute("aria-label", label);
+      return input;
+    };
+    const site = field("Site", item ? item.site : "");
+    const username = field("Username", item ? item.username : "");
+    const password = field("Password", "", "password");
+    if (item) password.placeholder = MASK;
+    const sync = () => {
+      save.disabled = !site.value.trim() || (!item && !password.value);
+    };
+    const show = mkButton("Show", "ghost", () => {
+      if (password.type === "text") {
+        password.type = "password";
+        show.textContent = "Show";
+      } else if (item && !password.value) {
+        sendFn("password_reveal", { origin: item.origin, username: item.username });
+      } else {
+        password.type = "text";
+        show.textContent = "Hide";
+      }
+    }, "Show or hide the password");
+    const passwordRow = el("div", "dlg-row");
+    passwordRow.append(password, show);
+    const body = el("div", "dlg-body");
+    body.append(site, username, passwordRow);
+    const done = () => {
+      state.passwordEdit = null;
+      closeDialog();
+    };
+    const save = mkButton("Save", "primary", () => {
+      sendFn("password_put", {
+        original_origin: item ? item.origin : null,
+        original_username: item ? item.username : null,
+        site: site.value.trim(),
+        username: username.value,
+        password: password.value || null,
+      });
+      done();
+    });
+    for (const input of [site, password]) input.addEventListener("input", sync);
+    sync();
+    const actions = [mkButton("Cancel", "secondary", () => dlg.cancel()), save];
+    if (item) actions.unshift(mkButton("Delete", "danger", () => showPasswordDelete(item)));
+    const dlg = showDialog({
+      title: item ? "Edit password" : "Add password",
+      note: "Changes are saved securely on this device.",
+      body,
+      actions,
+      onCancel: () => {
+        state.passwordEdit = null;
+      },
+    });
+    state.passwordEdit = item && {
+      origin: item.origin,
+      username: item.username,
+      reveal: (value) => {
+        password.value = value;
+        password.type = "text";
+        show.textContent = "Hide";
+      },
+    };
+    setTimeout(() => (item ? username : site).focus(), 0);
+  }
+
+  function showPasswordDelete(item) {
+    state.passwordEdit = null;
+    const dlg = showDialog({
+      title: "Delete password?",
+      note: `The login for ${item.site} is removed from this Mac. This cannot be undone.`,
+      actions: [
+        mkButton("Cancel", "secondary", () => dlg.cancel()),
+        mkButton("Delete password", "danger", () => {
+          closeDialog();
+          sendFn("password_delete", { origin: item.origin, username: item.username });
+        }),
+      ],
+    });
+  }
+
+  function renderPasswordSave() {
+    const offer = state.passwordOffer;
+    if (!offer) return;
+    dialogHeader(`${offer.update ? "Update" : "Save"} password for ${offer.site}?`);
+    const decide = (choice) => {
+      state.passwordOffer = null;
+      sendFn("password_save_decide", { choice });
+      closeAllFn();
+    };
+    const body = el("div", "panel-form");
+    const card = el("div", "setting-card");
+    card.append(
+      mkRow("Username", null, el("span", "setting-value", offer.username || "None")),
+      mkRow("Password", null, el("span", "setting-value", MASK)),
+    );
+    const actions = el("div", "panel-actions");
+    actions.append(
+      mkButton("Never", "ghost", () => decide("never")),
+      mkButton("Not now", "ghost", () => decide("not_now")),
+      mkButton(offer.update ? "Update" : "Save", "primary", () => decide("save")),
+    );
+    body.append(el("div", "panel-note", "Saved securely on this device."), card, actions);
+    modal.appendChild(body);
+  }
+
+  function renderPasswordFill() {
+    const found = state.passwordAccounts;
+    if (!found) return;
+    dialogHeader("Saved passwords");
+    const body = el("div", "panel-form");
+    const card = el("div", "setting-card");
+    card.setAttribute("role", "radiogroup");
+    card.setAttribute("aria-label", "Account");
+    let chosen = found.accounts[0];
+    for (const account of found.accounts) {
+      const radio = document.createElement("input");
+      radio.type = "radio";
+      radio.name = "password-account";
+      radio.checked = account === chosen;
+      radio.setAttribute("aria-label", account || "No user name");
+      radio.addEventListener("change", () => {
+        chosen = account;
+      });
+      card.appendChild(mkRow(account || "No user name", found.site, radio));
+    }
+    const actions = el("div", "panel-actions");
+    actions.append(
+      mkButton("Manage passwords", "ghost", () => sendFn("open_panel", { panel: "passwords" })),
+      mkButton("Fill", "primary", () => {
+        sendFn("password_fill", { username: chosen });
+        closeAllFn();
+      }),
+    );
+    body.append(
+      el("div", "panel-note", "Choose an account to fill. You may be asked to confirm it\u2019s you."),
+      card,
+      actions,
+    );
+    modal.appendChild(body);
+  }
+
   function renderCurrentPanel() {
     if (!currentPanel) return;
     modal.replaceChildren();
@@ -2038,6 +2265,9 @@
     else if (currentPanel === "archived_tabs") renderArchivedTabs();
     else if (currentPanel === "task_manager") renderTaskManager();
     else if (currentPanel === "crash_report") renderCrashReport();
+    else if (currentPanel === "passwords") renderPasswords();
+    else if (currentPanel === "password_save") renderPasswordSave();
+    else if (currentPanel === "password_fill") renderPasswordFill();
     else if (currentPanel === "bookmarks") renderBookmarks();
     else if (currentPanel === "clear_data") renderClearData();
     else if (currentPanel === "close_tabs") renderCloseTabs();
@@ -2103,6 +2333,26 @@
         state.profiles = { list: ev.profiles || [], supported: ev.supported !== false };
         renderProfileChip();
         if (currentPanel === "settings" && settingsSection === "profiles") renderCurrentPanel();
+        return true;
+      }
+      if (ev.type === "passwords") {
+        state.passwords = ev;
+        if (currentPanel === "passwords") renderCurrentPanel();
+        return true;
+      }
+      if (ev.type === "password_save_offer") {
+        state.passwordOffer = ev;
+        if (currentPanel === "password_save") renderCurrentPanel();
+        return true;
+      }
+      if (ev.type === "password_accounts") {
+        state.passwordAccounts = ev;
+        if (currentPanel === "password_fill") renderCurrentPanel();
+        return true;
+      }
+      if (ev.type === "password_revealed") {
+        const edit = state.passwordEdit;
+        if (edit && edit.origin === ev.origin && edit.username === ev.username) edit.reveal(ev.password);
         return true;
       }
       if (ev.type === "crash_report") {

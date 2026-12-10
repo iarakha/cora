@@ -1,6 +1,7 @@
 //! Chrome <-> core IPC contract (docs/03 §2.4.1).
 
 use crate::palette::{AutocompleteMatch, PaletteAction, PaletteGroup};
+use crate::passwords::Secret;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -30,6 +31,14 @@ pub struct Request {
     pub id: u64,
     #[serde(flatten)]
     pub cmd: Command,
+}
+
+/// One row of the Passwords page; the password itself is not included.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct PasswordItem {
+    pub origin: String,
+    pub site: String,
+    pub username: String,
 }
 
 /// What a chrome-drawn window button does.
@@ -150,6 +159,8 @@ pub enum Command {
         history: bool,
         cache: bool,
         cookies: bool,
+        #[serde(default)]
+        passwords: bool,
     },
     // M3: Bookmarks (FR-BKM-01..03)
     BookmarkPopoverOpen,
@@ -277,6 +288,41 @@ pub enum Command {
     TaskWakeAll,
     TabMemoryQuery {
         tab: TabId,
+    },
+    PasswordsQuery,
+    /// Add (no original) or edit a saved login. `password` is absent when left unchanged.
+    PasswordPut {
+        #[serde(default)]
+        original_origin: Option<String>,
+        #[serde(default)]
+        original_username: Option<String>,
+        site: String,
+        username: String,
+        #[serde(default)]
+        password: Option<Secret>,
+    },
+    PasswordDelete {
+        origin: String,
+        username: String,
+    },
+    /// Show, copy and fill ask the user to confirm who they are first.
+    PasswordReveal {
+        origin: String,
+        username: String,
+    },
+    PasswordCopy {
+        origin: String,
+        username: String,
+    },
+    PasswordFill {
+        username: String,
+    },
+    /// `save`, `never` or `not_now` for the login that was just submitted.
+    PasswordSaveDecide {
+        choice: String,
+    },
+    PasswordNeverRemove {
+        origin: String,
     },
     OpenPanel {
         panel: String,
@@ -410,6 +456,27 @@ pub struct TaskRow {
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Event {
+    /// The Passwords page (FR-SEC-07). `locked`: secure storage refused to list.
+    Passwords {
+        items: Vec<PasswordItem>,
+        never: Vec<String>,
+        locked: bool,
+    },
+    PasswordSaveOffer {
+        site: String,
+        username: String,
+        update: bool,
+    },
+    PasswordAccounts {
+        site: String,
+        accounts: Vec<String>,
+    },
+    /// Sent only after the identity prompt succeeded.
+    PasswordRevealed {
+        origin: String,
+        username: String,
+        password: Secret,
+    },
     /// The previous run left a crash report; the user decides what happens to it (FR-SEC-08).
     CrashReport {
         text: String,

@@ -1,4 +1,5 @@
 mod handlers;
+mod passwords;
 
 use lethe_core::{
     DEFAULT_HOME_URL, archive,
@@ -111,6 +112,7 @@ pub(crate) struct App {
     pub(crate) dirty_session_at: Option<Instant>,
     pub(crate) active_downloads: HashMap<String, i64>,
     pub(crate) session_index: SessionIndex,
+    pub(crate) passwords: passwords::PasswordState,
     pub(crate) windows: HashMap<WindowId, WindowState>,
     pub(crate) focused_window: Option<WindowId>,
 }
@@ -2063,6 +2065,7 @@ fn main() -> anyhow::Result<()> {
         dirty_session_at: None,
         active_downloads: HashMap::new(),
         session_index,
+        passwords: Default::default(),
         windows: HashMap::from([(main_wid, main_state)]),
         focused_window: Some(main_wid),
     };
@@ -2305,6 +2308,18 @@ fn main() -> anyhow::Result<()> {
                 {
                     tracing::error!(%e, "show diagnosis page failed");
                 }
+            }
+            TaoEvent::UserEvent(Ev::LoginFieldFocused { tab, origin }) => {
+                passwords::on_field_focused(&mut app, tab, origin);
+            }
+            TaoEvent::UserEvent(Ev::LoginSubmitted {
+                tab,
+                origin,
+                username,
+                password,
+            }) => passwords::on_submitted(&mut app, tab, origin, username, password),
+            TaoEvent::UserEvent(Ev::Authenticated { token, ok }) => {
+                passwords::on_authenticated(&mut app, token, ok);
             }
             TaoEvent::UserEvent(Ev::SleepCheck { tab, verdict }) => {
                 if let Some(wid) = app.window_for_tab(tab) {

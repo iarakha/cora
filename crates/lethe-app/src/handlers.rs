@@ -8,6 +8,7 @@ use lethe_core::{
         HistoryItemView, ProfileView, SearchEngineView, SitePermissionView, TabId, ToastLevel,
     },
     palette::{BookmarkEntry, HistoryEntry, SessionIndex},
+    passwords::SecretStore,
     qr,
     settings::{
         AddressBarPosition, Density, MAX_SLEEP_AFTER_MINUTES, MIN_SLEEP_AFTER_MINUTES, OpenLinksIn,
@@ -1012,6 +1013,7 @@ pub fn handle_m3_m4_command(
             history,
             cache,
             cookies,
+            passwords,
         } => {
             let r = match range.as_str() {
                 "hour" => ClearRange::Hour,
@@ -1031,9 +1033,22 @@ pub fn handle_m3_m4_command(
                     .map_or(0.0, |ms| (ms as f64) / 1000.0);
                 let _ = win.views.clear_website_data(since, cache, cookies);
             }
+            // Saved passwords have no time range: the switch removes all of this profile's.
+            let passwords_failed = passwords
+                && lethe_platform_macos::keychain::KeychainStore::new(app.profiles.active_id())
+                    .delete_all()
+                    .is_err();
             if let Some(win) = app.windows.get(&wid) {
                 push_history(win, app.store.as_ref(), "");
                 push_site_info(win, app.store.as_ref(), &app.settings, None);
+                if passwords_failed {
+                    win.push_event(&Event::Toast {
+                        level: ToastLevel::Warning,
+                        message: "Saved passwords were not removed".into(),
+                        detail: Some("The Keychain refused access.".into()),
+                    });
+                    return Some(Ok(()));
+                }
                 win.push_event(&Event::Toast {
                     level: ToastLevel::Success,
                     message: "Browsing data cleared".into(),
@@ -1280,6 +1295,11 @@ pub fn handle_m3_m4_command(
             }
             if let Some(store_id) = lethe_core::profiles::data_store_identifier(&removed.id) {
                 lethe_platform_macos::remove_profile_data_store(store_id);
+            }
+            if let Err(e) =
+                lethe_platform_macos::keychain::KeychainStore::new(&removed.id).delete_all()
+            {
+                tracing::warn!(%e, "could not remove the profile's saved passwords");
             }
             push_profiles_all(app);
             profile_toast(app, ToastLevel::Info, "Profile deleted", Some(removed.name));
@@ -1696,6 +1716,16 @@ pub fn handle_m3_m4_command(
                 let _ = win.views.request_pip(active);
             }
             return Some(Ok(()));
+        }
+        cmd @ (Command::PasswordsQuery
+        | Command::PasswordPut { .. }
+        | Command::PasswordDelete { .. }
+        | Command::PasswordReveal { .. }
+        | Command::PasswordCopy { .. }
+        | Command::PasswordFill { .. }
+        | Command::PasswordSaveDecide { .. }
+        | Command::PasswordNeverRemove { .. }) => {
+            return Some(crate::passwords::handle_command(app, wid, cmd));
         }
         Command::OnboardingFinish => {
             app.settings.general.onboarding_done = true;

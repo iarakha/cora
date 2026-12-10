@@ -680,6 +680,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 ("FR-SET-07-ABOUT-ARCH", &["aboutArch", "updateOff"][..]),
                                 ("FR-HIS-03-CLEAR-DIALOG", &["clearRange", "clearSwitches", "clearDisabled"][..]),
                                 ("FR-TAB-15-PANEL", &["taskPanel"][..]),
+                                ("FR-SEC-07-PAGE", &["pwPage", "pwAdd", "pwConfirm"][..]),
+                                ("FR-SEC-07-REVEAL-SHOWS-ONE-ROW", &["pwReveal"][..]),
+                                ("FR-SEC-07-DIALOGS", &["pwOffer", "pwFill"][..]),
                                 ("FR-SEC-08-REPORT-DIALOG", &["crashDialog"][..]),
                                 ("FR-SET-13-ABOUT-LINKS", &["aboutLinks"][..]),
                                 ("FR-ONB-02-IMPORT-STATES", &["impRunning", "impFailed", "impDone"][..]),
@@ -765,7 +768,52 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     button('Read privacy policy').click();
                                     const onbPolicy = modal().querySelector('.privacy-policy')?.textContent.includes('No telemetry') === true;
                                     modal().querySelector('input[aria-label="Send crash reports"]').click();
-                                    return JSON.stringify({ googleDefault, aboutArch, updateOff, settingsPrivacy, clearRange, clearSwitches, clearDisabled, aboutLinks, onbSkip, onbPrivacy, onbPolicy, impRunning, impFailed, impDone, taskPanel, crashDialog });
+
+                                    const dlg = () => document.querySelector('.dlg-card');
+                                    const inDlg = (label) => Array.from(dlg().querySelectorAll('button')).find((b) => b.textContent === label);
+                                    const open = (panel, event) => {
+                                        window.lethe.onEvent({ type: 'open_panel', panel });
+                                        if (event) window.lethe.onEvent(event);
+                                    };
+                                    open('passwords', { type: 'passwords', locked: false, never: ['https://never.example'], items: [
+                                        { origin: 'https://example.com', site: 'example.com', username: 'test-user' },
+                                        { origin: 'http://localhost:3000', site: 'localhost:3000', username: 'admin' } ] });
+                                    const search = modal().querySelector('input[aria-label="Search passwords"]');
+                                    search.value = 'local';
+                                    search.dispatchEvent(new Event('input'));
+                                    const searched = !modal().textContent.includes('test-user') && modal().textContent.includes('admin');
+                                    const pwPage = searched && Boolean(button('Add password')) && modal().textContent.includes('never.example');
+                                    modal().querySelector('button[aria-label="Edit login for localhost:3000"]').click();
+                                    const secretField = dlg().querySelector('input[aria-label="Password"]');
+                                    const hidden = secretField.type === 'password' && secretField.value === '';
+                                    inDlg('Show').click();
+                                    window.lethe.onEvent({ type: 'password_revealed', origin: 'https://example.com', username: 'other', password: 'wrong-row' });
+                                    const ignored = secretField.value === '';
+                                    window.lethe.onEvent({ type: 'password_revealed', origin: 'http://localhost:3000', username: 'admin', password: 'test-value' });
+                                    const pwReveal = hidden && ignored && secretField.value === 'test-value' && secretField.type === 'text';
+                                    inDlg('Delete').click();
+                                    const pwConfirm = dlg().textContent.includes('cannot be undone');
+                                    inDlg('Cancel').click();
+                                    button('Add password').click();
+                                    const addDisabled = inDlg('Save').disabled === true;
+                                    for (const [label, value] of [['Site', 'example.org'], ['Password', 'test-value']]) {
+                                        const input = dlg().querySelector(`input[aria-label="${label}"]`);
+                                        input.value = value;
+                                        input.dispatchEvent(new Event('input'));
+                                    }
+                                    const pwAdd = addDisabled && inDlg('Save').disabled === false;
+                                    inDlg('Save').click();
+
+                                    open('password_save', { type: 'password_save_offer', site: 'example.com', username: 'test-user', update: false });
+                                    const pwOffer = modal().textContent.includes('Save password for example.com?')
+                                        && ['Never', 'Not now', 'Save'].every((l) => Boolean(button(l)));
+                                    button('Not now').click();
+                                    open('password_fill', { type: 'password_accounts', site: 'example.com', accounts: ['first', 'second'] });
+                                    const pwFill = modal().textContent.includes('Choose an account to fill')
+                                        && modal().querySelectorAll('input[type=radio]').length === 2;
+                                    modal().querySelectorAll('input[type=radio]')[1].click();
+                                    button('Fill').click();
+                                    return JSON.stringify({ pwPage, pwReveal, pwConfirm, pwAdd, pwOffer, pwFill, googleDefault, aboutArch, updateOff, settingsPrivacy, clearRange, clearSwitches, clearDisabled, aboutLinks, onbSkip, onbPrivacy, onbPolicy, impRunning, impFailed, impDone, taskPanel, crashDialog });
                                 })()"#,
                                 move |res| {
                                     *slot.lock().unwrap() = Some(res);
@@ -810,6 +858,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             ["TaskStatsQuery", "TaskSleep", "TaskWakeAll"]
                                 .iter()
                                 .all(|name| sent.iter().any(|c| c.starts_with(name))),
+                            String::new(),
+                        ));
+                        let has = |name: &str, part: &str| {
+                            sent.iter()
+                                .any(|c| c.starts_with(name) && c.contains(part))
+                        };
+                        results.push((
+                            "FR-SEC-07-SENDS",
+                            has("PasswordSaveDecide", "not_now")
+                                && has("PasswordFill", "second")
+                                && has("PasswordReveal", "admin")
+                                && has("PasswordPut", "example.org")
+                                && has("PasswordPut", "Secret(…)")
+                                && !sent.iter().any(|c| c.contains("test-value"))
+                                && !has("PasswordDelete", ""),
                             String::new(),
                         ));
                         let opted_in = sent

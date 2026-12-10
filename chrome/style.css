@@ -3073,3 +3073,8 @@ body[data-region="toolbar"] .tb-copy { display: none !important; }
   max-height: none;
   padding: 6px;
 }
+
+/* Passwords (FR-SEC-07). */
+.setting-row-actions { display: flex; gap: var(--space-sm); flex: none; }
+.dlg-row .panel-input { flex: 1; min-width: 0; }
+.page-column > .panel-btn { align-self: flex-start; }

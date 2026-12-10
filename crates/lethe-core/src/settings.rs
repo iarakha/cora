@@ -238,6 +238,13 @@ pub struct UpdateSettings {
     pub check_enabled: bool,
 }
 
+/// Password manager choices (FR-SEC-07). No secrets are kept here.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PasswordSettings {
+    /// Origins the user answered "Never" for.
+    pub never_save: Vec<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Settings {
     pub schema_version: u32,
@@ -249,6 +256,8 @@ pub struct Settings {
     pub performance: PerformanceSettings,
     pub downloads: DownloadSettings,
     pub updates: UpdateSettings,
+    #[serde(default)]
+    pub passwords: PasswordSettings,
     pub shortcuts: BTreeMap<String, String>,
 }
 
@@ -264,6 +273,7 @@ impl Default for Settings {
             performance: PerformanceSettings::default(),
             downloads: DownloadSettings::default(),
             updates: UpdateSettings::default(),
+            passwords: PasswordSettings::default(),
             shortcuts: BTreeMap::new(),
         }
     }
@@ -453,6 +463,12 @@ impl Settings {
         out.push_str(&format!(
             "crash_reports = {}\n\n",
             self.privacy.crash_reports
+        ));
+
+        out.push_str("[passwords]\n");
+        out.push_str(&format!(
+            "never_save = {}\n\n",
+            serde_json::to_string(&self.passwords.never_save).unwrap_or_else(|_| "[]".into())
         ));
 
         out.push_str("[performance]\n");
@@ -704,6 +720,15 @@ fn apply_kv(s: &mut Settings, section: &str, key: &str, val: &str, warnings: &mu
                 s.privacy.crash_reports = b;
             }
         }
+        ("passwords", "never_save") => match serde_json::from_str::<Vec<String>>(val) {
+            Ok(list) => {
+                s.passwords.never_save = list
+                    .iter()
+                    .filter_map(|o| crate::passwords::origin_of(o))
+                    .collect();
+            }
+            Err(_) => warnings.push("invalid passwords.never_save; using empty list".into()),
+        },
         ("performance", "memory_on_hover") => {
             if let Some(b) = parse_bool(val) {
                 s.performance.memory_on_hover = b;
@@ -788,6 +813,7 @@ mod tests {
         s.sidebar.auto_hide = SidebarAutoHide::OnHover;
         s.privacy.https_first = false;
         s.privacy.crash_reports = true;
+        s.passwords.never_save = vec!["https://example.com".into()];
         s.shortcuts.insert("new_tab".into(), "Cmd+T".into());
 
         let path =
