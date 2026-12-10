@@ -11,6 +11,7 @@
 | 05 | [UI/UX Test Plan](05-TEST-PLAN-UIUX.md) | Visual, interaction, accessibility, design-system conformance | Draft |
 | 06 | [Progress Tracker](06-PROGRESS-TRACKER.md) | Status of every requirement, milestone, blocker, defect | Live |
 | 07 | [Task Plan](07-TASK-PLAN.md) | Order and breakdown of the remaining work, with dependencies | Proposed |
+| 08 | [Adjustments](08-ADJUSTMENTS.md) | Working list of things to fix, enhance or check, and the owner's findings (Indonesian) | Live |
 
 ## Rules
 - PRD is the source of truth for IDs. Other docs cite IDs, never redefine them.
