@@ -1768,11 +1768,18 @@ impl App {
                 }
             }
             Command::TabNew { url } => {
-                let target_url = url
+                // A given address is shown as it is; only an empty new tab asks what to open.
+                let opened = match url
                     .as_deref()
                     .and_then(|u| lethe_core::resolve_to_url(u, &tpl))
-                    .unwrap_or_else(|| DEFAULT_HOME_URL.to_owned());
-                if let Err(e) = win.open_user_tab(target_url, &self.menu, focused) {
+                {
+                    Some(address) => {
+                        let _ = win.leave_page_overlay();
+                        win.open_tab(address, &self.menu, focused)
+                    }
+                    None => win.open_user_tab(DEFAULT_HOME_URL.to_owned(), &self.menu, focused),
+                };
+                if let Err(e) = opened {
                     error = Some(err_info("tab_new_failed", e));
                 } else {
                     dirty = true;
