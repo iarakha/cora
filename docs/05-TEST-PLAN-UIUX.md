@@ -866,7 +866,7 @@ Found in design audit. Each is a blocker for the related test cases. Status: ope
 | GAP-23 | CLOSED 2026-12-09: error pages redrawn without icon circles and boxed lists (PRD 13.3) | All six Error frames | FR-ERR-01..04, FR-SEC-05 | Shared text layout | TC-UI-ERROR-LAYOUT-01..03 | S2 |
 | GAP-24 | CLOSED 2026-12-09: Chromium `ERR_*` names replaced by WebKit `NSURLErrorDomain` codes | Error frames | FR-ERR-01, -02; FR-SEC-05 | Show the code WebKit reports | TC-FR-SEC-05-05 | S2 |
 | GAP-25 | CLOSED 2026-12-10: ghost Skip added before Get started in Onboarding / 1 Welcome (17:13206); the app still has no Skip on Welcome (T-105). Was: Welcome had no Skip control although onboarding must be skippable | Onboarding / 1 Welcome | FR-ONB-01 | Add a ghost Skip button | TC-UI-ONBOARDING-1-WELCOME-01 | S2 |
-| GAP-26 | OPEN, decided 2026-12-10: license MPL-2.0 (01 OD-11) and a short privacy policy (01 OD-18); closes when both texts exist and Figma links them. Step 4 asks users to accept a license and privacy policy that do not exist | Onboarding / 4 Privacy | FR-ONB-01, NFR-OSS-01 | Write both, or remove the sentence (01 OD-11, OD-18) | TC-UI-CRASH-REPORTS-01 | S2 |
+| GAP-26 | CLOSED 2026-12-10: LICENSE and PRIVACY.md exist; Onboarding / 4 Privacy and Settings / Privacy & Security link the policy. Was: Step 4 asks users to accept a license and privacy policy that do not exist | Onboarding / 4 Privacy | FR-ONB-01, NFR-OSS-01 | Write both, or remove the sentence (01 OD-11, OD-18) | TC-UI-CRASH-REPORTS-01 | S2 |
 
 Severity scale used in this table: S1 blocks sign-off (accessibility or shortcut conflict), S2 must fix before release candidate, S3 fix before final polish.
 

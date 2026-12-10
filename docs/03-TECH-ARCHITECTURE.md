@@ -443,6 +443,7 @@ keep_localhost_awake = true
 memory_on_hover      = true        # FR-TAB-15
 
 [passwords]
+offer_to_save = true
 never_save = []                    # FR-SEC-07: origins answered "Never"; no secrets
 
 [downloads]
