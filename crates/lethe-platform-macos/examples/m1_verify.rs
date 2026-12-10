@@ -77,7 +77,7 @@ fn start_tls_fixture() -> Result<TempTls, String> {
     drop(probe);
 
     let py = format!(
-        r#"import http.server, ssl
+        r#"import http.server, os, ssl, sys, threading
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         b = b"<!doctype html><title>Self Signed OK</title><p>tls ok</p>"
@@ -91,12 +91,15 @@ s = http.server.HTTPServer(("127.0.0.1", {port}), H)
 ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 ctx.load_cert_chain({:?}, {:?})
 s.socket = ctx.wrap_socket(s.socket, server_side=True)
+# The harness leaves through `process::exit`, which skips `Drop`: stop when its pipe closes.
+threading.Thread(target=lambda: (sys.stdin.read(), os._exit(0)), daemon=True).start()
 s.serve_forever()"#,
         cert.to_string_lossy(),
         key.to_string_lossy()
     );
     let child = Command::new("python3")
         .args(["-c", &py])
+        .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
