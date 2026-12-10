@@ -505,6 +505,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 && v["perfRows"] == 7
                                 && v["perfDelay"] == "30"
                                 && v["aboutIconLoaded"] == true
+                                && v["licensesShown"] == true
                                 && v["privateBanner"] == true
                                 && v["splitBar"] == true
                                 && v["hoverPill"] == true
@@ -564,6 +565,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     const settingsNav = document.querySelectorAll('#panel-modal .panel-nav-item').length;
                                     const aboutIcon = document.querySelector('#panel-modal img[src="lethe://chrome/lethe-app-icon.svg"]');
                                     const aboutIconLoaded = Boolean(aboutIcon?.complete && aboutIcon.naturalWidth > 0);
+                                    // Third-party notices open in About and show what the app sends (T-503).
+                                    document.querySelector('#panel-modal button[aria-label="Open source licenses"]')?.click();
+                                    window.lethe.onEvent({ type: 'licenses', text: 'Lucide icons - fixture notice' });
+                                    const licensesShown = document.querySelector('#panel-modal pre.licenses')?.textContent === 'Lucide icons - fixture notice';
                                     const appNav = Array.from(document.querySelectorAll('#panel-modal .panel-nav-item')).find((b) => b.textContent === 'Appearance');
                                     appNav?.click();
                                     const appearanceRows = document.querySelectorAll('#panel-modal .setting-row').length;
@@ -696,7 +701,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     delete document.body.dataset.peekLeaving;
                                     document.body.dataset.sidebar = 'open';
                                     document.body.dataset.peek = 'false';
-                                    return JSON.stringify({ peekRects, peekCard, winLights, fsLights, winNoLights, peekNoLights, peekLeave, avatarMenu, backupBtns, chipShown, chipPopover, closeTabsDialog, profRows, profSwitch, profNoDeleteActive, profConfirm, profUnsupported, dlChecks, dlChoose, archEmpty, archRows, archRestore, archNoMatch, appearanceRows, appearanceSelects, appearancePos, topHidesNav, sidebarShowsNav, settingsNav, perfRows, perfDelay, aboutIconLoaded, privateBanner, splitBar, hoverPill, sourcePre, onbVisible });
+                                    return JSON.stringify({ peekRects, peekCard, winLights, fsLights, winNoLights, peekNoLights, peekLeave, avatarMenu, backupBtns, chipShown, chipPopover, closeTabsDialog, profRows, profSwitch, profNoDeleteActive, profConfirm, profUnsupported, dlChecks, dlChoose, archEmpty, archRows, archRestore, archNoMatch, appearanceRows, appearanceSelects, appearancePos, topHidesNav, sidebarShowsNav, settingsNav, perfRows, perfDelay, aboutIconLoaded, licensesShown, privateBanner, splitBar, hoverPill, sourcePre, onbVisible });
                                 })()"#,
                                 move |res| {
                                     *slot.lock().unwrap() = Some(res);

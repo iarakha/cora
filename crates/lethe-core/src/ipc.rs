@@ -273,6 +273,8 @@ pub enum Command {
     /// Open the release page named by the update banner.
     UpdateBannerOpen,
     UpdateBannerDismiss,
+    /// Ask for the third-party notices that ship with this build.
+    LicensesQuery,
     SetDefaultBrowser,
     // M4: Private, split view, PiP, onboarding, tab discard
     PrivateWindowNew,
@@ -628,6 +630,10 @@ pub enum Event {
     /// The newer release to announce; `None` hides the banner.
     UpdateBanner {
         version: Option<String>,
+    },
+    /// The text of `THIRD_PARTY_LICENSES.txt`.
+    Licenses {
+        text: String,
     },
     SiteInfo {
         origin: String,

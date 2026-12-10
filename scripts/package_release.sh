@@ -31,6 +31,7 @@ fi
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
 
 cp "$BIN_DIR/lethe-app" "$APP_DIR/Contents/MacOS/lethe-app"
+cp "$ROOT/LICENSE" "$ROOT/THIRD_PARTY_LICENSES.txt" "$APP_DIR/Contents/Resources/"
 
 # Rasterize original SVG; center its ~824 px icon body on macOS 1024 px grid.
 ICON_TMP="$(mktemp -d "$OUT_DIR/.icon.XXXXXX")"

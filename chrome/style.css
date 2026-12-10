@@ -2932,6 +2932,8 @@ body[data-sidebar="collapsed"] #panel-overlay.is-page {
 }
 .privacy-policy h3 { margin: 0 0 var(--space-xs); font-size: var(--text-body-size); color: var(--color-text-primary); }
 .privacy-policy p { margin: 0 0 var(--space-md); }
+/* License texts are wrapped as written, in a taller box. */
+.privacy-policy.licenses { max-width: 100%; max-height: 320px; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: ui-monospace, monospace; font-size: 11px; }
 .onb-option:hover:not(.onb-static) { border-color: var(--color-border-default); }
 .onb-option.active { border-color: var(--color-border-control); background: var(--color-bg-active); }
 .onb-option:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }

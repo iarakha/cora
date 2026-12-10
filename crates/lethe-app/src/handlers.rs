@@ -31,6 +31,9 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use tao::{event_loop::EventLoopWindowTarget, window::WindowId};
 
+/// Notices for the code and icons built into Lethe (scripts/third_party_licenses.py).
+const THIRD_PARTY_LICENSES: &str = include_str!("../../../THIRD_PARTY_LICENSES.txt");
+
 /// "owner/name" of the repository whose releases are checked, set when a release is built.
 /// Unset until the public repository is named: no request is made then.
 const RELEASE_REPO: Option<&str> = option_env!("LETHE_RELEASE_REPO");
@@ -1870,6 +1873,14 @@ pub fn handle_m3_m4_command(
             app.updates.dismiss();
             save_update_state(app);
             refresh_update_banner(app);
+            return Some(Ok(()));
+        }
+        Command::LicensesQuery => {
+            if let Some(win) = app.windows.get(&wid) {
+                win.push_event(&Event::Licenses {
+                    text: THIRD_PARTY_LICENSES.to_owned(),
+                });
+            }
             return Some(Ok(()));
         }
         Command::SetDefaultBrowser => {

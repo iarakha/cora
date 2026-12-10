@@ -38,6 +38,8 @@
     splitState: { active: false, ratio_pct: 50, focused_pane: 1 },
     onboardingStep: 1,
     showPolicy: false,
+    showLicenses: false,
+    licenses: "",
     importState: null,
     importHistory: false,
     onboardingSource: "chrome",
@@ -1932,6 +1934,12 @@
         renderCurrentPanel();
       }, "Privacy policy")));
       if (state.showPolicy) oss.appendChild(privacyPolicyBlock());
+      oss.appendChild(mkRow("Open source licenses", "Notices for the code and icons Lethe is built with.", mkButton(state.showLicenses ? "Hide" : "Read", "ghost", () => {
+        state.showLicenses = !state.showLicenses;
+        if (state.showLicenses && !state.licenses) sendFn("licenses_query");
+        renderCurrentPanel();
+      }, "Open source licenses")));
+      if (state.showLicenses) oss.appendChild(licensesBlock());
     } else {
       const soon = addSection(col, null);
       soon.appendChild(mkRow("Coming in a future milestone", "Extensions are not part of 1.0.0."));
@@ -1956,6 +1964,13 @@
     box.setAttribute("tabindex", "0");
     box.setAttribute("aria-label", "Privacy policy");
     for (const [heading, body] of PRIVACY_POLICY) box.append(el("h3", null, heading), el("p", null, body));
+    return box;
+  }
+
+  function licensesBlock() {
+    const box = el("pre", "privacy-policy licenses", state.licenses || "Loading\u2026");
+    box.setAttribute("tabindex", "0");
+    box.setAttribute("aria-label", "Open source licenses");
     return box;
   }
 
@@ -2547,6 +2562,11 @@
       if (ev.type === "site_info") {
         state.siteInfo = ev;
         if (currentPanel === "site_info" || currentPanel === "page_actions") renderCurrentPanel();
+        return true;
+      }
+      if (ev.type === "licenses") {
+        state.licenses = ev.text;
+        if (currentPanel === "settings" && state.showLicenses) renderCurrentPanel();
         return true;
       }
       if (ev.type === "settings_state") {

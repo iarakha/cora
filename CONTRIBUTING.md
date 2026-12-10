@@ -14,7 +14,7 @@ cargo run -p lethe-app
 ```bash
 sh scripts/check.sh
 ```
-`check.sh` runs formatting, Clippy with warnings as errors, and the tests; a change must pass it.
+`check.sh` runs formatting, Clippy with warnings as errors, the tests, and checks that `THIRD_PARTY_LICENSES.txt` is current; a change must pass it. After adding or updating a dependency, run `python3 scripts/third_party_licenses.py`.
 
 Behaviour that needs a real web view has live checks that open a window for a few seconds:
 
