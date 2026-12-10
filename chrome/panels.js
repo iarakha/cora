@@ -993,13 +993,19 @@
     if (nav) {
       nav.replaceChildren();
       nav.appendChild(el("div", "bkm-nav-title", "Bookmarks"));
-      const total = state.bookmarksData.folders.reduce((sum, f) => sum + (f.count || 0), 0);
-      const items = [[null, "All bookmarks", total, STAR_ICON]].concat(
-        state.bookmarksData.folders.map((f) => [f.id, f.name, f.count, FOLDER_ICON]),
+      const folders = state.bookmarksData.folders;
+      const total = folders.reduce((sum, f) => sum + (f.count || 0), 0);
+      // A folder lists what is inside it too, so its count includes its subfolders.
+      const inside = (folder) =>
+        folders.filter((f) => f.parent_id === folder.id).reduce((sum, f) => sum + inside(f), folder.count || 0);
+      const items = [[null, "All bookmarks", total, STAR_ICON, 0]].concat(
+        folderOrder(folders).map(({ folder, depth }) => [folder.id, folder.name, inside(folder), FOLDER_ICON, depth]),
       );
-      for (const [id, name, count, icon] of items) {
+      for (const [id, name, count, icon, depth] of items) {
         const b = el("button", `panel-nav-item${selectedFolderId === id ? " active" : ""}`, null);
         b.type = "button";
+        b.title = name;
+        b.style.paddingInlineStart = `${10 + depth * 12}px`;
         b.append(svgIcon(icon), el("span", "bkm-nav-name", name), el("span", "bkm-nav-count", String(count ?? "")));
         b.addEventListener("click", () => {
           selectedFolderId = id;
@@ -1082,15 +1088,28 @@
     nav.id = "bkm-folders-nav";
 
     // One menu for every place to import from; the app says which ones this Mac has.
+    const RESTORE = "restore:";
     const impMenu = mkSelect(
       [["", "Import from…"], ...state.importSources.map((s) => [s.id, s.name])],
       "",
-      (source) => {
+      (choice) => {
         impMenu.value = "";
-        if (source) sendFn("bookmarks_import", { source, history: state.importHistory });
+        if (!choice) return;
+        const restore = choice.startsWith(RESTORE);
+        const source = restore ? choice.slice(RESTORE.length) : choice;
+        sendFn("bookmarks_import", { source, history: !restore && state.importHistory, restore });
       },
       "Import bookmarks from",
     );
+    // Bookmarks that are here already go back into the folders the source has them in.
+    const again = el("optgroup");
+    again.label = "Restore folder structure from";
+    for (const s of state.importSources) {
+      const option = el("option", null, s.name);
+      option.value = RESTORE + s.id;
+      again.appendChild(option);
+    }
+    impMenu.appendChild(again);
     const scroll = el("div", "page-scroll");
     const col = el("div", "page-column");
     const head = el("div", "page-header");
@@ -2569,6 +2588,7 @@
       }
       if (ev.type === "bookmarks_data") {
         state.bookmarksData = ev;
+        if (selectedFolderId !== null && !ev.folders.some((f) => f.id === selectedFolderId)) selectedFolderId = null;
         if (currentPanel === "bookmarks") {
           const nav = document.getElementById("bkm-folders-nav");
           const rows = document.getElementById("bookmarks-rows");

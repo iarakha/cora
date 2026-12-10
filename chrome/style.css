@@ -2876,6 +2876,7 @@ body[data-sidebar="collapsed"] #panel-overlay.is-page {
 }
 
 .bkm-nav .panel-nav-item {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 10px;
