@@ -781,7 +781,7 @@ Current state: `cargo`/`rustc` missing (verified: `which cargo rustc` returned n
    Alternative (not preferred, [U] Homebrew formula name and version): `brew install rustup` then `rustup-init`.
 3. Pin toolchain: `rustup component add rustfmt clippy`; ensure stable >= 1.92 (tao 0.38 MSRV) [V].
 4. Install cargo-audit: `cargo install cargo-audit --locked` (0.23.0 [V]). Optional: `cargo-vet` later.
-5. Create the repo: `git init` in `/Users/khay/Works/AI/cora-browser` (done 2026-12-03, branch main, W-13; was not a git repo before), add `.gitignore` (`/target`, `*.dmg`, `.DS_Store`), add `rust-toolchain.toml`, then the workspace skeleton from §7.1.
+5. Create the repo: `git init` in `the project folder` (done 2026-12-03, branch main, W-13; was not a git repo before), add `.gitignore` (`/target`, `*.dmg`, `.DS_Store`), add `rust-toolchain.toml`, then the workspace skeleton from §7.1.
 6. Tools for measurement: `footprint` (ships with macOS, §10), `hyperfine` [U] via Homebrew for cold-start timing, Instruments (Xcode) for frame analysis.
 7. Apple Developer account and Developer ID certificate: required for NFR-DIST-01; owner and cost not verified [U].
 
@@ -937,7 +937,7 @@ Notes: `ps -o rss` overcounts shared framework pages; prefer `footprint`. Compar
 
 ## Appendix C Checks performed on this document
 
-- PRD file read: `/Users/khay/Works/AI/cora-browser/docs/02-PRD.md` (163 lines). Exists.
+- PRD file read: `docs/02-PRD.md` (163 lines). Exists.
 - PRD ID count: 65 FR bullets and 10 NFR bullets. This document maps all 75 (§6).
 - Only PRD IDs are cited. Verified by grep (see report).
 - Update 2026-12-08: 12 FR and 2 NFR added (PRD now has 80 FR and 12 NFR); §6 and §6.2 rows added. Counts above describe the 2026-12-03 version.
