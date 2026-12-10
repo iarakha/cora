@@ -1871,6 +1871,13 @@ fn apply_settings_patch(s: &mut Settings, patch: &serde_json::Value) {
             s.privacy.crash_reports = b;
         }
     }
+    if let Some(b) = patch
+        .get("passwords")
+        .and_then(|p| p.get("offer_to_save"))
+        .and_then(|x| x.as_bool())
+    {
+        s.passwords.offer_to_save = b;
+    }
     if let Some(p) = patch.get("performance") {
         if let Some(b) = p.get("memory_on_hover").and_then(|x| x.as_bool()) {
             s.performance.memory_on_hover = b;

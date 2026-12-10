@@ -1619,8 +1619,14 @@
         "HTTPS-First mode",
       )));
       const pw = addSection(col, "Passwords");
-      pw.appendChild(mkRow("Saved passwords", "Stored in the macOS Keychain.", mkButton(
-        "Manage", "secondary", () => sendFn("open_panel", { panel: "passwords" }), "Manage saved passwords",
+      pw.appendChild(mkRow("Offer to save passwords", "Stored in the macOS Keychain.", mkSwitch(
+        s.passwords.offer_to_save,
+        (v) => patch({ passwords: { offer_to_save: v } }),
+        false,
+        "Offer to save passwords",
+      )));
+      pw.appendChild(mkRow("Manage passwords", "View, add, edit and delete.", mkButton(
+        "Open password manager", "ghost", () => sendFn("open_panel", { panel: "passwords" }),
       )));
       const diag = addSection(col, "Diagnostics");
       diag.appendChild(mkRow("Send crash reports", "Helps fix bugs in Lethe.", mkSwitch(

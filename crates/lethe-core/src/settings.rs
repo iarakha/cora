@@ -239,10 +239,21 @@ pub struct UpdateSettings {
 }
 
 /// Password manager choices (FR-SEC-07). No secrets are kept here.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PasswordSettings {
+    /// Whether a submitted login is offered for saving. Filling saved ones is not affected.
+    pub offer_to_save: bool,
     /// Origins the user answered "Never" for.
     pub never_save: Vec<String>,
+}
+
+impl Default for PasswordSettings {
+    fn default() -> Self {
+        Self {
+            offer_to_save: true,
+            never_save: Vec::new(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -466,6 +477,10 @@ impl Settings {
         ));
 
         out.push_str("[passwords]\n");
+        out.push_str(&format!(
+            "offer_to_save = {}\n",
+            self.passwords.offer_to_save
+        ));
         out.push_str(&format!(
             "never_save = {}\n\n",
             serde_json::to_string(&self.passwords.never_save).unwrap_or_else(|_| "[]".into())
@@ -720,6 +735,11 @@ fn apply_kv(s: &mut Settings, section: &str, key: &str, val: &str, warnings: &mu
                 s.privacy.crash_reports = b;
             }
         }
+        ("passwords", "offer_to_save") => {
+            if let Some(b) = parse_bool(val) {
+                s.passwords.offer_to_save = b;
+            }
+        }
         ("passwords", "never_save") => match serde_json::from_str::<Vec<String>>(val) {
             Ok(list) => {
                 s.passwords.never_save = list
@@ -813,6 +833,7 @@ mod tests {
         s.sidebar.auto_hide = SidebarAutoHide::OnHover;
         s.privacy.https_first = false;
         s.privacy.crash_reports = true;
+        s.passwords.offer_to_save = false;
         s.passwords.never_save = vec!["https://example.com".into()];
         s.shortcuts.insert("new_tab".into(), "Cmd+T".into());
 

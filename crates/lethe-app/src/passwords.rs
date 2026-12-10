@@ -130,6 +130,7 @@ pub(crate) fn on_submitted(
         return;
     };
     if app.windows.get(&wid).is_none_or(|w| w.private)
+        || !app.settings.passwords.offer_to_save
         || app.settings.passwords.never_save.contains(&origin)
     {
         return;
