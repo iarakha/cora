@@ -7,6 +7,7 @@ use lethe_core::{
     DEFAULT_HOME_URL, archive,
     ipc::{
         Command, ErrorInfo, Event, IpcError, Request, SecurityState, TabId, TaskRow, ToastLevel,
+        internal_page_address,
     },
     palette::{self, PaletteAction, SessionIndex},
     settings::{
@@ -81,6 +82,10 @@ pub(crate) struct WindowState {
     pub(crate) address_top: bool,
     pub(crate) sidebar_peeking: bool,
     pub(crate) modal_overlay: bool,
+    /// The overlay fills only the page area (History, Tab overview…), so the toolbar stays.
+    page_overlay: bool,
+    /// Panel name of the Lethe page showing, for Reload.
+    internal_page: Option<String>,
     pub(crate) split_active: bool,
     pub(crate) split_secondary: Option<TabId>,
     pub(crate) split_ratio_pct: u16,
@@ -455,6 +460,8 @@ impl WindowState {
                 !self.find_query.is_empty(),
             );
         }
+        self.views
+            .mark_focused_pane(self.split_active.then(|| self.target_tab_id()).flatten());
         if !self.chrome_ready {
             return;
         }
@@ -605,7 +612,28 @@ impl WindowState {
         Ok(id)
     }
 
+    /// Record what the next overlay covers, before the layout is applied.
+    pub(crate) fn set_page_overlay(&mut self, covers_page: bool, panel: Option<&str>) {
+        let address = panel.and_then(internal_page_address);
+        self.internal_page = address.and(panel).map(str::to_owned);
+        self.page_overlay = covers_page || address.is_some();
+        self.views.set_page_overlay(self.page_overlay);
+        self.push_event(&Event::InternalPage {
+            address: address.map(str::to_owned),
+        });
+    }
+
+    /// Take down a page-area overlay before the tab under it is used.
+    fn leave_page_overlay(&mut self) -> Result<(), ErrorInfo> {
+        if self.page_overlay {
+            self.push_event(&Event::ClosePanels);
+            self.close_modal_overlay()?;
+        }
+        Ok(())
+    }
+
     fn open_palette_overlay(&mut self, mode: &str) -> Result<(), ErrorInfo> {
+        self.set_page_overlay(false, None);
         self.modal_overlay = true;
         self.sidebar_peeking = false;
         self.apply_sidebar_layout(None)?;
@@ -619,6 +647,7 @@ impl WindowState {
     }
 
     fn open_overview_overlay(&mut self) -> Result<(), ErrorInfo> {
+        self.set_page_overlay(true, None);
         self.modal_overlay = true;
         self.sidebar_peeking = false;
         self.apply_sidebar_layout(None)?;
@@ -632,6 +661,7 @@ impl WindowState {
     fn close_modal_overlay(&mut self) -> Result<(), ErrorInfo> {
         if self.modal_overlay {
             self.modal_overlay = false;
+            self.set_page_overlay(false, None);
             self.apply_sidebar_layout(None)?;
         }
         Ok(())
@@ -796,12 +826,8 @@ impl WindowState {
             },
         );
         self.tabs.set_loading(tab, false, Some(&failed_url));
-        let sec = if kind == ErrorKind::Certificate {
-            SecurityState::Warning
-        } else {
-            security_for_url(&failed_url, self.views.is_insecure_url(&failed_url))
-        };
-        self.tabs.set_security(tab, sec);
+        // Every error page shows the warning icon beside the address that failed.
+        self.tabs.set_security(tab, SecurityState::Warning);
         self.tabs.set_title(tab, cert_error::error_title(kind));
         let can_back = self.views.has_error_back_target(tab);
         let (_, can_forward) = self.views.nav_capabilities(tab);
@@ -1311,6 +1337,11 @@ impl App {
                 .map_err(Into::into),
             MenuAction::FindNext => win.step_find(false).map_err(|e| anyhow::anyhow!(e.message)),
             MenuAction::FindPrev => win.step_find(true).map_err(|e| anyhow::anyhow!(e.message)),
+            MenuAction::Back | MenuAction::Forward if win.internal_page.is_some() => {
+                let _ = win.leave_page_overlay();
+                Ok(())
+            }
+            MenuAction::Reload if win.internal_page.is_some() => Ok(()),
             MenuAction::Reload => active
                 .map(|id| win.views.reload_tab(id).map_err(Into::into))
                 .unwrap_or(Ok(())),
@@ -1426,6 +1457,8 @@ impl App {
             address_top: self.settings.appearance.address_bar_position == AddressBarPosition::Top,
             sidebar_peeking: false,
             modal_overlay: false,
+            page_overlay: false,
+            internal_page: None,
             split_active: false,
             split_secondary: None,
             split_ratio_pct: 50,
@@ -1563,6 +1596,7 @@ impl App {
                 }
             }
             Command::TabActivate { tab } => {
+                let _ = win.leave_page_overlay();
                 if let Err(err) = win.activate_tab(tab, &self.menu, focused) {
                     error = Some(err);
                 }
@@ -1677,6 +1711,7 @@ impl App {
             }
             Command::TabMoveToNewWindow { .. } => unreachable!(),
             Command::Navigate { input } => {
+                let _ = win.leave_page_overlay();
                 let Some(raw_url) = lethe_core::resolve_to_url(&input, &tpl) else {
                     error = Some(ErrorInfo {
                         code: "invalid_url",
@@ -1703,13 +1738,18 @@ impl App {
                 }
             }
             Command::NavBack => {
-                if let Some(active) = win.target_tab_id()
+                // Back on History and the like returns to the page that was showing.
+                let on_lethe_page = win.internal_page.is_some();
+                let _ = win.leave_page_overlay();
+                if !on_lethe_page
+                    && let Some(active) = win.target_tab_id()
                     && let Err(e) = win.views.go_back(active)
                 {
                     error = Some(err_info("nav_back_failed", e));
                 }
             }
             Command::NavForward => {
+                let _ = win.leave_page_overlay();
                 if let Some(active) = win.target_tab_id()
                     && let Err(e) = win.views.go_forward(active)
                 {
@@ -1717,6 +1757,17 @@ impl App {
                 }
             }
             Command::Reload => {
+                // On History and the like, Reload refreshes that page, not the tab under it.
+                if let Some(panel) = win.internal_page.clone() {
+                    win.send_response(req.id, None);
+                    let cmd = Command::OpenPanel {
+                        panel,
+                        section: None,
+                    };
+                    let _ = handlers::handle_m3_m4_command(self, wid, cmd, target);
+                    return;
+                }
+                let _ = win.leave_page_overlay();
                 if let Some(active) = win.target_tab_id()
                     && let Err(e) = win.views.reload_tab(active)
                 {
@@ -2195,6 +2246,8 @@ fn main() -> anyhow::Result<()> {
         address_top: settings.appearance.address_bar_position == AddressBarPosition::Top,
         sidebar_peeking: false,
         modal_overlay: false,
+        page_overlay: false,
+        internal_page: None,
         split_active: false,
         split_secondary: None,
         split_ratio_pct: 50,
@@ -2715,6 +2768,7 @@ fn main() -> anyhow::Result<()> {
                 if let Some(wid) = app.window_for_tab(tab)
                     && let Some(win) = app.windows.get_mut(&wid)
                 {
+                    win.set_page_overlay(false, None);
                     win.modal_overlay = true;
                     let _ = win.apply_sidebar_layout(None);
                     win.push_event(&Event::PageSource { url, source });

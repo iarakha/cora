@@ -15,6 +15,9 @@ const WINDOW_BG_RGBA: (f64, f64, f64, f64) = (20.0 / 255.0, 20.0 / 255.0, 22.0 /
 /// `border/subtle` (`#242428`) normalized sRGB channels for the 1 px content-card outline.
 const CARD_BORDER_RGBA: (f64, f64, f64, f64) = (36.0 / 255.0, 36.0 / 255.0, 40.0 / 255.0, 1.0);
 
+/// `accent/default` (`#F4F4F5`): outline of the focused pane in a split view.
+const FOCUS_BORDER_RGBA: (f64, f64, f64, f64) = (244.0 / 255.0, 244.0 / 255.0, 245.0 / 255.0, 1.0);
+
 fn ns_color_srgb(rgba: (f64, f64, f64, f64)) -> Option<Retained<AnyObject>> {
     let cls = AnyClass::get(c"NSColor")?;
     // SAFETY: Calling standard `+colorWithSRGBRed:green:blue:alpha:` class constructor on `NSColor`.
@@ -100,6 +103,26 @@ pub(crate) fn set_titlebar_hidden(window: &Window, hidden: bool) -> Result<(), E
 pub(crate) const TOP_CORNERS: u64 = 1 | 2;
 pub(crate) const BOTTOM_CORNERS: u64 = 4 | 8;
 pub(crate) const ALL_CORNERS: u64 = 15;
+
+/// Recolour a card's 1 px outline to show it is the focused split pane.
+pub(crate) fn apply_focus_outline(wv: &WebView) -> Result<(), Error> {
+    MainThreadMarker::new().ok_or(Error::NotMainThread)?;
+    let wk = wv.webview();
+    // SAFETY: the view is layer-backed by `apply_card_style`; setting the layer's border colour
+    // is a standard QuartzCore call on the main thread.
+    unsafe {
+        let layer: Option<Retained<AnyObject>> = msg_send![&*wk, layer];
+        if let Some(layer) = layer
+            && let Some(border) = ns_color_srgb(FOCUS_BORDER_RGBA)
+        {
+            let cg_color: *const c_void = msg_send![&*border, CGColor];
+            if !cg_color.is_null() {
+                let _: () = msg_send![&*layer, setBorderColor: cg_color];
+            }
+        }
+    }
+    Ok(())
+}
 
 /// Apply rounded `CALayer` (12 px radius, masksToBounds, 1 px `#242428` subtle border) to a card `WKWebView`.
 /// `corners` picks which corners are rounded: the content card and the page-top toolbar (FR-NAV-09)

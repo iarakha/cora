@@ -364,6 +364,7 @@ pub fn open_panel(
     panel: &str,
     section: Option<&str>,
 ) -> Result<(), ErrorInfo> {
+    win.set_page_overlay(false, Some(panel));
     win.modal_overlay = true;
     win.sidebar_peeking = false;
     win.apply_sidebar_layout(None)?;
@@ -836,6 +837,8 @@ pub fn create_private_window(
         address_top: app.settings.appearance.address_bar_position == AddressBarPosition::Top,
         sidebar_peeking: false,
         modal_overlay: false,
+        page_overlay: false,
+        internal_page: None,
         split_active: false,
         split_secondary: None,
         split_ratio_pct: 50,

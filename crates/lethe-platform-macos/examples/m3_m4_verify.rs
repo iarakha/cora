@@ -628,7 +628,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         && Math.abs(card.getBoundingClientRect().bottom - (window.innerHeight - 8)) <= 2
                                         && getComputedStyle(document.getElementById('btn-sidebar-toggle')).position === 'fixed'
                                         && getComputedStyle(document.querySelector('.address-wrap')).position !== 'fixed'
-                                        && Math.abs(document.querySelector('.address-wrap').getBoundingClientRect().left - 156) <= 1
+                                        && Math.abs(document.querySelector('.address-wrap').getBoundingClientRect().left - 148) <= 1
+                                        && Math.abs(document.querySelector('.address-wrap').getBoundingClientRect().top - 14) <= 1
                                         && document.querySelector('.address-wrap').getBoundingClientRect().width >= 400
                                         && Math.abs(card.getBoundingClientRect().top - 8) <= 1
                                         && getComputedStyle(document.getElementById('btn-downloads-tb')).display !== 'none'

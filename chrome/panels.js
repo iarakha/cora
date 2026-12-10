@@ -189,7 +189,7 @@
     if (section === "profiles_new") {
       settingsSection = "profiles";
       state.profileForm = { name: "", copy: false };
-    } else if (section) {
+    } else if (section && name === "settings") {
       settingsSection = section;
     }
     if (name === "onboarding") {
@@ -211,7 +211,7 @@
     if (name === "bookmarks") state.bookmarksQuery = "";
     modal.className = `panel-modal panel-size-${panelSizeClass(name)}`;
     modal.setAttribute("role", "dialog");
-    overlay.className = `overlay-scrim ${panelLayoutClass(name)}`.trim();
+    overlay.className = `overlay-scrim ${panelLayoutClass(name, section)}`.trim();
     overlay.hidden = false;
     renderCurrentPanel();
     if (name === "history") sendFn("history_query", { query: "" });
@@ -227,12 +227,19 @@
 
   // Settings is a full-window page (Figma "Settings / *"); History, Bookmarks and Archived tabs are pages in
   // the content area next to the sidebar (Figma "History"); everything else stays a modal or popover.
-  function panelLayoutClass(name) {
+  // Popovers hang under the toolbar control that opens them; only dialogs without one are centred.
+  function panelLayoutClass(name, section) {
     if (name === "settings") return "is-full";
     if (name === "onboarding") return "is-onb";
     if (name === "history" || name === "bookmarks" || name === "archived_tabs" || name === "task_manager" || name === "passwords") return "is-page";
-    if (name === "downloads") return "is-popover-bl";
-    if (name === "add_bookmark") return "is-popover-tl";
+    if (name === "downloads") {
+      const fromToolbar = section === "toolbar" || document.body.dataset.sidebar === "collapsed";
+      return fromToolbar ? "is-pop is-pop-downloads" : "is-popover-bl";
+    }
+    if (name === "site_info" || name === "permission_prompt") return "is-pop is-pop-lock";
+    if (name === "add_bookmark") return "is-pop is-pop-bookmark";
+    if (name === "share") return "is-pop is-pop-share";
+    if (name === "page_actions") return "is-pop is-pop-more";
     if (name === "profile_menu") return "is-popover-tr";
     return "";
   }
@@ -1743,7 +1750,7 @@
         false,
         "Confirm before closing multiple tabs",
       )));
-      closing.appendChild(mkRow("Archived tabs", "Search and restore tabs that were archived. Nothing is deleted automatically.", mkButton("View archive", "ghost", () => openPanel("archived_tabs"))));
+      closing.appendChild(mkRow("Archived tabs", "Search and restore tabs that were archived. Nothing is deleted automatically.", mkButton("View archive", "ghost", () => sendFn("open_panel", { panel: "archived_tabs" }))));
     } else if (settingsSection === "performance") {
       const perf = s.performance || {};
       const memCard = addSection(col, "Memory saver");
@@ -1797,7 +1804,7 @@
         "See which tabs are heavy.",
         mkSwitch(perf.memory_on_hover, (v) => patch({ performance: { memory_on_hover: v } }), false, "Show memory usage on tab hover"),
       ));
-      devCard.appendChild(mkRow("Task manager", "Memory and CPU per tab. Shortcut ⇧Esc.", mkButton("Open", "ghost", () => openPanel("task_manager"), "Open task manager")));
+      devCard.appendChild(mkRow("Task manager", "Memory and CPU per tab. Shortcut ⇧Esc.", mkButton("Open", "ghost", () => sendFn("open_panel", { panel: "task_manager" }), "Open task manager")));
     } else if (settingsSection === "shortcuts") {
       const list = [
         ["New Tab", "⌘T"],

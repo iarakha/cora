@@ -681,12 +681,29 @@ body:not([data-sidebar="collapsed"]) #btn-sidebar-toggle {
 /* Collapsed topbar mode (FR-TAB-08). Wrapper rows dissolve so the controls line up like Figma 17:12429:
    toggle, back, forward, reload, address bar, then bookmark, share, more and downloads. */
 body[data-sidebar="collapsed"] #sidebar {
+  position: relative;
+  isolation: isolate;
   width: 100%;
-  height: 48px;
+  height: 56px;
   flex-direction: row;
   align-items: center;
-  padding: 0 var(--space-md);
-  gap: var(--space-sm);
+  padding: 8px 20px 0;
+  gap: 4px;
+}
+
+/* The card's top edge under the bar; the page view below carries the other two corners. */
+body[data-sidebar="collapsed"] #sidebar::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  left: 8px;
+  box-sizing: border-box;
+  height: 48px;
+  z-index: -1;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--color-bg-base);
 }
 
 body[data-sidebar="collapsed"] .window-row,
@@ -813,7 +830,7 @@ body[data-sidebar="collapsed"][data-peek="true"] .tab-scroll {
 }
 
 body[data-sidebar="collapsed"][data-peek="true"] .peek-backdrop {
-  top: 48px;
+  top: 56px;
 }
 
 /* The toggle belongs to the sidebar while it peeks: it sits in the card's top row next to the window buttons and slides
@@ -2389,15 +2406,20 @@ body[data-private="true"] .profile-chip {
 }
 
 /* ---- Content-area pages: History, Bookmarks, Archived tabs (Figma 17:6552, 17:6735, 84:5670) ---- */
+/* The toolbar row (8 px inset + 48 px) stays above these pages. */
 #panel-overlay.is-page {
   left: var(--sidebar-w);
-  padding: var(--space-sm);
+  padding: 56px var(--space-sm) var(--space-sm);
   align-items: stretch;
   justify-content: stretch;
   background: var(--color-bg-sidebar);
 }
 
-body[data-sidebar="collapsed"] #panel-overlay.is-page { left: 0; }
+body[data-sidebar="collapsed"] #panel-overlay.is-page {
+  top: 56px;
+  left: 0;
+  padding-top: 0;
+}
 
 #panel-overlay.is-page .panel-modal {
   position: relative;
@@ -2406,7 +2428,8 @@ body[data-sidebar="collapsed"] #panel-overlay.is-page { left: 0; }
   height: 100%;
   max-height: none;
   border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-lg);
+  border-top: 0;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
   background: var(--color-bg-surface);
   box-shadow: none;
 }
@@ -2972,21 +2995,56 @@ body[data-sidebar="collapsed"] #panel-overlay.is-page { left: 0; }
 .dl-retry { gap: 4px; }
 .dl-retry svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 
-/* Add bookmark is a 320 px popover under the bookmark button (Figma 17:8543). */
-#panel-overlay.is-popover-tl {
-  padding: 130px 0 0 20px;
-  align-items: flex-start;
-  justify-content: flex-start;
+/* Popovers hang 4 px under the toolbar, aligned with the control that opens them (Figma 17:8543, 17:8808). The offsets
+   follow the toolbar: 8 px card inset, 12 px padding, 28 px buttons with 4 px gaps. */
+#panel-overlay.is-pop {
+  display: block;
+  padding: 0;
   background: transparent;
 }
 
-#panel-overlay.is-popover-tl .panel-modal {
+#panel-overlay.is-pop .panel-modal {
+  position: absolute;
+  top: 60px;
   width: 320px;
-  max-width: calc(100vw - 40px);
-  background: var(--color-bg-elevated);
-  border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-lg);
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 68px);
+  overflow-y: auto;
 }
+
+/* Lock icon: past the sidebar and three buttons, or past the card inset and four when the sidebar is hidden. */
+#panel-overlay.is-pop-lock .panel-modal { left: calc(var(--sidebar-w) + 129px); }
+body[data-sidebar="collapsed"] #panel-overlay.is-pop-lock .panel-modal { left: 161px; }
+#panel-overlay.is-pop-bookmark .panel-modal { right: 116px; }
+#panel-overlay.is-pop-downloads .panel-modal { right: 84px; width: 360px; padding: var(--space-sm); }
+#panel-overlay.is-pop-share .panel-modal { right: 52px; }
+#panel-overlay.is-pop-more .panel-modal { right: 20px; }
+
+/* Tab overview fills the page area; the toolbar keeps the address of the tab in use. */
+#overview-overlay {
+  left: var(--sidebar-w);
+  padding: 56px var(--space-sm) var(--space-sm);
+  align-items: stretch;
+  background: var(--color-bg-sidebar);
+}
+
+body[data-sidebar="collapsed"] #overview-overlay {
+  top: 56px;
+  left: 0;
+  padding-top: 0;
+}
+
+#overview-overlay .overview-modal {
+  width: 100%;
+  max-height: none;
+  border-color: var(--color-border-subtle);
+  border-top: 0;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background: var(--color-bg-surface);
+  box-shadow: none;
+}
+
+.security-btn img { width: 14px; height: 14px; }
 
 .field-label[hidden] { display: none; }
 
@@ -3051,20 +3109,20 @@ body[data-sidebar="collapsed"] #panel-overlay.is-page { left: 0; }
 body[data-sidebar="collapsed"]:not([data-peek="true"]) .profile-chip,
 body[data-region="toolbar"] .profile-chip { display: none !important; }
 
-/* Collapsed toolbar (Figma 17:12429): left group, then the address bar fills all the space up to share, then share,
-   bookmark, (page actions) and downloads. While peeking, the left group sits in the card, so a placeholder of the same
-   width (4 buttons of 28 px and 3 gaps of 8 px) keeps the address bar where it is. */
+/* Collapsed toolbar (Figma 17:12429): the first row of the content card, 8 px from the window edges. Toggle, back,
+   forward, reload, the address, then bookmark, downloads, share and more. While peeking, the left group sits in the
+   sidebar card, so a placeholder of the same width (4 buttons of 28 px and 3 gaps of 4 px) keeps the address still. */
 body[data-sidebar="collapsed"][data-peek="true"] .window-row::before {
   content: "";
   order: 1;
   flex: none;
-  width: calc(4 * 28px + 3 * var(--space-sm));
+  width: calc(4 * 28px + 3 * 4px);
 }
 
-body[data-sidebar="collapsed"] #btn-share { order: 4; }
-body[data-sidebar="collapsed"] #btn-bookmark { order: 5; }
-body[data-sidebar="collapsed"] #btn-page-actions { order: 6; }
-body[data-sidebar="collapsed"] #btn-downloads-tb { order: 7; }
+body[data-sidebar="collapsed"] #btn-bookmark { order: 4; }
+body[data-sidebar="collapsed"] #btn-downloads-tb { order: 5; }
+body[data-sidebar="collapsed"] #btn-share { order: 6; }
+body[data-sidebar="collapsed"] #btn-page-actions { order: 7; }
 
 /* Toolbar copies exist only for the collapsed toolbar (and its peek); they never show in the open sidebar or the top toolbar. */
 .tb-copy { display: none; }

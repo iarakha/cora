@@ -15,12 +15,16 @@
     "window_focus",
     "bookmark_status",
     "private_mode",
+    "internal_page",
   ]);
   let showFullUrl = true;
   let nextSeq = 1;
   let activeTabUrl = "";
   let activeTabId = null;
   let activeLoading = false;
+  // The Lethe page covering the tab (History and the like) and the tab's own state under it.
+  let internalAddress = null;
+  let activeNav = { security: "neutral", canBack: false, canForward: false };
 
   const sidebar = document.getElementById("sidebar");
   const addressForm = document.getElementById("address-form");
@@ -278,11 +282,8 @@
       if (tab.id === active) {
         li.classList.add("active");
         activeTabUrl = tab.url;
-        setReloadMode(Boolean(tab.loading));
-        addressInput.title = tab.url;
-        if (document.activeElement !== addressInput) {
-          addressInput.value = tab.url;
-        }
+        activeLoading = Boolean(tab.loading);
+        renderAddressBar();
       }
       if (tab.loading) {
         li.classList.add("loading");
@@ -355,11 +356,8 @@
       if (tab.id === active) {
         li.classList.add("active");
         activeTabUrl = tab.url;
-        setReloadMode(Boolean(tab.loading));
-        addressInput.title = tab.url;
-        if (document.activeElement !== addressInput) {
-          addressInput.value = tab.url;
-        }
+        activeLoading = Boolean(tab.loading);
+        renderAddressBar();
       }
       if (tab.loading) {
         li.classList.add("loading");
@@ -454,6 +452,16 @@
   }
 
   function setSecurityIcon(state) {
+    if (state === "lethe") {
+      securityIcon.className = "security-icon security-btn";
+      securityIcon.setAttribute("aria-label", "Lethe page");
+      securityIcon.title = "";
+      const img = document.createElement("img");
+      img.src = "lethe://chrome/lethe-icon-transparent.svg";
+      img.alt = "";
+      securityIcon.replaceChildren(img);
+      return;
+    }
     const ns = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(ns, "svg");
     svg.setAttribute("viewBox", "0 0 24 24");
@@ -477,6 +485,10 @@
         "M12 9v4",
         "M12 17h.01",
       ];
+    } else if (state === "search") {
+      securityIcon.setAttribute("aria-label", "Search");
+      securityIcon.title = "";
+      paths = ["M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16Z", "m21 21-4.3-4.3"];
     } else {
       securityIcon.setAttribute("aria-label", "Page");
       securityIcon.title = "";
@@ -492,6 +504,35 @@
       svg.appendChild(p);
     }
     securityIcon.replaceChildren(svg);
+  }
+
+  function isNewTabUrl(url) {
+    return url.startsWith("lethe://newtab");
+  }
+
+  // What the field shows when it is not being edited: empty on a new tab, the Lethe address on a Lethe page.
+  function restingAddress() {
+    if (internalAddress) {
+      return internalAddress;
+    }
+    return isNewTabUrl(activeTabUrl) ? "" : addressDisplay(activeTabUrl);
+  }
+
+  function renderAddressBar() {
+    const newTab = !internalAddress && isNewTabUrl(activeTabUrl);
+    addressInput.title = internalAddress || (newTab ? "" : activeTabUrl);
+    if (document.activeElement !== addressInput) {
+      addressInput.value = restingAddress();
+    }
+    setReloadMode(!internalAddress && activeLoading);
+    setSecurityIcon(internalAddress ? "lethe" : newTab ? "search" : activeNav.security);
+    btnBack.disabled = !(internalAddress || activeNav.canBack);
+    btnForward.disabled = !activeNav.canForward;
+    for (const btn of [btnBookmark, btnShare, btnPageActions]) {
+      if (btn) {
+        btn.disabled = Boolean(internalAddress);
+      }
+    }
   }
 
   // FR-SET-14: with Show full URL off, web pages show only the site name until the field is focused.
@@ -512,14 +553,9 @@
     }
     activeTabUrl = ev.url;
     activeTabTitle = ev.title || ev.url;
-    addressInput.title = ev.url;
-    setReloadMode(Boolean(ev.loading));
-    setSecurityIcon(ev.security || "neutral");
-    if (document.activeElement !== addressInput) {
-      addressInput.value = addressDisplay(ev.url);
-    }
-    btnBack.disabled = !ev.can_back;
-    btnForward.disabled = !ev.can_forward;
+    activeLoading = Boolean(ev.loading);
+    activeNav = { security: ev.security || "neutral", canBack: ev.can_back, canForward: ev.can_forward };
+    renderAddressBar();
   }
 
   function setFindEmptyState(isEmpty) {
@@ -654,6 +690,12 @@
   }
 
   function closeOverlays() {
+    if (hideOverlays()) {
+      send("overlay_close");
+    }
+  }
+
+  function hideOverlays() {
     let closed = false;
     if (!paletteOverlay.hidden) {
       paletteOverlay.hidden = true;
@@ -669,9 +711,7 @@
     if (window.LethePanels && window.LethePanels.closePanel()) {
       closed = true;
     }
-    if (closed) {
-      send("overlay_close");
-    }
+    return closed;
   }
 
   function updatePaletteSelection(nextIndex) {
@@ -804,7 +844,7 @@
         if (full !== showFullUrl) {
           showFullUrl = full;
           if (document.activeElement !== addressInput && activeTabUrl) {
-            addressInput.value = addressDisplay(activeTabUrl);
+            addressInput.value = restingAddress();
           }
         }
       }
@@ -833,6 +873,11 @@
         zoomBtn.setAttribute("aria-label", zoomLabel);
       } else if (ev.type === "window_focus") {
         document.body.dataset.windowActive = ev.active ? "true" : "false";
+      } else if (ev.type === "internal_page") {
+        internalAddress = ev.address || null;
+        renderAddressBar();
+      } else if (ev.type === "close_panels") {
+        hideOverlays();
       } else if (ev.type === "nav_state") {
         applyNavState(ev);
       } else if (ev.type === "focus_address_bar") {
@@ -886,15 +931,15 @@
   });
 
   addressInput.addEventListener("focus", () => {
-    if (!showFullUrl && activeTabUrl && addressInput.value !== activeTabUrl) {
+    if (!showFullUrl && !internalAddress && !isNewTabUrl(activeTabUrl) && addressInput.value !== activeTabUrl) {
       addressInput.value = activeTabUrl;
       addressInput.select();
     }
   });
 
   addressInput.addEventListener("blur", () => {
-    if (!showFullUrl && activeTabUrl) {
-      addressInput.value = addressDisplay(activeTabUrl);
+    if (activeTabUrl && (!showFullUrl || internalAddress || isNewTabUrl(activeTabUrl))) {
+      addressInput.value = restingAddress();
     }
   });
 
@@ -920,7 +965,7 @@
     }
     if (ev.key === "Escape") {
       lastAutocompleteFull = null;
-      addressInput.value = activeTabUrl;
+      addressInput.value = internalAddress || isNewTabUrl(activeTabUrl) ? restingAddress() : activeTabUrl;
       addressInput.blur();
       send("focus_content");
     }
@@ -1022,16 +1067,23 @@
     send("window_control", { action: maximize ? "maximize" : "zoom" });
   });
   btnNewTab.addEventListener("click", () => send("tab_new", { url: null }));
-  securityIcon.addEventListener("click", () => send("open_panel", { panel: "site_info" }));
+  securityIcon.addEventListener("click", () => {
+    // Lethe's own pages and a new tab have no site to describe.
+    if (!internalAddress && !isNewTabUrl(activeTabUrl)) {
+      send("open_panel", { panel: "site_info" });
+    }
+  });
   if (btnBookmark) {
     btnBookmark.addEventListener("click", () => send("bookmark_popover_open", {}));
   }
   const btnDownloadsTb = document.getElementById("btn-downloads-tb");
   if (btnDownloadsTb) {
-    btnDownloadsTb.addEventListener("click", () => send("open_panel", { panel: "downloads" }));
+    btnDownloadsTb.addEventListener("click", () => send("open_panel", { panel: "downloads", section: "toolbar" }));
   }
   if (btnDownloads) {
-    btnDownloads.addEventListener("click", () => send("open_panel", { panel: "downloads" }));
+    btnDownloads.addEventListener("click", () =>
+      send("open_panel", REGION === "toolbar" ? { panel: "downloads", section: "toolbar" } : { panel: "downloads" }),
+    );
   }
   if (btnPageActions) {
     btnPageActions.addEventListener("click", () => send("open_panel", { panel: "page_actions" }));

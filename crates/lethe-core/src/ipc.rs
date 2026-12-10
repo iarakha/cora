@@ -535,6 +535,12 @@ pub enum Event {
     AddressBarPosition {
         top: bool,
     },
+    /// The address of the Lethe page covering the tab (`lethe://history`), or none.
+    InternalPage {
+        address: Option<String>,
+    },
+    /// Rust took a page overlay down; the chrome hides it without answering.
+    ClosePanels,
     WindowFullscreen {
         active: bool,
     },
@@ -714,6 +720,18 @@ pub fn encode_event_js(event: &Event) -> Result<String, IpcError> {
     Ok(format!("window.lethe && window.lethe.onEvent({json});"))
 }
 
+/// Address shown for the panels that fill the page area under the toolbar (FR-NAV-09).
+pub fn internal_page_address(panel: &str) -> Option<&'static str> {
+    match panel {
+        "history" => Some("lethe://history"),
+        "bookmarks" => Some("lethe://bookmarks"),
+        "archived_tabs" => Some("lethe://archived"),
+        "task_manager" => Some("lethe://tasks"),
+        "passwords" => Some("lethe://passwords"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
@@ -835,5 +853,16 @@ mod tests {
         let dup =
             parse_request(r#"{"v":1,"id":4,"cmd":"tab_duplicate","args":{"tab":1}}"#).unwrap();
         assert_eq!(dup.cmd, Command::TabDuplicate { tab: TabId(1) });
+    }
+
+    #[test]
+    fn only_page_area_panels_have_an_address() {
+        assert_eq!(internal_page_address("history"), Some("lethe://history"));
+        assert_eq!(
+            internal_page_address("passwords"),
+            Some("lethe://passwords")
+        );
+        assert_eq!(internal_page_address("settings"), None);
+        assert_eq!(internal_page_address("downloads"), None);
     }
 }

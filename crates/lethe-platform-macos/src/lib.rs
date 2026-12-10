@@ -334,6 +334,8 @@ pub struct Views {
     split_ratio_pct: u16,
     sidebar_collapsed: bool,
     overlay_open: bool,
+    page_overlay: bool,
+    focused_pane: std::cell::Cell<Option<TabId>>,
     t0: Instant,
     tx: EventLoopProxy<Ev>,
 }
@@ -360,7 +362,7 @@ fn chrome_rect(window: &Window, collapsed: bool, overlay: bool) -> Rect {
     if overlay {
         rect(0.0, 0.0, s.width, s.height)
     } else if collapsed {
-        rect(0.0, 0.0, s.width, TOPBAR_H)
+        rect(0.0, 0.0, s.width, CARD_INSET + TOPBAR_H)
     } else {
         rect(0.0, 0.0, SIDEBAR_W, s.height)
     }
@@ -381,9 +383,9 @@ fn content_rect_for(window: &Window, collapsed: bool, top: bool) -> Rect {
     let s = window.inner_size().to_logical::<f64>(window.scale_factor());
     if collapsed {
         let x = CARD_INSET;
-        let y = TOPBAR_H;
+        let y = CARD_INSET + TOPBAR_H;
         let w = (s.width - CARD_INSET * 2.0).max(0.0);
-        let h = (s.height - TOPBAR_H - CARD_INSET).max(0.0);
+        let h = (s.height - y - CARD_INSET).max(0.0);
         rect(x, y, w, h)
     } else {
         let x = SIDEBAR_W + CARD_INSET;
@@ -415,9 +417,7 @@ fn content_rects_for_split(
     } else {
         SIDEBAR_W + CARD_INSET
     };
-    let origin_y = if collapsed {
-        TOPBAR_H
-    } else if top {
+    let origin_y = if collapsed || top {
         CARD_INSET + TOPBAR_H
     } else {
         CARD_INSET
@@ -687,6 +687,8 @@ impl Views {
             split_ratio_pct: 50,
             sidebar_collapsed: false,
             overlay_open: false,
+            page_overlay: false,
+            focused_pane: std::cell::Cell::new(None),
             t0,
             tx,
         })
@@ -707,12 +709,33 @@ impl Views {
         self.layout_toolbar(window)?;
         if overlay {
             navigation::bring_webview_to_front(&self.sidebar, window)?;
+            // History, Tab overview and the like fill only the page area: the toolbar stays usable.
+            if self.page_overlay
+                && self.top_active()
+                && let Some(tb) = &self.toolbar
+            {
+                navigation::bring_webview_to_front(tb, window)?;
+            }
         }
         if collapsed_changed || top_before != self.top_active() {
             self.apply_content_bounds(window)?;
             self.restyle_content_cards()?;
         }
         Ok(())
+    }
+
+    /// Whether the open chrome overlay leaves the toolbar row showing; set before the layout.
+    pub fn set_page_overlay(&mut self, on: bool) {
+        self.page_overlay = on;
+    }
+
+    /// Outline the focused pane of a split view; `None` when there is no split.
+    pub fn mark_focused_pane(&self, tab: Option<TabId>) {
+        if self.focused_pane.replace(tab) != tab
+            && let Err(e) = self.restyle_content_cards()
+        {
+            tracing::warn!(%e, "restyle after pane focus failed");
+        }
     }
 
     /// The page-top toolbar replaces the sidebar address bar only while the sidebar is expanded.
@@ -754,7 +777,8 @@ impl Views {
     }
 
     fn card_corners(&self) -> u64 {
-        if self.top_active() {
+        // The bar sits on the card both beside the sidebar and when the sidebar is hidden.
+        if self.top_active() || self.sidebar_collapsed {
             appearance::BOTTOM_CORNERS
         } else {
             appearance::ALL_CORNERS
@@ -763,8 +787,12 @@ impl Views {
 
     fn restyle_content_cards(&self) -> Result<(), Error> {
         let corners = self.card_corners();
-        for view in self.tabs.values() {
+        let focused = self.focused_pane.get();
+        for (id, view) in &self.tabs {
             appearance::apply_card_style(view, corners)?;
+            if focused == Some(*id) {
+                appearance::apply_focus_outline(view)?;
+            }
         }
         Ok(())
     }
