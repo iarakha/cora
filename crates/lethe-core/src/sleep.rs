@@ -17,6 +17,13 @@ use url::{Host, Url};
 
 /// How long a pending page check blocks a second one (a hung page never answers).
 pub const GUARD_TTL: Duration = Duration::from_secs(60);
+/// Memory pressure at the warning level: one tab idle this long, then a pause. macOS can stay at
+/// this level for hours on an 8 GB Mac, so tabs are given up slowly.
+pub const WARNING_IDLE: Duration = Duration::from_secs(10 * 60);
+pub const WARNING_PAUSE: Duration = Duration::from_secs(2 * 60);
+/// At the critical level: up to this many tabs idle at least this long, at every check.
+pub const CRITICAL_IDLE: Duration = Duration::from_secs(60);
+pub const CRITICAL_BATCH: usize = 3;
 /// How long to wait before asking again about a tab the page said must stay awake.
 pub const RETRY_AFTER_UNSAFE: Duration = Duration::from_secs(120);
 
@@ -173,6 +180,7 @@ pub struct SleepTracker {
     last_active: HashMap<TabId, Instant>,
     not_before: HashMap<TabId, Instant>,
     saved_state: HashMap<TabId, Vec<u8>>,
+    last_pressure: Option<Instant>,
 }
 
 impl SleepTracker {
@@ -227,9 +235,9 @@ impl SleepTracker {
         out
     }
 
-    /// Tabs to sleep because memory is short (FR-TAB-12): a quarter of those allowed to sleep,
-    /// least recently used first (at least one), or all of them when it is critical. The idle time
-    /// and the time-based switch do not count here; every other rule does.
+    /// Tabs to sleep because memory is short (FR-TAB-12), least recently used first. The tab
+    /// just left is never taken. See [`WARNING_IDLE`] and [`CRITICAL_IDLE`] for how many and how
+    /// soon. The time-based switch and delay do not count here; every other rule does.
     pub fn due_under_pressure(
         &mut self,
         policy: &SleepPolicy,
@@ -238,24 +246,42 @@ impl SleepTracker {
         pressure: Pressure,
     ) -> Vec<TabId> {
         let mut allowed = Vec::new();
+        let mut just_left = None;
         for t in tabs {
             if t.in_use {
                 self.touch(t.id, now);
                 continue;
             }
             let last = *self.last_active.entry(t.id).or_insert(now);
+            if !t.awake {
+                continue;
+            }
+            just_left = just_left.max(Some((last, t.id.0)));
             let waiting = self.not_before.get(&t.id).is_some_and(|nb| now < *nb);
-            if t.awake && !t.audio_playing && !waiting && !policy.exempt(t.url) {
+            if !t.audio_playing && !waiting && !policy.exempt(t.url) {
                 allowed.push((last, t.id));
             }
         }
-        allowed.sort_by_key(|&(last, id)| (last, id.0));
-        let count = match pressure {
-            Pressure::Normal => 0,
-            Pressure::Warning => allowed.len().div_ceil(4),
-            Pressure::Critical => allowed.len(),
+        let (idle, batch, pause) = match pressure {
+            Pressure::Normal => return Vec::new(),
+            Pressure::Warning => (WARNING_IDLE, 1, WARNING_PAUSE),
+            Pressure::Critical => (CRITICAL_IDLE, CRITICAL_BATCH, Duration::ZERO),
         };
-        allowed.into_iter().take(count).map(|(_, id)| id).collect()
+        if self
+            .last_pressure
+            .is_some_and(|at| now.saturating_duration_since(at) < pause)
+        {
+            return Vec::new();
+        }
+        allowed.retain(|&(last, id)| {
+            Some((last, id.0)) != just_left && now.saturating_duration_since(last) >= idle
+        });
+        allowed.sort_by_key(|&(last, id)| (last, id.0));
+        let due: Vec<TabId> = allowed.into_iter().take(batch).map(|(_, id)| id).collect();
+        if !due.is_empty() {
+            self.last_pressure = Some(now);
+        }
+        due
     }
 
     /// A page check was sent for this tab; do not ask again until it answers or `GUARD_TTL` passes.
@@ -306,7 +332,7 @@ mod tests {
         policy.enabled = false;
         policy.never_sleep = vec!["keep.example".into()];
         let mut tracker = SleepTracker::default();
-        for (n, id) in [5, 1, 2, 3, 4].into_iter().enumerate() {
+        for (n, id) in [6, 7, 5, 1, 2, 3, 4].into_iter().enumerate() {
             tracker.touch(TabId(id), start + Duration::from_secs(n as u64));
         }
         let mut tabs: Vec<SleepTab<'_>> = (1..=5).map(|id| tab(id, "https://a.example/")).collect();
@@ -319,16 +345,26 @@ mod tests {
             in_use: true,
             ..tab(8, "https://a.example/")
         });
-        let now = start + Duration::from_secs(10);
-        let mut due = |p| tracker.due_under_pressure(&policy, &tabs, now, p);
-        assert_eq!(due(Pressure::Normal), Vec::<TabId>::new());
-        // 5 allowed tabs: a quarter rounds up to 2.
-        assert_eq!(due(Pressure::Warning), vec![TabId(5), TabId(1)]);
-        assert_eq!(due(Pressure::Critical).len(), 5);
-        tracker.finish_check(TabId(5), SleepVerdict::FormEdited, now);
+        let mut due = |p, after: u64| {
+            tracker.due_under_pressure(&policy, &tabs, start + Duration::from_secs(after), p)
+        };
+        let none = Vec::<TabId>::new();
+        assert_eq!(due(Pressure::Normal, 3600), none);
+        // Warning: nothing idle for less than ten minutes, then one tab every two minutes.
+        assert_eq!(due(Pressure::Warning, 599), none);
+        assert_eq!(due(Pressure::Warning, 700), vec![TabId(5)]);
+        assert_eq!(due(Pressure::Warning, 730), none);
+        assert_eq!(due(Pressure::Warning, 820), vec![TabId(5)]);
+        // Critical: up to three at a time, and never the tab just left (4).
         assert_eq!(
-            tracker.due_under_pressure(&policy, &tabs, now, Pressure::Warning),
-            vec![TabId(1)]
+            due(Pressure::Critical, 850),
+            vec![TabId(5), TabId(1), TabId(2)]
+        );
+        let later = start + Duration::from_secs(1000);
+        tracker.finish_check(TabId(5), SleepVerdict::FormEdited, later);
+        assert_eq!(
+            tracker.due_under_pressure(&policy, &tabs, later, Pressure::Critical),
+            vec![TabId(1), TabId(2), TabId(3)]
         );
         assert_eq!(Pressure::from_level(2), Pressure::Warning);
         assert_eq!(Pressure::from_level(4), Pressure::Critical);
