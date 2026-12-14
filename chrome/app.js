@@ -649,18 +649,15 @@
   }
 
   // ---- Sidebar width (U-14) and icon sidebar (U-20) ----
-  // Dragging the edge asks Rust for a width each frame; letting go saves it. Rust moves the native views and echoes
-  // the width back, and only then is it drawn here, so the sidebar's edge and the page beside it move in the same
-  // frame instead of one lagging the other. Inside 220-360 the width follows the pointer. A full sidebar pulled
-  // under 140 turns into icons (84); icons pulled past 180 open to 220 again. Jumps between the two (and the
-  // double-click and keyboard moves) glide over a short ease instead of snapping. The layout swaps between icons
-  // and names halfway, when the drawn width crosses 150.
+  // While the edge is dragged, the sidebar follows the pointer the whole way, from the 84-point icon column up to
+  // 360, and the layout swaps between icons and names where the drawn width crosses 150. Letting go settles it:
+  // under 150 into icons (84), otherwise to 220-360, gliding the last few points. Each width goes to Rust, which
+  // moves the native views and echoes the width back; only then is it drawn here, so the sidebar's edge and the
+  // page beside it move in the same frame. Double-click and the keyboard glide to their width.
   const SB_DEFAULT = 260;
   const SB_MIN = 220;
   const SB_MAX = 360;
   const SB_ICON = 84;
-  const SB_TO_ICON = 140;
-  const SB_FROM_ICON = 180;
   const SB_ICON_LAYOUT = 150;
   const SB_GLIDE_MS = 220;
   const sidebarResizer = document.getElementById("sidebar-resizer");
@@ -717,16 +714,6 @@
     drawSidebarWidth(sidebarWidth);
   }
 
-  function widthForPointer(x, from) {
-    if (from === SB_ICON) {
-      return x > SB_FROM_ICON ? Math.min(SB_MAX, Math.max(SB_MIN, Math.round(x))) : SB_ICON;
-    }
-    if (x < SB_TO_ICON) {
-      return SB_ICON;
-    }
-    return Math.min(SB_MAX, Math.max(SB_MIN, Math.round(x)));
-  }
-
   // Ask Rust for a width. Unsaved widths go at most once a frame; a saved one goes at once.
   function requestSidebarWidth(width, save, now) {
     wantWidth = width;
@@ -762,13 +749,14 @@
       requestSidebarWidth(to, save, true);
       return;
     }
-    const glide = { from, to, t0: performance.now(), save, raf: 0 };
+    // A short settle after a drag takes less time than a jump across the whole range.
+    const glide = { from, to, t0: performance.now(), save, raf: 0, ms: Math.min(SB_GLIDE_MS, 90 + Math.abs(to - from)) };
     sidebarGlide = glide;
     const step = (now) => {
       if (sidebarGlide !== glide) {
         return;
       }
-      const p = Math.min(1, (now - glide.t0) / SB_GLIDE_MS);
+      const p = Math.min(1, (now - glide.t0) / glide.ms);
       // Ease in and out: no jolt at the start, a soft landing.
       const eased = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
       const w = Math.round(glide.from + (glide.to - glide.from) * eased);
@@ -779,28 +767,20 @@
       }
       sidebarGlide = null;
       requestSidebarWidth(glide.to, glide.save, true);
-      // A drag that went on during the glide continues from where the pointer is now.
-      if (sidebarDrag && sidebarDrag.pending !== null) {
-        const next = sidebarDrag.pending;
-        sidebarDrag.pending = null;
-        followDrag(next);
-      }
     };
     glide.raf = requestAnimationFrame(step);
   }
 
-  function followDrag(target) {
-    if (sidebarGlide) {
-      sidebarDrag.pending = target;
-      return;
-    }
-    if ((target === SB_ICON) !== sidebarIcons()) {
-      glideSidebarTo(target, false);
-      return;
-    }
-    setSidebarTarget(target);
-    if (target !== wantWidth) {
-      requestSidebarWidth(target, false, false);
+  // The width that letting go settles on.
+  function settledWidth(w) {
+    return w < SB_ICON_LAYOUT ? SB_ICON : Math.min(SB_MAX, Math.max(SB_MIN, Math.round(w)));
+  }
+
+  function followDrag(width) {
+    const w = Math.min(SB_MAX, Math.max(SB_ICON, Math.round(width)));
+    setSidebarTarget(settledWidth(w));
+    if (w !== wantWidth) {
+      requestSidebarWidth(w, false, false);
     }
   }
 
@@ -844,7 +824,11 @@
       }
       ev.preventDefault();
       sidebarResizer.setPointerCapture(ev.pointerId);
-      sidebarDrag = { id: ev.pointerId, startX: ev.clientX, startW: sidebarWidth, moved: false, pending: null };
+      if (sidebarGlide) {
+        cancelAnimationFrame(sidebarGlide.raf);
+        sidebarGlide = null;
+      }
+      sidebarDrag = { id: ev.pointerId, startX: ev.clientX, startW: wantWidth, moved: false };
       document.body.classList.add("sidebar-resizing");
     });
     sidebarResizer.addEventListener("pointermove", (ev) => {
@@ -858,24 +842,18 @@
       }
       sidebarDrag.moved = true;
       // Follow the edge from where it was grabbed, not the pointer's own x.
-      followDrag(widthForPointer(sidebarDrag.startW + dx, sidebarWidth));
+      followDrag(sidebarDrag.startW + dx);
     });
     const endDrag = (ev) => {
       if (!sidebarDrag || ev.pointerId !== sidebarDrag.id) {
         return;
       }
-      const { moved, pending } = sidebarDrag;
+      const { moved } = sidebarDrag;
       sidebarDrag = null;
       document.body.classList.remove("sidebar-resizing");
-      if (!moved) {
-        return;
-      }
-      if (pending !== null) {
-        glideSidebarTo(pending, true);
-      } else if (sidebarGlide) {
-        sidebarGlide.save = true;
-      } else {
-        requestSidebarWidth(sidebarWidth, true, true);
+      if (moved) {
+        // Settle into icons or a width the sidebar keeps; a short glide covers the gap from the pointer.
+        glideSidebarTo(settledWidth(wantWidth), true);
       }
     };
     sidebarResizer.addEventListener("pointerup", endDrag);
