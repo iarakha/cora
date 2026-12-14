@@ -651,32 +651,59 @@
   // ---- Sidebar width (U-14) and icon sidebar (U-20) ----
   // Dragging the edge sends the width to Rust as it moves; letting go saves it. Inside 220-360 the width follows the
   // pointer. A full sidebar pulled under 140 turns into icons (84); icons pulled past 180 open to 220 again, so the
-  // two never flip back and forth around one point.
+  // two never flip back and forth around one point. Jumps (into or out of icons, double-click, keyboard) glide over
+  // a short ease-out instead of snapping; Rust moves the views with every frame.
   const SB_DEFAULT = 260;
   const SB_MIN = 220;
   const SB_MAX = 360;
   const SB_ICON = 84;
   const SB_TO_ICON = 140;
   const SB_FROM_ICON = 180;
+  const SB_GLIDE_MS = 200;
   const sidebarResizer = document.getElementById("sidebar-resizer");
-  let sidebarWidth = SB_DEFAULT;
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let sidebarWidth = SB_DEFAULT; // where the sidebar is going (84, or 220 to 360)
+  let liveWidth = SB_DEFAULT; // what is drawn right now, also mid-glide
   let sidebarDrag = null;
+  let sidebarGlide = null;
   let sidebarSendQueued = false;
+  let sidebarLocalAt = 0;
   let menuRoom = false;
 
   function sidebarIcons() {
     return sidebarWidth === SB_ICON;
   }
 
-  function applySidebarWidth(width) {
-    const w = Number(width) || SB_DEFAULT;
-    sidebarWidth = w === SB_ICON ? SB_ICON : Math.min(SB_MAX, Math.max(SB_MIN, w));
-    document.documentElement.style.setProperty("--sidebar-live", `${sidebarWidth}px`);
+  function normalizedWidth(width) {
+    const w = Math.round(Number(width) || SB_DEFAULT);
+    return w === SB_ICON ? SB_ICON : Math.min(SB_MAX, Math.max(SB_MIN, w));
+  }
+
+  function drawSidebarWidth(w) {
+    liveWidth = w;
+    document.documentElement.style.setProperty("--sidebar-live", `${w}px`);
+  }
+
+  // The target width: layout mode, accessibility values. The drawn width follows on its own.
+  function setSidebarTarget(width) {
+    const before = sidebarIcons();
+    sidebarWidth = normalizedWidth(width);
     document.body.dataset.sidebarIcons = sidebarIcons() ? "true" : "false";
+    if (before !== sidebarIcons() && !reduceMotion.matches) {
+      // Labels and icons swap places: let the new layout fade in while the edge moves.
+      sidebar.classList.remove("sidebar-morph");
+      void sidebar.offsetWidth;
+      sidebar.classList.add("sidebar-morph");
+    }
     if (sidebarResizer) {
       sidebarResizer.setAttribute("aria-valuenow", String(sidebarWidth));
       sidebarResizer.setAttribute("aria-valuetext", sidebarIcons() ? "Icons only" : `${sidebarWidth} points`);
     }
+  }
+
+  function applySidebarWidth(width) {
+    setSidebarTarget(width);
+    drawSidebarWidth(sidebarWidth);
   }
 
   function widthForPointer(x, from) {
@@ -689,26 +716,86 @@
     return Math.min(SB_MAX, Math.max(SB_MIN, Math.round(x)));
   }
 
-  function sendSidebarWidth(save) {
-    if (save) {
-      send("sidebar_resize", { width: sidebarWidth, save: true });
-      return;
-    }
+  // At most one unsaved width per frame goes to Rust.
+  function queueSidebarSend() {
+    sidebarLocalAt = performance.now();
     if (sidebarSendQueued) {
       return;
     }
     sidebarSendQueued = true;
     requestAnimationFrame(() => {
       sidebarSendQueued = false;
-      send("sidebar_resize", { width: sidebarWidth, save: false });
+      send("sidebar_resize", { width: liveWidth, save: false });
     });
   }
 
-  function setSidebarWidthFromUser(width, save) {
-    const before = sidebarWidth;
-    applySidebarWidth(width);
-    if (before !== sidebarWidth || save) {
-      sendSidebarWidth(save);
+  function saveSidebarWidth() {
+    sidebarLocalAt = performance.now();
+    send("sidebar_resize", { width: sidebarWidth, save: true });
+  }
+
+  function glideSidebarTo(width, save) {
+    setSidebarTarget(width);
+    const to = sidebarWidth;
+    const from = liveWidth;
+    if (sidebarGlide) {
+      cancelAnimationFrame(sidebarGlide.raf);
+      save = save || sidebarGlide.save;
+    }
+    if (reduceMotion.matches || Math.abs(to - from) < 2) {
+      sidebarGlide = null;
+      drawSidebarWidth(to);
+      if (save) {
+        saveSidebarWidth();
+      } else {
+        queueSidebarSend();
+      }
+      return;
+    }
+    const glide = { from, to, t0: performance.now(), save, raf: 0 };
+    sidebarGlide = glide;
+    const step = (now) => {
+      if (sidebarGlide !== glide) {
+        return;
+      }
+      const p = Math.min(1, (now - glide.t0) / SB_GLIDE_MS);
+      const eased = 1 - Math.pow(1 - p, 3);
+      drawSidebarWidth(Math.round(glide.from + (glide.to - glide.from) * eased));
+      if (p < 1) {
+        sidebarLocalAt = performance.now();
+        send("sidebar_resize", { width: liveWidth, save: false });
+        glide.raf = requestAnimationFrame(step);
+        return;
+      }
+      sidebarGlide = null;
+      if (glide.save) {
+        saveSidebarWidth();
+      } else {
+        sidebarLocalAt = performance.now();
+        send("sidebar_resize", { width: liveWidth, save: false });
+      }
+      // A drag that went on during the glide continues from where the pointer is now.
+      if (sidebarDrag && sidebarDrag.pending !== null) {
+        const next = sidebarDrag.pending;
+        sidebarDrag.pending = null;
+        followDrag(next);
+      }
+    };
+    glide.raf = requestAnimationFrame(step);
+  }
+
+  function followDrag(target) {
+    if (sidebarGlide) {
+      sidebarDrag.pending = target;
+      return;
+    }
+    if ((target === SB_ICON) !== sidebarIcons()) {
+      glideSidebarTo(target, false);
+      return;
+    }
+    if (target !== sidebarWidth || liveWidth !== target) {
+      applySidebarWidth(target);
+      queueSidebarSend();
     }
   }
 
@@ -752,7 +839,7 @@
       }
       ev.preventDefault();
       sidebarResizer.setPointerCapture(ev.pointerId);
-      sidebarDrag = { id: ev.pointerId, startX: ev.clientX, startW: sidebarWidth, moved: false };
+      sidebarDrag = { id: ev.pointerId, startX: ev.clientX, startW: sidebarWidth, moved: false, pending: null };
       document.body.classList.add("sidebar-resizing");
     });
     sidebarResizer.addEventListener("pointermove", (ev) => {
@@ -766,22 +853,29 @@
       }
       sidebarDrag.moved = true;
       // Follow the edge from where it was grabbed, not the pointer's own x.
-      setSidebarWidthFromUser(widthForPointer(sidebarDrag.startW + dx, sidebarWidth), false);
+      followDrag(widthForPointer(sidebarDrag.startW + dx, sidebarWidth));
     });
     const endDrag = (ev) => {
       if (!sidebarDrag || ev.pointerId !== sidebarDrag.id) {
         return;
       }
-      const moved = sidebarDrag.moved;
+      const { moved, pending } = sidebarDrag;
       sidebarDrag = null;
       document.body.classList.remove("sidebar-resizing");
-      if (moved) {
-        sendSidebarWidth(true);
+      if (!moved) {
+        return;
+      }
+      if (pending !== null) {
+        glideSidebarTo(pending, true);
+      } else if (sidebarGlide) {
+        sidebarGlide.save = true;
+      } else {
+        saveSidebarWidth();
       }
     };
     sidebarResizer.addEventListener("pointerup", endDrag);
     sidebarResizer.addEventListener("pointercancel", endDrag);
-    sidebarResizer.addEventListener("dblclick", () => setSidebarWidthFromUser(SB_DEFAULT, true));
+    sidebarResizer.addEventListener("dblclick", () => glideSidebarTo(SB_DEFAULT, true));
     sidebarResizer.addEventListener("keydown", (ev) => {
       let next = null;
       if (ev.key === "ArrowLeft") {
@@ -797,15 +891,21 @@
       }
       if (next !== null) {
         ev.preventDefault();
-        setSidebarWidthFromUser(next, true);
+        glideSidebarTo(next, true);
       }
     });
   }
   applySidebarWidth(SB_DEFAULT);
 
   function applySidebarState(collapsed, peeking, locked, width) {
-    if (width !== undefined && !sidebarDrag) {
-      applySidebarWidth(width);
+    // Rust echoes every width we send; while dragging, gliding or just after, the sidebar's own value wins.
+    const settling = sidebarDrag || sidebarGlide || performance.now() - sidebarLocalAt < 600;
+    if (width !== undefined && !(settling && Number(width) !== sidebarWidth)) {
+      if (!settling) {
+        applySidebarWidth(width);
+      } else if (!sidebarGlide) {
+        setSidebarTarget(width);
+      }
     }
     if (!peeking) {
       cancelPeekLeave();

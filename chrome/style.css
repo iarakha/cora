@@ -3626,6 +3626,35 @@ body[data-sidebar="open"][data-sidebar-icons="true"] .profile-chip {
   border-radius: var(--radius-full);
 }
 
+/* While the sidebar glides into or out of icons, the new layout fades in (U-20). */
+#sidebar.sidebar-morph .pinned-section,
+#sidebar.sidebar-morph .tab-scroll,
+#sidebar.sidebar-morph .sidebar-footer,
+#sidebar.sidebar-morph .bm-section,
+#sidebar.sidebar-morph .window-row {
+  animation: sidebar-morph-in 220ms ease-out;
+}
+
+@keyframes sidebar-morph-in {
+  from { opacity: 0.25; }
+  to { opacity: 1; }
+}
+
+/* While the width moves, names are clipped at the edge instead of wrapping. */
+body[data-region="sidebar"][data-sidebar="open"] #sidebar {
+  overflow-x: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #sidebar.sidebar-morph .pinned-section,
+  #sidebar.sidebar-morph .tab-scroll,
+  #sidebar.sidebar-morph .sidebar-footer,
+  #sidebar.sidebar-morph .bm-section,
+  #sidebar.sidebar-morph .window-row {
+    animation: none;
+  }
+}
+
 /* Menus open beside the icons, over the page. */
 body[data-sidebar="open"][data-sidebar-icons="true"] .profile-popover {
   left: calc(var(--sidebar-live) + 4px);

@@ -1667,7 +1667,16 @@ impl App {
     /// Drag of the sidebar edge (U-14) or into icons (U-20): every window takes the new width; the end of the drag
     /// saves it in `settings.toml`.
     fn resize_sidebar(&mut self, width: u16, save: bool) {
-        let w = lethe_core::settings::normalize_sidebar_width(width);
+        use lethe_core::settings::{
+            MAX_SIDEBAR_WIDTH, SIDEBAR_ICON_WIDTH, normalize_sidebar_width,
+        };
+        // Frames of a glide between icons and the full sidebar pass through 84..220; only a saved width must be one
+        // the sidebar can keep.
+        let w = if save {
+            normalize_sidebar_width(width)
+        } else {
+            width.clamp(SIDEBAR_ICON_WIDTH, MAX_SIDEBAR_WIDTH)
+        };
         if lethe_platform_macos::set_sidebar_width(f64::from(w)) {
             for win in self.windows.values() {
                 if let Err(e) = win.views.resize(&win.window) {
