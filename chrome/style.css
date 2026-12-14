@@ -3626,6 +3626,21 @@ body[data-sidebar="open"][data-sidebar-icons="true"] .profile-chip {
   border-radius: var(--radius-full);
 }
 
+/* Footer while the width changes: the tool buttons keep their size, the profile chip gives up room first and
+   cuts its name short. */
+.sidebar-footer {
+  min-width: 0;
+}
+
+.sidebar-footer > .icon-btn {
+  flex-shrink: 0;
+}
+
+.sidebar-footer > .profile-chip {
+  flex-shrink: 1;
+  min-width: 28px;
+}
+
 /* While the sidebar glides into or out of icons, the new layout fades in (U-20). */
 #sidebar.sidebar-morph .pinned-section,
 #sidebar.sidebar-morph .tab-scroll,

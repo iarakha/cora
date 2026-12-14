@@ -649,25 +649,31 @@
   }
 
   // ---- Sidebar width (U-14) and icon sidebar (U-20) ----
-  // Dragging the edge sends the width to Rust as it moves; letting go saves it. Inside 220-360 the width follows the
-  // pointer. A full sidebar pulled under 140 turns into icons (84); icons pulled past 180 open to 220 again, so the
-  // two never flip back and forth around one point. Jumps (into or out of icons, double-click, keyboard) glide over
-  // a short ease-out instead of snapping; Rust moves the views with every frame.
+  // Dragging the edge asks Rust for a width each frame; letting go saves it. Rust moves the native views and echoes
+  // the width back, and only then is it drawn here, so the sidebar's edge and the page beside it move in the same
+  // frame instead of one lagging the other. Inside 220-360 the width follows the pointer. A full sidebar pulled
+  // under 140 turns into icons (84); icons pulled past 180 open to 220 again. Jumps between the two (and the
+  // double-click and keyboard moves) glide over a short ease instead of snapping. The layout swaps between icons
+  // and names halfway, when the drawn width crosses 150.
   const SB_DEFAULT = 260;
   const SB_MIN = 220;
   const SB_MAX = 360;
   const SB_ICON = 84;
   const SB_TO_ICON = 140;
   const SB_FROM_ICON = 180;
-  const SB_GLIDE_MS = 200;
+  const SB_ICON_LAYOUT = 150;
+  const SB_GLIDE_MS = 220;
   const sidebarResizer = document.getElementById("sidebar-resizer");
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let sidebarWidth = SB_DEFAULT; // where the sidebar is going (84, or 220 to 360)
-  let liveWidth = SB_DEFAULT; // what is drawn right now, also mid-glide
+  let liveWidth = SB_DEFAULT; // what is drawn, as Rust last laid it out
+  let wantWidth = SB_DEFAULT; // the last width asked of Rust
+  let iconLayout = false;
   let sidebarDrag = null;
   let sidebarGlide = null;
   let sidebarSendQueued = false;
   let sidebarLocalAt = 0;
+  let sidebarFallback = 0;
   let menuRoom = false;
 
   function sidebarIcons() {
@@ -679,22 +685,26 @@
     return w === SB_ICON ? SB_ICON : Math.min(SB_MAX, Math.max(SB_MIN, w));
   }
 
-  function drawSidebarWidth(w) {
+  function drawSidebarWidth(width) {
+    const w = Math.round(Number(width) || SB_DEFAULT);
     liveWidth = w;
     document.documentElement.style.setProperty("--sidebar-live", `${w}px`);
+    const icons = w < SB_ICON_LAYOUT;
+    if (icons !== iconLayout) {
+      iconLayout = icons;
+      document.body.dataset.sidebarIcons = icons ? "true" : "false";
+      if (!reduceMotion.matches) {
+        // Names and icons swap places: the new layout fades in while the edge keeps moving.
+        sidebar.classList.remove("sidebar-morph");
+        void sidebar.offsetWidth;
+        sidebar.classList.add("sidebar-morph");
+      }
+    }
   }
 
-  // The target width: layout mode, accessibility values. The drawn width follows on its own.
+  // Where the sidebar is going: the drag thresholds and the values a screen reader hears.
   function setSidebarTarget(width) {
-    const before = sidebarIcons();
     sidebarWidth = normalizedWidth(width);
-    document.body.dataset.sidebarIcons = sidebarIcons() ? "true" : "false";
-    if (before !== sidebarIcons() && !reduceMotion.matches) {
-      // Labels and icons swap places: let the new layout fade in while the edge moves.
-      sidebar.classList.remove("sidebar-morph");
-      void sidebar.offsetWidth;
-      sidebar.classList.add("sidebar-morph");
-    }
     if (sidebarResizer) {
       sidebarResizer.setAttribute("aria-valuenow", String(sidebarWidth));
       sidebarResizer.setAttribute("aria-valuetext", sidebarIcons() ? "Icons only" : `${sidebarWidth} points`);
@@ -703,6 +713,7 @@
 
   function applySidebarWidth(width) {
     setSidebarTarget(width);
+    wantWidth = sidebarWidth;
     drawSidebarWidth(sidebarWidth);
   }
 
@@ -716,40 +727,39 @@
     return Math.min(SB_MAX, Math.max(SB_MIN, Math.round(x)));
   }
 
-  // At most one unsaved width per frame goes to Rust.
-  function queueSidebarSend() {
+  // Ask Rust for a width. Unsaved widths go at most once a frame; a saved one goes at once.
+  function requestSidebarWidth(width, save, now) {
+    wantWidth = width;
     sidebarLocalAt = performance.now();
-    if (sidebarSendQueued) {
-      return;
+    if (save || now) {
+      send("sidebar_resize", { width, save: Boolean(save) });
+    } else if (!sidebarSendQueued) {
+      sidebarSendQueued = true;
+      requestAnimationFrame(() => {
+        sidebarSendQueued = false;
+        send("sidebar_resize", { width: wantWidth, save: false });
+      });
     }
-    sidebarSendQueued = true;
-    requestAnimationFrame(() => {
-      sidebarSendQueued = false;
-      send("sidebar_resize", { width: liveWidth, save: false });
-    });
-  }
-
-  function saveSidebarWidth() {
-    sidebarLocalAt = performance.now();
-    send("sidebar_resize", { width: sidebarWidth, save: true });
+    // Rust answers only when the width changed; if no answer comes, draw where the sidebar is meant to be.
+    clearTimeout(sidebarFallback);
+    sidebarFallback = setTimeout(() => {
+      if (!sidebarDrag && !sidebarGlide && liveWidth !== sidebarWidth) {
+        drawSidebarWidth(sidebarWidth);
+      }
+    }, 400);
   }
 
   function glideSidebarTo(width, save) {
     setSidebarTarget(width);
     const to = sidebarWidth;
-    const from = liveWidth;
+    const from = wantWidth;
     if (sidebarGlide) {
       cancelAnimationFrame(sidebarGlide.raf);
       save = save || sidebarGlide.save;
     }
     if (reduceMotion.matches || Math.abs(to - from) < 2) {
       sidebarGlide = null;
-      drawSidebarWidth(to);
-      if (save) {
-        saveSidebarWidth();
-      } else {
-        queueSidebarSend();
-      }
+      requestSidebarWidth(to, save, true);
       return;
     }
     const glide = { from, to, t0: performance.now(), save, raf: 0 };
@@ -759,21 +769,16 @@
         return;
       }
       const p = Math.min(1, (now - glide.t0) / SB_GLIDE_MS);
-      const eased = 1 - Math.pow(1 - p, 3);
-      drawSidebarWidth(Math.round(glide.from + (glide.to - glide.from) * eased));
+      // Ease in and out: no jolt at the start, a soft landing.
+      const eased = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+      const w = Math.round(glide.from + (glide.to - glide.from) * eased);
       if (p < 1) {
-        sidebarLocalAt = performance.now();
-        send("sidebar_resize", { width: liveWidth, save: false });
+        requestSidebarWidth(w, false, true);
         glide.raf = requestAnimationFrame(step);
         return;
       }
       sidebarGlide = null;
-      if (glide.save) {
-        saveSidebarWidth();
-      } else {
-        sidebarLocalAt = performance.now();
-        send("sidebar_resize", { width: liveWidth, save: false });
-      }
+      requestSidebarWidth(glide.to, glide.save, true);
       // A drag that went on during the glide continues from where the pointer is now.
       if (sidebarDrag && sidebarDrag.pending !== null) {
         const next = sidebarDrag.pending;
@@ -793,9 +798,9 @@
       glideSidebarTo(target, false);
       return;
     }
-    if (target !== sidebarWidth || liveWidth !== target) {
-      applySidebarWidth(target);
-      queueSidebarSend();
+    setSidebarTarget(target);
+    if (target !== wantWidth) {
+      requestSidebarWidth(target, false, false);
     }
   }
 
@@ -870,7 +875,7 @@
       } else if (sidebarGlide) {
         sidebarGlide.save = true;
       } else {
-        saveSidebarWidth();
+        requestSidebarWidth(sidebarWidth, true, true);
       }
     };
     sidebarResizer.addEventListener("pointerup", endDrag);
@@ -898,13 +903,14 @@
   applySidebarWidth(SB_DEFAULT);
 
   function applySidebarState(collapsed, peeking, locked, width) {
-    // Rust echoes every width we send; while dragging, gliding or just after, the sidebar's own value wins.
-    const settling = sidebarDrag || sidebarGlide || performance.now() - sidebarLocalAt < 600;
-    if (width !== undefined && !(settling && Number(width) !== sidebarWidth)) {
-      if (!settling) {
+    // Rust sends the width it laid the views out at: draw exactly that, so the edge never runs ahead of the page.
+    // While this sidebar is being dragged or gliding (or just was), where it is going stays its own.
+    if (width !== undefined) {
+      const busy = sidebarDrag || sidebarGlide || performance.now() - sidebarLocalAt < 600;
+      if (busy) {
+        drawSidebarWidth(width);
+      } else {
         applySidebarWidth(width);
-      } else if (!sidebarGlide) {
-        setSidebarTarget(width);
       }
     }
     if (!peeking) {
