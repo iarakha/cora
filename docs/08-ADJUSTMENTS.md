@@ -1,40 +1,52 @@
 # Lethe Browser: daftar adjust dan enhancement
 
-Tanggal: 2026-12-11. Versi: 1.0.0. Daftar kerja untuk hal yang **belum selesai**: perlu dibetulkan (adjust), ditingkatkan (enhance) atau dicek. Item yang sudah selesai dihapus dari sini; catatannya ada di `06-PROGRESS-TRACKER.md` dan riwayat git.
+Tanggal: 2026-12-11. Versi: 1.0.0. Daftar kerja: hal yang perlu dibetulkan (adjust), ditingkatkan (enhance) atau dicek. Item yang sudah selesai **tidak dihapus**; statusnya diganti menjadi `Selesai`. Catatan rinci ada di `06-PROGRESS-TRACKER.md` dan riwayat git.
 
 **Cara pakai:** tulis temuan Anda di bagian 1, satu baris per hal, dengan bahasa bebas (nomor berikutnya U-28). Screenshot boleh dikirim lewat chat. Prioritas adalah usulan, silakan diubah.
 
 - **Jenis:** `Adjust` (sudah ada, perlu dibetulkan), `Enhance` (ditambah atau ditingkatkan), `Cek` (belum pasti ada masalah)
 - **Prioritas:** `Tinggi`, `Sedang`, `Rendah`
-- **Status:** `Baru`, `Dikerjakan`, `Ditunda`
+- **Status:** `Baru`, `Dikerjakan`, `Ditunda`, `Dibangun` (kode jadi, belum dicek manual), `Selesai` (diikuti hash commit)
 
 ## 1. Temuan Anda
 
 | ID | Halaman atau fitur | Yang terjadi sekarang | Yang diinginkan | Jenis | Prioritas | Status |
 |---|---|---|---|---|---|---|
+| U-08 | Alamat link saat kursor di atas link | Muncul di bagian atas. Penyebab belum diperiksa | Tampil di kanan bawah | Adjust | Tinggi | Selesai (`76c7d2f`) |
+| U-09 | Notifikasi (toast) | Masih banyak bug; contoh kasus belum dicatat | Notifikasi tampil benar di semua keadaan | Adjust | Tinggi | Selesai (`e3148c1`, `fbb8d02`, `5053d6b`) |
+| U-10 | Halaman Settings | Tidak bisa di-scroll | Semua isi Settings bisa dijangkau | Adjust | Tinggi | Selesai (`3d18d21`) |
 | U-11 | Shortcut keyboard | Daftarnya belum lengkap; mengubah shortcut belum bisa | Shortcut lebih lengkap | Enhance | Rendah | Baru |
-| U-14 | Lebar sidebar | Tetap 260 px (drag 220-360 tercatat P2 di FR-TAB-09) | Sidebar bisa diubah lebarnya | Enhance | Sedang | Baru |
+| U-12 | Ikon tab yang sedang tidur | Favicon tidak tampil | Favicon tetap tampil saat tab tidur | Adjust | Tinggi | Selesai (`6ecee5f`) |
+| U-13 | Isi halaman web saat jendela tidak layar penuh | Halaman tidak responsif | Halaman menyesuaikan ukuran jendela | Adjust | Tinggi | Dibangun (`0c9057a`), belum bisa direproduksi: cek manual (KY-01) |
+| U-14 | Lebar sidebar | Tetap 260 px (drag 220-360 tercatat P2 di FR-TAB-09) | Sidebar bisa diubah lebarnya | Enhance | Sedang | Selesai (`600606b`) |
+| U-15 | Kelola cache dan riwayat | Hanya modal, tidak nyaman dipakai | Halaman tersendiri untuk cache dan riwayat | Enhance | Tinggi | Selesai (`fcc10ac`) |
 | U-16 | Picture in Picture | Ada lewat menu dan ⌥⌘P; tidak muncul sendiri | Kotak video kecil saat video diputar, seperti frame "Picture in picture" di Figma | Enhance | Rendah | Baru |
 | U-17 | Developer mode | Hanya View Source; Web Inspector belum diaktifkan | Developer mode yang bisa dinyalakan atau dimatikan lewat flag | Enhance | Rendah | Baru |
 | U-18 | Blokir iklan YouTube | Pemblokir bawaan sudah ada, iklan YouTube belum tertangani. Iklannya datang dari sumber yang sama dengan video, jadi daftar blokir saja kemungkinan tidak cukup | Iklan YouTube terblokir | Enhance | Rendah | Baru |
 | U-19 | Ekstensi, termasuk ekstensi Chrome | Belum ada. WebKit menyediakan API ekstensi mulai macOS 15.4; banyak ekstensi Chrome mungkin bisa dimuat, tidak semua, dan tidak lewat tombol Chrome Web Store. Perlu uji coba | Bisa memasang ekstensi | Cek | Rendah (usulan) | Baru |
-| U-20 | Sidebar hanya ikon | Sidebar hanya bisa tampil penuh atau disembunyikan | Saat ditarik sampai kecil, sidebar tinggal ikon (acuan: browser Search) | Enhance | Sedang (usulan) | Baru |
+| U-20 | Sidebar hanya ikon | Sidebar hanya bisa tampil penuh atau disembunyikan | Saat ditarik sampai kecil, sidebar tinggal ikon (acuan: browser Search) | Enhance | Sedang (usulan) | Dibangun (`600606b`): menu klik kanan tab dan popover profil di mode ikon belum dicek manual; ⌘S belum diubah |
 | U-21 | Sudut jendela saat tidak layar penuh | Radius sudut belum mengikuti jendela macOS Tahoe | Radius sudut aplikasi seperti di macOS Tahoe | Adjust | Sedang (usulan) | Baru |
-| U-22 | Tombol Bookmarks di bawah sidebar | Ada | Dihapus | Adjust | Rendah (usulan) | Baru |
-| U-23 | Tombol Downloads di sebelah address bar | Ada | Dihapus | Adjust | Rendah (usulan) | Baru |
+| U-22 | Tombol Bookmarks di bawah sidebar | Ada | Dihapus | Adjust | Rendah (usulan) | Selesai (`600606b`) |
+| U-23 | Tombol Downloads di sebelah address bar | Ada | Dihapus | Adjust | Rendah (usulan) | Selesai (`600606b`); cincin progres di ikon sidebar belum dibuat |
 | U-24 | Ikon profil | Profil hanya ditandai huruf awal namanya | Tiap profil bisa memakai ikon, dengan pilihan ikon yang menarik disediakan | Enhance | Sedang (usulan) | Baru |
 | U-25 | Impor password | Impor hanya bookmark dan history; password hanya bisa ditambah satu per satu atau disimpan saat login | Password bisa diimpor saat onboarding dan dari Settings | Enhance | Sedang (usulan) | Baru |
 | U-26 | Browser yang tidak bisa diimpor | Sebagian browser tidak muncul atau hanya bisa lewat file (rincian di bagian 3) | Dicek ulang; browser yang tidak bisa diimpor diperbaiki atau diberi keterangan | Cek | Sedang (usulan) | Baru |
 | U-27 | Isi Settings | Sebagian pengaturan ada di tempat lain (rincian di bagian 3) | Settings memuat semua pengaturan, tetap sederhana dan mudah dipahami | Enhance | Sedang (usulan) | Baru |
 
-## 2. Rancangan di Figma (belum dibuat di aplikasi)
+## 2. Rancangan di Figma
 
 Ada di page `lethe`, section **UI · Usulan Adjustment U-08–U-27** (nama section menyebut yang sudah dibuat), frame bernama `Adjust / U-xx`. Keputusan rancangan dibuat oleh subagent Opus dan masih bisa diubah.
 
 | ID | Rancangan |
 |---|---|
+| U-08 | Pil alamat link di kanan bawah area halaman |
+| U-09 | Toast di kanan bawah, di atas pil alamat; maksimal 3; info dan sukses hilang setelah 5 detik, error menunggu ditutup |
+| U-10 | Navigasi diam, isi bisa di-scroll, judul tetap di atas |
 | U-11 | Daftar lengkap per kelompok. Baru: New Window, Reload Without Cache, Stop, Copy Page Link, Web Inspector, Hide Sidebar (⌃⌘S). Mengubah shortcut belum termasuk |
+| U-12 | Favicon tetap tampil 50% saat tidur; tanpa favicon dipakai huruf pertama |
+| U-13 | Halaman selalu mengisi kartu; ukuran jendela minimum 900×600 |
 | U-14 | Tarik tepi sidebar, 220 sampai 360; klik dua kali kembali ke 260. Ditarik lebih kecil lagi masuk mode ikon (U-20) |
+| U-15 | Halaman `lethe://history` dan `lethe://data` (cache, hapus data, data per situs) menggantikan modal. Ukuran ditampilkan sebagai total; per situs hanya jenis datanya |
 | U-16 | Jendela Picture in Picture bawaan macOS, tombol di address bar, dan pilihan otomatis saat pindah tab. Tampilannya milik macOS, jadi tidak persis sama dengan frame lama. Mode otomatis perlu diuji dulu |
 | U-17 | Switch "Developer mode" di General (bawaan mati), juga lewat flag `--developer` |
 | U-18 | Switch "Block video ads on YouTube" di bawah pemblokir iklan |
@@ -80,6 +92,15 @@ Catatan teknis: Firefox dan Zen perlu pembaca baru (`places.sqlite`); susunan fo
 - Lebar sidebar belum bisa diatur (U-14).
 - Dua pengaturan tersimpan tetapi belum berpengaruh: `language` dan `suggestions`. Jangan ditampilkan sebelum berfungsi.
 - Izin situs yang ada di aplikasi hanya kamera, mikrofon dan lokasi, jadi notifikasi, pop-up dan autoplay tidak dimasukkan.
+
+**Catatan pengerjaan U-14 dan U-20 (2026-12-14, dicek di aplikasi 2026-12-15: tarik lebar, masuk dan keluar mode ikon, klik dua kali ke 260):**
+- Tepi kanan sidebar bisa ditarik (220 sampai 360), klik dua kali kembali ke 260, dan bisa dipakai dengan keyboard (panah kiri/kanan, Home = ikon, End = 360, Enter = 260). Lebar disimpan di `settings.toml` (`appearance.sidebar_width`; 84 berarti mode ikon) dan berlaku untuk semua jendela.
+- Batas mode ikon dibalik dari rancangan agar tidak berkedip bolak-balik: sidebar penuh menjadi ikon bila ditarik di bawah 140, mode ikon kembali penuh (220) bila ditarik lewat 180. Dengan angka di rancangan (masuk di bawah 180, keluar lewat 140) keduanya terpicu di rentang 140-180.
+- Menu klik kanan tab dan popover profil di mode ikon membuka di samping sidebar; selama terbuka, view sidebar memakai seluruh jendela.
+- ⌘S belum diubah (masih menyembunyikan sidebar). Usulan rancangan (⌘S berpindah penuh/ikon, sembunyikan total pindah ke ⌃⌘S) menunggu keputusan karena mengubah keputusan ⌘S dan perilaku "Never".
+- Pembaruan versi di banner update disembunyikan di mode ikon.
+
+**Catatan pengerjaan U-22 dan U-23 (2026-12-15):** tombol Bookmarks di footer sidebar dan tombol Downloads di toolbar (juga salinannya di toolbar saat sidebar tersembunyi) dihapus. Bookmark Manager dibuka lewat menu (⌥⌘B), command palette, atau klik kanan judul "Bookmarks" > "Open Bookmark Manager". Downloads lewat ikon di sidebar, menu (⌘⇧J), dan baris baru "Downloads" di Page actions. Cincin progres di ikon Downloads sidebar belum dibuat.
 
 ## 4. Menunggu keputusan atau tindakan Anda
 
