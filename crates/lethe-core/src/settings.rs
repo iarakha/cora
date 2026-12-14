@@ -19,6 +19,17 @@ pub const MIN_ARCHIVE_AFTER_DAYS: u32 = 1;
 pub const MAX_ARCHIVE_AFTER_DAYS: u32 = 365;
 pub const MIN_SIDEBAR_WIDTH: u16 = 220;
 pub const MAX_SIDEBAR_WIDTH: u16 = 360;
+/// Icon-only sidebar (U-20): pins, tabs and tools as icons, names as tooltips.
+pub const SIDEBAR_ICON_WIDTH: u16 = 84;
+
+/// A stored or dragged sidebar width as one the sidebar can take: the icon width, or 220 to 360.
+pub fn normalize_sidebar_width(w: u16) -> u16 {
+    if w == SIDEBAR_ICON_WIDTH {
+        w
+    } else {
+        w.clamp(MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH)
+    }
+}
 pub const DEFAULT_SIDEBAR_WIDTH: u16 = 260;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -418,9 +429,7 @@ impl Settings {
         out.push_str("[appearance]\n");
         out.push_str(&format!(
             "sidebar_width = {}\n",
-            self.appearance
-                .sidebar_width
-                .clamp(MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH)
+            normalize_sidebar_width(self.appearance.sidebar_width)
         ));
         out.push_str(&format!(
             "sidebar_collapsed = {}\n",
@@ -676,7 +685,10 @@ fn apply_kv(s: &mut Settings, section: &str, key: &str, val: &str, warnings: &mu
             }
         }
         ("appearance", "sidebar_width") => match val.parse::<u16>() {
-            Ok(w) if (MIN_SIDEBAR_WIDTH..=MAX_SIDEBAR_WIDTH).contains(&w) => {
+            Ok(w)
+                if w == SIDEBAR_ICON_WIDTH
+                    || (MIN_SIDEBAR_WIDTH..=MAX_SIDEBAR_WIDTH).contains(&w) =>
+            {
                 s.appearance.sidebar_width = w;
             }
             _ => {
@@ -1024,6 +1036,24 @@ mod tests {
         let res = Settings::from_toml_str("schema_version = 99\n[general]\nspellcheck = false\n");
         assert_eq!(res.read_only_future_schema, Some(99));
         assert_eq!(res.settings, Settings::default());
+    }
+
+    #[test]
+    fn sidebar_width_keeps_icon_mode_and_clamps_the_rest() {
+        assert_eq!(
+            normalize_sidebar_width(SIDEBAR_ICON_WIDTH),
+            SIDEBAR_ICON_WIDTH
+        );
+        assert_eq!(normalize_sidebar_width(100), MIN_SIDEBAR_WIDTH);
+        assert_eq!(normalize_sidebar_width(500), MAX_SIDEBAR_WIDTH);
+        assert_eq!(normalize_sidebar_width(300), 300);
+        let res = Settings::from_toml_str("schema_version = 1\n[appearance]\nsidebar_width = 84\n");
+        assert_eq!(res.settings.appearance.sidebar_width, SIDEBAR_ICON_WIDTH);
+        assert!(res.warnings.is_empty());
+        let mut s = Settings::default();
+        s.appearance.sidebar_width = SIDEBAR_ICON_WIDTH;
+        let back = Settings::from_toml_str(&s.to_toml_string());
+        assert_eq!(back.settings.appearance.sidebar_width, SIDEBAR_ICON_WIDTH);
     }
 
     #[test]

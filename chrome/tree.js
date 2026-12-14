@@ -360,7 +360,11 @@
   header.addEventListener("contextmenu", (ev) => {
     ev.preventDefault();
     host.showMenu(
-      [{ label: "New bookmark folder", onClick: () => startEdit({ kind: "new", parent: null }) }],
+      [
+        { label: "New bookmark folder", onClick: () => startEdit({ kind: "new", parent: null }) },
+        // U-22: the sidebar has no Bookmarks button; the manager opens from here, the menu (Option+Cmd+B) and the palette.
+        { label: "Open Bookmark Manager", onClick: () => host.send("open_panel", { panel: "bookmarks" }) },
+      ],
       ev.clientX,
       ev.clientY,
     );

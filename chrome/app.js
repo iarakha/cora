@@ -206,6 +206,7 @@
     if (!contextMenu.hidden) {
       contextMenu.hidden = true;
       contextMenu.replaceChildren();
+      releaseMenuRoom();
     }
   }
 
@@ -304,9 +305,12 @@
     }
 
     contextMenu.hidden = false;
+    needMenuRoom();
     const sbRect = sidebar.getBoundingClientRect();
     const menuRect = contextMenu.getBoundingClientRect();
-    const x = Math.max(8, Math.min(clientX, sbRect.width - menuRect.width - 8));
+    // Icons: the menu opens beside the 84-point sidebar, over the page (the view grows to the window for it).
+    const roomW = sidebarIcons() ? Math.max(sbRect.width, clientX + menuRect.width + 16) : sbRect.width;
+    const x = Math.max(8, Math.min(clientX, roomW - menuRect.width - 8));
     const y = Math.max(8, Math.min(clientY, sbRect.height - menuRect.height - 8));
     contextMenu.style.left = `${x}px`;
     contextMenu.style.top = `${y}px`;
@@ -469,7 +473,8 @@
       }
       const sleeping = asleep ? "\nSleeping · Click to wake" : "";
       title.title = `${titleText}${sleeping}`;
-      li.title = `${tab.url}${sleeping}`;
+      // The icon sidebar hides the name, so the tooltip leads with it (U-20).
+      li.title = `${titleText}\n${tab.url}${sleeping}`;
       li.appendChild(title);
 
       if (tab.muted || tab.audio_playing) {
@@ -643,7 +648,165 @@
     send("find_clear");
   }
 
-  function applySidebarState(collapsed, peeking, locked) {
+  // ---- Sidebar width (U-14) and icon sidebar (U-20) ----
+  // Dragging the edge sends the width to Rust as it moves; letting go saves it. Inside 220-360 the width follows the
+  // pointer. A full sidebar pulled under 140 turns into icons (84); icons pulled past 180 open to 220 again, so the
+  // two never flip back and forth around one point.
+  const SB_DEFAULT = 260;
+  const SB_MIN = 220;
+  const SB_MAX = 360;
+  const SB_ICON = 84;
+  const SB_TO_ICON = 140;
+  const SB_FROM_ICON = 180;
+  const sidebarResizer = document.getElementById("sidebar-resizer");
+  let sidebarWidth = SB_DEFAULT;
+  let sidebarDrag = null;
+  let sidebarSendQueued = false;
+  let menuRoom = false;
+
+  function sidebarIcons() {
+    return sidebarWidth === SB_ICON;
+  }
+
+  function applySidebarWidth(width) {
+    const w = Number(width) || SB_DEFAULT;
+    sidebarWidth = w === SB_ICON ? SB_ICON : Math.min(SB_MAX, Math.max(SB_MIN, w));
+    document.documentElement.style.setProperty("--sidebar-live", `${sidebarWidth}px`);
+    document.body.dataset.sidebarIcons = sidebarIcons() ? "true" : "false";
+    if (sidebarResizer) {
+      sidebarResizer.setAttribute("aria-valuenow", String(sidebarWidth));
+      sidebarResizer.setAttribute("aria-valuetext", sidebarIcons() ? "Icons only" : `${sidebarWidth} points`);
+    }
+  }
+
+  function widthForPointer(x, from) {
+    if (from === SB_ICON) {
+      return x > SB_FROM_ICON ? Math.min(SB_MAX, Math.max(SB_MIN, Math.round(x))) : SB_ICON;
+    }
+    if (x < SB_TO_ICON) {
+      return SB_ICON;
+    }
+    return Math.min(SB_MAX, Math.max(SB_MIN, Math.round(x)));
+  }
+
+  function sendSidebarWidth(save) {
+    if (save) {
+      send("sidebar_resize", { width: sidebarWidth, save: true });
+      return;
+    }
+    if (sidebarSendQueued) {
+      return;
+    }
+    sidebarSendQueued = true;
+    requestAnimationFrame(() => {
+      sidebarSendQueued = false;
+      send("sidebar_resize", { width: sidebarWidth, save: false });
+    });
+  }
+
+  function setSidebarWidthFromUser(width, save) {
+    const before = sidebarWidth;
+    applySidebarWidth(width);
+    if (before !== sidebarWidth || save) {
+      sendSidebarWidth(save);
+    }
+  }
+
+  // A menu in the 84-point sidebar does not fit: the chrome view takes the whole window while it is open.
+  function anyChromeOverlayOpen() {
+    const panel = document.getElementById("panel-overlay");
+    return !paletteOverlay.hidden || !overviewOverlay.hidden || Boolean(panel && !panel.hidden);
+  }
+
+  function needMenuRoom() {
+    if (REGION !== "sidebar" || !sidebarIcons() || sidebarCollapsed || menuRoom) {
+      return;
+    }
+    menuRoom = true;
+    send("sidebar_menu", { open: true });
+  }
+
+  function releaseMenuRoom() {
+    if (!menuRoom) {
+      return;
+    }
+    // Wait a tick: a palette or panel opening right now closes the menu too, and must keep the whole window.
+    setTimeout(() => {
+      const popover = document.getElementById("profile-popover");
+      if (!menuRoom || !contextMenu.hidden || (popover && !popover.hidden)) {
+        return;
+      }
+      menuRoom = false;
+      if (!anyChromeOverlayOpen()) {
+        send("sidebar_menu", { open: false });
+      }
+    }, 0);
+  }
+
+  window.LetheSidebarRoom = { need: needMenuRoom, release: releaseMenuRoom };
+
+  if (sidebarResizer) {
+    sidebarResizer.addEventListener("pointerdown", (ev) => {
+      if (ev.button !== 0 || sidebarCollapsed) {
+        return;
+      }
+      ev.preventDefault();
+      sidebarResizer.setPointerCapture(ev.pointerId);
+      sidebarDrag = { id: ev.pointerId, startX: ev.clientX, startW: sidebarWidth, moved: false };
+      document.body.classList.add("sidebar-resizing");
+    });
+    sidebarResizer.addEventListener("pointermove", (ev) => {
+      if (!sidebarDrag || ev.pointerId !== sidebarDrag.id) {
+        return;
+      }
+      const dx = ev.clientX - sidebarDrag.startX;
+      // A click or the first half of a double-click is not a drag.
+      if (!sidebarDrag.moved && Math.abs(dx) < 3) {
+        return;
+      }
+      sidebarDrag.moved = true;
+      // Follow the edge from where it was grabbed, not the pointer's own x.
+      setSidebarWidthFromUser(widthForPointer(sidebarDrag.startW + dx, sidebarWidth), false);
+    });
+    const endDrag = (ev) => {
+      if (!sidebarDrag || ev.pointerId !== sidebarDrag.id) {
+        return;
+      }
+      const moved = sidebarDrag.moved;
+      sidebarDrag = null;
+      document.body.classList.remove("sidebar-resizing");
+      if (moved) {
+        sendSidebarWidth(true);
+      }
+    };
+    sidebarResizer.addEventListener("pointerup", endDrag);
+    sidebarResizer.addEventListener("pointercancel", endDrag);
+    sidebarResizer.addEventListener("dblclick", () => setSidebarWidthFromUser(SB_DEFAULT, true));
+    sidebarResizer.addEventListener("keydown", (ev) => {
+      let next = null;
+      if (ev.key === "ArrowLeft") {
+        next = sidebarIcons() ? SB_ICON : sidebarWidth - 10 < SB_MIN ? SB_ICON : sidebarWidth - 10;
+      } else if (ev.key === "ArrowRight") {
+        next = sidebarIcons() ? SB_MIN : sidebarWidth + 10;
+      } else if (ev.key === "Home") {
+        next = SB_ICON;
+      } else if (ev.key === "End") {
+        next = SB_MAX;
+      } else if (ev.key === "Enter") {
+        next = SB_DEFAULT;
+      }
+      if (next !== null) {
+        ev.preventDefault();
+        setSidebarWidthFromUser(next, true);
+      }
+    });
+  }
+  applySidebarWidth(SB_DEFAULT);
+
+  function applySidebarState(collapsed, peeking, locked, width) {
+    if (width !== undefined && !sidebarDrag) {
+      applySidebarWidth(width);
+    }
     if (!peeking) {
       cancelPeekLeave();
     }
@@ -977,7 +1140,7 @@
       } else if (ev.type === "bookmark_tree") {
         window.LetheTree.show(ev);
       } else if (ev.type === "sidebar_state") {
-        applySidebarState(ev.collapsed, ev.peeking, ev.locked);
+        applySidebarState(ev.collapsed, ev.peeking, ev.locked, ev.width);
       } else if (ev.type === "window_fullscreen") {
         document.body.dataset.fullscreen = ev.active ? "true" : "false";
         const zoomBtn = document.getElementById("btn-win-zoom");
@@ -1191,10 +1354,6 @@
   if (btnBookmark) {
     btnBookmark.addEventListener("click", () => send("bookmark_popover_open", {}));
   }
-  const btnDownloadsTb = document.getElementById("btn-downloads-tb");
-  if (btnDownloadsTb) {
-    btnDownloadsTb.addEventListener("click", () => send("open_panel", { panel: "downloads", section: "toolbar" }));
-  }
   if (btnDownloads) {
     btnDownloads.addEventListener("click", () =>
       send("open_panel", REGION === "toolbar" ? { panel: "downloads", section: "toolbar" } : { panel: "downloads" }),
@@ -1203,7 +1362,6 @@
   if (btnPageActions) {
     btnPageActions.addEventListener("click", () => send("open_panel", { panel: "page_actions" }));
   }
-  document.getElementById("btn-bookmarks")?.addEventListener("click", () => send("open_panel", { panel: "bookmarks" }));
   if (btnHistory) {
     btnHistory.addEventListener("click", () => send("open_panel", { panel: "history" }));
   }

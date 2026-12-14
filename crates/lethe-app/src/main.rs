@@ -16,7 +16,7 @@ use lethe_core::{
     },
     sleep::{Pressure, SleepPolicy, SleepTab, SleepTracker, SleepVerdict},
     tabs::{TabManager, TabRecord, security_for_url},
-    ui_prefs::{self, DEFAULT_SIDEBAR_WIDTH, UiPrefs},
+    ui_prefs::{self, UiPrefs},
 };
 use lethe_platform_macos::{
     ErrorAction, ErrorKind, Ev, MenuAction, MenuHandle, TOPBAR_H, Views,
@@ -176,6 +176,11 @@ fn traffic_light_inset(sidebar_collapsed: bool, peeking: bool) -> LogicalPositio
     } else {
         LogicalPosition::new(16.0, 28.0)
     }
+}
+
+/// The width of the open sidebar, as the chrome and `ui_prefs.json` carry it.
+fn live_sidebar_width() -> u32 {
+    lethe_platform_macos::sidebar_width().round() as u32
 }
 
 pub(crate) fn build_browser_window(target: &EventLoopWindowTarget<Ev>) -> anyhow::Result<Window> {
@@ -632,7 +637,7 @@ impl WindowState {
         self.push_event(&Event::SidebarState {
             collapsed: self.sidebar_collapsed,
             peeking: self.sidebar_peeking,
-            width: DEFAULT_SIDEBAR_WIDTH,
+            width: live_sidebar_width(),
             locked: self.sidebar_locked,
         });
         Ok(())
@@ -658,7 +663,7 @@ impl WindowState {
         self.push_event(&Event::SidebarState {
             collapsed: self.sidebar_collapsed,
             peeking: self.sidebar_peeking,
-            width: DEFAULT_SIDEBAR_WIDTH,
+            width: live_sidebar_width(),
             locked: self.sidebar_locked,
         });
         self.push_event(&Event::AddressBarPosition {
@@ -667,7 +672,7 @@ impl WindowState {
         if let Some(path) = prefs_path {
             let prefs = UiPrefs {
                 sidebar_collapsed: self.sidebar_collapsed,
-                sidebar_width: DEFAULT_SIDEBAR_WIDTH,
+                sidebar_width: live_sidebar_width(),
             };
             if let Err(e) = ui_prefs::save_ui_prefs(path, &prefs) {
                 tracing::warn!(%e, "failed to save ui_prefs");
@@ -1659,6 +1664,33 @@ impl App {
         Ok(())
     }
 
+    /// Drag of the sidebar edge (U-14) or into icons (U-20): every window takes the new width; the end of the drag
+    /// saves it in `settings.toml`.
+    fn resize_sidebar(&mut self, width: u16, save: bool) {
+        let w = lethe_core::settings::normalize_sidebar_width(width);
+        if lethe_platform_macos::set_sidebar_width(f64::from(w)) {
+            for win in self.windows.values() {
+                if let Err(e) = win.views.resize(&win.window) {
+                    tracing::warn!(%e, "sidebar resize failed");
+                }
+                win.push_event(&Event::SidebarState {
+                    collapsed: win.sidebar_collapsed,
+                    peeking: win.sidebar_peeking,
+                    width: u32::from(w),
+                    locked: win.sidebar_locked,
+                });
+            }
+        }
+        if save && self.settings.appearance.sidebar_width != w {
+            self.settings.appearance.sidebar_width = w;
+            if self.settings_read_only_version.is_none()
+                && let Err(e) = self.settings.save_atomic(&self.settings_path)
+            {
+                tracing::warn!(%e, "saving the sidebar width failed");
+            }
+        }
+    }
+
     fn handle_request(
         &mut self,
         wid: WindowId,
@@ -1676,6 +1708,11 @@ impl App {
             {
                 tracing::warn!(%e, "notice layout failed");
             }
+            return;
+        }
+        // Sent many times while the edge is dragged; nothing waits for an answer.
+        if let Command::SidebarResize { width, save } = req.cmd {
+            self.resize_sidebar(width, save);
             return;
         }
         if let Command::TabMoveToNewWindow { tab } = req.cmd {
@@ -2024,6 +2061,20 @@ impl App {
                 win.sidebar_collapsed = collapsed;
                 win.sidebar_peeking = false;
                 if let Err(err) = win.apply_sidebar_layout(Some(&self.ui_prefs_path)) {
+                    error = Some(err);
+                }
+            }
+            Command::SidebarMenu { open: true } => {
+                if !win.modal_overlay {
+                    win.modal_overlay = true;
+                    win.sidebar_peeking = false;
+                    if let Err(err) = win.apply_peek_layout() {
+                        error = Some(err);
+                    }
+                }
+            }
+            Command::SidebarMenu { open: false } => {
+                if let Err(err) = win.close_modal_overlay() {
                     error = Some(err);
                 }
             }
@@ -2415,6 +2466,9 @@ fn main() -> anyhow::Result<()> {
 
     let prefs_path = data_dir.join("ui_prefs.json");
     let seq = Arc::new(AtomicU64::new(1));
+    lethe_platform_macos::set_sidebar_width(f64::from(
+        lethe_core::settings::normalize_sidebar_width(settings.appearance.sidebar_width),
+    ));
     let mut views = Views::new(&main_window, t0, tx.clone())?;
     menu_handle.set_sidebar_toggle_enabled(settings.sidebar.auto_hide != SidebarAutoHide::Never);
     // "Never" keeps the sidebar open and removes the toggle, so a collapsed state saved earlier must not carry over.
@@ -2634,7 +2688,7 @@ fn main() -> anyhow::Result<()> {
                     win.push_event(&Event::SidebarState {
                         collapsed: win.sidebar_collapsed,
                         peeking: win.sidebar_peeking,
-                        width: DEFAULT_SIDEBAR_WIDTH,
+                        width: live_sidebar_width(),
                         locked: win.sidebar_locked,
                     });
                     win.push_event(&Event::AddressBarPosition {

@@ -121,6 +121,17 @@ pub enum Command {
     SidebarPeek {
         peeking: bool,
     },
+    /// Dragging the sidebar edge (U-14, U-20): 84 for icons, else 220 to 360. `save` is set when the drag ends.
+    SidebarResize {
+        width: u16,
+        #[serde(default)]
+        save: bool,
+    },
+    /// A tab menu or the profile popover opened in the icon sidebar (U-20): the chrome view needs the whole window
+    /// for it while it is open.
+    SidebarMenu {
+        open: bool,
+    },
     /// From the notice view: the height of its stack; zero removes the view.
     ToastLayout {
         height: u16,
@@ -950,6 +961,26 @@ mod tests {
             parse_request(r#"{"v":1,"id":1,"cmd":"reload","extra":1}"#),
             Err(IpcError::InvalidJson(_))
         ));
+        assert_eq!(
+            parse_request(
+                r#"{"v":1,"id":3,"cmd":"sidebar_resize","args":{"width":84,"save":true}}"#
+            )
+            .unwrap()
+            .cmd,
+            Command::SidebarResize {
+                width: 84,
+                save: true
+            }
+        );
+        assert_eq!(
+            parse_request(r#"{"v":1,"id":4,"cmd":"sidebar_resize","args":{"width":300}}"#)
+                .unwrap()
+                .cmd,
+            Command::SidebarResize {
+                width: 300,
+                save: false
+            }
+        );
         let big = "a".repeat(MAX_IPC_BYTES + 1);
         assert_eq!(parse_request(&big), Err(IpcError::TooLarge));
     }

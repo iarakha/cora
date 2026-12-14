@@ -640,7 +640,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     document.getAnimations().forEach((a) => { try { a.finish(); } catch (e) {} });
                                     const rect = (sel) => { const e = document.querySelector(sel); if (!e) return null; const b = e.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map((n) => Math.round(n * 10) / 10); };
                                     const peekRects = {};
-                                    ['.sidebar-body', '.address-wrap', '#btn-share', '#btn-bookmark', '#btn-win-close', '#btn-win-min', '#btn-win-zoom', '#btn-sidebar-toggle', '#btn-back', '#btn-forward', '#btn-reload', '.pinned-section', '.pinned-tile', '.tab-scroll', '#tab-list .tab', '#btn-new-tab', '.sidebar-footer', '#btn-bookmarks', '#btn-downloads', '#btn-history', '#btn-settings', '#btn-profile'].forEach((k) => { peekRects[k] = rect(k); });
+                                    ['.sidebar-body', '.address-wrap', '#btn-share', '#btn-bookmark', '#btn-win-close', '#btn-win-min', '#btn-win-zoom', '#btn-sidebar-toggle', '#btn-back', '#btn-forward', '#btn-reload', '.pinned-section', '.pinned-tile', '.tab-scroll', '#tab-list .tab', '#btn-new-tab', '.sidebar-footer', '#btn-downloads', '#btn-history', '#btn-settings', '#btn-profile'].forEach((k) => { peekRects[k] = rect(k); });
                                     document.body.dataset.fullscreen = 'false';
                                     const card = document.querySelector('.sidebar-body');
                                     const peekCard = getComputedStyle(card).position === 'fixed'
@@ -648,7 +648,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         && Boolean(card.querySelector('#tab-list'))
                                         && getComputedStyle(document.getElementById('address-form')).display !== 'none'
                                         && getComputedStyle(document.getElementById('btn-history')).display !== 'none'
-                                        && getComputedStyle(document.getElementById('btn-bookmarks')).display !== 'none'
+                                        && !document.getElementById('btn-bookmarks')
                                         && getComputedStyle(card).animationName.includes('peek-slide-in')
                                         && Math.abs(card.getBoundingClientRect().bottom - (window.innerHeight - 8)) <= 2
                                         && getComputedStyle(document.getElementById('btn-sidebar-toggle')).position === 'fixed'
@@ -657,9 +657,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         && Math.abs(document.querySelector('.address-wrap').getBoundingClientRect().top - 14) <= 1
                                         && document.querySelector('.address-wrap').getBoundingClientRect().width >= 400
                                         && Math.abs(card.getBoundingClientRect().top - 8) <= 1
-                                        && getComputedStyle(document.getElementById('btn-downloads-tb')).display !== 'none'
+                                        && !document.getElementById('btn-downloads-tb')
                                         && getComputedStyle(document.getElementById('btn-downloads')).display !== 'none'
-                                        && !card.querySelector('#btn-downloads-tb')
                                         && getComputedStyle(document.getElementById('win-lights')).display === 'none'
                                         && getComputedStyle(document.querySelector('.traffic-spacer')).display === 'none';
                                     document.body.dataset.fullscreen = 'true';

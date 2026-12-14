@@ -582,6 +582,7 @@
     const chip = document.getElementById("btn-profile");
     if (!pop || pop.hidden) return;
     pop.hidden = true;
+    if (window.LetheSidebarRoom) window.LetheSidebarRoom.release();
     if (chip) {
       chip.setAttribute("aria-expanded", "false");
       if (restoreFocus) chip.focus();
@@ -671,6 +672,7 @@
     }
     renderProfilePopover();
     pop.hidden = false;
+    if (window.LetheSidebarRoom) window.LetheSidebarRoom.need();
     chip.setAttribute("aria-expanded", "true");
     sendFn("profiles_query", {});
     const first = pop.querySelector(".profile-item:not(:disabled)");
@@ -1773,6 +1775,7 @@
       ["Print...", "⌘P", () => { sendFn("page_print", {}); closeAllFn(); }],
       ["View page source", "⌥⌘U", () => sendFn("page_view_source", {})],
       ["Share...", "", () => openPanel("share")],
+      ["Downloads", "⌘⇧J", () => sendFn("open_panel", { panel: "downloads", section: "toolbar" })],
       ["Toggle Split View", "⌥⌘S", () => { sendFn("split_toggle", {}); closeAllFn(); }],
       ["Picture-in-Picture", "⌥⌘P", () => { sendFn("pip_toggle", {}); closeAllFn(); }],
     ];

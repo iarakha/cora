@@ -48,7 +48,7 @@ html, body {
 #sidebar {
   display: flex;
   flex-direction: column;
-  width: var(--sidebar-w);
+  width: var(--sidebar-live, 260px);
   height: 100%;
   padding: var(--space-md) 10px;
   gap: var(--space-md);
@@ -971,7 +971,6 @@ body[data-sidebar="collapsed"] .nav-right > .icon-btn {
   order: 4;
 }
 
-body[data-sidebar="collapsed"]:not([data-peek="true"]) #btn-bookmarks,
 body[data-sidebar="collapsed"]:not([data-peek="true"]) #btn-history,
 body[data-sidebar="collapsed"]:not([data-peek="true"]) #btn-settings {
   display: none;
@@ -2223,7 +2222,6 @@ body[data-region="toolbar"] #section-divider,
 body[data-region="toolbar"] .tab-scroll,
 body[data-region="toolbar"] .find-bar,
 body[data-region="toolbar"] .split-bar,
-body[data-region="toolbar"] #btn-bookmarks,
 body[data-region="toolbar"] #btn-history,
 body[data-region="toolbar"] #btn-settings,
 body[data-region="toolbar"] #peek-top-strip,
@@ -2246,8 +2244,10 @@ body[data-region="toolbar"] #btn-bookmark {
   order: 3;
 }
 
+/* U-23: no Downloads button beside the address bar; Downloads stays in the sidebar, the menu (Cmd+Shift+J) and
+   Page actions. */
 body[data-region="toolbar"] #btn-downloads {
-  order: 4;
+  display: none;
 }
 
 body[data-region="toolbar"] #btn-share {
@@ -2431,7 +2431,7 @@ body[data-private="true"] .profile-chip {
 /* ---- Settings page (Figma "Settings / *", 83:3954 and siblings) ---------------------------------
    Full window: the sidebar slot holds the settings navigation, the content card sits inset 8 px and
    holds one 720 px column of a header, uppercase section labels and cards of rows. */
-:root { --sidebar-w: 260px; }
+:root { --sidebar-w: 260px; --sidebar-live: 260px; }
 
 #panel-overlay.is-full {
   padding: 0;
@@ -2682,7 +2682,7 @@ body[data-private="true"] .profile-chip {
 /* ---- Content-area pages: History, Bookmarks, Archived tabs (Figma 17:6552, 17:6735, 84:5670) ---- */
 /* The toolbar row (8 px inset + 48 px) stays above these pages. */
 #panel-overlay.is-page {
-  left: var(--sidebar-w);
+  left: var(--sidebar-live);
   padding: 56px var(--space-sm) var(--space-sm);
   align-items: stretch;
   justify-content: stretch;
@@ -3364,7 +3364,7 @@ body[data-sidebar="collapsed"] #panel-overlay.is-page {
 }
 
 /* Lock icon: past the sidebar and three buttons, or past the card inset and four when the sidebar is hidden. */
-#panel-overlay.is-pop-lock .panel-modal { left: calc(var(--sidebar-w) + 129px); }
+#panel-overlay.is-pop-lock .panel-modal { left: calc(var(--sidebar-live) + 129px); }
 body[data-sidebar="collapsed"] #panel-overlay.is-pop-lock .panel-modal { left: 161px; }
 #panel-overlay.is-pop-bookmark .panel-modal { right: 116px; }
 #panel-overlay.is-pop-downloads .panel-modal { right: 84px; width: 360px; padding: var(--space-sm); }
@@ -3373,7 +3373,7 @@ body[data-sidebar="collapsed"] #panel-overlay.is-pop-lock .panel-modal { left: 1
 
 /* Tab overview fills the page area; the toolbar keeps the address of the tab in use. */
 #overview-overlay {
-  left: var(--sidebar-w);
+  left: var(--sidebar-live);
   padding: 56px var(--space-sm) var(--space-sm);
   align-items: stretch;
   background: var(--color-bg-sidebar);
@@ -3500,14 +3500,9 @@ body[data-sidebar="collapsed"][data-peek="true"] .window-row::before {
 }
 
 body[data-sidebar="collapsed"] #btn-bookmark { order: 4; }
-body[data-sidebar="collapsed"] #btn-downloads-tb { order: 5; }
 body[data-sidebar="collapsed"] #btn-share { order: 6; }
 body[data-sidebar="collapsed"] #btn-page-actions { order: 7; }
 
-/* Toolbar copies exist only for the collapsed toolbar (and its peek); they never show in the open sidebar or the top toolbar. */
-.tb-copy { display: none; }
-body[data-sidebar="collapsed"] .icon-btn.tb-copy { display: inline-flex; }
-body[data-region="toolbar"] .tb-copy { display: none !important; }
 
 
 /* Profile switcher as a panel under the toolbar avatar (Figma 119:5365) */
@@ -3530,3 +3525,109 @@ body[data-region="toolbar"] .tb-copy { display: none !important; }
 .setting-row-actions { display: flex; gap: var(--space-sm); flex: none; }
 .dlg-row .panel-input { flex: 1; min-width: 0; }
 .page-column > .panel-btn { align-self: flex-start; }
+
+/* ---- Sidebar width (U-14) and icon sidebar (U-20) --------------------------------------------------
+   The edge handle sits inside the sidebar view (the view is only as wide as the sidebar). Icons: 84 wide,
+   window buttons on top, then pins, tabs and +, then Downloads, History, Settings and the profile avatar in a
+   column. Bookmarks and every name are hidden; names show as tooltips. */
+.sidebar-resizer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--sidebar-live) - 5px);
+  z-index: 70;
+  width: 5px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.sidebar-resizer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 1px;
+  background: transparent;
+  transition: background 120ms ease;
+}
+
+.sidebar-resizer:hover::after,
+body.sidebar-resizing .sidebar-resizer::after {
+  background: var(--color-border-default);
+}
+
+.sidebar-resizer:focus-visible {
+  outline: none;
+}
+
+.sidebar-resizer:focus-visible::after {
+  width: 2px;
+  background: var(--color-focus-ring);
+}
+
+body.sidebar-resizing,
+body.sidebar-resizing * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+
+body[data-region="toolbar"] .sidebar-resizer,
+body[data-sidebar="collapsed"] .sidebar-resizer {
+  display: none;
+}
+
+body[data-sidebar="open"][data-sidebar-icons="true"] #sidebar {
+  padding-left: 10px;
+  padding-right: 10px;
+  overflow-x: hidden;
+}
+
+/* The three window buttons fill the row; the hide button stays reachable with Cmd+S and the View menu. */
+body[data-sidebar="open"][data-sidebar-icons="true"] #btn-sidebar-toggle,
+body[data-sidebar="open"][data-sidebar-icons="true"] .window-row .row-spacer,
+body[data-sidebar="open"][data-sidebar-icons="true"] .private-banner,
+body[data-sidebar="open"][data-sidebar-icons="true"] .split-bar,
+body[data-sidebar="open"][data-sidebar-icons="true"] .bm-section,
+body[data-sidebar="open"][data-sidebar-icons="true"] .update-banner,
+body[data-sidebar="open"][data-sidebar-icons="true"] .tab-title,
+body[data-sidebar="open"][data-sidebar-icons="true"] .tab-close,
+body[data-sidebar="open"][data-sidebar-icons="true"] .tab-list > .tab-item > .tab-audio,
+body[data-sidebar="open"][data-sidebar-icons="true"] .tab-empty,
+body[data-sidebar="open"][data-sidebar-icons="true"] .new-tab-row span,
+body[data-sidebar="open"][data-sidebar-icons="true"] .profile-chip-name,
+body[data-sidebar="open"][data-sidebar-icons="true"] .profile-chip > svg {
+  display: none;
+}
+
+body[data-sidebar="open"][data-sidebar-icons="true"] .pinned-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+body[data-sidebar="open"][data-sidebar-icons="true"] .tab-item,
+body[data-sidebar="open"][data-sidebar-icons="true"] .new-tab-row {
+  justify-content: center;
+  padding: 0;
+}
+
+body[data-sidebar="open"][data-sidebar-icons="true"] .sidebar-footer {
+  flex-direction: column;
+  align-items: center;
+  height: auto;
+  gap: var(--space-2xs);
+}
+
+body[data-sidebar="open"][data-sidebar-icons="true"] .profile-chip {
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: var(--space-2xs) 0 0;
+  padding: 0;
+  border-radius: var(--radius-full);
+}
+
+/* Menus open beside the icons, over the page. */
+body[data-sidebar="open"][data-sidebar-icons="true"] .profile-popover {
+  left: calc(var(--sidebar-live) + 4px);
+  bottom: 8px;
+}

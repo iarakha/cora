@@ -94,7 +94,23 @@ pub use permissions::{is_permission_waiting, system_capture_refused};
 pub use profile::{profiles_supported, remove_profile_data_store, set_profile_data_store};
 use wry::WebViewExtMacOS;
 
+/// Default sidebar width; the live width can be dragged (U-14) and is read with [`sidebar_width`].
 pub const SIDEBAR_W: f64 = 260.0;
+
+/// The width the open sidebar takes in every window, as `f64` bits. One value for all windows, like the setting.
+static SIDEBAR_W_BITS: std::sync::atomic::AtomicU64 =
+    std::sync::atomic::AtomicU64::new(0x4070_4000_0000_0000); // 260.0
+
+/// The width of the open sidebar in points.
+pub fn sidebar_width() -> f64 {
+    f64::from_bits(SIDEBAR_W_BITS.load(std::sync::atomic::Ordering::Relaxed))
+}
+
+/// Set the width of the open sidebar; true when it changed. Lay out each window again with [`Views::resize`].
+pub fn set_sidebar_width(w: f64) -> bool {
+    let bits = w.to_bits();
+    SIDEBAR_W_BITS.swap(bits, std::sync::atomic::Ordering::Relaxed) != bits
+}
 pub const TOPBAR_H: f64 = 48.0;
 pub const CARD_INSET: f64 = 8.0;
 pub const CARD_RADIUS: f64 = 12.0;
@@ -407,16 +423,16 @@ fn chrome_rect(window: &Window, collapsed: bool, overlay: bool, strip: bool) -> 
     } else if collapsed {
         rect(0.0, 0.0, s.width, collapsed_bar_h(strip))
     } else {
-        rect(0.0, 0.0, SIDEBAR_W, s.height)
+        rect(0.0, 0.0, sidebar_width(), s.height)
     }
 }
 
 fn toolbar_rect(window: &Window) -> Rect {
     let s = window.inner_size().to_logical::<f64>(window.scale_factor());
     rect(
-        SIDEBAR_W + CARD_INSET,
+        sidebar_width() + CARD_INSET,
         CARD_INSET,
-        (s.width - SIDEBAR_W - CARD_INSET * 2.0).max(0.0),
+        (s.width - sidebar_width() - CARD_INSET * 2.0).max(0.0),
         TOPBAR_H,
     )
 }
@@ -431,13 +447,13 @@ fn content_rect_for(window: &Window, collapsed: bool, top: bool, strip: bool) ->
         let h = (s.height - y - CARD_INSET).max(0.0);
         rect(x, y, w, h)
     } else {
-        let x = SIDEBAR_W + CARD_INSET;
+        let x = sidebar_width() + CARD_INSET;
         let y = if top {
             CARD_INSET + TOPBAR_H
         } else {
             CARD_INSET
         };
-        let w = (s.width - SIDEBAR_W - CARD_INSET * 2.0).max(0.0);
+        let w = (s.width - sidebar_width() - CARD_INSET * 2.0).max(0.0);
         let h = (s.height - y - CARD_INSET).max(0.0);
         rect(x, y, w, h)
     }
@@ -459,7 +475,7 @@ fn content_rects_for_split(
     let origin_x = if collapsed {
         CARD_INSET
     } else {
-        SIDEBAR_W + CARD_INSET
+        sidebar_width() + CARD_INSET
     };
     let origin_y = if collapsed {
         collapsed_bar_h(strip)
@@ -755,7 +771,7 @@ impl Views {
         appearance::apply_window_appearance(window)?;
         let s = window.inner_size().to_logical::<f64>(window.scale_factor());
         let sidebar = sidebar_builder(window.id(), t0, tx.clone(), ChromeView::Sidebar)
-            .with_bounds(rect(0.0, 0.0, SIDEBAR_W, s.height))
+            .with_bounds(rect(0.0, 0.0, sidebar_width(), s.height))
             .with_url("lethe://ui/index.html")
             .build_as_child(window)?;
         bench_mark(t0, "sidebar_webview_built");
@@ -1940,6 +1956,7 @@ mod tests {
     #[test]
     fn ds_tokens_and_css_conform() {
         assert_eq!(SIDEBAR_W, 260.0);
+        assert_eq!(sidebar_width(), SIDEBAR_W);
         assert_eq!(CARD_INSET, 8.0);
         assert_eq!(CARD_RADIUS, 12.0);
         for hex in [
