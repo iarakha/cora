@@ -86,6 +86,9 @@ pub struct GeneralSettings {
     pub spellcheck: bool,
     pub language: String,
     pub onboarding_done: bool,
+    /// Page views can be inspected with the Web Inspector (U-17). Off by default.
+    #[serde(default)]
+    pub developer_mode: bool,
 }
 
 impl Default for GeneralSettings {
@@ -97,6 +100,7 @@ impl Default for GeneralSettings {
             spellcheck: true,
             language: "system".into(),
             onboarding_done: false,
+            developer_mode: false,
         }
     }
 }
@@ -423,6 +427,10 @@ impl Settings {
         ));
         out.push_str(&format!("spellcheck = {}\n", self.general.spellcheck));
         out.push_str(&format!(
+            "developer_mode = {}\n",
+            self.general.developer_mode
+        ));
+        out.push_str(&format!(
             "language = {}\n",
             quote_toml(&self.general.language)
         ));
@@ -682,6 +690,10 @@ fn apply_kv(s: &mut Settings, section: &str, key: &str, val: &str, warnings: &mu
             Some("new_tab") => s.general.open_links_in = OpenLinksIn::NewTab,
             Some("current_tab") => s.general.open_links_in = OpenLinksIn::CurrentTab,
             _ => warnings.push("invalid general.open_links_in; using default".into()),
+        },
+        ("general", "developer_mode") => match parse_bool(val) {
+            Some(b) => s.general.developer_mode = b,
+            None => warnings.push("invalid general.developer_mode; using default".into()),
         },
         ("general", "spellcheck") => match parse_bool(val) {
             Some(b) => s.general.spellcheck = b,
@@ -974,6 +986,18 @@ mod tests {
         let old = Settings::from_toml_str("[sidebar]\nauto_hide = \"never\"\n");
         assert!(old.settings.sidebar.confirm_close_many_tabs);
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn developer_mode_is_off_by_default_and_roundtrips() {
+        assert!(!Settings::default().general.developer_mode);
+        let mut s = Settings::default();
+        s.general.developer_mode = true;
+        let back = Settings::from_toml_str(&s.to_toml_string());
+        assert!(back.settings.general.developer_mode);
+        let bad = Settings::from_toml_str("[general]\ndeveloper_mode = \"yes\"\n");
+        assert!(!bad.settings.general.developer_mode);
+        assert!(!bad.warnings.is_empty());
     }
 
     #[test]

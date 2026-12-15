@@ -2432,6 +2432,13 @@ pub fn handle_m3_m4_command(
                         }
                     }
                 }
+                if patch
+                    .get("general")
+                    .and_then(|g| g.get("developer_mode"))
+                    .is_some()
+                {
+                    app.apply_developer_mode();
+                }
                 if patch.get("privacy").is_some() {
                     apply_platform_settings(&app.settings);
                     apply_crash_reporting(app.settings.privacy.crash_reports, &app.settings_path);
@@ -2763,6 +2770,9 @@ fn apply_settings_patch(s: &mut Settings, patch: &serde_json::Value) {
         }
         if let Some(b) = g.get("spellcheck").and_then(|x| x.as_bool()) {
             s.general.spellcheck = b;
+        }
+        if let Some(b) = g.get("developer_mode").and_then(|x| x.as_bool()) {
+            s.general.developer_mode = b;
         }
     }
     if let Some(a) = patch.get("appearance") {

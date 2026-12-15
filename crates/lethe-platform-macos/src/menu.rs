@@ -28,6 +28,8 @@ pub enum MenuAction {
     CopyLink,
     /// A new normal window (U-11).
     NewWindow,
+    /// Open the Web Inspector for the page in use; developer mode only (U-17).
+    WebInspector,
     Back,
     Forward,
     Find,
@@ -97,6 +99,7 @@ impl MenuAction {
             Self::Stop => "lethe.stop",
             Self::CopyLink => "lethe.copy_link",
             Self::NewWindow => "lethe.new_window",
+            Self::WebInspector => "lethe.web_inspector",
             Self::Back => "lethe.back",
             Self::Forward => "lethe.forward",
             Self::Find => "lethe.find",
@@ -156,6 +159,7 @@ impl MenuAction {
             "lethe.stop" => Some(Self::Stop),
             "lethe.copy_link" => Some(Self::CopyLink),
             "lethe.new_window" => Some(Self::NewWindow),
+            "lethe.web_inspector" => Some(Self::WebInspector),
             "lethe.back" => Some(Self::Back),
             "lethe.forward" => Some(Self::Forward),
             "lethe.find" => Some(Self::Find),
@@ -219,6 +223,7 @@ pub struct MenuHandle {
     find_next: MenuItem,
     find_prev: MenuItem,
     toggle_sidebar: MenuItem,
+    web_inspector: MenuItem,
     profiles: Submenu,
 }
 
@@ -229,6 +234,11 @@ impl MenuHandle {
         self.reopen_tab.set_enabled(can_reopen);
         self.find_next.set_enabled(has_find);
         self.find_prev.set_enabled(has_find);
+    }
+
+    /// View > Web Inspector works only in developer mode (U-17).
+    pub fn set_web_inspector_enabled(&self, enabled: bool) {
+        self.web_inspector.set_enabled(enabled);
     }
 
     /// Settings > Auto-hide sidebar = "Never" keeps the sidebar open, so View > Toggle Sidebar (Cmd+S) is disabled.
@@ -402,6 +412,13 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<(Menu, MenuHandle), muda::
         ],
     )?;
 
+    let web_inspector = item(
+        MenuAction::WebInspector,
+        "Web Inspector",
+        Modifiers::META | Modifiers::ALT,
+        Code::KeyI,
+    );
+    web_inspector.set_enabled(false);
     let toggle_sidebar = item(
         MenuAction::ToggleSidebar,
         "Toggle Sidebar",
@@ -476,6 +493,7 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<(Menu, MenuHandle), muda::
                 Modifiers::META | Modifiers::ALT,
                 Code::KeyU,
             ),
+            &web_inspector,
             &item(
                 MenuAction::Reload,
                 "Reload Page",
@@ -672,6 +690,7 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<(Menu, MenuHandle), muda::
             find_next,
             find_prev,
             toggle_sidebar,
+            web_inspector,
             profiles: profiles_menu,
         },
     ))
@@ -691,6 +710,11 @@ mod tests {
             MenuAction::ReopenTab,
             MenuAction::FocusAddressBar,
             MenuAction::Reload,
+            MenuAction::ReloadNoCache,
+            MenuAction::Stop,
+            MenuAction::CopyLink,
+            MenuAction::NewWindow,
+            MenuAction::WebInspector,
             MenuAction::Back,
             MenuAction::Forward,
             MenuAction::Find,

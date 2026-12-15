@@ -26,6 +26,7 @@ pub mod autofill;
 pub mod blocker;
 pub mod cert_error;
 mod cert_trust;
+pub mod developer;
 pub use cert_trust::PageCertificate;
 pub mod diagnose;
 mod dialogs;
@@ -722,6 +723,7 @@ fn content_builder(
             .with_user_agent(user_agent::safari())
             .with_background_color((14, 14, 16, 255))
             .with_back_forward_navigation_gestures(true)
+            .with_devtools(developer::developer_mode())
             .with_custom_protocol("lethe".into(), move |_id, req| {
                 let (status, mime, body) = if !is_newtab_origin(req.uri()) {
                     (
@@ -1700,6 +1702,22 @@ impl Views {
             view.reload()?;
         }
         Ok(())
+    }
+
+    /// Apply developer mode to every page view of this window, split panes included (U-17).
+    pub fn set_developer_mode(&self, on: bool) {
+        for view in self.tabs.values() {
+            developer::set_inspectable(view, on);
+        }
+    }
+
+    /// Open the Web Inspector for `tab` (U-17); only in developer mode.
+    pub fn open_web_inspector(&self, tab: TabId) {
+        if developer::developer_mode()
+            && let Some(view) = self.tabs.get(&tab)
+        {
+            view.open_devtools();
+        }
     }
 
     pub fn reload_tab_from_origin(&self, tab: TabId) -> Result<(), Error> {

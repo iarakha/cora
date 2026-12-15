@@ -2279,6 +2279,13 @@
         false,
         "Spell checking",
       )));
+      const dev = addSection(col, "Developer");
+      dev.appendChild(mkRow("Developer mode", "Inspect pages with the Web Inspector (⌥⌘I). For one run only: open Lethe with --developer.", mkSwitch(
+        !!s.general.developer_mode,
+        (v) => patch({ general: { developer_mode: v } }),
+        false,
+        "Developer mode",
+      )));
       const help = addSection(col, "Welcome");
       help.appendChild(mkRow("Welcome tour", "Walk through the basics again.", mkButton("Open", "ghost", () => openPanel("onboarding"))));
     } else if (id === "appearance") {
@@ -2473,6 +2480,7 @@
           ["Save Page As…", "⌘⇧S"],
           ["Print…", "⌘P"],
           ["View Page Source", "⌥⌘U"],
+          ["Web Inspector (Developer mode)", "⌥⌘I"],
           ["Picture in Picture", "⌥⌘P"],
         ]],
         ["Lethe", [

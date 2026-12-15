@@ -134,6 +134,8 @@ pub(crate) struct App {
     pub(crate) menu: MenuHandle,
     pub(crate) seq: Arc<AtomicU64>,
     pub(crate) bench: bool,
+    /// `--developer` on the command line: developer mode for this run only (U-17).
+    pub(crate) developer_flag: bool,
     pub(crate) initial_url: &'static str,
     pub(crate) ui_prefs_path: PathBuf,
     pub(crate) settings_path: PathBuf,
@@ -1128,6 +1130,16 @@ impl App {
             .or_else(|| self.windows.keys().next().copied())
     }
 
+    /// Settings > General > Developer mode, or `--developer`, applied to every open page (U-17).
+    pub(crate) fn apply_developer_mode(&self) {
+        let on = self.developer_flag || self.settings.general.developer_mode;
+        lethe_platform_macos::developer::set_developer_mode(on);
+        self.menu.set_web_inspector_enabled(on);
+        for win in self.windows.values() {
+            win.views.set_developer_mode(on);
+        }
+    }
+
     /// Copy the tab choices from Settings into every window.
     pub(crate) fn apply_tab_preferences(&mut self) {
         let sidebar = &self.settings.sidebar;
@@ -1522,7 +1534,17 @@ impl App {
                 let _ = win.leave_page_overlay();
                 Ok(())
             }
-            MenuAction::ReloadNoCache | MenuAction::Stop if win.internal_page.is_some() => Ok(()),
+            MenuAction::ReloadNoCache | MenuAction::Stop | MenuAction::WebInspector
+                if win.internal_page.is_some() =>
+            {
+                Ok(())
+            }
+            MenuAction::WebInspector => {
+                if let Some(id) = active {
+                    win.views.open_web_inspector(id);
+                }
+                Ok(())
+            }
             MenuAction::ReloadNoCache => active
                 .map(|id| win.views.reload_tab_from_origin(id).map_err(Into::into))
                 .unwrap_or(Ok(())),
@@ -2507,6 +2529,10 @@ fn main() -> anyhow::Result<()> {
     lethe_platform_macos::set_sidebar_width(f64::from(
         lethe_core::settings::normalize_sidebar_width(settings.appearance.sidebar_width),
     ));
+    let developer_flag = std::env::args().any(|a| a == "--developer");
+    let developer = developer_flag || settings.general.developer_mode;
+    lethe_platform_macos::developer::set_developer_mode(developer);
+    menu_handle.set_web_inspector_enabled(developer);
     let mut views = Views::new(&main_window, t0, tx.clone())?;
     menu_handle.set_sidebar_toggle_enabled(settings.sidebar.auto_hide != SidebarAutoHide::Never);
     // "Never" keeps the sidebar open and removes the toggle, so a collapsed state saved earlier must not carry over.
@@ -2629,6 +2655,7 @@ fn main() -> anyhow::Result<()> {
         menu: menu_handle,
         seq,
         bench,
+        developer_flag,
         initial_url,
         ui_prefs_path: prefs_path,
         updates: lethe_core::update::UpdateState::load(&handlers::update_state_path(
