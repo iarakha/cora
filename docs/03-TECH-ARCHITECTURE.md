@@ -422,6 +422,7 @@ startup        = "restore"        # restore | newtab | home   (FR-TAB-10, FR-SET
 home_page      = "lethe://newtab"  # https URL or lethe://newtab
 open_links_in = "new_tab"          # new_tab | current_tab
 spellcheck     = true
+developer_mode = false             # U-17: pages inspectable, View > Web Inspector; or --developer for one run
 language       = "system"          # BCP 47 tag or "system"
 
 [search]
@@ -429,7 +430,7 @@ default_engine = "google"      # keyword in search_engines table (FR-SET-04)
 suggestions    = true              # read from old files, unused in 1.0.0
 
 [appearance]
-sidebar_width  = 260               # 220..=360; only 260 honored until P2 (FR-TAB-09)
+sidebar_width  = 260               # 84 (icon mode) or 220..=360 (FR-TAB-09, U-14, U-20)
 sidebar_collapsed = false
 density        = "comfortable"     # comfortable | compact (FR-SET-03)
 
@@ -437,11 +438,19 @@ density        = "comfortable"     # comfortable | compact (FR-SET-03)
 auto_hide      = "never"           # never | on_hover (FR-SET-05)
 close_behavior = "next"            # next | previous ("none" is read as next)
 pinned_links_new_tab = true        # FR-SET-05
+auto_pip       = false             # U-16: playing video goes to Picture in Picture on tab switch
 
 [privacy]
 content_blocking = true            # FR-SEC-04
 https_first      = true            # FR-NAV-07
+block_youtube_ads = true           # U-18; works only while content_blocking is on
 crash_reports    = false           # FR-SEC-08, opt-in
+
+[sites]                            # U-27 Settings > Sites
+block_camera     = false           # true refuses sites never answered; a site's own answer wins
+block_microphone = false
+block_location   = false
+default_zoom     = 100             # percent, 50..=300; sites without their own zoom follow it
 
 [performance]
 sleep_enabled        = true        # FR-TAB-13
@@ -615,6 +624,11 @@ Built 2026-12-10. The navigation delegate cancels a main-frame `http://` load be
 - Fill, show and copy first ask for Touch ID or the Mac password (`LAContext`, `deviceOwnerAuthentication`); a refusal or no answer does nothing. A copy is marked as concealed for clipboard managers.
 - Passwords reach the chrome WebView only when the user shows or types one. Rejected chrome messages are logged by kind only.
 - Ad-hoc signed builds: macOS may ask for Keychain access again after a rebuild.
+
+### 5.9b Developer mode and YouTube ads (built 2026-12-15)
+- Developer mode (U-17, `developer.rs`): with `general.developer_mode` or `--developer`, page views are built with wry's `with_devtools` (feature `devtools`) and open views get `isInspectable` and the `developerExtrasEnabled` preference. View > Web Inspector (⌥⌘I) calls wry `open_devtools`, a private WebKit call; the item is disabled while the mode is off. Chrome views are never inspectable.
+- YouTube ads (U-18, `youtube_ads.rs`): the bundled rule list cannot block ads that YouTube serves itself. A page-world script on `youtube.com` and `youtube-nocookie.com`, in every frame, removes ad fields (`adPlacements`, `adSlots`, `playerAds`, `adBreakHeartbeatParams`) from `JSON.parse`, `Response.json` and `ytInitialPlayerResponse`, hides ad slots with CSS, and skips an ad that still starts. It acts only while `window.__letheYtAds` is true; that flag is a separate user script added after it, so a new flag added on a settings change wins on the next load and is set on the open page at once. YouTube changes often, so this needs periodic checks.
+- Picture in Picture on tab switch (U-16): `evaluateJavaScript` counts as a user gesture, so `requestPictureInPicture` works when leaving a tab; returning exits only a Picture in Picture that Lethe started (`data-lethe-pip`).
 
 ### 5.10 Telemetry and network (NFR-SEC-02)
 - No analytics SDK and no usage telemetry. Crash reports (FR-SEC-08) are opt-in and off by default. Reports are written locally (in the Lethe data folder); when the switch is on, Lethe offers at the next launch to send one by email: it opens a draft in the user's mail app with the report attached (`NSSharingService` compose-email service) and sends nothing itself (01 OD-17). If the draft cannot be opened, a toast gives the path of the saved report. A server may replace email later. The project address is not set yet (`CRASH_REPORT_EMAIL`). Reports must not contain page addresses, form data or credentials.

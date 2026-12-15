@@ -121,12 +121,12 @@ Format: ID | Requirement | Priority | Figma frame.
 - FR-MENU-01 | Page actions (...) menu with items and shortcuts (zoom, print, save, view source, etc.) | P1 | Page actions
 - FR-MENU-02 | Share menu: Copy link, Copy as Markdown link, AirDrop, Mail, Messages, Print, QR code | P1 | Share menu
 - FR-MENU-03 | Toasts (success, info, warning, error) and update banner. Toasts sit at the bottom right of the window above the page, at most three; success and info leave after 5 seconds, warning and error wait to be closed. The banner is a card above the sidebar tools, or a strip under the toolbar when the sidebar is hidden; closing it hides it until the next release. With the opt-in on, one check runs at launch, at most once a day | P1 | Toasts
-- FR-MENU-04 | Page zoom (Cmd +/-/0) persisted per site | P1 | Page actions
+- FR-MENU-04 | Page zoom (Cmd +/-/0) persisted per site; sites without their own zoom use the default zoom from Settings > Sites, and Cmd+0 goes back to it (U-27) | P1 | Page actions
 - FR-MENU-05 | Native macOS menu bar with all shortcuts | P0 | n/a
 - FR-MENU-06 | Native macOS window controls, title-bar interactions and window shortcuts; see section 13.4 | P0 | Main / Sidebar Open, Main / Sidebar Collapsed + Peek, Main / Address Bar on Top, Settings
 
 ### 6.10 Settings (FR-SET)
-- FR-SET-01 | Settings window with nav: General, Appearance, Privacy & Security, Search, Sidebar & Tabs, Performance (FR-SET-09), Shortcuts, Profiles, Downloads, Extensions (Soon), About | P0 | Settings / *
+- FR-SET-01 | Settings window with a search box and nav: General, Appearance, Sidebar & Tabs, Search, Privacy & Security, Sites, Passwords, Profiles, Import, Downloads, Extensions (Soon), Performance (FR-SET-09), Shortcuts, About (order from U-27) | P0 | Settings / *
 - FR-SET-02 | General: default browser (macOS asks the person to confirm; Lethe opens http and https links and HTML files handed over by macOS), startup behavior, home page (a web address; anything else keeps the old one), open links in (new or current tab, for links from other apps; links in pages that ask for a new window always get a new tab), spell checking. Display language and translate are not part of 1.0.0 (2026-12-10) | P0 | Settings / General
 - FR-SET-03 | Appearance: dark-only note and density; no accent control. Sidebar width and position settings were removed from scope (2026-12-10): the sidebar is 260 px on the left by design, so the one layout in Figma and in the app stays the same | P1 | Settings / Appearance
 - FR-SET-04 | Search: default engine list (add custom); default engine is Google. Lethe sends no search suggestions requests in 1.0.0, so there is no toggle (2026-12-10) | P0 | Settings / Search

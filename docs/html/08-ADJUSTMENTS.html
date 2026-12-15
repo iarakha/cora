@@ -74,7 +74,7 @@ td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 
 <td>Shortcut lebih lengkap</td>
 <td>Enhance</td>
 <td>Rendah</td>
-<td>Baru</td>
+<td>Selesai</td>
 </tr>
 <tr>
 <td>U-12</td>
@@ -119,7 +119,7 @@ td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 
 <td>Kotak video kecil saat video diputar, seperti frame &quot;Picture in picture&quot; di Figma</td>
 <td>Enhance</td>
 <td>Rendah</td>
-<td>Baru</td>
+<td>Selesai</td>
 </tr>
 <tr>
 <td>U-17</td>
@@ -128,7 +128,7 @@ td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 
 <td>Developer mode yang bisa dinyalakan atau dimatikan lewat flag</td>
 <td>Enhance</td>
 <td>Rendah</td>
-<td>Baru</td>
+<td>Selesai</td>
 </tr>
 <tr>
 <td>U-18</td>
@@ -137,7 +137,7 @@ td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 
 <td>Iklan YouTube terblokir</td>
 <td>Enhance</td>
 <td>Rendah</td>
-<td>Baru</td>
+<td>Selesai</td>
 </tr>
 <tr>
 <td>U-19</td>
@@ -218,7 +218,7 @@ td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 
 <td>Settings memuat semua pengaturan, tetap sederhana dan mudah dipahami</td>
 <td>Enhance</td>
 <td>Sedang (usulan)</td>
-<td>Selesai (<code>766b898</code>, <code>eca5942</code>); zoom bawaan untuk semua situs belum dibuat</td>
+<td>Selesai (<code>766b898</code>, <code>eca5942</code>, zoom bawaan <code>689226a</code>)</td>
 </tr>
 </tbody>
 </table></div>
@@ -246,7 +246,7 @@ td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 
 </tr>
 <tr>
 <td>U-11</td>
-<td>Daftar lengkap per kelompok. Baru: New Window, Reload Without Cache, Stop, Copy Page Link, Web Inspector, Hide Sidebar (⌃⌘S). Mengubah shortcut belum termasuk</td>
+<td>Selesai: Settings &gt; Shortcuts kini daftar lengkap dalam 3 kelompok (Windows and tabs, Page, Lethe). Baru di menu: New Window (⌘N), Reload Without Cache (⌘⇧R), Stop (⌘.), Copy Page Link (⌘⇧C). Hide Sidebar tetap ⌘S (keputusan pengguna); Web Inspector ikut U-17. Mengubah shortcut belum termasuk</td>
 </tr>
 <tr>
 <td>U-12</td>
@@ -266,15 +266,15 @@ td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 
 </tr>
 <tr>
 <td>U-16</td>
-<td>Jendela Picture in Picture bawaan macOS, tombol di address bar, dan pilihan otomatis saat pindah tab. Tampilannya milik macOS, jadi tidak persis sama dengan frame lama. Mode otomatis perlu diuji dulu</td>
+<td>Selesai: tombol Picture in Picture di address bar, muncul hanya saat halaman yang dibuka memutar suara (memakai status audio tab, jadi video tanpa suara tidak memunculkannya). Switch &quot;Picture in Picture when switching tabs&quot; di Settings &gt; Sidebar &amp; Tabs (bawaan mati, <code>sidebar.auto_pip</code>): video yang diputar pindah ke jendela PiP macOS saat pindah tab, dan kembali saat tab itu dibuka lagi (hanya PiP yang dibuka Lethe). Belum diuji dengan video sungguhan</td>
 </tr>
 <tr>
 <td>U-17</td>
-<td>Switch &quot;Developer mode&quot; di General (bawaan mati), juga lewat flag <code>--developer</code></td>
+<td>Selesai: switch &quot;Developer mode&quot; di Settings &gt; General (bawaan mati, disimpan <code>general.developer_mode</code>), atau untuk satu kali jalan lewat <code>--developer</code>. Saat menyala semua tab bisa diinspeksi (isInspectable dan developerExtrasEnabled, juga tab yang sudah terbuka) dan View &gt; Web Inspector (⌥⌘I) membuka inspector; saat mati menu itu nonaktif. Memakai fitur <code>devtools</code> wry (API privat WebKit untuk membuka inspector)</td>
 </tr>
 <tr>
 <td>U-18</td>
-<td>Switch &quot;Block video ads on YouTube&quot; di bawah pemblokir iklan</td>
+<td>Selesai: switch &quot;Block video ads on YouTube&quot; di Privacy &amp; Security, di bawah &quot;Block trackers and ads&quot; (bawaan nyala, hanya bekerja bila pemblokir nyala, <code>privacy.block_youtube_ads</code>). Skrip halaman di youtube.com membuang data iklan dari data pemutar (adPlacements, playerAds, adSlots), menyembunyikan slot iklan, dan melewati iklan yang tetap muncul. Switch berlaku untuk tab yang terbuka tanpa reload. YouTube sering mengubah caranya, jadi perlu dicek berkala. Belum diuji dengan iklan sungguhan</td>
 </tr>
 <tr>
 <td>U-19</td>
@@ -370,7 +370,7 @@ td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 
 <p>Onboarding juga belum menawarkan impor per profil.</p>
 <p>Catatan teknis: Firefox dan Zen perlu pembaca baru (<code>places.sqlite</code>); susunan folder Opera berbeda dari Chrome.</p>
 <p><strong>U-26 Yang dibangun (2026-12-15, <code>bddcbb7</code>):</strong> Vivaldi, Opera, Opera GX, Chromium, Chrome Beta dan Canary ditambahkan (Opera: folder datanya adalah profilnya). Firefox, Zen, LibreWolf dan Floorp dibaca dari <code>places.sqlite</code> tiap profil (disalin dulu): toolbar menjadi tingkat atas, Bookmarks Menu, Other dan Mobile menjadi folder, riwayat 90 hari ikut. Safari Technology Preview diperlakukan seperti Safari. Browser yang dikunci macOS tampil redup dengan tombol &quot;Choose exported file…&quot;; Settings &gt; Import punya baris &quot;Don't see your browser?&quot;. Hanya browser yang terpasang yang tampil. Dicek di aplikasi: Safari dan Safari Technology Preview redup dengan tombol file. Diuji lewat unit test: pembaca Firefox (bookmark, folder, riwayat) dan penemuan Opera, Zen, Safari Technology Preview. Belum: bookmark akun Google Chrome (<code>AccountBookmarks</code>).</p>
-<p><strong>U-27 Yang dibangun (2026-12-15, dicek di aplikasi):</strong> kotak &quot;Search settings&quot; (baris yang cocok dari semua bagian, bisa diubah langsung di hasil; Esc mengosongkan). Urutan menu: General, Appearance, Sidebar &amp; Tabs, Search, Privacy &amp; Security, Sites, Passwords, Profiles, Import, Downloads, Extensions, Performance, Shortcuts, About. Passwords punya bagian sendiri. Sites: bawaan kamera, mikrofon, lokasi (Ask atau Block, disimpan di <code>[sites]</code> <code>settings.toml</code>; jawaban situs sendiri tetap menang), daftar situs dengan jawaban, zoom atau pengecualian blocker, dan halaman rincian per situs (ubah izin, reset zoom, blocker, lupakan situs). Popover situs punya tautan &quot;Site settings…&quot;. Import: semua browser di Mac ini seperti di onboarding, pilihan riwayat, dan Backup (pindah dari Profiles). Belum: zoom bawaan untuk semua situs; tautan &quot;Site settings…&quot; dan impor sungguhan belum dicoba di aplikasi; harness <code>m3_m4_verify</code> disesuaikan tetapi belum dijalankan.</p>
+<p><strong>U-27 Yang dibangun (2026-12-15, dicek di aplikasi):</strong> kotak &quot;Search settings&quot; (baris yang cocok dari semua bagian, bisa diubah langsung di hasil; Esc mengosongkan). Urutan menu: General, Appearance, Sidebar &amp; Tabs, Search, Privacy &amp; Security, Sites, Passwords, Profiles, Import, Downloads, Extensions, Performance, Shortcuts, About. Passwords punya bagian sendiri. Sites: bawaan kamera, mikrofon, lokasi (Ask atau Block, disimpan di <code>[sites]</code> <code>settings.toml</code>; jawaban situs sendiri tetap menang), daftar situs dengan jawaban, zoom atau pengecualian blocker, dan halaman rincian per situs (ubah izin, reset zoom, blocker, lupakan situs). Popover situs punya tautan &quot;Site settings…&quot;. Import: semua browser di Mac ini seperti di onboarding, pilihan riwayat, dan Backup (pindah dari Profiles). Zoom bawaan untuk semua situs menyusul (lihat di bawah). Belum: tautan &quot;Site settings…&quot; dan impor sungguhan belum dicoba di aplikasi; harness <code>m3_m4_verify</code> disesuaikan tetapi belum dijalankan.</p>
 <p><strong>U-27 Hasil pemeriksaan Settings:</strong></p>
 <ul>
 <li>Belum ada di Settings: impor dari browser lain, izin per situs (kamera, mikrofon, lokasi), pengecualian pemblokir per situs, zoom per situs.</li>
@@ -468,4 +468,5 @@ td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 
 <li>Pengaturan daftar filter pemblokir iklan</li>
 <li>Windows dan Linux</li>
 </ul>
+<p><strong>U-27 zoom bawaan (2026-12-15):</strong> Settings &gt; Sites &gt; Zoom &gt; &quot;Default zoom&quot; (50–300%, bawaan 100%, <code>[sites] default_zoom</code>). Situs tanpa zoom sendiri mengikutinya, juga tab yang sudah terbuka. Zoom yang sama dengan bawaan tidak disimpan, jadi situs itu ikut bila bawaan diubah; 100% pada situs tetap tersimpan bila bawaan bukan 100%. Tombol reset (popover situs, Page actions, rincian situs) kembali ke zoom bawaan. Dicek: build dan tes. Belum dicek di aplikasi.</p>
 </main>

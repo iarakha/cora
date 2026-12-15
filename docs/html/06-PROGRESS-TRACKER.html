@@ -2493,5 +2493,20 @@ Test status legend: <code>-</code> not run | <code>PASS</code> | <code>FAIL</cod
 <li>
 <p>2026-12-15: local builds now go through <code>scripts/build_watch.sh</code> (not in git), started once in Terminal: a build runs when <code>target/build-request</code> appears, every running Lethe quits, the new bundle replaces /Applications/Lethe.app and opens from there (Kay agreed).</p>
 </li>
+<li>
+<p>2026-12-15: U-11 shortcuts: menu gains New Window (⌘N, normal window with one tab), Reload Without Cache (⌘⇧R, WKWebView reloadFromOrigin), Stop (⌘.) and Copy Page Link (⌘⇧C, http/https only, toast). Settings &gt; Shortcuts lists every menu shortcut in three groups. Hide Sidebar stays ⌘S (Kay's decision); Web Inspector moves to U-17. Commit <code>35dd62b</code>; <code>check.sh</code> passes; checked in the app: View menu items, New Window opens and closes, Shortcuts page. Not checked: Reload Without Cache, Stop and Copy Page Link on a live page.</p>
+</li>
+<li>
+<p>2026-12-15: U-17 developer mode: Settings &gt; General &gt; Developer (off by default, <code>general.developer_mode</code>), or <code>--developer</code> for one run. On: every page view is inspectable, open tabs included, and View &gt; Web Inspector (⌥⌘I) opens the inspector; off: the item is disabled. Uses wry's <code>devtools</code> feature (private WebKit call to open the inspector). Commit below; <code>check.sh</code> passes; checked in the app: switch on and off, menu item present. Not checked: the inspector actually opening, Safari Develop attaching, the flag.</p>
+</li>
+<li>
+<p>2026-12-15: U-16 Picture in Picture: address-bar button, shown while the page in use plays sound (tab audio state), toggles PiP like ⌥⌘P. Settings &gt; Sidebar &amp; Tabs &gt; &quot;Picture in Picture when switching tabs&quot; (off by default, <code>sidebar.auto_pip</code>): leaving a tab floats its playing video in macOS PiP, returning closes the PiP Lethe opened. Commit below; <code>check.sh</code> passes; checked in the app: switch present, button hidden with the video paused. Not checked: the button while audio plays, auto PiP with a real video (would play sound on Kay's Mac).</p>
+</li>
+<li>
+<p>2026-12-15: U-18 YouTube video ads: Privacy &amp; Security &gt; &quot;Block video ads on YouTube&quot; (on by default, works only while &quot;Block trackers and ads&quot; is on, <code>privacy.block_youtube_ads</code>). A page script on youtube.com and youtube-nocookie.com removes ad fields from the player data (JSON.parse, Response.json, ytInitialPlayerResponse), hides ad slots with CSS and skips an ad that still starts; it reads its flag each time, so the switch applies to open tabs. Commit below; <code>check.sh</code> passes (settings and script tests); checked in the app: the row and its default. Not checked: real ads on YouTube; YouTube changes often, so this needs periodic checks.</p>
+</li>
+<li>
+<p>2026-12-15: U-27 default zoom: Settings &gt; Sites &gt; &quot;Default zoom&quot; (50–300%, default 100%, <code>[sites] default_zoom</code>); sites without their own zoom follow it, open tabs included. A zoom equal to the default is not saved; resets go back to the default; Site info carries <code>default_zoom_pct</code>. Store: <code>get_saved_site_zoom</code>, <code>set_site_zoom_from</code>, <code>ChangedSite</code> with <code>Option&lt;f64&gt;</code>. Commit below; <code>check.sh</code> passes (store and settings tests). Not checked in the app (clicks did not reach the window after Lethe was reopened). PRD FR-BKM-05 now points to CSV password import (U-25).</p>
+</li>
 </ul>
 </main>

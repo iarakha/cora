@@ -752,6 +752,7 @@ startup        = &quot;restore&quot;        # restore | newtab | home   (FR-TAB-
 home_page      = &quot;lethe://newtab&quot;  # https URL or lethe://newtab
 open_links_in = &quot;new_tab&quot;          # new_tab | current_tab
 spellcheck     = true
+developer_mode = false             # U-17: pages inspectable, View &gt; Web Inspector; or --developer for one run
 language       = &quot;system&quot;          # BCP 47 tag or &quot;system&quot;
 
 [search]
@@ -759,7 +760,7 @@ default_engine = &quot;google&quot;      # keyword in search_engines table (FR-S
 suggestions    = true              # read from old files, unused in 1.0.0
 
 [appearance]
-sidebar_width  = 260               # 220..=360; only 260 honored until P2 (FR-TAB-09)
+sidebar_width  = 260               # 84 (icon mode) or 220..=360 (FR-TAB-09, U-14, U-20)
 sidebar_collapsed = false
 density        = &quot;comfortable&quot;     # comfortable | compact (FR-SET-03)
 
@@ -767,11 +768,19 @@ density        = &quot;comfortable&quot;     # comfortable | compact (FR-SET-03)
 auto_hide      = &quot;never&quot;           # never | on_hover (FR-SET-05)
 close_behavior = &quot;next&quot;            # next | previous (&quot;none&quot; is read as next)
 pinned_links_new_tab = true        # FR-SET-05
+auto_pip       = false             # U-16: playing video goes to Picture in Picture on tab switch
 
 [privacy]
 content_blocking = true            # FR-SEC-04
 https_first      = true            # FR-NAV-07
+block_youtube_ads = true           # U-18; works only while content_blocking is on
 crash_reports    = false           # FR-SEC-08, opt-in
+
+[sites]                            # U-27 Settings &gt; Sites
+block_camera     = false           # true refuses sites never answered; a site's own answer wins
+block_microphone = false
+block_location   = false
+default_zoom     = 100             # percent, 50..=300; sites without their own zoom follow it
 
 [performance]
 sleep_enabled        = true        # FR-TAB-13
@@ -1022,6 +1031,12 @@ form-action 'none';
 <li>Fill, show and copy first ask for Touch ID or the Mac password (<code>LAContext</code>, <code>deviceOwnerAuthentication</code>); a refusal or no answer does nothing. A copy is marked as concealed for clipboard managers.</li>
 <li>Passwords reach the chrome WebView only when the user shows or types one. Rejected chrome messages are logged by kind only.</li>
 <li>Ad-hoc signed builds: macOS may ask for Keychain access again after a rebuild.</li>
+</ul>
+<h3>5.9b Developer mode and YouTube ads (built 2026-12-15)</h3>
+<ul>
+<li>Developer mode (U-17, <code>developer.rs</code>): with <code>general.developer_mode</code> or <code>--developer</code>, page views are built with wry's <code>with_devtools</code> (feature <code>devtools</code>) and open views get <code>isInspectable</code> and the <code>developerExtrasEnabled</code> preference. View &gt; Web Inspector (⌥⌘I) calls wry <code>open_devtools</code>, a private WebKit call; the item is disabled while the mode is off. Chrome views are never inspectable.</li>
+<li>YouTube ads (U-18, <code>youtube_ads.rs</code>): the bundled rule list cannot block ads that YouTube serves itself. A page-world script on <code>youtube.com</code> and <code>youtube-nocookie.com</code>, in every frame, removes ad fields (<code>adPlacements</code>, <code>adSlots</code>, <code>playerAds</code>, <code>adBreakHeartbeatParams</code>) from <code>JSON.parse</code>, <code>Response.json</code> and <code>ytInitialPlayerResponse</code>, hides ad slots with CSS, and skips an ad that still starts. It acts only while <code>window.__letheYtAds</code> is true; that flag is a separate user script added after it, so a new flag added on a settings change wins on the next load and is set on the open page at once. YouTube changes often, so this needs periodic checks.</li>
+<li>Picture in Picture on tab switch (U-16): <code>evaluateJavaScript</code> counts as a user gesture, so <code>requestPictureInPicture</code> works when leaving a tab; returning exits only a Picture in Picture that Lethe started (<code>data-lethe-pip</code>).</li>
 </ul>
 <h3>5.10 Telemetry and network (NFR-SEC-02)</h3>
 <ul>
