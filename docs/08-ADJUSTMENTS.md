@@ -27,7 +27,7 @@ Tanggal: 2026-12-11. Versi: 1.0.0. Daftar kerja: hal yang perlu dibetulkan (adju
 | U-20 | Sidebar hanya ikon | Sidebar hanya bisa tampil penuh atau disembunyikan | Saat ditarik sampai kecil, sidebar tinggal ikon (acuan: browser Search) | Enhance | Sedang (usulan) | Dibangun (`600606b`, `fa73468`, `5ea76cb`, `d3c54ce`): menu klik kanan tab dan popover profil di mode ikon belum dicek manual |
 | U-21 | Sudut jendela saat tidak layar penuh | Radius sudut belum mengikuti jendela macOS Tahoe | Radius sudut aplikasi seperti di macOS Tahoe | Adjust | Sedang (usulan) | Baru |
 | U-22 | Tombol Bookmarks di bawah sidebar | Ada | Dihapus | Adjust | Rendah (usulan) | Selesai (`600606b`) |
-| U-23 | Tombol Downloads di sebelah address bar | Ada | Dihapus | Adjust | Rendah (usulan) | Selesai (`600606b`); cincin progres di ikon sidebar belum dibuat |
+| U-23 | Tombol Downloads di sebelah address bar | Ada | Dihapus | Adjust | Rendah (usulan) | Selesai (`600606b`); cincin progres di ikon sidebar dibangun (`472e2f5`), belum dilihat saat unduhan berjalan |
 | U-24 | Ikon profil | Profil hanya ditandai huruf awal namanya | Tiap profil bisa memakai ikon, dengan pilihan ikon yang menarik disediakan | Enhance | Sedang (usulan) | Selesai (`e55c19f`) |
 | U-25 | Impor password | Impor hanya bookmark dan history; password hanya bisa ditambah satu per satu atau disimpan saat login | Password bisa diimpor saat onboarding dan dari Settings | Enhance | Sedang (usulan) | Dibangun (`2bd84e9`): impor sungguhan belum dicoba di aplikasi |
 | U-26 | Browser yang tidak bisa diimpor | Sebagian browser tidak muncul atau hanya bisa lewat file (rincian di bagian 3) | Dicek ulang; browser yang tidak bisa diimpor diperbaiki atau diberi keterangan | Cek | Sedang (usulan) | Selesai (`bddcbb7`); Firefox, Zen, Vivaldi dan Opera belum dicoba dengan data asli (tidak terpasang di Mac ini) |
@@ -109,7 +109,7 @@ Catatan teknis: Firefox dan Zen perlu pembaca baru (`places.sqlite`); susunan fo
 - Keputusan Kay, 15 Desember: ⌘S tetap menyembunyikan dan menampilkan sidebar, dan mode ikon hanya bisa dicapai dengan menarik tepi sidebar. Usulan rancangan (⌘S berpindah penuh/ikon, ⌃⌘S untuk sembunyi) tidak dibangun.
 - Pembaruan versi di banner update disembunyikan di mode ikon.
 
-**Catatan pengerjaan U-22 dan U-23 (2026-12-15):** tombol Bookmarks di footer sidebar dan tombol Downloads di toolbar (juga salinannya di toolbar saat sidebar tersembunyi) dihapus. Bookmark Manager dibuka lewat menu (⌥⌘B), command palette, atau klik kanan judul "Bookmarks" > "Open Bookmark Manager". Downloads lewat ikon di sidebar, menu (⌘⇧J), dan baris baru "Downloads" di Page actions. Cincin progres di ikon Downloads sidebar belum dibuat.
+**Catatan pengerjaan U-22 dan U-23 (2026-12-15):** tombol Bookmarks di footer sidebar dan tombol Downloads di toolbar (juga salinannya di toolbar saat sidebar tersembunyi) dihapus. Bookmark Manager dibuka lewat menu (⌥⌘B), command palette, atau klik kanan judul "Bookmarks" > "Open Bookmark Manager". Downloads lewat ikon di sidebar, menu (⌘⇧J), dan baris baru "Downloads" di Page actions. Cincin progres di ikon Downloads sidebar dibangun 2026-12-15 (`472e2f5`): terisi sesuai byte yang diterima, berputar bila ukuran tidak diketahui, hilang dua detik setelah progres terakhir; belum dilihat saat unduhan berjalan.
 
 ## 4. Menunggu keputusan atau tindakan Anda
 
