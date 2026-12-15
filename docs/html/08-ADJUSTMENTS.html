@@ -200,7 +200,7 @@ td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 
 <td>Password bisa diimpor saat onboarding dan dari Settings</td>
 <td>Enhance</td>
 <td>Sedang (usulan)</td>
-<td>Baru</td>
+<td>Dibangun (<code>2bd84e9</code>): impor sungguhan belum dicoba di aplikasi</td>
 </tr>
 <tr>
 <td>U-26</td>
@@ -322,6 +322,7 @@ td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 
 <li>File CSV tidak disalin oleh Lethe. Sesudah impor, pengguna diingatkan menghapusnya karena isinya password yang terbaca.</li>
 <li>Membaca langsung dari data browser lain tanpa CSV perlu izin Keychain macOS dan lebih berisiko; tidak diusulkan untuk tahap pertama.</li>
 <li>Saat dikerjakan, PRD FR-BKM-05 (password di luar lingkup) ikut diubah.</li>
+<li>Dibangun 2026-12-15 (<code>2bd84e9</code>): ekspor Chrome, Safari, Firefox, Bitwarden dan 1Password dibaca dari judul kolomnya; hanya alamat HTTPS atau HTTP lokal yang diambil. Pratinjau menyebut jumlah yang disimpan, yang sudah ada, dan baris yang dilewati; Import menyimpan ke Keychain profil aktif. Show in Finder dan Move to Trash hanya berlaku untuk file yang baru diimpor (Move to Trash memindahkan ke <code>~/.Trash</code>, hanya untuk file di folder home). Tersedia di Settings &gt; Import, Settings &gt; Passwords, halaman Passwords dan onboarding. Pembaca CSV diuji dengan unit test; impor sungguhan dan tampilan dialognya belum dicoba di aplikasi. PRD FR-BKM-05 belum diubah.</li>
 </ul>
 <p><strong>U-26 Hasil pemeriksaan impor</strong> (dari kode dan keberadaan file di Mac ini; tombol di aplikasi tidak diklik):</p>
 <div class="tw"><table>

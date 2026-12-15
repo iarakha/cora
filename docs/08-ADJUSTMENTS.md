@@ -29,7 +29,7 @@ Tanggal: 2026-12-11. Versi: 1.0.0. Daftar kerja: hal yang perlu dibetulkan (adju
 | U-22 | Tombol Bookmarks di bawah sidebar | Ada | Dihapus | Adjust | Rendah (usulan) | Selesai (`600606b`) |
 | U-23 | Tombol Downloads di sebelah address bar | Ada | Dihapus | Adjust | Rendah (usulan) | Selesai (`600606b`); cincin progres di ikon sidebar belum dibuat |
 | U-24 | Ikon profil | Profil hanya ditandai huruf awal namanya | Tiap profil bisa memakai ikon, dengan pilihan ikon yang menarik disediakan | Enhance | Sedang (usulan) | Baru |
-| U-25 | Impor password | Impor hanya bookmark dan history; password hanya bisa ditambah satu per satu atau disimpan saat login | Password bisa diimpor saat onboarding dan dari Settings | Enhance | Sedang (usulan) | Baru |
+| U-25 | Impor password | Impor hanya bookmark dan history; password hanya bisa ditambah satu per satu atau disimpan saat login | Password bisa diimpor saat onboarding dan dari Settings | Enhance | Sedang (usulan) | Dibangun (`2bd84e9`): impor sungguhan belum dicoba di aplikasi |
 | U-26 | Browser yang tidak bisa diimpor | Sebagian browser tidak muncul atau hanya bisa lewat file (rincian di bagian 3) | Dicek ulang; browser yang tidak bisa diimpor diperbaiki atau diberi keterangan | Cek | Sedang (usulan) | Selesai (`bddcbb7`); Firefox, Zen, Vivaldi dan Opera belum dicoba dengan data asli (tidak terpasang di Mac ini) |
 | U-27 | Isi Settings | Sebagian pengaturan ada di tempat lain (rincian di bagian 3) | Settings memuat semua pengaturan, tetap sederhana dan mudah dipahami | Enhance | Sedang (usulan) | Selesai (`766b898`, `eca5942`); zoom bawaan untuk semua situs belum dibuat |
 
@@ -69,6 +69,7 @@ Rancangannya ada di tabel bagian 2. Di bawah ini hasil pemeriksaan dan catatan t
 - File CSV tidak disalin oleh Lethe. Sesudah impor, pengguna diingatkan menghapusnya karena isinya password yang terbaca.
 - Membaca langsung dari data browser lain tanpa CSV perlu izin Keychain macOS dan lebih berisiko; tidak diusulkan untuk tahap pertama.
 - Saat dikerjakan, PRD FR-BKM-05 (password di luar lingkup) ikut diubah.
+- Dibangun 2026-12-15 (`2bd84e9`): ekspor Chrome, Safari, Firefox, Bitwarden dan 1Password dibaca dari judul kolomnya; hanya alamat HTTPS atau HTTP lokal yang diambil. Pratinjau menyebut jumlah yang disimpan, yang sudah ada, dan baris yang dilewati; Import menyimpan ke Keychain profil aktif. Show in Finder dan Move to Trash hanya berlaku untuk file yang baru diimpor (Move to Trash memindahkan ke `~/.Trash`, hanya untuk file di folder home). Tersedia di Settings > Import, Settings > Passwords, halaman Passwords dan onboarding. Pembaca CSV diuji dengan unit test; impor sungguhan dan tampilan dialognya belum dicoba di aplikasi. PRD FR-BKM-05 belum diubah.
 
 **U-26 Hasil pemeriksaan impor** (dari kode dan keberadaan file di Mac ini; tombol di aplikasi tidak diklik):
 
