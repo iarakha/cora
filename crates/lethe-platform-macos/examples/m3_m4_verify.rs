@@ -496,7 +496,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 && v["appearancePos"] == "density"
                                 && v["topHidesNav"] == true
                                 && v["sidebarShowsNav"] == true
-                                && v["settingsNav"] == 11
+                                && v["settingsNav"] == 12
                                 && v["perfRows"] == 7
                                 && v["perfDelay"] == "30"
                                 && v["aboutIconLoaded"] == true

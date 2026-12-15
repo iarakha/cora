@@ -157,6 +157,7 @@
         else stopTaskTimer();
       }, 2000);
     }
+    if (name === "settings") settingsQuery = "";
     if (section === "profiles_new") {
       settingsSection = "profiles";
       state.profileForm = { name: "", copy: false };
@@ -727,6 +728,7 @@
     shortcuts: ["M10 8h.01", "M12 12h.01", "M14 8h.01", "M16 12h.01", "M18 8h.01", "M6 8h.01", "M7 16h10", "M8 12h.01", "M2 6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"],
     downloads: ["M12 15V3", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "m7 10 5 5 5-5"],
     profiles: ["M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2", "M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0"],
+    passwords: ["M2.59 17.41A2 2 0 0 0 2 18.83V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.17a2 2 0 0 0 1.42-.59l.81-.81a6.5 6.5 0 1 0-4.17-4.17z", "M16.5 7.5h.01"],
     extensions: [
       "M3 5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
       "M14 5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2z",
@@ -1866,17 +1868,19 @@
     setTimeout(() => block.focus(), 0);
   }
 
+  // Order from the U-27 design: everyday choices first, what a site may do, then data and tools.
   const SETTINGS_SECTIONS = [
     ["general", "General", "Defaults and startup behavior."],
     ["appearance", "Appearance", "Make Lethe feel like yours."],
-    ["privacy", "Privacy & Security", "Control what sites can see and keep."],
-    ["search", "Search", "Choose how you search from the address bar."],
     ["sidebar", "Sidebar & Tabs", "How tabs live in the sidebar."],
+    ["search", "Search", "Choose how you search from the address bar."],
+    ["privacy", "Privacy & Security", "Control what sites can see and keep."],
+    ["passwords", "Passwords", "Saved sign-ins, kept in the macOS Keychain."],
+    ["profiles", "Profiles", "Separate cookies, history and tabs for each context."],
+    ["downloads", "Downloads", "Where files go and how downloads behave."],
+    ["extensions", "Extensions", "Add-ons for Lethe."],
     ["performance", "Performance", "Keep many tabs open and stay light."],
     ["shortcuts", "Shortcuts", "Keyboard shortcuts built into Lethe."],
-    ["downloads", "Downloads", "Where files go and how downloads behave."],
-    ["profiles", "Profiles", "Separate cookies, history and tabs for each context."],
-    ["extensions", "Extensions", "Add-ons for Lethe."],
     ["about", "About", "Lethe Browser."],
   ];
 
@@ -1885,6 +1889,12 @@
     const layout = el("div", "settings-layout");
     const nav = el("nav", "settings-nav");
     nav.appendChild(el("div", "settings-nav-title", "Settings"));
+    const search = el("input", "panel-input compact settings-search");
+    search.type = "search";
+    search.placeholder = "Search settings";
+    search.setAttribute("aria-label", "Search settings");
+    search.value = settingsQuery;
+    nav.appendChild(search);
     for (const [id, label] of SETTINGS_SECTIONS) {
       const b = el("button", `panel-nav-item${settingsSection === id ? " active" : ""}`, null);
       b.type = "button";
@@ -1892,6 +1902,7 @@
       if (id === "extensions") b.appendChild(el("span", "soon-badge", "Soon"));
       b.addEventListener("click", () => {
         settingsSection = id;
+        settingsQuery = "";
         if (id === "profiles") {
           state.profileForm = null;
           state.profileDelete = null;
@@ -1899,6 +1910,7 @@
         }
         renderCurrentPanel();
       });
+      if (settingsQuery.trim()) b.classList.remove("active");
       nav.appendChild(b);
     }
 
@@ -1919,15 +1931,41 @@
       col.appendChild(el("div", "panel-empty", "Loading settings..."));
       return;
     }
+    fillSettingsContent(col, st);
+    search.addEventListener("focus", () => { settingsSearchFocused = true; });
+    search.addEventListener("blur", () => { settingsSearchFocused = false; });
+    search.addEventListener("input", () => {
+      settingsQuery = search.value;
+      for (const b of nav.querySelectorAll(".panel-nav-item")) b.classList.remove("active");
+      if (!settingsQuery.trim()) {
+        const at = SETTINGS_SECTIONS.findIndex(([id]) => id === settingsSection);
+        nav.querySelectorAll(".panel-nav-item")[at]?.classList.add("active");
+      }
+      content.scrollTop = 0;
+      fillSettingsContent(col, st);
+    });
+    search.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && search.value) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        search.value = "";
+        search.dispatchEvent(new Event("input"));
+      }
+    });
+    // A switch changed from the results makes Rust send the settings again; keep typing where it was.
+    if (settingsSearchFocused) {
+      setTimeout(() => {
+        search.focus();
+        search.setSelectionRange(search.value.length, search.value.length);
+      }, 0);
+    }
+  }
+
+  // One section's rows, written into col.
+  function renderSettingsSection(col, id, st) {
     const s = st.settings;
     const patch = (obj) => sendFn("settings_update", { patch: obj });
-    const meta = SETTINGS_SECTIONS.find(([id]) => id === settingsSection) || SETTINGS_SECTIONS[0];
-    col.appendChild(settingsHeader(meta[1], meta[2]));
-    if (st.read_only_schema) {
-      col.appendChild(el("div", "panel-warn-box", `Read-only mode: file schema v${st.read_only_schema} is newer than app v1.`));
-    }
-
-    if (settingsSection === "general") {
+    if (id === "general") {
       const def = addSection(col, "Default browser");
       def.appendChild(mkRow(
         st.is_default_browser ? "Lethe is your default browser" : "Lethe is not your default browser",
@@ -1961,7 +1999,7 @@
       )));
       const help = addSection(col, "Welcome");
       help.appendChild(mkRow("Welcome tour", "Walk through the basics again.", mkButton("Open", "ghost", () => openPanel("onboarding"))));
-    } else if (settingsSection === "appearance") {
+    } else if (id === "appearance") {
       const info = el("div", "setting-card");
       info.appendChild(mkRow("Lethe is dark only", "There is no light theme. Less to configure, easier on the eyes."));
       col.appendChild(info);
@@ -1979,7 +2017,7 @@
         (v) => patch({ appearance: { density: v } }),
         "Density",
       )));
-    } else if (settingsSection === "privacy") {
+    } else if (id === "privacy") {
       const prot = addSection(col, "Protection");
       prot.appendChild(mkRow("Block trackers and ads", "Stop known cross-site trackers and third-party ads.", mkSwitch(
         s.privacy.content_blocking,
@@ -1992,16 +2030,6 @@
         (v) => patch({ privacy: { https_first: v } }),
         false,
         "HTTPS-First mode",
-      )));
-      const pw = addSection(col, "Passwords");
-      pw.appendChild(mkRow("Offer to save passwords", "Stored securely on this device.", mkSwitch(
-        s.passwords.offer_to_save,
-        (v) => patch({ passwords: { offer_to_save: v } }),
-        false,
-        "Offer to save passwords",
-      )));
-      pw.appendChild(mkRow("Manage passwords", "View, add, edit and delete.", mkButton(
-        "Open password manager", "ghost", () => sendFn("open_panel", { panel: "passwords" }),
       )));
       const diag = addSection(col, "Diagnostics");
       diag.appendChild(mkRow("Send crash reports", "Helps fix bugs in Lethe.", mkSwitch(
@@ -2017,7 +2045,7 @@
       if (state.showPolicy) diag.appendChild(privacyPolicyBlock());
       const data = addSection(col, "Browsing data");
       data.appendChild(mkRow("Clear browsing data", "History, cookies and cached files.", mkButton("Clear data…", "ghost", () => sendFn("open_panel", { panel: "clear_data" }))));
-    } else if (settingsSection === "search") {
+    } else if (id === "search") {
       const eng = addSection(col, "Default search engine");
       for (const e of st.search_engines) {
         let host = e.url_template;
@@ -2046,7 +2074,7 @@
       });
       form.append(nIn, uIn, addB);
       add.appendChild(form);
-    } else if (settingsSection === "sidebar") {
+    } else if (id === "sidebar") {
       const side = addSection(col, "Sidebar");
       side.appendChild(mkRow("Auto-hide sidebar", "Slide away when not in use; reveal on hover at the edge.", mkSegmented(
         [["never", "Never"], ["on_hover", "On hover"]],
@@ -2076,7 +2104,7 @@
         "Confirm before closing multiple tabs",
       )));
       closing.appendChild(mkRow("Archived tabs", "Search and restore tabs that were archived. Nothing is deleted automatically.", mkButton("View archive", "ghost", () => sendFn("open_panel", { panel: "archived_tabs" }))));
-    } else if (settingsSection === "performance") {
+    } else if (id === "performance") {
       const perf = s.performance || {};
       const memCard = addSection(col, "Memory saver");
       memCard.appendChild(mkRow(
@@ -2135,7 +2163,7 @@
         mkSwitch(perf.memory_on_hover, (v) => patch({ performance: { memory_on_hover: v } }), false, "Show memory usage on tab hover"),
       ));
       devCard.appendChild(mkRow("Task manager", "Memory and CPU per tab. Shortcut ⇧Esc.", mkButton("Open", "ghost", () => sendFn("open_panel", { panel: "task_manager" }), "Open task manager")));
-    } else if (settingsSection === "shortcuts") {
+    } else if (id === "shortcuts") {
       const list = [
         ["New Tab", "⌘T"],
         ["New Private Window", "⌘⇧N"],
@@ -2157,7 +2185,7 @@
       for (const [act, key] of list) {
         card.appendChild(mkRow(act, null, el("span", "palette-shortcut", key)));
       }
-    } else if (settingsSection === "downloads") {
+    } else if (id === "downloads") {
       const where = addSection(col, "Location");
       where.appendChild(mkRow("Download folder", s.downloads.directory, mkButton("Choose…", "ghost", () => sendFn("downloads_choose_folder", {}), "Choose download folder")));
       const beh = addSection(col, "Behavior");
@@ -2169,9 +2197,21 @@
       ]) {
         beh.appendChild(mkRow(title, hint, mkSwitch(s.downloads[key], (v) => patch({ downloads: { [key]: v } }), false, title)));
       }
-    } else if (settingsSection === "profiles") {
+    } else if (id === "passwords") {
+      const pw = addSection(col, "Saving");
+      pw.appendChild(mkRow("Offer to save passwords", "Stored securely on this device.", mkSwitch(
+        s.passwords.offer_to_save,
+        (v) => patch({ passwords: { offer_to_save: v } }),
+        false,
+        "Offer to save passwords",
+      )));
+      const mg = addSection(col, "Saved passwords");
+      mg.appendChild(mkRow("Manage passwords", "View, add, edit and delete.", mkButton(
+        "Open password manager", "ghost", () => sendFn("open_panel", { panel: "passwords" }),
+      )));
+    } else if (id === "profiles") {
       renderProfilesSection(col);
-    } else if (settingsSection === "about") {
+    } else if (id === "about") {
       const hero = el("div", "about-hero");
       const icon = el("img");
       icon.src = "lethe://ui/lethe-app-icon.svg";
@@ -2216,6 +2256,60 @@
       const soon = addSection(col, null);
       soon.appendChild(mkRow("Coming in a future milestone", "Extensions are not part of 1.0.0."));
     }
+  }
+
+  // U-27: search across every section. Rows that match keep working where they are shown.
+  let settingsQuery = "";
+  let settingsSearchFocused = false;
+
+  function settingsSearchResults(col, st, query) {
+    const q = query.trim().toLowerCase();
+    let found = 0;
+    for (const [id, label, sub] of SETTINGS_SECTIONS) {
+      // Profiles and Extensions hold forms and lists, not settings rows; they match by name only.
+      const scratch = el("div");
+      if (id !== "profiles" && id !== "extensions") renderSettingsSection(scratch, id, st);
+      const sectionHit = label.toLowerCase().includes(q) || sub.toLowerCase().includes(q);
+      const rows = [...scratch.querySelectorAll(".setting-row")].filter((row) => {
+        const text = row.querySelector(".setting-row-text");
+        return text && text.textContent.toLowerCase().includes(q);
+      });
+      if (!rows.length && !sectionHit) continue;
+      found += rows.length || 1;
+      const wrap = el("section", "settings-section settings-search-group");
+      const head = el("button", "settings-search-head", null);
+      head.type = "button";
+      head.append(svgIcon(NAV_ICONS[id] || NAV_ICONS.general), el("span", null, label));
+      head.setAttribute("aria-label", `Open ${label}`);
+      head.addEventListener("click", () => {
+        settingsSection = id;
+        settingsQuery = "";
+        renderCurrentPanel();
+      });
+      wrap.appendChild(head);
+      if (rows.length) {
+        const card = el("div", "setting-card");
+        for (const row of rows) card.appendChild(row);
+        wrap.appendChild(card);
+      }
+      col.appendChild(wrap);
+    }
+    if (!found) col.appendChild(el("div", "panel-empty", `No settings match "${query.trim()}".`));
+  }
+
+  function fillSettingsContent(col, st) {
+    col.replaceChildren();
+    if (settingsQuery.trim()) {
+      col.appendChild(settingsHeader("Search results", `Settings that match "${settingsQuery.trim()}".`));
+      settingsSearchResults(col, st, settingsQuery);
+      return;
+    }
+    const meta = SETTINGS_SECTIONS.find(([id]) => id === settingsSection) || SETTINGS_SECTIONS[0];
+    col.appendChild(settingsHeader(meta[1], meta[2]));
+    if (st.read_only_schema) {
+      col.appendChild(el("div", "panel-warn-box", `Read-only mode: file schema v${st.read_only_schema} is newer than app v1.`));
+    }
+    renderSettingsSection(col, meta[0], st);
   }
 
   // The public repository (01 OD-12). Change here if the repository is renamed.

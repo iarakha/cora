@@ -2467,6 +2467,45 @@ body[data-private="true"] .profile-chip {
   overflow-y: auto;
 }
 
+/* U-27: search above the section list; results group rows under their section. */
+.settings-search {
+  margin: 0 0 var(--space-sm);
+}
+
+.settings-search-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: 0 0 var(--space-xs);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--text-caption-size);
+  font-weight: var(--text-body-medium-weight);
+  cursor: pointer;
+}
+
+.settings-search-head:hover {
+  color: var(--color-text-primary);
+}
+
+.settings-search-head:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.settings-search-head svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .settings-nav-title {
   padding: 8px 10px;
   font-size: var(--text-heading-size);
