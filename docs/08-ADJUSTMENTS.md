@@ -20,7 +20,7 @@ Tanggal: 2026-12-11. Versi: 1.0.0. Daftar kerja: hal yang perlu dibetulkan (adju
 | U-13 | Isi halaman web saat jendela tidak layar penuh | Halaman tidak responsif | Halaman menyesuaikan ukuran jendela | Adjust | Tinggi | Dibangun (`0c9057a`), belum bisa direproduksi: cek manual (KY-01) |
 | U-14 | Lebar sidebar | Tetap 260 px (drag 220-360 tercatat P2 di FR-TAB-09) | Sidebar bisa diubah lebarnya | Enhance | Sedang | Selesai (`600606b`, `fa73468`, `5ea76cb`, `d3c54ce`) |
 | U-15 | Kelola cache dan riwayat | Hanya modal, tidak nyaman dipakai | Halaman tersendiri untuk cache dan riwayat | Enhance | Tinggi | Selesai (`fcc10ac`) |
-| U-16 | Picture in Picture | Ada lewat menu dan ⌥⌘P; tidak muncul sendiri | Kotak video kecil saat video diputar, seperti frame "Picture in picture" di Figma | Enhance | Rendah | Baru |
+| U-16 | Picture in Picture | Ada lewat menu dan ⌥⌘P; tidak muncul sendiri | Kotak video kecil saat video diputar, seperti frame "Picture in picture" di Figma | Enhance | Rendah | Selesai |
 | U-17 | Developer mode | Hanya View Source; Web Inspector belum diaktifkan | Developer mode yang bisa dinyalakan atau dimatikan lewat flag | Enhance | Rendah | Selesai |
 | U-18 | Blokir iklan YouTube | Pemblokir bawaan sudah ada, iklan YouTube belum tertangani. Iklannya datang dari sumber yang sama dengan video, jadi daftar blokir saja kemungkinan tidak cukup | Iklan YouTube terblokir | Enhance | Rendah | Baru |
 | U-19 | Ekstensi, termasuk ekstensi Chrome | Belum ada. WebKit menyediakan API ekstensi mulai macOS 15.4; banyak ekstensi Chrome mungkin bisa dimuat, tidak semua, dan tidak lewat tombol Chrome Web Store. Perlu uji coba | Bisa memasang ekstensi | Cek | Rendah (usulan) | Baru |
@@ -47,7 +47,7 @@ Ada di page `lethe`, section **UI · Usulan Adjustment U-08–U-27** (nama secti
 | U-13 | Halaman selalu mengisi kartu; ukuran jendela minimum 900×600 |
 | U-14 | Tarik tepi sidebar, 220 sampai 360; klik dua kali kembali ke 260. Ditarik lebih kecil lagi masuk mode ikon (U-20) |
 | U-15 | Halaman `lethe://history` dan `lethe://data` (cache, hapus data, data per situs) menggantikan modal. Ukuran ditampilkan sebagai total; per situs hanya jenis datanya |
-| U-16 | Jendela Picture in Picture bawaan macOS, tombol di address bar, dan pilihan otomatis saat pindah tab. Tampilannya milik macOS, jadi tidak persis sama dengan frame lama. Mode otomatis perlu diuji dulu |
+| U-16 | Selesai: tombol Picture in Picture di address bar, muncul hanya saat halaman yang dibuka memutar suara (memakai status audio tab, jadi video tanpa suara tidak memunculkannya). Switch "Picture in Picture when switching tabs" di Settings > Sidebar & Tabs (bawaan mati, `sidebar.auto_pip`): video yang diputar pindah ke jendela PiP macOS saat pindah tab, dan kembali saat tab itu dibuka lagi (hanya PiP yang dibuka Lethe). Belum diuji dengan video sungguhan |
 | U-17 | Selesai: switch "Developer mode" di Settings > General (bawaan mati, disimpan `general.developer_mode`), atau untuk satu kali jalan lewat `--developer`. Saat menyala semua tab bisa diinspeksi (isInspectable dan developerExtrasEnabled, juga tab yang sudah terbuka) dan View > Web Inspector (⌥⌘I) membuka inspector; saat mati menu itu nonaktif. Memakai fitur `devtools` wry (API privat WebKit untuk membuka inspector) |
 | U-18 | Switch "Block video ads on YouTube" di bawah pemblokir iklan |
 | U-19 | Halaman Extensions: muat dari folder atau .zip, ikon di address bar; macOS 14 menampilkan keterangan tidak didukung |
