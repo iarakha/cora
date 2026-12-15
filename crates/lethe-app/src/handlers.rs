@@ -2580,7 +2580,12 @@ pub fn handle_m3_m4_command(
         | Command::PasswordCopy { .. }
         | Command::PasswordFill { .. }
         | Command::PasswordSaveDecide { .. }
-        | Command::PasswordNeverRemove { .. }) => {
+        | Command::PasswordNeverRemove { .. }
+        | Command::PasswordsImportChoose
+        | Command::PasswordsImportConfirm
+        | Command::PasswordsImportCancel
+        | Command::PasswordsImportReveal
+        | Command::PasswordsImportTrash) => {
             return Some(crate::passwords::handle_command(app, wid, cmd));
         }
         Command::OnboardingFinish => {

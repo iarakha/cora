@@ -19,6 +19,10 @@ pub(crate) struct PasswordState {
     /// What to do when the identity prompt answers.
     auth: Option<(u64, AuthAction)>,
     next_token: u64,
+    /// A CSV export read for import (U-25): its path and logins, until saved or dropped.
+    import: Option<(std::path::PathBuf, Vec<(Login, Secret)>)>,
+    /// The file imported last, for Show in Finder and Move to Trash.
+    imported_file: Option<std::path::PathBuf>,
 }
 
 enum AuthAction {
@@ -49,6 +53,145 @@ fn store_failed(app: &App, wid: WindowId, message: &str, error: &StoreError) {
         message,
         Some(error.to_string()),
     );
+}
+
+fn file_name(path: &std::path::Path) -> String {
+    path.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+fn push_import(app: &App, wid: WindowId, event: Event) {
+    if let Some(win) = app.windows.get(&wid) {
+        win.push_event(&event);
+    }
+}
+
+fn import_event(stage: &str, file: String) -> Event {
+    Event::PasswordImport {
+        stage: stage.into(),
+        file,
+        count: 0,
+        existing: 0,
+        skipped: 0,
+        added: 0,
+        failed: 0,
+        error: None,
+        trashed: false,
+    }
+}
+
+/// Pick a CSV export and say what it holds; nothing is saved yet (U-25).
+fn import_choose(app: &mut App, wid: WindowId) {
+    app.passwords.import = None;
+    let Some(path) = lethe_platform_macos::choose_passwords_file() else {
+        return;
+    };
+    let name = file_name(&path);
+    let parsed = std::fs::read_to_string(&path)
+        .map_err(|_| "The file could not be read.".to_owned())
+        .and_then(|raw| {
+            passwords::parse_csv(&raw).ok_or_else(|| {
+                "This is not a password export: it needs address and password columns.".to_owned()
+            })
+        });
+    let found = match parsed {
+        Ok(found) => found,
+        Err(error) => {
+            let mut event = import_event("failed", name);
+            if let Event::PasswordImport { error: slot, .. } = &mut event {
+                *slot = Some(error);
+            }
+            push_import(app, wid, event);
+            return;
+        }
+    };
+    let saved = store(app).list().unwrap_or_default();
+    let existing = found
+        .logins
+        .iter()
+        .filter(|(login, _)| saved.contains(login))
+        .count();
+    push_import(
+        app,
+        wid,
+        Event::PasswordImport {
+            stage: "preview".into(),
+            file: name,
+            count: found.logins.len(),
+            existing,
+            skipped: found.skipped,
+            added: 0,
+            failed: 0,
+            error: None,
+            trashed: false,
+        },
+    );
+    app.passwords.import = Some((path, found.logins));
+}
+
+/// Save the logins read from the file; the ones already saved are left as they are.
+fn import_confirm(app: &mut App, wid: WindowId) {
+    let Some((path, logins)) = app.passwords.import.take() else {
+        return;
+    };
+    let keychain = store(app);
+    let saved = keychain.list().unwrap_or_default();
+    let (mut added, mut existing, mut failed) = (0, 0, 0);
+    let mut error = None;
+    for (login, secret) in &logins {
+        if saved.contains(login) {
+            existing += 1;
+            continue;
+        }
+        match keychain.save(login, secret) {
+            Ok(()) => added += 1,
+            Err(e) => {
+                failed += 1;
+                error.get_or_insert_with(|| e.to_string());
+            }
+        }
+    }
+    let stage = if added == 0 && failed > 0 {
+        "failed"
+    } else {
+        "done"
+    };
+    push_import(
+        app,
+        wid,
+        Event::PasswordImport {
+            stage: stage.into(),
+            file: file_name(&path),
+            count: logins.len(),
+            existing,
+            skipped: 0,
+            added,
+            failed,
+            error,
+            trashed: false,
+        },
+    );
+    app.passwords.imported_file = Some(path);
+    push_passwords(app, wid);
+}
+
+/// Move the imported file to the Trash: it holds every password in plain text.
+fn import_trash(app: &mut App, wid: WindowId) {
+    let Some(path) = app.passwords.imported_file.take() else {
+        return;
+    };
+    let moved = lethe_platform_macos::move_to_trash(&path);
+    if moved.is_err() {
+        // Still there: keep it for another try or Show in Finder.
+        app.passwords.imported_file = Some(path.clone());
+    }
+    let mut event = import_event("trashed", file_name(&path));
+    if let Event::PasswordImport { trashed, error, .. } = &mut event {
+        *trashed = moved.is_ok();
+        *error = moved.err();
+    }
+    push_import(app, wid, event);
 }
 
 pub(crate) fn push_passwords(app: &App, wid: WindowId) {
@@ -241,6 +384,15 @@ pub(crate) fn handle_command(app: &mut App, wid: WindowId, cmd: Command) -> Resu
                 _ => {}
             }
         }
+        Command::PasswordsImportChoose => import_choose(app, wid),
+        Command::PasswordsImportConfirm => import_confirm(app, wid),
+        Command::PasswordsImportCancel => app.passwords.import = None,
+        Command::PasswordsImportReveal => {
+            if let Some(path) = &app.passwords.imported_file {
+                let _ = lethe_platform_macos::web_ops::show_in_finder(&path.to_string_lossy());
+            }
+        }
+        Command::PasswordsImportTrash => import_trash(app, wid),
         Command::PasswordNeverRemove { origin } => {
             app.settings.passwords.never_save.retain(|o| *o != origin);
             save_settings(app);

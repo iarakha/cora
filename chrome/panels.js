@@ -1001,6 +1001,11 @@
     choice.classList.add("settings-import-history");
     col.appendChild(choice);
 
+    const pw = addSection(col, "Passwords");
+    pw.appendChild(mkRow("From a CSV file", "Chrome, Safari, Firefox, Bitwarden and 1Password can export one. Lethe saves the passwords securely and does not keep the file.", mkButton(
+      "Choose file…", "ghost", () => sendFn("passwords_import_choose", {}), "Import passwords from a CSV file",
+    )));
+
     // Backup (FR-SET-12): bookmarks as HTML and settings; never passwords or cookies.
     const backup = addSection(col, "Backup");
     for (const [title, hint, label, cmd] of [
@@ -2358,6 +2363,9 @@
       mg.appendChild(mkRow("Manage passwords", "View, add, edit and delete.", mkButton(
         "Open password manager", "ghost", () => sendFn("open_panel", { panel: "passwords" }),
       )));
+      mg.appendChild(mkRow("Import passwords", "From a CSV file exported by another browser or password manager.", mkButton(
+        "Choose file…", "ghost", () => sendFn("passwords_import_choose", {}), "Import passwords from a file",
+      )));
     } else if (id === "profiles") {
       renderProfilesSection(col);
     } else if (id === "about") {
@@ -2592,6 +2600,11 @@
         list.appendChild(row);
       }
       page.append(list, historyChoice());
+      // U-25: passwords come from a file the other browser exports.
+      const pwLink = el("button", "panel-btn onb-plain onb-link", "Import passwords from a CSV file…");
+      pwLink.type = "button";
+      pwLink.addEventListener("click", () => sendFn("passwords_import_choose", {}));
+      page.appendChild(pwLink);
       actions.append(
         plain("Skip for now", () => go(1)),
         next("Import", () => {
@@ -2759,7 +2772,86 @@
     }
     const add = mkButton("Add password", "secondary", () => showPasswordDialog(null));
     add.disabled = data.locked;
-    col.appendChild(add);
+    const imp = mkButton("Import passwords…", "secondary", () => sendFn("passwords_import_choose", {}));
+    imp.disabled = data.locked;
+    const buttons = el("div", "page-buttons");
+    buttons.append(add, imp);
+    col.appendChild(buttons);
+  }
+
+  // U-25: what a CSV export holds, then what was saved, then a push to delete the file.
+  function plural(n, one, many) {
+    return `${n} ${n === 1 ? one : many}`;
+  }
+
+  function showPasswordImportDialog(ev) {
+    if (ev.stage === "preview") {
+      const parts = [`${ev.file}: ${plural(ev.count, "password", "passwords")}`];
+      if (ev.existing) parts.push(`${ev.existing} already saved stay as they are`);
+      if (ev.skipped) parts.push(`${plural(ev.skipped, "row", "rows")} without a secure address or a password are left out`);
+      if (!ev.count) {
+        const dlg = showDialog({
+          title: "Nothing to import",
+          note: parts.join(". ") + ".",
+          onCancel: () => sendFn("passwords_import_cancel", {}),
+          actions: [mkButton("Close", "primary", () => dlg.cancel())],
+        });
+        return;
+      }
+      const dlg = showDialog({
+        title: "Import passwords?",
+        note: parts.join(". ") + ". They are saved securely on this device.",
+        onCancel: () => sendFn("passwords_import_cancel", {}),
+        actions: [
+          mkButton("Cancel", "secondary", () => dlg.cancel()),
+          mkButton(`Import ${ev.count - ev.existing || ""}`.trim(), "primary", () => {
+            closeDialog();
+            sendFn("passwords_import_confirm", {});
+          }),
+        ],
+      });
+      return;
+    }
+    if (ev.stage === "failed") {
+      const dlg = showDialog({
+        title: "Passwords not imported",
+        note: ev.error || "Nothing was saved.",
+        actions: [mkButton("Close", "primary", () => dlg.cancel())],
+      });
+      return;
+    }
+    if (ev.stage === "trashed") {
+      const dlg = showDialog({
+        title: ev.trashed ? "Moved to the Trash" : "Still in its folder",
+        note: ev.trashed
+          ? `${ev.file} is in the Trash. Empty the Trash to remove it for good.`
+          : `${ev.error || "It could not be moved."} Delete ${ev.file} yourself: it holds your passwords in plain text.`,
+        actions: ev.trashed
+          ? [mkButton("Done", "primary", () => dlg.cancel())]
+          : [
+              mkButton("Show in Finder", "secondary", () => sendFn("passwords_import_reveal", {})),
+              mkButton("Done", "primary", () => dlg.cancel()),
+            ],
+      });
+      return;
+    }
+    const lines = [`${plural(ev.added, "password", "passwords")} saved to this device`];
+    if (ev.existing) lines.push(`${ev.existing} already saved stayed as they were`);
+    if (ev.failed) lines.push(`${ev.failed} could not be saved${ev.error ? ` (${ev.error})` : ""}`);
+    const warn = el("div", "panel-warn-box", `${ev.file} still holds every password in plain text. Delete it now.`);
+    const dlg = showDialog({
+      title: "Passwords imported",
+      note: lines.join(". ") + ".",
+      body: warn,
+      actions: [
+        mkButton("Show in Finder", "secondary", () => sendFn("passwords_import_reveal", {})),
+        mkButton("Move to Trash", "danger", () => {
+          closeDialog();
+          sendFn("passwords_import_trash", {});
+        }),
+        mkButton("Done", "primary", () => dlg.cancel()),
+      ],
+    });
   }
 
   function showPasswordDialog(item) {
@@ -3011,6 +3103,10 @@
       if (ev.type === "passwords") {
         state.passwords = ev;
         if (currentPanel === "passwords") renderCurrentPanel();
+        return true;
+      }
+      if (ev.type === "password_import") {
+        showPasswordImportDialog(ev);
         return true;
       }
       if (ev.type === "password_save_offer") {

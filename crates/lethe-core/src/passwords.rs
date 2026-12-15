@@ -174,6 +174,90 @@ pub fn put(
     Ok(true)
 }
 
+/// Logins read from a password export (U-25). Secrets stay in memory until saved.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct CsvImport {
+    pub logins: Vec<(Login, Secret)>,
+    /// Rows without a usable address (not HTTPS, or HTTP away from this Mac) or without a password.
+    pub skipped: usize,
+}
+
+/// Columns a browser or password manager may name in its export, lowercased.
+const URL_COLUMNS: [&str; 5] = ["url", "login_uri", "website", "web site", "origin"];
+const USER_COLUMNS: [&str; 5] = ["username", "login_username", "user name", "login", "email"];
+const PASSWORD_COLUMNS: [&str; 2] = ["password", "login_password"];
+
+/// Read a CSV export of Chrome, Safari, Firefox, Bitwarden or 1Password: a header row naming the
+/// address, user name and password columns, then one login per row. `None` when the header has no
+/// address or password column.
+pub fn parse_csv(raw: &str) -> Option<CsvImport> {
+    let mut rows = csv_rows(raw.trim_start_matches('\u{feff}')).into_iter();
+    let header: Vec<String> = rows
+        .next()?
+        .iter()
+        .map(|c| c.trim().to_lowercase())
+        .collect();
+    let find = |names: &[&str]| header.iter().position(|h| names.contains(&h.as_str()));
+    let url = find(&URL_COLUMNS)?;
+    let password = find(&PASSWORD_COLUMNS)?;
+    let user = find(&USER_COLUMNS);
+    let mut out = CsvImport::default();
+    let mut seen = std::collections::BTreeSet::new();
+    for row in rows {
+        if row.iter().all(|c| c.trim().is_empty()) {
+            continue;
+        }
+        let cell = |i: usize| row.get(i).map(|c| c.trim()).unwrap_or_default();
+        let secret = row.get(password).cloned().unwrap_or_default();
+        let origin = origin_of(cell(url));
+        match origin {
+            Some(origin) if !secret.is_empty() => {
+                let login = Login {
+                    origin,
+                    username: user.map(|i| cell(i).to_owned()).unwrap_or_default(),
+                };
+                if seen.insert(login.clone()) {
+                    out.logins.push((login, Secret::new(secret)));
+                }
+            }
+            _ => out.skipped += 1,
+        }
+    }
+    Some(out)
+}
+
+/// RFC 4180 rows: commas, quoted cells, doubled quotes and line breaks inside quotes.
+fn csv_rows(raw: &str) -> Vec<Vec<String>> {
+    let mut rows = Vec::new();
+    let mut row = Vec::new();
+    let mut cell = String::new();
+    let mut quoted = false;
+    let mut chars = raw.chars().peekable();
+    while let Some(c) = chars.next() {
+        match (quoted, c) {
+            (true, '"') if chars.peek() == Some(&'"') => {
+                chars.next();
+                cell.push('"');
+            }
+            (true, '"') => quoted = false,
+            (true, _) => cell.push(c),
+            (false, '"') if cell.is_empty() => quoted = true,
+            (false, ',') => row.push(std::mem::take(&mut cell)),
+            (false, '\r') => {}
+            (false, '\n') => {
+                row.push(std::mem::take(&mut cell));
+                rows.push(std::mem::take(&mut row));
+            }
+            (false, _) => cell.push(c),
+        }
+    }
+    if !cell.is_empty() || !row.is_empty() {
+        row.push(cell);
+        rows.push(row);
+    }
+    rows
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
@@ -240,5 +324,37 @@ mod tests {
         assert!(!put(&store, None, &login("c"), None).unwrap());
         store.delete_all().unwrap();
         assert!(store.list().unwrap().is_empty());
+    }
+
+    #[test]
+    fn reads_password_exports_of_several_browsers() {
+        let chrome = "name,url,username,password,note\n\
+            Example,https://example.com/login,ann,\"p,a\"\"ss\",\n\
+            Old,http://insecure.example/,bob,x,\n\
+            Dev,http://localhost:3000/,dev,local,\n\
+            Empty,https://empty.example/,cy,,\n";
+        let got = parse_csv(chrome).unwrap();
+        assert_eq!(got.skipped, 2);
+        assert_eq!(got.logins.len(), 2);
+        assert_eq!(got.logins[0].0.origin, "https://example.com");
+        assert_eq!(got.logins[0].0.username, "ann");
+        assert_eq!(got.logins[0].1.expose(), "p,a\"ss");
+        assert_eq!(got.logins[1].0.origin, "http://localhost:3000");
+
+        let safari = "\u{feff}Title,URL,Username,Password,Notes,OTPAuth\r\nA,https://a.test/,u,\"multi\nline\",,\r\n";
+        let got = parse_csv(safari).unwrap();
+        assert_eq!(got.logins[0].1.expose(), "multi\nline");
+
+        let bitwarden = "folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp\n\
+            ,,login,B,,,0,https://b.test,me,pw,\n";
+        assert_eq!(
+            parse_csv(bitwarden).unwrap().logins[0].0.origin,
+            "https://b.test"
+        );
+
+        let firefox = "\"url\",\"username\",\"password\",\"httpRealm\"\n\"https://f.test\",\"f\",\"pw\",\"\"\n\"https://f.test\",\"f\",\"pw\",\"\"\n";
+        assert_eq!(parse_csv(firefox).unwrap().logins.len(), 1);
+
+        assert!(parse_csv("title,notes\nA,B\n").is_none());
     }
 }

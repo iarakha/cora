@@ -421,6 +421,13 @@ pub enum Command {
     PasswordNeverRemove {
         origin: String,
     },
+    /// Import passwords from a CSV export (U-25): pick the file and see what it holds, then save or
+    /// drop. Reveal and trash act on the file that was imported last, never on a path from the page.
+    PasswordsImportChoose,
+    PasswordsImportConfirm,
+    PasswordsImportCancel,
+    PasswordsImportReveal,
+    PasswordsImportTrash,
     OpenPanel {
         panel: String,
         /// Settings section to show (`profiles`, or `profiles_new` with the New profile form).
@@ -626,6 +633,22 @@ pub enum Event {
         items: Vec<PasswordItem>,
         never: Vec<String>,
         locked: bool,
+    },
+    /// Import from a CSV file (U-25). `stage`: `preview` (nothing saved yet), `done` or `failed`.
+    PasswordImport {
+        stage: String,
+        file: String,
+        /// Logins in the file that can be saved.
+        count: usize,
+        /// Of those, already saved with the same user name.
+        existing: usize,
+        /// Rows without a usable address or password.
+        skipped: usize,
+        added: usize,
+        failed: usize,
+        error: Option<String>,
+        /// The file was moved to the Trash.
+        trashed: bool,
     },
     PasswordSaveOffer {
         site: String,
