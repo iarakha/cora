@@ -2488,6 +2488,9 @@ Test status legend: <code>-</code> not run | <code>PASS</code> | <code>FAIL</cod
 <p>2026-12-15: U-25 password import from CSV (Chrome, Safari, Firefox, Bitwarden, 1Password): preview, save to the Keychain skipping saved ones, then Show in Finder or Move to Trash for the file (<code>2bd84e9</code>). <code>check.sh</code> passes with a CSV parser test. Not tried in the app (it would write to the Keychain).</p>
 </li>
 <li>
+<p>2026-12-15: U-24 profile icons: 16 icons or the letter, 8 colors, stored in profiles.json; new profiles get a person in a free color; picker in New profile and Settings &gt; Profiles (<code>e55c19f</code>). <code>check.sh</code> passes with a profiles test; Settings &gt; Profiles and the picker checked in the app (cancelled, no change made).</p>
+</li>
+<li>
 <p>2026-12-15: local builds now go through <code>scripts/build_watch.sh</code> (not in git), started once in Terminal: a build runs when <code>target/build-request</code> appears, every running Lethe quits, the new bundle replaces /Applications/Lethe.app and opens from there (Kay agreed).</p>
 </li>
 </ul>
