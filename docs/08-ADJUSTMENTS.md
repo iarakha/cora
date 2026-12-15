@@ -24,7 +24,7 @@ Tanggal: 2026-12-11. Versi: 1.0.0. Daftar kerja: hal yang perlu dibetulkan (adju
 | U-17 | Developer mode | Hanya View Source; Web Inspector belum diaktifkan | Developer mode yang bisa dinyalakan atau dimatikan lewat flag | Enhance | Rendah | Baru |
 | U-18 | Blokir iklan YouTube | Pemblokir bawaan sudah ada, iklan YouTube belum tertangani. Iklannya datang dari sumber yang sama dengan video, jadi daftar blokir saja kemungkinan tidak cukup | Iklan YouTube terblokir | Enhance | Rendah | Baru |
 | U-19 | Ekstensi, termasuk ekstensi Chrome | Belum ada. WebKit menyediakan API ekstensi mulai macOS 15.4; banyak ekstensi Chrome mungkin bisa dimuat, tidak semua, dan tidak lewat tombol Chrome Web Store. Perlu uji coba | Bisa memasang ekstensi | Cek | Rendah (usulan) | Baru |
-| U-20 | Sidebar hanya ikon | Sidebar hanya bisa tampil penuh atau disembunyikan | Saat ditarik sampai kecil, sidebar tinggal ikon (acuan: browser Search) | Enhance | Sedang (usulan) | Dibangun (`600606b`, `fa73468`, `5ea76cb`, `d3c54ce`): menu klik kanan tab dan popover profil di mode ikon belum dicek manual; ⌘S belum diubah |
+| U-20 | Sidebar hanya ikon | Sidebar hanya bisa tampil penuh atau disembunyikan | Saat ditarik sampai kecil, sidebar tinggal ikon (acuan: browser Search) | Enhance | Sedang (usulan) | Dibangun (`600606b`, `fa73468`, `5ea76cb`, `d3c54ce`): menu klik kanan tab dan popover profil di mode ikon belum dicek manual |
 | U-21 | Sudut jendela saat tidak layar penuh | Radius sudut belum mengikuti jendela macOS Tahoe | Radius sudut aplikasi seperti di macOS Tahoe | Adjust | Sedang (usulan) | Baru |
 | U-22 | Tombol Bookmarks di bawah sidebar | Ada | Dihapus | Adjust | Rendah (usulan) | Selesai (`600606b`) |
 | U-23 | Tombol Downloads di sebelah address bar | Ada | Dihapus | Adjust | Rendah (usulan) | Selesai (`600606b`); cincin progres di ikon sidebar belum dibuat |
@@ -51,7 +51,7 @@ Ada di page `lethe`, section **UI · Usulan Adjustment U-08–U-27** (nama secti
 | U-17 | Switch "Developer mode" di General (bawaan mati), juga lewat flag `--developer` |
 | U-18 | Switch "Block video ads on YouTube" di bawah pemblokir iklan |
 | U-19 | Halaman Extensions: muat dari folder atau .zip, ikon di address bar; macOS 14 menampilkan keterangan tidak didukung |
-| U-20 | Mode ikon selebar 84: tombol jendela, pin, tab, + , lalu Downloads, History, Settings dan avatar. Bookmarks dan semua teks disembunyikan; nama muncul sebagai tooltip. Rancangan awal: tarik di bawah 180 masuk mode ikon, tarik lewat 140 kembali penuh; yang dibangun: sidebar mengikuti mouse dan menetap saat dilepas (lihat catatan di bagian 3). ⌘S berpindah penuh dan ikon; sembunyikan total pindah ke ⌃⌘S (belum dibangun) |
+| U-20 | Mode ikon selebar 84: tombol jendela, pin, tab, + , lalu Downloads, History, Settings dan avatar. Bookmarks dan semua teks disembunyikan; nama muncul sebagai tooltip. Rancangan awal: tarik di bawah 180 masuk mode ikon, tarik lewat 140 kembali penuh; yang dibangun: sidebar mengikuti mouse dan menetap saat dilepas (lihat catatan di bagian 3). Usulan ⌘S berpindah penuh/ikon dan ⌃⌘S untuk sembunyi ditolak (keputusan Kay, 15 Desember): ⌘S tetap menyembunyikan dan menampilkan sidebar; mode ikon hanya lewat tarikan |
 | U-21 | Pakai radius jendela bawaan Tahoe lewat toolbar kosong (perkiraan 26), kartu halaman 18; layar penuh 0 dan 12. Angkanya diukur dulu di aplikasi; bila toolbar kosong bermasalah, tetap radius bawaan (perkiraan 16) dengan kartu 8 |
 | U-22 | Tombol dihapus. Bookmark Manager tetap lewat menu (⌥⌘B), command palette dan klik kanan judul "Bookmarks" di sidebar |
 | U-23 | Tombol dihapus. Downloads tetap lewat ikon sidebar (dengan cincin progres), menu (⌘⇧J) dan baris baru di Page actions |
@@ -101,7 +101,7 @@ Catatan teknis: Firefox dan Zen perlu pembaca baru (`places.sqlite`); susunan fo
 - Footer: tombol Downloads, History dan Settings tidak menyusut; chip profil yang mengecil dan namanya terpotong (…). Dicek di lebar 220, 260 dan mode ikon.
 - Dicek di aplikasi: dari mode ikon ditarik ke 170 lalu dilepas menetap di 220; dari 220 ditarik ke 130 masuk mode ikon; klik dua kali kembali ke 260. Gerakan di tengah tarikan belum dicek mata (terlalu cepat untuk screenshot).
 - Menu klik kanan tab dan popover profil di mode ikon membuka di samping sidebar; selama terbuka, view sidebar memakai seluruh jendela.
-- ⌘S belum diubah (masih menyembunyikan sidebar). Usulan rancangan (⌘S berpindah penuh/ikon, sembunyikan total pindah ke ⌃⌘S) menunggu keputusan karena mengubah keputusan ⌘S dan perilaku "Never".
+- Keputusan Kay, 15 Desember: ⌘S tetap menyembunyikan dan menampilkan sidebar, dan mode ikon hanya bisa dicapai dengan menarik tepi sidebar. Usulan rancangan (⌘S berpindah penuh/ikon, ⌃⌘S untuk sembunyi) tidak dibangun.
 - Pembaruan versi di banner update disembunyikan di mode ikon.
 
 **Catatan pengerjaan U-22 dan U-23 (2026-12-15):** tombol Bookmarks di footer sidebar dan tombol Downloads di toolbar (juga salinannya di toolbar saat sidebar tersembunyi) dihapus. Bookmark Manager dibuka lewat menu (⌥⌘B), command palette, atau klik kanan judul "Bookmarks" > "Open Bookmark Manager". Downloads lewat ikon di sidebar, menu (⌘⇧J), dan baris baru "Downloads" di Page actions. Cincin progres di ikon Downloads sidebar belum dibuat.

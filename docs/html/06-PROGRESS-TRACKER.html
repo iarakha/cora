@@ -2476,6 +2476,9 @@ Test status legend: <code>-</code> not run | <code>PASS</code> | <code>FAIL</cod
 <p>2026-12-15: U-14 and U-20 (FR-TAB-09 resize): the sidebar edge drags from 84 to 360, following the pointer; letting go settles under 150 into an 84-point icon column, otherwise to 220-360 (Kay asked for the transition to follow the drag). Width saved in <code>settings.toml</code> and shared by every window; the chrome draws the width Rust echoes after moving the views. Double-click resets to 260. U-22 and U-23: the sidebar Bookmarks button and the toolbar Downloads button are gone (Page actions has Downloads). Commits <code>600606b</code>, <code>fa73468</code>, <code>5ea76cb</code>, <code>d3c54ce</code>; <code>check.sh</code> passes; checked in the app (drag both ways, double-click, footer, width after relaunch). Not checked: the tab menu and profile popover in the icon sidebar, motion mid-drag.</p>
 </li>
 <li>
+<p>2026-12-15: decided by Kay: Cmd+S keeps hiding and showing the sidebar; the icon sidebar is reached only by dragging its edge (the proposed Cmd+S full/icon toggle and Ctrl+Cmd+S hide are dropped).</p>
+</li>
+<li>
 <p>2026-12-15: local builds now go through <code>scripts/build_watch.sh</code> (not in git), started once in Terminal: a build runs when <code>target/build-request</code> appears, every running Lethe quits, the new bundle replaces /Applications/Lethe.app and opens from there (Kay agreed).</p>
 </li>
 </ul>
