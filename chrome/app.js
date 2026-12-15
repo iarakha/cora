@@ -43,6 +43,8 @@
   const btnDownloads = document.getElementById("btn-downloads");
   const btnPageActions = document.getElementById("btn-page-actions");
   const btnBookmark = document.getElementById("btn-bookmark");
+  const btnPip = document.getElementById("btn-pip");
+  let activeAudio = false;
   const btnHistory = document.getElementById("btn-history");
   const btnShare = document.getElementById("btn-share");
   const btnSettings = document.getElementById("btn-settings");
@@ -340,6 +342,7 @@
         li.classList.add("active");
         activeTabUrl = tab.url;
         activeLoading = Boolean(tab.loading);
+        activeAudio = Boolean(tab.audio_playing);
         renderAddressBar();
       }
       if (tab.loading) {
@@ -415,6 +418,7 @@
         li.classList.add("active");
         activeTabUrl = tab.url;
         activeLoading = Boolean(tab.loading);
+        activeAudio = Boolean(tab.audio_playing);
         renderAddressBar();
       }
       if (tab.loading) {
@@ -592,6 +596,10 @@
     setSecurityIcon(internalAddress ? "lethe" : newTab ? "search" : activeNav.security);
     btnBack.disabled = !(internalAddress || activeNav.canBack);
     btnForward.disabled = !activeNav.canForward;
+    // U-16: the Picture in Picture button shows while the page in use plays sound.
+    if (btnPip) {
+      btnPip.hidden = Boolean(internalAddress) || !activeAudio;
+    }
     for (const btn of [btnBookmark, btnShare, btnPageActions]) {
       if (btn) {
         btn.disabled = Boolean(internalAddress);
@@ -1448,6 +1456,9 @@
   }
   if (btnHistory) {
     btnHistory.addEventListener("click", () => send("open_panel", { panel: "history" }));
+  }
+  if (btnPip) {
+    btnPip.addEventListener("click", () => send("pip_toggle", {}));
   }
   if (btnShare) {
     btnShare.addEventListener("click", () => send("open_panel", { panel: "share" }));

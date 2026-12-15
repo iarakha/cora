@@ -2379,6 +2379,13 @@
         false,
         "Open links from pinned tabs in a new tab",
       )));
+      const pip = addSection(col, "Picture in Picture");
+      pip.appendChild(mkRow("Picture in Picture when switching tabs", "A playing video keeps playing in a small window, and comes back when you return to its tab.", mkSwitch(
+        !!s.sidebar.auto_pip,
+        (v) => patch({ sidebar: { auto_pip: v } }),
+        false,
+        "Picture in Picture when switching tabs",
+      )));
       const closing = addSection(col, "Closing tabs");
       closing.appendChild(mkRow("When closing the active tab", "Which tab to select next.", mkSelect(
         [["next", "Select tab below"], ["previous", "Select tab above"]],

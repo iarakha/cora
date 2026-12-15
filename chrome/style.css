@@ -2240,8 +2240,14 @@ body[data-region="toolbar"] .address-wrap {
   height: 36px;
 }
 
+body[data-region="toolbar"] #btn-pip,
 body[data-region="toolbar"] #btn-bookmark {
   order: 3;
+}
+
+/* U-16: shown only while the page in use plays sound. */
+#btn-pip[hidden] {
+  display: none;
 }
 
 /* U-23: no Downloads button beside the address bar; Downloads stays in the sidebar, the menu (Cmd+Shift+J) and
@@ -3704,6 +3710,7 @@ body[data-sidebar="collapsed"][data-peek="true"] .window-row::before {
   width: calc(4 * 28px + 3 * 4px);
 }
 
+body[data-sidebar="collapsed"] #btn-pip,
 body[data-sidebar="collapsed"] #btn-bookmark { order: 4; }
 body[data-sidebar="collapsed"] #btn-share { order: 6; }
 body[data-sidebar="collapsed"] #btn-page-actions { order: 7; }

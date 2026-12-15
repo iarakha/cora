@@ -2810,6 +2810,9 @@ fn apply_settings_patch(s: &mut Settings, patch: &serde_json::Value) {
         if let Some(b) = sb.get("confirm_close_many_tabs").and_then(|x| x.as_bool()) {
             s.sidebar.confirm_close_many_tabs = b;
         }
+        if let Some(b) = sb.get("auto_pip").and_then(|x| x.as_bool()) {
+            s.sidebar.auto_pip = b;
+        }
         if let Some(b) = sb.get("pinned_links_new_tab").and_then(|x| x.as_bool()) {
             s.sidebar.pinned_links_new_tab = b;
         }

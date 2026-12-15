@@ -873,6 +873,7 @@ impl WindowState {
         if let Some(prev) = previous.filter(|p| *p != tab) {
             self.sleep.touch(prev, Instant::now());
         }
+        self.views.auto_pip_switch(previous, tab);
         self.show_tab(tab)?;
         self.sync_chrome(menu, focused);
         Ok(())
@@ -1145,6 +1146,7 @@ impl App {
         let sidebar = &self.settings.sidebar;
         let previous = sidebar.close_behavior == TabCloseBehavior::Previous;
         let pinned_new_tab = sidebar.pinned_links_new_tab;
+        lethe_platform_macos::set_auto_pip(sidebar.auto_pip);
         for (wid, win) in &mut self.windows {
             win.tabs.set_close_selects_previous(previous);
             win.pinned_links_new_tab = pinned_new_tab;
@@ -2532,6 +2534,7 @@ fn main() -> anyhow::Result<()> {
     let developer_flag = std::env::args().any(|a| a == "--developer");
     let developer = developer_flag || settings.general.developer_mode;
     lethe_platform_macos::developer::set_developer_mode(developer);
+    lethe_platform_macos::set_auto_pip(settings.sidebar.auto_pip);
     menu_handle.set_web_inspector_enabled(developer);
     let mut views = Views::new(&main_window, t0, tx.clone())?;
     menu_handle.set_sidebar_toggle_enabled(settings.sidebar.auto_hide != SidebarAutoHide::Never);

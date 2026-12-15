@@ -151,6 +151,10 @@ pub struct SidebarSettings {
     pub archive_after_days: u32,
     /// Ask before closing several tabs at once (FR-TAB-17).
     pub confirm_close_many_tabs: bool,
+    /// A playing video moves to Picture in Picture when you switch away from its tab, and back
+    /// when you return (U-16). Off by default.
+    #[serde(default)]
+    pub auto_pip: bool,
 }
 
 impl Default for SidebarSettings {
@@ -161,6 +165,7 @@ impl Default for SidebarSettings {
             pinned_links_new_tab: true,
             archive_after_days: DEFAULT_ARCHIVE_AFTER_DAYS,
             confirm_close_many_tabs: true,
+            auto_pip: false,
         }
     }
 }
@@ -486,6 +491,7 @@ impl Settings {
             "pinned_links_new_tab = {}\n",
             self.sidebar.pinned_links_new_tab
         ));
+        out.push_str(&format!("auto_pip = {}\n", self.sidebar.auto_pip));
         out.push_str(&format!(
             "close_behavior = \"{}\"\n",
             match self.sidebar.close_behavior {
@@ -762,6 +768,10 @@ fn apply_kv(s: &mut Settings, section: &str, key: &str, val: &str, warnings: &mu
                 None => warnings.push("invalid sidebar.auto_hide; using default".into()),
             },
         },
+        ("sidebar", "auto_pip") => match parse_bool(val) {
+            Some(b) => s.sidebar.auto_pip = b,
+            None => warnings.push("invalid sidebar.auto_pip; using default".into()),
+        },
         ("sidebar", "pinned_links_new_tab") => {
             if let Some(b) = parse_bool(val) {
                 s.sidebar.pinned_links_new_tab = b;
@@ -998,6 +1008,19 @@ mod tests {
         let bad = Settings::from_toml_str("[general]\ndeveloper_mode = \"yes\"\n");
         assert!(!bad.settings.general.developer_mode);
         assert!(!bad.warnings.is_empty());
+    }
+
+    #[test]
+    fn auto_pip_is_off_by_default_and_roundtrips() {
+        assert!(!Settings::default().sidebar.auto_pip);
+        let mut s = Settings::default();
+        s.sidebar.auto_pip = true;
+        assert!(
+            Settings::from_toml_str(&s.to_toml_string())
+                .settings
+                .sidebar
+                .auto_pip
+        );
     }
 
     #[test]

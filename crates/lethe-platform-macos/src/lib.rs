@@ -111,6 +111,17 @@ pub fn sidebar_width() -> f64 {
 }
 
 /// Set the width of the open sidebar; true when it changed. Lay out each window again with [`Views::resize`].
+static AUTO_PIP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Settings > Sidebar & Tabs > Picture in Picture when switching tabs (U-16).
+pub fn auto_pip() -> bool {
+    AUTO_PIP.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub fn set_auto_pip(on: bool) {
+    AUTO_PIP.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
 pub fn set_sidebar_width(w: f64) -> bool {
     let bits = w.to_bits();
     SIDEBAR_W_BITS.swap(bits, std::sync::atomic::Ordering::Relaxed) != bits
@@ -1429,6 +1440,25 @@ impl Views {
     /// Read the latest release from `url` (manual update check); answers `Ev::LatestRelease`.
     pub fn fetch_latest_release(&self, url: &str) -> bool {
         update::fetch(url, self.tx.clone())
+    }
+
+    /// Switching tabs with Settings > Picture in Picture when switching tabs on (U-16): a video
+    /// playing in `from` floats in Picture in Picture, and a video Lethe floated in `to` comes back.
+    /// `evaluateJavaScript` counts as a user gesture, which `requestPictureInPicture` needs.
+    pub fn auto_pip_switch(&self, from: Option<TabId>, to: TabId) {
+        if !auto_pip() {
+            return;
+        }
+        if let Some(view) = from.filter(|f| *f != to).and_then(|f| self.tabs.get(&f)) {
+            let _ = view.evaluate_script(
+                "(()=>{if(document.pictureInPictureElement)return;const v=[...document.querySelectorAll('video')].find(v=>!v.paused&&!v.ended&&v.readyState>2&&!v.disablePictureInPicture);if(v&&v.requestPictureInPicture){v.dataset.lethePip='1';v.requestPictureInPicture().catch(()=>{delete v.dataset.lethePip;});}})()",
+            );
+        }
+        if let Some(view) = self.tabs.get(&to) {
+            let _ = view.evaluate_script(
+                "(()=>{const v=document.pictureInPictureElement;if(v&&v.dataset.lethePip){delete v.dataset.lethePip;document.exitPictureInPicture().catch(()=>{});}})()",
+            );
+        }
     }
 
     pub fn request_pip(&self, tab: TabId) -> Result<(), Error> {
