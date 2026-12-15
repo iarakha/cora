@@ -587,6 +587,16 @@ impl Store {
         site_data::set_blocker_exempt(&self.conn, host, exempt)
     }
 
+    /// Sites with a stored answer or zoom: (origin, answers that are not Ask, zoom).
+    pub fn list_changed_sites(&self) -> Result<Vec<(String, Vec<SitePermissionRow>, f64)>, Error> {
+        site_data::list_changed_sites(&self.conn)
+    }
+
+    /// Forget a site's answers (embedded ones included) and its zoom.
+    pub fn reset_site(&self, origin: &str) -> Result<(), Error> {
+        site_data::reset_site(&self.conn, origin)
+    }
+
     pub fn list_blocker_exceptions(&self) -> Result<Vec<String>, Error> {
         site_data::list_blocker_exceptions(&self.conn)
     }
@@ -641,6 +651,32 @@ mod tests {
     }
     fn mem() -> Store {
         Store::open(":memory:").unwrap()
+    }
+
+    #[test]
+    fn changed_sites_list_answers_and_zoom_and_reset_forgets_them() {
+        let s = mem();
+        let a = "https://a.example";
+        s.set_permission(a, PermissionKind::Camera, PermissionDecision::Allow)
+            .unwrap();
+        s.set_permission(
+            "https://embed.example^https://a.example",
+            PermissionKind::Location,
+            PermissionDecision::Block,
+        )
+        .unwrap();
+        s.set_site_zoom("https://b.example", 1.25).unwrap();
+        let sites = s.list_changed_sites().unwrap();
+        assert_eq!(sites.len(), 2);
+        assert_eq!(sites[0].0, a);
+        assert_eq!(sites[0].1.len(), 1);
+        assert_eq!(sites[0].1[0].permission, PermissionKind::Camera);
+        assert!((sites[0].2 - 1.0).abs() < f64::EPSILON);
+        assert_eq!(sites[1].0, "https://b.example");
+        assert!(sites[1].1.is_empty());
+        s.reset_site(a).unwrap();
+        assert!(s.list_embedded_permissions(a).unwrap().is_empty());
+        assert_eq!(s.list_changed_sites().unwrap().len(), 1);
     }
 
     #[test]

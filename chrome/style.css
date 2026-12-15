@@ -2467,6 +2467,30 @@ body[data-private="true"] .profile-chip {
   overflow-y: auto;
 }
 
+/* U-27 Import: the history choice sits under the list of browsers. */
+.settings-import-history {
+  margin: calc(-1 * var(--space-sm)) 0 var(--space-lg);
+}
+
+/* U-27 Sites: a site's detail opens under a back button with its name. */
+.site-detail-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: 0 0 var(--space-md);
+}
+
+.site-detail-name {
+  font-size: var(--text-body-size);
+  font-weight: var(--text-body-medium-weight);
+  color: var(--color-text-primary);
+}
+
+.site-settings-link {
+  align-self: flex-start;
+  margin-top: var(--space-xs);
+}
+
 /* U-27: search above the section list; results group rows under their section. */
 .settings-search {
   margin: 0 0 var(--space-sm);

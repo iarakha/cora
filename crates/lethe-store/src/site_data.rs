@@ -224,6 +224,43 @@ pub fn set_blocker_exempt(conn: &Connection, host: &str, exempt: bool) -> Result
     Ok(())
 }
 
+/// Sites with a stored answer or zoom (U-27 Sites): (origin, answers that are not Ask, zoom).
+/// Answers given to embedded sites ("<embedded>^<top>") are left to Site info.
+pub fn list_changed_sites(
+    conn: &Connection,
+) -> Result<Vec<(String, Vec<SitePermissionRow>, f64)>, Error> {
+    let mut st = conn.prepare(
+        "SELECT origin FROM site_permissions WHERE instr(origin, '^') = 0
+         UNION SELECT origin FROM site_zoom
+         ORDER BY 1",
+    )?;
+    let origins = st
+        .query_map([], |r| r.get::<_, String>(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut out = Vec::with_capacity(origins.len());
+    for origin in origins {
+        let answers = list_permissions(conn, &origin)?
+            .into_iter()
+            .filter(|r| r.decision != PermissionDecision::Ask)
+            .collect();
+        let zoom = get_site_zoom(conn, &origin)?;
+        out.push((origin, answers, zoom));
+    }
+    Ok(out)
+}
+
+/// Forget every answer and the zoom of one site, embedded answers under it included.
+pub fn reset_site(conn: &Connection, origin: &str) -> Result<(), Error> {
+    let origin = origin.trim();
+    conn.execute(
+        "DELETE FROM site_permissions
+         WHERE origin = ?1 OR (instr(origin, '^') > 0 AND substr(origin, instr(origin, '^') + 1) = ?1)",
+        params![origin],
+    )?;
+    conn.execute("DELETE FROM site_zoom WHERE origin = ?1", params![origin])?;
+    Ok(())
+}
+
 pub fn list_blocker_exceptions(conn: &Connection) -> Result<Vec<String>, Error> {
     let mut st = conn.prepare("SELECT host FROM content_block_exceptions ORDER BY host ASC")?;
     let iter = st.query_map([], |r| r.get::<_, String>(0))?;

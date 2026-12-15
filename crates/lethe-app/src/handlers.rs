@@ -8,7 +8,8 @@ use lethe_core::{
     DEFAULT_SEARCH_TEMPLATE,
     ipc::{
         ArchivedTabView, BookmarkView, CertificateView, Command, DownloadView, ErrorInfo, Event,
-        FolderView, HistoryItemView, ProfileView, SearchEngineView, TabId, ToastLevel,
+        FolderView, HistoryItemView, ProfileView, SearchEngineView, SitePermissionView,
+        SiteSettingsView, TabId, ToastLevel,
     },
     palette::{BookmarkEntry, HistoryEntry, SessionIndex},
     passwords::SecretStore,
@@ -95,6 +96,54 @@ pub fn load_palette_from_store(store: &Store, index: &mut SessionIndex) {
             .collect();
         index.replace_bookmarks(entries);
     }
+}
+
+/// Settings > Sites (U-27): sites with a stored answer or zoom, and hosts with the blocker off.
+pub fn push_sites(win: &WindowState, store: Option<&Store>) {
+    let Some(store) = store else {
+        win.push_event(&Event::SitesList { sites: Vec::new() });
+        return;
+    };
+    let exceptions = store.list_blocker_exceptions().unwrap_or_default();
+    let mut sites: Vec<SiteSettingsView> = store
+        .list_changed_sites()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(origin, answers, zoom)| {
+            let host = url::Url::parse(&origin)
+                .ok()
+                .and_then(|u| u.host_str().map(str::to_owned))
+                .unwrap_or_else(|| origin.clone());
+            SiteSettingsView {
+                permissions: answers
+                    .into_iter()
+                    .map(|r| SitePermissionView {
+                        origin: origin.clone(),
+                        site: None,
+                        permission: r.permission.as_str().to_owned(),
+                        decision: r.decision.as_str().to_owned(),
+                    })
+                    .collect(),
+                zoom_pct: (zoom * 100.0).round() as u16,
+                blocker_off: exceptions.contains(&host),
+                origin,
+                host,
+            }
+        })
+        .collect();
+    for host in exceptions {
+        if !sites.iter().any(|s| s.host == host) {
+            sites.push(SiteSettingsView {
+                origin: format!("https://{host}"),
+                host,
+                permissions: Vec::new(),
+                zoom_pct: 100,
+                blocker_off: true,
+            });
+        }
+    }
+    sites.sort_by(|a, b| a.host.cmp(&b.host));
+    win.push_event(&Event::SitesList { sites });
 }
 
 pub fn origin_and_host(raw_url: &str) -> (String, String) {
@@ -773,6 +822,18 @@ pub fn push_history(win: &WindowState, store: Option<&Store>, query: &str) {
         })
         .collect();
     win.push_event(&Event::HistoryList { entries });
+}
+
+/// Open tabs of `origin` in normal windows take the zoom changed from Settings.
+fn reapply_site_zoom(app: &App, origin: &str, zoom: f64) {
+    for win in app.windows.values().filter(|w| !w.private) {
+        let (tabs, _) = win.tabs.snapshot();
+        for tab in tabs {
+            if origin_and_host(&tab.url).0 == origin {
+                let _ = win.views.set_tab_zoom(tab.id, zoom);
+            }
+        }
+    }
 }
 
 pub fn step_zoom(
@@ -2052,6 +2113,57 @@ pub fn handle_m3_m4_command(
             }
             return Some(Ok(()));
         }
+        Command::SitesQuery => {
+            if let Some(win) = app.windows.get(&wid) {
+                push_sites(win, app.store.as_ref());
+            }
+            return Some(Ok(()));
+        }
+        Command::SiteReset { origin } => {
+            if let Some(s) = &app.store {
+                let _ = s.reset_site(&origin);
+                let host = url::Url::parse(&origin)
+                    .ok()
+                    .and_then(|u| u.host_str().map(str::to_owned));
+                if let Some(host) = host {
+                    let _ = s.set_blocker_exempt(&host, false);
+                }
+            }
+            reapply_site_zoom(app, &origin, 1.0);
+            if let Some(win) = app.windows.get(&wid) {
+                push_sites(win, app.store.as_ref());
+            }
+            return Some(Ok(()));
+        }
+        Command::SiteBlockerSet { host, enabled } => {
+            if let Some(s) = &app.store {
+                let _ = s.set_blocker_exempt(&host, !enabled);
+            }
+            let on = app.settings.privacy.content_blocking && enabled;
+            for win in app.windows.values() {
+                let (tabs, _) = win.tabs.snapshot();
+                for tab in tabs {
+                    if origin_and_host(&tab.url).1 == host {
+                        let _ = win.views.sync_tab_blocker(tab.id, on);
+                        let _ = win.views.reload_tab(tab.id);
+                    }
+                }
+            }
+            if let Some(win) = app.windows.get(&wid) {
+                push_sites(win, app.store.as_ref());
+            }
+            return Some(Ok(()));
+        }
+        Command::SiteZoomClear { origin } => {
+            if let Some(s) = &app.store {
+                let _ = s.set_site_zoom(&origin, 1.0);
+            }
+            reapply_site_zoom(app, &origin, 1.0);
+            if let Some(win) = app.windows.get(&wid) {
+                push_sites(win, app.store.as_ref());
+            }
+            return Some(Ok(()));
+        }
         Command::PermissionPromptRespond {
             request_id,
             decision,
@@ -2550,6 +2662,18 @@ fn apply_settings_patch(s: &mut Settings, patch: &serde_json::Value) {
         // The address bar always sits in the header above the page; a patch for its position is ignored.
         if let Some(b) = a.get("show_full_url").and_then(|x| x.as_bool()) {
             s.appearance.show_full_url = b;
+        }
+    }
+    if let Some(sites) = patch.get("sites") {
+        let get = |k: &str| sites.get(k).and_then(|x| x.as_bool());
+        if let Some(b) = get("block_camera") {
+            s.sites.block_camera = b;
+        }
+        if let Some(b) = get("block_microphone") {
+            s.sites.block_microphone = b;
+        }
+        if let Some(b) = get("block_location") {
+            s.sites.block_location = b;
         }
     }
     if let Some(sb) = patch.get("sidebar") {

@@ -7,6 +7,7 @@ use crate::{App, WindowState, passwords};
 use lethe_core::{
     ipc::{Event, SitePermissionView, TabId, ToastLevel},
     permissions::{self, Choice, Verdict},
+    settings::SiteDefaults,
 };
 use lethe_platform_macos::{is_permission_waiting, system_capture_refused};
 use lethe_store::{PermissionDecision, PermissionKind, Store};
@@ -36,6 +37,15 @@ pub(crate) struct PermissionState {
     shown: HashMap<WindowId, u64>,
     /// Answers given in private windows, gone with the last one.
     private: HashMap<(String, PermissionKind), PermissionDecision>,
+}
+
+pub(crate) fn blocked_by_default(defaults: SiteDefaults, kind: PermissionKind) -> bool {
+    match kind {
+        PermissionKind::Camera => defaults.block_camera,
+        PermissionKind::Microphone => defaults.block_microphone,
+        PermissionKind::Location => defaults.block_location,
+        PermissionKind::Notifications => false,
+    }
 }
 
 fn choice_of(decision: PermissionDecision) -> Choice {
@@ -139,12 +149,22 @@ impl PermissionState {
         out
     }
 
-    fn verdict(&self, store: Option<&Store>, private: bool, waiting: &Waiting) -> Verdict {
+    /// A site with no answer of its own gets the Sites default for that kind: ask, or block.
+    fn verdict(
+        &self,
+        store: Option<&Store>,
+        private: bool,
+        defaults: SiteDefaults,
+        waiting: &Waiting,
+    ) -> Verdict {
         let key = permissions::key(&waiting.requester, &waiting.top);
         let choices: Vec<Choice> = waiting
             .kinds
             .iter()
-            .map(|kind| self.choice(store, private, &key, *kind))
+            .map(|kind| match self.choice(store, private, &key, *kind) {
+                Choice::Ask if blocked_by_default(defaults, *kind) => Choice::Block,
+                other => other,
+            })
             .collect();
         permissions::verdict(&choices)
     }
@@ -192,9 +212,12 @@ impl App {
             let Some(win) = self.windows.get(&waiting.window) else {
                 return false;
             };
-            let verdict = self
-                .permissions
-                .verdict(self.store.as_ref(), win.private, waiting);
+            let verdict = self.permissions.verdict(
+                self.store.as_ref(),
+                win.private,
+                self.settings.sites,
+                waiting,
+            );
             if verdict == Verdict::Prompt {
                 return true;
             }

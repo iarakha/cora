@@ -34,6 +34,8 @@
     bookmarksQuery: "",
     downloads: [],
     siteInfo: null,
+    sites: null,
+    siteDetail: null,
     settingsState: null,
     permissionPrompt: null,
     sourceViewer: null,
@@ -203,6 +205,8 @@
     if (name === "settings") sendFn("settings_query", {});
     if (name === "onboarding" || name === "bookmarks") sendFn("import_sources_query", {});
     if (name === "settings" && settingsSection === "profiles") sendFn("profiles_query", {});
+    if (name === "settings" && settingsSection === "sites") sendFn("sites_query", {});
+    if (name === "settings" && settingsSection === "import") sendFn("import_sources_query", {});
     if (name === "share") sendFn("share_action", { service: "qr" });
   }
 
@@ -728,6 +732,8 @@
     shortcuts: ["M10 8h.01", "M12 12h.01", "M14 8h.01", "M16 12h.01", "M18 8h.01", "M6 8h.01", "M7 16h10", "M8 12h.01", "M2 6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"],
     downloads: ["M12 15V3", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "m7 10 5 5 5-5"],
     profiles: ["M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2", "M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0"],
+    import: ["M12 3v12", "m8 11 4 4 4-4", "M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"],
+    sites: ["M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z", "M2 12h20", "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20Z"],
     passwords: ["M2.59 17.41A2 2 0 0 0 2 18.83V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.17a2 2 0 0 0 1.42-.59l.81-.81a6.5 6.5 0 1 0-4.17-4.17z", "M16.5 7.5h.01"],
     extensions: [
       "M3 5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
@@ -949,6 +955,39 @@
     addBtn.disabled = !supported;
     card.appendChild(mkRow("Add a profile", "Starts empty. Nothing is shared between profiles.", addBtn));
     if (state.profileForm) showProfileDialog();
+  }
+
+  // Settings > Import (U-27): every browser this Mac has, as onboarding offers them, then the backup that used
+  // to sit under Profiles.
+  function renderImportSection(col) {
+    const run = state.importState;
+    const from = addSection(col, "From another browser");
+    if (!state.importSources.length) from.appendChild(mkRow("Looking for browsers on this Mac…", null));
+    for (const src of state.importSources) {
+      const mine = run && run.source === src.id;
+      let hint = src.detail || "";
+      if (mine && run.status === "running") hint = "Importing…";
+      else if (mine && run.status === "done") {
+        const withHistory = run.history !== null && run.history !== undefined;
+        hint = `${run.imported} imported${run.already ? ` · ${run.already} already here` : ""}${withHistory ? ` · ${run.history} history entries` : ""}`;
+      } else if (mine) hint = `Not imported: ${run.error}`;
+      const btn = mkButton(mine && run.status === "running" ? "Importing…" : "Import", "ghost", () => {
+        if (src.profiles?.length) {
+          showImportDialog(src);
+          return;
+        }
+        state.importState = { source: src.id, status: "running", imported: 0, error: null };
+        sendFn("bookmarks_import", { source: src.id, history: state.importHistory });
+        renderCurrentPanel();
+      }, `Import from ${src.name}`);
+      btn.disabled = Boolean(run && run.status === "running");
+      const row = mkRow(src.name, hint, btn);
+      if (mine && run.status === "failed") row.querySelector(".setting-row-hint")?.classList.add("danger");
+      from.appendChild(row);
+    }
+    const choice = historyChoice();
+    choice.classList.add("settings-import-history");
+    col.appendChild(choice);
 
     // Backup (FR-SET-12): bookmarks as HTML and settings; never passwords or cookies.
     const backup = addSection(col, "Backup");
@@ -1131,6 +1170,11 @@
       source.profiles.filter((p) => picked.get(p.folder) && (p.bookmarks > 0 || state.importHistory));
     const run = mkButton("Import", "primary", () => {
       closeDialog();
+      if (currentPanel === "settings") {
+        // Settings > Import shows the result on the browser's row.
+        state.importState = { source: source.id, status: "running", imported: 0, error: null };
+        renderCurrentPanel();
+      }
       if (separate) {
         const folders = chosen().map((p) => p.folder);
         sendFn("import_profiles", { source: source.id, folders, history: state.importHistory });
@@ -1747,7 +1791,89 @@
       prow.appendChild(sel);
       body.appendChild(prow);
     }
+    if (info.origin && /^https?:/.test(info.origin)) {
+      const more = mkButton("Site settings…", "ghost sm", () => {
+        state.siteDetail = info.origin;
+        sendFn("open_panel", { panel: "settings", section: "sites" });
+      }, `Settings for ${siteName(info.origin)}`);
+      more.classList.add("site-settings-link");
+      body.appendChild(more);
+    }
     modal.appendChild(body);
+  }
+
+  // Settings > Sites (U-27): defaults for sites never answered, then every site with its own answers, zoom or
+  // blocker exception, each with a detail view.
+  const SITE_KINDS = [["camera", "Camera"], ["microphone", "Microphone"], ["location", "Location"]];
+
+  function siteSummary(site) {
+    const parts = site.permissions.map((p) => {
+      const kind = (SITE_KINDS.find(([k]) => k === p.permission) || [p.permission, p.permission])[1];
+      return `${kind} ${p.decision === "allow" ? "allowed" : "blocked"}`;
+    });
+    if (site.zoom_pct !== 100) parts.push(`Zoom ${site.zoom_pct}%`);
+    if (site.blocker_off) parts.push("Blocker off");
+    return parts.join(" · ") || "No changes";
+  }
+
+  function renderSitesSection(col, s, patch) {
+    const sites = state.sites || [];
+    const detail = state.siteDetail && (sites.find((x) => x.origin === state.siteDetail)
+      || { origin: state.siteDetail, host: siteName(state.siteDetail), permissions: [], zoom_pct: 100, blocker_off: false });
+    if (detail) {
+      const head = el("div", "site-detail-head");
+      const back = mkButton("‹ All sites", "ghost sm", () => {
+        state.siteDetail = null;
+        renderCurrentPanel();
+      }, "Back to all sites");
+      head.append(back, el("div", "site-detail-name", detail.host));
+      col.appendChild(head);
+      const perms = addSection(col, "Permissions");
+      for (const [kind, label] of SITE_KINDS) {
+        const cur = (detail.permissions.find((p) => p.permission === kind) || {}).decision || "ask";
+        perms.appendChild(mkRow(label, null, mkSelect(
+          [["ask", "Ask"], ["allow", "Allow"], ["block", "Block"]],
+          cur,
+          (v) => {
+            sendFn("site_permission_set", { origin: detail.origin, permission: kind, decision: v });
+            sendFn("sites_query", {});
+          },
+          `${label} for ${detail.host}`,
+        )));
+      }
+      const show = addSection(col, "Content");
+      show.appendChild(mkRow("Zoom", `${detail.zoom_pct}%`, mkButton("Reset to 100%", "ghost", () => sendFn("site_zoom_clear", { origin: detail.origin }), `Reset zoom for ${detail.host}`)));
+      const blocking = s.privacy.content_blocking;
+      const blk = mkSwitch(!detail.blocker_off, (v) => sendFn("site_blocker_set", { host: detail.host, enabled: v }), !blocking, `Block trackers and ads on ${detail.host}`);
+      show.appendChild(mkRow("Block trackers and ads", blocking ? "Turn off only for a site that breaks with it." : "Turned off for every site in Privacy & Security.", blk));
+      const reset = addSection(col, null);
+      reset.appendChild(mkRow("Forget this site", "Its answers and zoom go back to the defaults, and the blocker turns on again.", mkButton("Forget", "ghost", () => {
+        sendFn("site_reset", { origin: detail.origin });
+        state.siteDetail = null;
+      }, `Forget ${detail.host}`)));
+      return;
+    }
+    const defaults = addSection(col, "Default for sites you have not answered");
+    for (const [kind, label] of SITE_KINDS) {
+      const key = `block_${kind}`;
+      defaults.appendChild(mkRow(label, `What a site gets when it first asks for your ${kind}.`, mkSegmented(
+        [["ask", "Ask"], ["block", "Block"]],
+        s.sites && s.sites[key] ? "block" : "ask",
+        (v) => patch({ sites: { [key]: v === "block" } }),
+        `${label} default`,
+      )));
+    }
+    const list = addSection(col, "Sites with their own settings");
+    if (!sites.length) {
+      list.appendChild(mkRow("No sites yet", "A site shows here once you answer its camera, microphone or location request, change its zoom, or turn the blocker off for it."));
+      return;
+    }
+    for (const site of sites) {
+      list.appendChild(mkRow(site.host, siteSummary(site), mkButton("Details", "ghost", () => {
+        state.siteDetail = site.origin;
+        renderCurrentPanel();
+      }, `Details for ${site.host}`)));
+    }
   }
 
   function renderPageActions() {
@@ -1875,8 +2001,10 @@
     ["sidebar", "Sidebar & Tabs", "How tabs live in the sidebar."],
     ["search", "Search", "Choose how you search from the address bar."],
     ["privacy", "Privacy & Security", "Control what sites can see and keep."],
+    ["sites", "Sites", "What each site may use, and how it shows."],
     ["passwords", "Passwords", "Saved sign-ins, kept in the macOS Keychain."],
     ["profiles", "Profiles", "Separate cookies, history and tabs for each context."],
+    ["import", "Import", "Bring bookmarks and history from another browser, or a backup."],
     ["downloads", "Downloads", "Where files go and how downloads behave."],
     ["extensions", "Extensions", "Add-ons for Lethe."],
     ["performance", "Performance", "Keep many tabs open and stay light."],
@@ -1903,6 +2031,11 @@
       b.addEventListener("click", () => {
         settingsSection = id;
         settingsQuery = "";
+        if (id === "sites") {
+          state.siteDetail = null;
+          sendFn("sites_query", {});
+        }
+        if (id === "import") sendFn("import_sources_query", {});
         if (id === "profiles") {
           state.profileForm = null;
           state.profileDelete = null;
@@ -2197,6 +2330,10 @@
       ]) {
         beh.appendChild(mkRow(title, hint, mkSwitch(s.downloads[key], (v) => patch({ downloads: { [key]: v } }), false, title)));
       }
+    } else if (id === "sites") {
+      renderSitesSection(col, s, patch);
+    } else if (id === "import") {
+      renderImportSection(col);
     } else if (id === "passwords") {
       const pw = addSection(col, "Saving");
       pw.appendChild(mkRow("Offer to save passwords", "Stored securely on this device.", mkSwitch(
@@ -2820,6 +2957,11 @@
     closePanel,
     isOpen: () => !overlay.hidden,
     handleEvent(ev) {
+      if (ev.type === "sites_list") {
+        state.sites = ev.sites || [];
+        if (currentPanel === "settings" && (settingsSection === "sites" || settingsQuery.trim())) renderCurrentPanel();
+        return;
+      }
       if (ev.type === "data_overview") {
         state.data = { cache_bytes: ev.cache_bytes, site_bytes: ev.site_bytes, sites: ev.sites || [] };
         if (currentPanel === "clear_data") {
@@ -2895,6 +3037,7 @@
           state.onboardingSource = state.importSources[0]?.id || "file";
         }
         if (currentPanel === "onboarding" || currentPanel === "bookmarks") renderCurrentPanel();
+        if (currentPanel === "settings" && settingsSection === "import" && !settingsQuery.trim()) renderCurrentPanel();
         return true;
       }
       // Coming back from the macOS default-browser dialog: ask again.
@@ -2906,7 +3049,7 @@
       if (ev.type === "import_result") {
         if (ev.cancelled) {
           state.importState = null;
-          if (currentPanel === "onboarding") renderCurrentPanel();
+          if (currentPanel === "onboarding" || (currentPanel === "settings" && settingsSection === "import")) renderCurrentPanel();
           return true;
         }
         if (state.importState && state.importState.source === ev.source) {
@@ -2918,7 +3061,7 @@
             history: ev.history,
             error: ev.error,
           };
-          if (currentPanel === "onboarding") renderCurrentPanel();
+          if (currentPanel === "onboarding" || (currentPanel === "settings" && settingsSection === "import")) renderCurrentPanel();
         }
         return true;
       }

@@ -469,7 +469,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         if let Some(dom) = dom_slot.lock().unwrap().take() {
                             let v = parse_dom(&dom);
                             println!("PEEK_GEOM {}", v["peekRects"]);
-                            let ok = v["profRows"] == 5
+                            let ok = v["profRows"] == 3
                                 && v["backupBtns"] == 2
                                 && v["chipShown"] == true
                                 && v["chipPopover"] == true
@@ -496,7 +496,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 && v["appearancePos"] == "density"
                                 && v["topHidesNav"] == true
                                 && v["sidebarShowsNav"] == true
-                                && v["settingsNav"] == 12
+                                && v["settingsNav"] == 14
                                 && v["perfRows"] == 7
                                 && v["perfDelay"] == "30"
                                 && v["aboutIconLoaded"] == true
@@ -580,6 +580,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         { id: 'default', name: 'Default', is_active: true, is_default: true },
                                         { id: 'aa'.repeat(16), name: 'Work', is_active: false, is_default: false } ] });
                                     const profRows = document.querySelectorAll('#panel-modal .setting-row').length;
+                                    // Backup moved from Profiles to Settings > Import (U-27).
+                                    Array.from(document.querySelectorAll('#panel-modal .panel-nav-item')).find((b) => b.textContent === 'Import')?.click();
                                     const backupBtns = document.querySelectorAll('#panel-modal button[aria-label="Export data"], #panel-modal button[aria-label="Import data"]').length;
                                     const chip = document.getElementById('btn-profile');
                                     const chipShown = !chip.hidden && chip.textContent.includes('Default');

@@ -316,6 +316,21 @@ pub enum Command {
         delta_pct: i16,
     },
     SiteZoomReset,
+    /// Settings > Sites (U-27): every site with a stored answer, zoom or blocker exception.
+    SitesQuery,
+    /// Forget a site's answers and zoom, and turn the blocker back on for its host.
+    SiteReset {
+        origin: String,
+    },
+    /// Back to 100% for a site, from Settings rather than its tab.
+    SiteZoomClear {
+        origin: String,
+    },
+    /// The blocker on or off for a host from Settings; open tabs of the host follow.
+    SiteBlockerSet {
+        host: String,
+        enabled: bool,
+    },
     PermissionPromptRespond {
         request_id: u64,
         decision: String,
@@ -521,6 +536,18 @@ pub struct CertificateView {
     pub fingerprint: String,
 }
 
+/// A site in Settings > Sites (U-27).
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct SiteSettingsView {
+    pub origin: String,
+    pub host: String,
+    /// Only answers that are not Ask.
+    pub permissions: Vec<SitePermissionView>,
+    pub zoom_pct: u16,
+    /// The tracker and ad blocker is turned off for the host.
+    pub blocker_off: bool,
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct SitePermissionView {
     /// Where the choice is stored: the site's origin, or "<embedded>^<top>".
@@ -719,6 +746,9 @@ pub enum Event {
     },
     HistoryList {
         entries: Vec<HistoryItemView>,
+    },
+    SitesList {
+        sites: Vec<SiteSettingsView>,
     },
     /// `supported` is false when this macOS cannot keep separate website data per profile.
     Profiles {
@@ -980,6 +1010,22 @@ mod tests {
                 width: 300,
                 save: false
             }
+        );
+        assert_eq!(
+            parse_request(
+                r#"{"v":1,"id":5,"cmd":"site_reset","args":{"origin":"https://a.example"}}"#
+            )
+            .unwrap()
+            .cmd,
+            Command::SiteReset {
+                origin: "https://a.example".into()
+            }
+        );
+        assert_eq!(
+            parse_request(r#"{"v":1,"id":6,"cmd":"sites_query"}"#)
+                .unwrap()
+                .cmd,
+            Command::SitesQuery
         );
         let big = "a".repeat(MAX_IPC_BYTES + 1);
         assert_eq!(parse_request(&big), Err(IpcError::TooLarge));

@@ -256,6 +256,15 @@ pub struct UpdateSettings {
     pub check_enabled: bool,
 }
 
+/// What a site that was never answered gets for camera, microphone and location (U-27 Sites).
+/// Off asks, as before; on refuses without asking. A site's own answer always wins.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SiteDefaults {
+    pub block_camera: bool,
+    pub block_microphone: bool,
+    pub block_location: bool,
+}
+
 /// Password manager choices (FR-SEC-07). No secrets are kept here.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PasswordSettings {
@@ -287,6 +296,8 @@ pub struct Settings {
     pub updates: UpdateSettings,
     #[serde(default)]
     pub passwords: PasswordSettings,
+    #[serde(default)]
+    pub sites: SiteDefaults,
     pub shortcuts: BTreeMap<String, String>,
 }
 
@@ -303,6 +314,7 @@ impl Default for Settings {
             downloads: DownloadSettings::default(),
             updates: UpdateSettings::default(),
             passwords: PasswordSettings::default(),
+            sites: SiteDefaults::default(),
             shortcuts: BTreeMap::new(),
         }
     }
@@ -504,6 +516,17 @@ impl Settings {
         out.push_str(&format!(
             "never_save = {}\n\n",
             serde_json::to_string(&self.passwords.never_save).unwrap_or_else(|_| "[]".into())
+        ));
+
+        out.push_str("[sites]\n");
+        out.push_str(&format!("block_camera = {}\n", self.sites.block_camera));
+        out.push_str(&format!(
+            "block_microphone = {}\n",
+            self.sites.block_microphone
+        ));
+        out.push_str(&format!(
+            "block_location = {}\n\n",
+            self.sites.block_location
         ));
 
         out.push_str("[performance]\n");
@@ -781,6 +804,21 @@ fn apply_kv(s: &mut Settings, section: &str, key: &str, val: &str, warnings: &mu
             }
             Err(_) => warnings.push("invalid passwords.never_save; using empty list".into()),
         },
+        ("sites", "block_camera") => {
+            if let Some(b) = parse_bool(val) {
+                s.sites.block_camera = b;
+            }
+        }
+        ("sites", "block_microphone") => {
+            if let Some(b) = parse_bool(val) {
+                s.sites.block_microphone = b;
+            }
+        }
+        ("sites", "block_location") => {
+            if let Some(b) = parse_bool(val) {
+                s.sites.block_location = b;
+            }
+        }
         ("performance", "memory_on_hover") => {
             if let Some(b) = parse_bool(val) {
                 s.performance.memory_on_hover = b;
@@ -874,6 +912,8 @@ mod tests {
         s.sidebar.pinned_links_new_tab = false;
         s.sidebar.close_behavior = TabCloseBehavior::Previous;
         s.passwords.never_save = vec!["https://example.com".into()];
+        s.sites.block_camera = true;
+        s.sites.block_location = true;
         s.shortcuts.insert("new_tab".into(), "Cmd+T".into());
 
         let path =
