@@ -176,6 +176,20 @@ pub struct PrivacySettings {
     pub https_first: bool,
     /// Opt-in crash reports (FR-SEC-08); never on unless the user turns it on.
     pub crash_reports: bool,
+    /// Block video ads on YouTube while "Block trackers and ads" is on (U-18).
+    #[serde(default = "default_true")]
+    pub block_youtube_ads: bool,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+impl PrivacySettings {
+    /// YouTube ads are blocked only while the blocker itself is on.
+    pub fn youtube_ads_blocked(&self) -> bool {
+        self.content_blocking && self.block_youtube_ads
+    }
 }
 
 impl Default for PrivacySettings {
@@ -184,6 +198,7 @@ impl Default for PrivacySettings {
             content_blocking: true,
             https_first: true,
             crash_reports: false,
+            block_youtube_ads: true,
         }
     }
 }
@@ -518,6 +533,10 @@ impl Settings {
         ));
         out.push_str(&format!("https_first = {}\n", self.privacy.https_first));
         out.push_str(&format!(
+            "block_youtube_ads = {}\n",
+            self.privacy.block_youtube_ads
+        ));
+        out.push_str(&format!(
             "crash_reports = {}\n\n",
             self.privacy.crash_reports
         ));
@@ -802,6 +821,10 @@ fn apply_kv(s: &mut Settings, section: &str, key: &str, val: &str, warnings: &mu
                 s.privacy.content_blocking = b;
             }
         }
+        ("privacy", "block_youtube_ads") => match parse_bool(val) {
+            Some(b) => s.privacy.block_youtube_ads = b,
+            None => warnings.push("invalid privacy.block_youtube_ads; using default".into()),
+        },
         ("privacy", "https_first") => {
             if let Some(b) = parse_bool(val) {
                 s.privacy.https_first = b;
@@ -1008,6 +1031,21 @@ mod tests {
         let bad = Settings::from_toml_str("[general]\ndeveloper_mode = \"yes\"\n");
         assert!(!bad.settings.general.developer_mode);
         assert!(!bad.warnings.is_empty());
+    }
+
+    #[test]
+    fn youtube_ads_follow_the_blocker() {
+        let mut s = Settings::default();
+        assert!(s.privacy.youtube_ads_blocked());
+        s.privacy.content_blocking = false;
+        assert!(!s.privacy.youtube_ads_blocked());
+        s.privacy.content_blocking = true;
+        s.privacy.block_youtube_ads = false;
+        let back = Settings::from_toml_str(&s.to_toml_string()).settings;
+        assert!(!back.privacy.block_youtube_ads);
+        // An older file without the key keeps it on.
+        let old = Settings::from_toml_str("[privacy]\ncontent_blocking = true\n").settings;
+        assert!(old.privacy.youtube_ads_blocked());
     }
 
     #[test]

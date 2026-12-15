@@ -52,6 +52,7 @@ mod update;
 mod user_agent;
 mod web_data;
 pub mod web_ops;
+pub mod youtube_ads;
 pub use cert_error::{ErrorAction, ErrorKind};
 
 /// Hide or show the native window buttons (see `appearance::set_window_buttons_hidden`).
@@ -1200,6 +1201,9 @@ impl Views {
         // failure here must not leave the tab open.
         let page_permissions = permissions::attach(&view, tab, self.tx.clone())?;
         self.permission_delegates.insert(tab, page_permissions);
+        if let Err(e) = youtube_ads::attach(&view) {
+            tracing::warn!(%e, "youtube ad script failed");
+        }
         if let Err(e) = autofill::attach(&view, tab, self.tx.clone()) {
             tracing::warn!(%e, "password watcher not attached");
         }
@@ -1732,6 +1736,13 @@ impl Views {
             view.reload()?;
         }
         Ok(())
+    }
+
+    /// Turn YouTube ad blocking on or off in every page view of this window (U-18).
+    pub fn set_youtube_ads_blocked(&self, on: bool) {
+        for view in self.tabs.values() {
+            let _ = youtube_ads::update(view, on);
+        }
     }
 
     /// Apply developer mode to every page view of this window, split panes included (U-17).

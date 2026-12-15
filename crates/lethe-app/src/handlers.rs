@@ -1157,6 +1157,7 @@ pub fn on_latest_release(app: &mut App, status: u16, body: &str) {
 }
 
 pub fn apply_platform_settings(settings: &Settings) {
+    lethe_platform_macos::youtube_ads::set_enabled(settings.privacy.youtube_ads_blocked());
     set_https_first(settings.privacy.https_first);
     let home = std::env::var_os("HOME").map(PathBuf::from);
     let directory = home
@@ -2440,6 +2441,12 @@ pub fn handle_m3_m4_command(
                     app.apply_developer_mode();
                 }
                 if patch.get("privacy").is_some() {
+                    let youtube = app.settings.privacy.youtube_ads_blocked();
+                    if lethe_platform_macos::youtube_ads::set_enabled(youtube) {
+                        for win in app.windows.values() {
+                            win.views.set_youtube_ads_blocked(youtube);
+                        }
+                    }
                     apply_platform_settings(&app.settings);
                     apply_crash_reporting(app.settings.privacy.crash_reports, &app.settings_path);
                 }
@@ -2827,6 +2834,9 @@ fn apply_settings_patch(s: &mut Settings, patch: &serde_json::Value) {
     if let Some(p) = patch.get("privacy") {
         if let Some(b) = p.get("content_blocking").and_then(|x| x.as_bool()) {
             s.privacy.content_blocking = b;
+        }
+        if let Some(b) = p.get("block_youtube_ads").and_then(|x| x.as_bool()) {
+            s.privacy.block_youtube_ads = b;
         }
         if let Some(b) = p.get("https_first").and_then(|x| x.as_bool()) {
             s.privacy.https_first = b;

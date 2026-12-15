@@ -2314,6 +2314,13 @@
         false,
         "Block trackers and ads",
       )));
+      const yt = mkRow("Block video ads on YouTube", "Skips and hides YouTube's own ads, which the blocker above cannot stop. Works while Block trackers and ads is on.", mkSwitch(
+        s.privacy.block_youtube_ads !== false,
+        (v) => patch({ privacy: { block_youtube_ads: v } }),
+        !s.privacy.content_blocking,
+        "Block video ads on YouTube",
+      ));
+      prot.appendChild(yt);
       prot.appendChild(mkRow("HTTPS-First mode", "Upgrade HTTP connections to HTTPS automatically.", mkSwitch(
         s.privacy.https_first,
         (v) => patch({ privacy: { https_first: v } }),
