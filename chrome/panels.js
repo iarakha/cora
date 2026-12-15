@@ -2446,26 +2446,55 @@
       ));
       devCard.appendChild(mkRow("Task manager", "Memory and CPU per tab. Shortcut ⇧Esc.", mkButton("Open", "ghost", () => sendFn("open_panel", { panel: "task_manager" }), "Open task manager")));
     } else if (id === "shortcuts") {
-      const list = [
-        ["New Tab", "⌘T"],
-        ["New Private Window", "⌘⇧N"],
-        ["Command Palette", "⌘K"],
-        ["Toggle Sidebar", "⌘S"],
-        ["Save Page As...", "⌘⇧S"],
-        ["Tab Overview", "⌘⇧A"],
-        ["Toggle Split View", "⌥⌘S"],
-        ["Picture-in-Picture", "⌥⌘P"],
-        ["History", "⌘Y"],
-        ["Bookmarks", "⌥⌘B"],
-        ["Add Bookmark", "⌘D"],
-        ["Downloads", "⌘⇧J"],
-        ["Switch Tab 1..9", "⌘1..9"],
-        ["Previous / Next Tab", "⌘⇧[ / ⌘⇧]"],
-        ["Settings", "⌘,"],
+      // Every menu-bar shortcut, grouped like the menus (U-11). Shortcuts cannot be changed.
+      const groups = [
+        ["Windows and tabs", [
+          ["New Tab", "⌘T"],
+          ["New Window", "⌘N"],
+          ["New Private Window", "⌘⇧N"],
+          ["Reopen Closed Tab", "⌘⇧T"],
+          ["Close Tab", "⌘W"],
+          ["Close Window", "⌘⇧W"],
+          ["Switch to Tab 1–8", "⌘1–8"],
+          ["Last Tab", "⌘9"],
+          ["Previous / Next Tab", "⌘⇧[ / ⌘⇧]"],
+          ["Show All Tabs", "⌘⇧A"],
+          ["Archived Tabs", "⌘⇧E"],
+        ]],
+        ["Page", [
+          ["Open Location", "⌘L"],
+          ["Back / Forward", "⌘[ / ⌘]"],
+          ["Reload Page", "⌘R"],
+          ["Reload Without Cache", "⌘⇧R"],
+          ["Stop", "⌘."],
+          ["Copy Page Link", "⌘⇧C"],
+          ["Find / Next / Previous", "⌘F / ⌘G / ⌘⇧G"],
+          ["Zoom In / Out / Actual Size", "⌘+ / ⌘− / ⌘0"],
+          ["Save Page As…", "⌘⇧S"],
+          ["Print…", "⌘P"],
+          ["View Page Source", "⌥⌘U"],
+          ["Picture in Picture", "⌥⌘P"],
+        ]],
+        ["Lethe", [
+          ["Command Palette", "⌘K"],
+          ["Hide / Show Sidebar", "⌘S"],
+          ["Toggle Split View", "⌥⌘S"],
+          ["Show All History", "⌘Y"],
+          ["Bookmark This Page", "⌘D"],
+          ["Bookmark Manager", "⌥⌘B"],
+          ["Downloads", "⌘⇧J"],
+          ["Clear Browsing Data…", "⌘⇧⌫"],
+          ["Task Manager", "⇧Esc"],
+          ["Settings", "⌘,"],
+          ["Hide Lethe", "⌘H"],
+          ["Quit Lethe", "⌘Q"],
+        ]],
       ];
-      const card = addSection(col, "Keyboard");
-      for (const [act, key] of list) {
-        card.appendChild(mkRow(act, null, el("span", "palette-shortcut", key)));
+      for (const [title, list] of groups) {
+        const card = addSection(col, title);
+        for (const [act, key] of list) {
+          card.appendChild(mkRow(act, null, el("span", "palette-shortcut", key)));
+        }
       }
     } else if (id === "downloads") {
       const where = addSection(col, "Location");

@@ -1005,6 +1005,54 @@ pub fn create_private_window(
     Ok(())
 }
 
+/// A new normal window (U-11, Cmd+N). Its first tab opens once its chrome has loaded, like the
+/// first window's.
+pub fn create_normal_window(
+    app: &mut App,
+    target: &EventLoopWindowTarget<Ev>,
+) -> Result<(), ErrorInfo> {
+    let win = build_browser_window(target).map_err(|e| err_info("new_window_failed", e))?;
+    let wid = win.id();
+    let views =
+        Views::new(&win, app.t0, app.tx.clone()).map_err(|e| err_info("new_views_failed", e))?;
+    let state = WindowState {
+        window: win,
+        tabs: TabManager::with_shared_seq(app.seq.clone()),
+        views,
+        chrome_ready: false,
+        private: false,
+        private_zoom: HashMap::new(),
+        hover_url: None,
+        hover_pointer: None,
+        private_downloads: app.downloads.private.clone(),
+        sidebar_collapsed: false,
+        sidebar_locked: app.settings.sidebar.auto_hide == SidebarAutoHide::Never,
+        address_top: app.settings.appearance.address_bar_position == AddressBarPosition::Top,
+        sidebar_peeking: false,
+        modal_overlay: false,
+        page_overlay: false,
+        internal_page: None,
+        split_active: false,
+        split_secondary: None,
+        split_ratio_pct: 50,
+        split_focused_pane: 1,
+        content_blocking: app.settings.privacy.content_blocking,
+        pinned_links_new_tab: app.settings.sidebar.pinned_links_new_tab,
+        find_query: String::new(),
+        find_case_sensitive: false,
+        tab_errors: HashMap::new(),
+        pending_https_upgrades: HashMap::new(),
+        sleep: SleepTracker::default(),
+        manual_sleep: Default::default(),
+        pressure_sleep: Default::default(),
+        cpu: Default::default(),
+    };
+    app.windows.insert(wid, state);
+    app.focused_window = Some(wid);
+    app.apply_tab_preferences();
+    Ok(())
+}
+
 /// Push the folder and "ask each time" choice to the download handler (FR-SET-11).
 /// What the release answer means, as (is there something newer, message).
 fn release_outcome(status: u16, body: &str, current: &str) -> (Option<String>, String) {

@@ -21,6 +21,13 @@ pub enum MenuAction {
     PrintPage,
     ViewSource,
     Reload,
+    /// Reload without the cache (U-11).
+    ReloadNoCache,
+    Stop,
+    /// Copy the address of the page in use (U-11).
+    CopyLink,
+    /// A new normal window (U-11).
+    NewWindow,
     Back,
     Forward,
     Find,
@@ -86,6 +93,10 @@ impl MenuAction {
             Self::PrintPage => "lethe.print_page",
             Self::ViewSource => "lethe.view_source",
             Self::Reload => "lethe.reload",
+            Self::ReloadNoCache => "lethe.reload_no_cache",
+            Self::Stop => "lethe.stop",
+            Self::CopyLink => "lethe.copy_link",
+            Self::NewWindow => "lethe.new_window",
             Self::Back => "lethe.back",
             Self::Forward => "lethe.forward",
             Self::Find => "lethe.find",
@@ -141,6 +152,10 @@ impl MenuAction {
             "lethe.print_page" => Some(Self::PrintPage),
             "lethe.view_source" => Some(Self::ViewSource),
             "lethe.reload" => Some(Self::Reload),
+            "lethe.reload_no_cache" => Some(Self::ReloadNoCache),
+            "lethe.stop" => Some(Self::Stop),
+            "lethe.copy_link" => Some(Self::CopyLink),
+            "lethe.new_window" => Some(Self::NewWindow),
             "lethe.back" => Some(Self::Back),
             "lethe.forward" => Some(Self::Forward),
             "lethe.find" => Some(Self::Find),
@@ -300,6 +315,12 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<(Menu, MenuHandle), muda::
         &[
             &item(MenuAction::NewTab, "New Tab", Modifiers::META, Code::KeyT),
             &item(
+                MenuAction::NewWindow,
+                "New Window",
+                Modifiers::META,
+                Code::KeyN,
+            ),
+            &item(
                 MenuAction::NewPrivateWindow,
                 "New Private Window",
                 Modifiers::META | Modifiers::SHIFT,
@@ -368,6 +389,12 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<(Menu, MenuHandle), muda::
             &PredefinedMenuItem::copy(None),
             &PredefinedMenuItem::paste(None),
             &PredefinedMenuItem::select_all(None),
+            &item(
+                MenuAction::CopyLink,
+                "Copy Page Link",
+                Modifiers::META | Modifiers::SHIFT,
+                Code::KeyC,
+            ),
             &PredefinedMenuItem::separator(),
             &item(MenuAction::Find, "Find...", Modifiers::META, Code::KeyF),
             &find_next,
@@ -455,6 +482,13 @@ pub fn install_menu(tx: EventLoopProxy<Ev>) -> Result<(Menu, MenuHandle), muda::
                 Modifiers::META,
                 Code::KeyR,
             ),
+            &item(
+                MenuAction::ReloadNoCache,
+                "Reload Without Cache",
+                Modifiers::META | Modifiers::SHIFT,
+                Code::KeyR,
+            ),
+            &item(MenuAction::Stop, "Stop", Modifiers::META, Code::Period),
         ],
     )?;
 

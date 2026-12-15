@@ -1221,6 +1221,12 @@ impl App {
                 }
                 return;
             }
+            MenuAction::NewWindow => {
+                if let Err(e) = handlers::create_normal_window(self, target) {
+                    tracing::error!(?e, "new window failed");
+                }
+                return;
+            }
             MenuAction::OpenTaskManager => {
                 let (store, settings, ro) = (
                     self.store.as_ref(),
@@ -1514,6 +1520,29 @@ impl App {
             MenuAction::FindPrev => win.step_find(true).map_err(|e| anyhow::anyhow!(e.message)),
             MenuAction::Back | MenuAction::Forward if win.internal_page.is_some() => {
                 let _ = win.leave_page_overlay();
+                Ok(())
+            }
+            MenuAction::ReloadNoCache | MenuAction::Stop if win.internal_page.is_some() => Ok(()),
+            MenuAction::ReloadNoCache => active
+                .map(|id| win.views.reload_tab_from_origin(id).map_err(Into::into))
+                .unwrap_or(Ok(())),
+            MenuAction::Stop => active
+                .map(|id| win.views.stop_tab(id).map_err(Into::into))
+                .unwrap_or(Ok(())),
+            MenuAction::CopyLink => {
+                let url = win.target_tab().map(|t| t.url.clone()).unwrap_or_default();
+                if url.starts_with("http://") || url.starts_with("https://") {
+                    let (level, message) =
+                        match lethe_platform_macos::web_ops::copy_to_clipboard(&url) {
+                            Ok(()) => (ToastLevel::Success, "Link copied"),
+                            Err(_) => (ToastLevel::Warning, "Link not copied"),
+                        };
+                    win.push_event(&Event::Toast {
+                        level,
+                        message: message.into(),
+                        detail: None,
+                    });
+                }
                 Ok(())
             }
             MenuAction::Reload if win.internal_page.is_some() => Ok(()),

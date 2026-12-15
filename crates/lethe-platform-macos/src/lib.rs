@@ -1702,6 +1702,13 @@ impl Views {
         Ok(())
     }
 
+    pub fn reload_tab_from_origin(&self, tab: TabId) -> Result<(), Error> {
+        if let Some(view) = self.tabs.get(&tab) {
+            find::reload_from_origin(view)?;
+        }
+        Ok(())
+    }
+
     pub fn stop_tab(&self, tab: TabId) -> Result<(), Error> {
         if let Some(view) = self.tabs.get(&tab) {
             find::stop_loading(view)?;
