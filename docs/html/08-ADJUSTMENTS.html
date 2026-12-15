@@ -101,7 +101,7 @@ td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 
 <td>Sidebar bisa diubah lebarnya</td>
 <td>Enhance</td>
 <td>Sedang</td>
-<td>Selesai (<code>600606b</code>)</td>
+<td>Selesai (<code>600606b</code>, <code>fa73468</code>, <code>5ea76cb</code>, <code>d3c54ce</code>)</td>
 </tr>
 <tr>
 <td>U-15</td>
@@ -155,7 +155,7 @@ td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 
 <td>Saat ditarik sampai kecil, sidebar tinggal ikon (acuan: browser Search)</td>
 <td>Enhance</td>
 <td>Sedang (usulan)</td>
-<td>Dibangun (<code>600606b</code>): menu klik kanan tab dan popover profil di mode ikon belum dicek manual; ⌘S belum diubah</td>
+<td>Dibangun (<code>600606b</code>, <code>fa73468</code>, <code>5ea76cb</code>, <code>d3c54ce</code>): menu klik kanan tab dan popover profil di mode ikon belum dicek manual; ⌘S belum diubah</td>
 </tr>
 <tr>
 <td>U-21</td>
@@ -282,7 +282,7 @@ td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 
 </tr>
 <tr>
 <td>U-20</td>
-<td>Mode ikon selebar 84: tombol jendela, pin, tab, + , lalu Downloads, History, Settings dan avatar. Bookmarks dan semua teks disembunyikan; nama muncul sebagai tooltip. Tarik di bawah 180 masuk mode ikon, tarik lewat 140 kembali penuh. ⌘S berpindah penuh dan ikon; sembunyikan total pindah ke ⌃⌘S</td>
+<td>Mode ikon selebar 84: tombol jendela, pin, tab, + , lalu Downloads, History, Settings dan avatar. Bookmarks dan semua teks disembunyikan; nama muncul sebagai tooltip. Rancangan awal: tarik di bawah 180 masuk mode ikon, tarik lewat 140 kembali penuh; yang dibangun: sidebar mengikuti mouse dan menetap saat dilepas (lihat catatan di bagian 3). ⌘S berpindah penuh dan ikon; sembunyikan total pindah ke ⌃⌘S (belum dibangun)</td>
 </tr>
 <tr>
 <td>U-21</td>
@@ -371,14 +371,18 @@ td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 
 <p><strong>U-27 Hasil pemeriksaan Settings:</strong></p>
 <ul>
 <li>Belum ada di Settings: impor dari browser lain, izin per situs (kamera, mikrofon, lokasi), pengecualian pemblokir per situs, zoom per situs.</li>
-<li>Lebar sidebar belum bisa diatur (U-14).</li>
+<li>Lebar sidebar belum bisa diatur (U-14). Sudah dibangun 2026-12-15, tetapi belum ada pengaturannya di Settings.</li>
 <li>Dua pengaturan tersimpan tetapi belum berpengaruh: <code>language</code> dan <code>suggestions</code>. Jangan ditampilkan sebelum berfungsi.</li>
 <li>Izin situs yang ada di aplikasi hanya kamera, mikrofon dan lokasi, jadi notifikasi, pop-up dan autoplay tidak dimasukkan.</li>
 </ul>
-<p><strong>Catatan pengerjaan U-14 dan U-20 (2026-12-14, dicek di aplikasi 2026-12-15: tarik lebar, masuk dan keluar mode ikon, klik dua kali ke 260):</strong></p>
+<p><strong>Catatan pengerjaan U-14 dan U-20 (2026-12-14 sampai 2026-12-15, dicek di aplikasi):</strong></p>
 <ul>
-<li>Tepi kanan sidebar bisa ditarik (220 sampai 360), klik dua kali kembali ke 260, dan bisa dipakai dengan keyboard (panah kiri/kanan, Home = ikon, End = 360, Enter = 260). Lebar disimpan di <code>settings.toml</code> (<code>appearance.sidebar_width</code>; 84 berarti mode ikon) dan berlaku untuk semua jendela.</li>
-<li>Batas mode ikon dibalik dari rancangan agar tidak berkedip bolak-balik: sidebar penuh menjadi ikon bila ditarik di bawah 140, mode ikon kembali penuh (220) bila ditarik lewat 180. Dengan angka di rancangan (masuk di bawah 180, keluar lewat 140) keduanya terpicu di rentang 140-180.</li>
+<li>Tepi kanan sidebar bisa ditarik. Selama ditarik, sidebar mengikuti mouse dari 84 sampai 360 tanpa lompatan; tampilan berganti antara ikon dan nama saat lebar yang tergambar melewati 150. Saat dilepas: di bawah 150 menetap di mode ikon (84), selain itu di 220 sampai 360, dengan geseran singkat (makin pendek jaraknya makin cepat, paling lama 220 ms, perlahan di awal dan akhir). Keputusan Kay, 15 Desember: transisi mengikuti tarikan mouse, bukan melompat atau beranimasi sendiri di tengah tarikan.</li>
+<li>Klik dua kali kembali ke 260; keyboard: panah kiri/kanan, Home = ikon, End = 360, Enter = 260 (keduanya dengan geseran). Dengan &quot;Reduce motion&quot; macOS, perpindahan langsung tanpa geseran.</li>
+<li>Lebar disimpan di <code>settings.toml</code> (<code>appearance.sidebar_width</code>; 84 berarti mode ikon) saat tarikan dilepas, dan berlaku untuk semua jendela. Dicek: lebar 260 tetap setelah Lethe dibuka ulang.</li>
+<li>Lebar digambar setelah Rust memindahkan view (Rust mengirim balik lebar yang dipakainya), sehingga tepi sidebar dan halaman di sebelahnya bergerak di frame yang sama. Selama tarikan atau geseran, Rust menerima lebar 84 sampai 360; yang disimpan hanya 84 atau 220 sampai 360.</li>
+<li>Footer: tombol Downloads, History dan Settings tidak menyusut; chip profil yang mengecil dan namanya terpotong (…). Dicek di lebar 220, 260 dan mode ikon.</li>
+<li>Dicek di aplikasi: dari mode ikon ditarik ke 170 lalu dilepas menetap di 220; dari 220 ditarik ke 130 masuk mode ikon; klik dua kali kembali ke 260. Gerakan di tengah tarikan belum dicek mata (terlalu cepat untuk screenshot).</li>
 <li>Menu klik kanan tab dan popover profil di mode ikon membuka di samping sidebar; selama terbuka, view sidebar memakai seluruh jendela.</li>
 <li>⌘S belum diubah (masih menyembunyikan sidebar). Usulan rancangan (⌘S berpindah penuh/ikon, sembunyikan total pindah ke ⌃⌘S) menunggu keputusan karena mengubah keputusan ⌘S dan perilaku &quot;Never&quot;.</li>
 <li>Pembaruan versi di banner update disembunyikan di mode ikon.</li>
