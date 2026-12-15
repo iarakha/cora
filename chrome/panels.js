@@ -1723,7 +1723,26 @@
   }
 
   // Progress changes four times a second: update the rows in place so buttons keep their focus.
+  // U-23: the sidebar's Downloads icon wears a ring while files arrive; it fills with the bytes received and
+  // goes when no progress has come for two seconds (the download finished, paused or failed).
+  let dlRingTimer = 0;
+  function updateDownloadRing(items) {
+    const btn = document.getElementById("btn-downloads");
+    if (!btn) return;
+    const known = items.filter((i) => i.total_bytes && i.total_bytes > 0);
+    const total = known.reduce((sum, i) => sum + i.total_bytes, 0);
+    const got = known.reduce((sum, i) => sum + Math.min(i.received_bytes, i.total_bytes), 0);
+    const busy = items.length > 0;
+    btn.classList.toggle("dl-active", busy);
+    btn.classList.toggle("dl-unknown", busy && known.length === 0);
+    btn.style.setProperty("--dl-progress", String(total ? got / total : 0));
+    btn.setAttribute("aria-label", busy ? `Downloads, ${total ? Math.round((got / total) * 100) : 0}% received` : "Downloads");
+    clearTimeout(dlRingTimer);
+    if (busy) dlRingTimer = setTimeout(() => updateDownloadRing([]), 2000);
+  }
+
   function updateDownloadProgress(items) {
+    updateDownloadRing(items);
     for (const item of items) {
       const dl = state.downloads.find((d) => d.id === item.id);
       if (!dl) continue;

@@ -2560,6 +2560,37 @@ body[data-private="true"] .profile-chip {
   overflow-y: auto;
 }
 
+/* U-23: progress ring around the sidebar's Downloads icon while files arrive. */
+#btn-downloads {
+  position: relative;
+}
+
+#btn-downloads.dl-active::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: conic-gradient(var(--color-accent-default) calc(var(--dl-progress, 0) * 360deg), var(--color-border-default) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), black calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), black calc(100% - 2px));
+  pointer-events: none;
+}
+
+#btn-downloads.dl-unknown::after {
+  background: conic-gradient(var(--color-accent-default) 90deg, var(--color-border-default) 0);
+  animation: dl-spin 1s linear infinite;
+}
+
+@keyframes dl-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #btn-downloads.dl-unknown::after {
+    animation: none;
+  }
+}
+
 /* U-25: the passwords file sits under the browsers in onboarding as a quiet link. */
 .onb-link {
   align-self: center;
