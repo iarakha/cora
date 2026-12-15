@@ -2482,6 +2482,9 @@ Test status legend: <code>-</code> not run | <code>PASS</code> | <code>FAIL</cod
 <p>2026-12-15: U-27 Settings: search across sections, new section order, Passwords, Sites (defaults Ask/Block for camera, microphone, location in <code>[sites]</code>; per-site answers, zoom and blocker exception with a detail view; Site info link) and Import (browsers on this Mac, history choice, backup moved from Profiles). Commits <code>766b898</code>, <code>eca5942</code>; <code>check.sh</code> passes (store test for changed sites added); search, Sites list and detail, and Import checked in the app. Not run: <code>m3_m4_verify</code> (updated for 14 sections and the backup move).</p>
 </li>
 <li>
+<p>2026-12-15: U-26 import sources: Vivaldi, Opera, Opera GX, Chromium, Chrome Beta and Canary; Firefox, Zen, LibreWolf and Floorp from places.sqlite (bookmarks and history); Safari Technology Preview; blocked browsers offer the exported file (<code>bddcbb7</code>). <code>check.sh</code> passes with new store and platform tests; Settings &gt; Import checked in the app. Not tried with real Firefox, Zen, Vivaldi or Opera data (none on this Mac).</p>
+</li>
+<li>
 <p>2026-12-15: local builds now go through <code>scripts/build_watch.sh</code> (not in git), started once in Terminal: a build runs when <code>target/build-request</code> appears, every running Lethe quits, the new bundle replaces /Applications/Lethe.app and opens from there (Kay agreed).</p>
 </li>
 </ul>
