@@ -218,7 +218,7 @@ td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 
 <td>Settings memuat semua pengaturan, tetap sederhana dan mudah dipahami</td>
 <td>Enhance</td>
 <td>Sedang (usulan)</td>
-<td>Baru</td>
+<td>Selesai (<code>766b898</code>, <code>eca5942</code>); zoom bawaan untuk semua situs belum dibuat</td>
 </tr>
 </tbody>
 </table></div>
@@ -368,6 +368,7 @@ td:first-child{white-space:nowrap}strong{color:var(--t1)}blockquote{margin:12px 
 </table></div>
 <p>Onboarding juga belum menawarkan impor per profil.</p>
 <p>Catatan teknis: Firefox dan Zen perlu pembaca baru (<code>places.sqlite</code>); susunan folder Opera berbeda dari Chrome.</p>
+<p><strong>U-27 Yang dibangun (2026-12-15, dicek di aplikasi):</strong> kotak &quot;Search settings&quot; (baris yang cocok dari semua bagian, bisa diubah langsung di hasil; Esc mengosongkan). Urutan menu: General, Appearance, Sidebar &amp; Tabs, Search, Privacy &amp; Security, Sites, Passwords, Profiles, Import, Downloads, Extensions, Performance, Shortcuts, About. Passwords punya bagian sendiri. Sites: bawaan kamera, mikrofon, lokasi (Ask atau Block, disimpan di <code>[sites]</code> <code>settings.toml</code>; jawaban situs sendiri tetap menang), daftar situs dengan jawaban, zoom atau pengecualian blocker, dan halaman rincian per situs (ubah izin, reset zoom, blocker, lupakan situs). Popover situs punya tautan &quot;Site settings…&quot;. Import: semua browser di Mac ini seperti di onboarding, pilihan riwayat, dan Backup (pindah dari Profiles). Belum: zoom bawaan untuk semua situs; tautan &quot;Site settings…&quot; dan impor sungguhan belum dicoba di aplikasi; harness <code>m3_m4_verify</code> disesuaikan tetapi belum dijalankan.</p>
 <p><strong>U-27 Hasil pemeriksaan Settings:</strong></p>
 <ul>
 <li>Belum ada di Settings: impor dari browser lain, izin per situs (kamera, mikrofon, lokasi), pengecualian pemblokir per situs, zoom per situs.</li>

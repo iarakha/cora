@@ -31,7 +31,7 @@ Tanggal: 2026-12-11. Versi: 1.0.0. Daftar kerja: hal yang perlu dibetulkan (adju
 | U-24 | Ikon profil | Profil hanya ditandai huruf awal namanya | Tiap profil bisa memakai ikon, dengan pilihan ikon yang menarik disediakan | Enhance | Sedang (usulan) | Baru |
 | U-25 | Impor password | Impor hanya bookmark dan history; password hanya bisa ditambah satu per satu atau disimpan saat login | Password bisa diimpor saat onboarding dan dari Settings | Enhance | Sedang (usulan) | Baru |
 | U-26 | Browser yang tidak bisa diimpor | Sebagian browser tidak muncul atau hanya bisa lewat file (rincian di bagian 3) | Dicek ulang; browser yang tidak bisa diimpor diperbaiki atau diberi keterangan | Cek | Sedang (usulan) | Baru |
-| U-27 | Isi Settings | Sebagian pengaturan ada di tempat lain (rincian di bagian 3) | Settings memuat semua pengaturan, tetap sederhana dan mudah dipahami | Enhance | Sedang (usulan) | Baru |
+| U-27 | Isi Settings | Sebagian pengaturan ada di tempat lain (rincian di bagian 3) | Settings memuat semua pengaturan, tetap sederhana dan mudah dipahami | Enhance | Sedang (usulan) | Selesai (`766b898`, `eca5942`); zoom bawaan untuk semua situs belum dibuat |
 
 ## 2. Rancangan di Figma
 
@@ -86,6 +86,8 @@ Rancangannya ada di tabel bagian 2. Di bawah ini hasil pemeriksaan dan catatan t
 Onboarding juga belum menawarkan impor per profil.
 
 Catatan teknis: Firefox dan Zen perlu pembaca baru (`places.sqlite`); susunan folder Opera berbeda dari Chrome.
+
+**U-27 Yang dibangun (2026-12-15, dicek di aplikasi):** kotak "Search settings" (baris yang cocok dari semua bagian, bisa diubah langsung di hasil; Esc mengosongkan). Urutan menu: General, Appearance, Sidebar & Tabs, Search, Privacy & Security, Sites, Passwords, Profiles, Import, Downloads, Extensions, Performance, Shortcuts, About. Passwords punya bagian sendiri. Sites: bawaan kamera, mikrofon, lokasi (Ask atau Block, disimpan di `[sites]` `settings.toml`; jawaban situs sendiri tetap menang), daftar situs dengan jawaban, zoom atau pengecualian blocker, dan halaman rincian per situs (ubah izin, reset zoom, blocker, lupakan situs). Popover situs punya tautan "Site settings…". Import: semua browser di Mac ini seperti di onboarding, pilihan riwayat, dan Backup (pindah dari Profiles). Belum: zoom bawaan untuk semua situs; tautan "Site settings…" dan impor sungguhan belum dicoba di aplikasi; harness `m3_m4_verify` disesuaikan tetapi belum dijalankan.
 
 **U-27 Hasil pemeriksaan Settings:**
 - Belum ada di Settings: impor dari browser lain, izin per situs (kamera, mikrofon, lokasi), pengecualian pemblokir per situs, zoom per situs.
