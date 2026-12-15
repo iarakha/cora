@@ -288,6 +288,17 @@ pub enum Command {
         name: String,
         #[serde(default)]
         copy_bookmarks: bool,
+        /// Chosen in the New profile dialog (U-24); left out, the profile gets a person in a free color.
+        #[serde(default)]
+        icon: Option<String>,
+        #[serde(default)]
+        color: Option<u8>,
+    },
+    /// Change a profile's icon (or letter) and color (U-24).
+    ProfileAppearanceSet {
+        id: String,
+        icon: String,
+        color: u8,
     },
     /// Make a profile the active one and restart so every window uses its data.
     ProfileSwitch {
@@ -465,6 +476,10 @@ pub struct ProfileView {
     pub name: String,
     pub is_active: bool,
     pub is_default: bool,
+    /// An icon name, or `letter` for the first letter of the name (U-24).
+    pub icon: String,
+    /// Index of one of the eight profile colors; `None` for the color picked from the id.
+    pub color: Option<u8>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]

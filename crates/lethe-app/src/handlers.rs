@@ -522,6 +522,8 @@ pub fn push_profiles(
             name: p.name.clone(),
             is_active: p.id == active,
             is_default: p.id == lethe_core::profiles::DEFAULT_PROFILE_ID,
+            icon: p.icon.clone(),
+            color: p.color,
         })
         .collect();
     win.push_event(&Event::Profiles {
@@ -720,7 +722,12 @@ fn profile_toast(app: &App, level: ToastLevel, message: &str, detail: Option<Str
 }
 
 /// Create a profile: list entry, data folder and, when asked, a copy of the bookmarks.
-fn create_profile(app: &mut App, name: &str, copy_bookmarks: bool) -> Result<String, ErrorInfo> {
+fn create_profile(
+    app: &mut App,
+    name: &str,
+    copy_bookmarks: bool,
+    appearance: Option<(&str, u8)>,
+) -> Result<String, ErrorInfo> {
     use lethe_core::profiles::{new_profile_id, profile_dir};
     if !app.profiles_supported {
         return Err(err_info(
@@ -733,6 +740,10 @@ fn create_profile(app: &mut App, name: &str, copy_bookmarks: bool) -> Result<Str
     let profile = candidate
         .create(name, new_profile_id(), now)
         .map_err(|e| err_info("profile_create_failed", e))?;
+    if let Some((icon, color)) = appearance {
+        // A choice the profile cannot show leaves the person in a free color.
+        let _ = candidate.set_appearance(&profile.id, icon, color);
+    }
     let dir = profile_dir(&app.base_dir, &profile.id)
         .ok_or_else(|| err_info("profile_create_failed", "invalid profile id"))?;
     std::fs::create_dir_all(&dir).map_err(|e| err_info("profile_create_failed", e))?;
@@ -1349,7 +1360,7 @@ fn import_into_profiles(
         };
         let id = match app.profiles.find_by_name(&name).map(|p| p.id.clone()) {
             Some(id) => id,
-            None => match create_profile(app, &name, false) {
+            None => match create_profile(app, &name, false, None) {
                 Ok(id) => {
                     created += 1;
                     id
@@ -1986,13 +1997,27 @@ pub fn handle_m3_m4_command(
         Command::ProfileCreate {
             name,
             copy_bookmarks,
+            icon,
+            color,
         } => {
-            let result = create_profile(app, &name, copy_bookmarks);
+            let result = create_profile(app, &name, copy_bookmarks, icon.as_deref().zip(color));
             push_profiles_all(app);
             if result.is_ok() {
                 profile_toast(app, ToastLevel::Success, "Profile created", Some(name));
             }
             return Some(result.map(|_| ()));
+        }
+        Command::ProfileAppearanceSet { id, icon, color } => {
+            let mut candidate = app.profiles.clone();
+            if let Err(e) = candidate.set_appearance(&id, &icon, color) {
+                return Some(Err(err_info("profile_appearance_failed", e)));
+            }
+            if let Err(e) = candidate.save_atomic(&app.profiles_path) {
+                return Some(Err(err_info("profile_appearance_failed", e)));
+            }
+            app.profiles = candidate;
+            push_profiles_all(app);
+            return Some(Ok(()));
         }
         Command::ProfileSwitch { id } => {
             return Some(switch_profile(app, &id));

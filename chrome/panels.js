@@ -560,21 +560,119 @@
   }
 
   // ---- Profile chip and switcher in the sidebar footer (T-309) ----
-  const PROFILE_COLORS = ["#f4f4f5", "#9aa8ff", "#e7c58a", "#8fd3b6", "#e59ab5", "#a3d2f0"];
+  // U-24: eight colors and sixteen icons a profile can choose. Profiles that chose nothing keep the color
+  // picked from their id among the first six, as before.
+  const PROFILE_COLORS = ["#f4f4f5", "#9aa8ff", "#e7c58a", "#8fd3b6", "#e59ab5", "#a3d2f0", "#f2a65a", "#c4a7f5"];
+  const PROFILE_ICONS = {
+    person: ["M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2", "M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0"],
+    briefcase: ["M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16", "M4 6h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"],
+    home: ["M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8", "M3 10a2 2 0 0 1 .7-1.53l7-6a2 2 0 0 1 2.6 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"],
+    code: ["m16 18 6-6-6-6", "m8 6-6 6 6 6"],
+    terminal: ["m4 17 6-6-6-6", "M12 19h8"],
+    book: ["M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"],
+    music: ["M9 18V5l12-2v13", "M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0", "M21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0"],
+    game: ["M6 12h4", "M8 10v4", "M15 13h.01", "M18 11h.01", "M17.32 5H6.68a4 4 0 0 0-3.98 3.59l-.69 6.1A3 3 0 0 0 7 17l1.5-1.5a2 2 0 0 1 1.41-.59h4.18a2 2 0 0 1 1.41.59L17 17a3 3 0 0 0 4.96-2.31l-.68-6.1A4 4 0 0 0 17.32 5z"],
+    heart: ["M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"],
+    star: ["M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"],
+    coffee: ["M10 2v2", "M14 2v2", "M6 2v2", "M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"],
+    globe: ["M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z", "M2 12h20", "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20Z"],
+    flask: ["M10 2v7.31", "M14 9.3V2", "M8.5 2h7", "M14 9.3a6.5 6.5 0 1 1-4 0"],
+    leaf: ["M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z", "M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"],
+    camera: ["M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z", "M15 13a3 3 0 1 1-6 0 3 3 0 0 1 6 0"],
+    palette: ["M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z", "M13.5 7.5h.01", "M17.5 10.5h.01", "M8.5 7.5h.01", "M6.5 12.5h.01"],
+  };
   const SVG_NS = "http://www.w3.org/2000/svg";
 
   function profileColor(p) {
+    if (p.color !== null && p.color !== undefined && PROFILE_COLORS[p.color]) return PROFILE_COLORS[p.color];
     if (p.is_default) return PROFILE_COLORS[0];
     let h = 0;
     for (const c of p.id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-    return PROFILE_COLORS[1 + (h % (PROFILE_COLORS.length - 1))];
+    return PROFILE_COLORS[1 + (h % 5)];
   }
 
   function profileAvatar(p, large) {
-    const a = el("span", `profile-avatar${large ? " large" : ""}`, (p.name.trim()[0] || "?").toUpperCase());
+    const icon = PROFILE_ICONS[p.icon];
+    const a = el("span", `profile-avatar${large ? " large" : ""}`, icon ? null : (p.name.trim()[0] || "?").toUpperCase());
+    if (icon) a.appendChild(svgIcon(icon));
     a.style.background = profileColor(p);
     a.setAttribute("aria-hidden", "true");
     return a;
+  }
+
+  // The icon and color picker of the New profile dialog and Settings > Profiles (U-24).
+  function profileAppearancePicker(look, name, onChange) {
+    const wrap = el("div", "profile-picker");
+    const icons = el("div", "profile-picker-icons");
+    icons.setAttribute("role", "radiogroup");
+    icons.setAttribute("aria-label", "Profile icon");
+    const colors = el("div", "profile-picker-colors");
+    colors.setAttribute("role", "radiogroup");
+    colors.setAttribute("aria-label", "Profile color");
+    const draw = () => {
+      icons.replaceChildren();
+      colors.replaceChildren();
+      for (const id of ["letter", ...Object.keys(PROFILE_ICONS)]) {
+        const b = el("button", `profile-pick${look.icon === id ? " active" : ""}`, null);
+        b.type = "button";
+        b.setAttribute("role", "radio");
+        b.setAttribute("aria-checked", String(look.icon === id));
+        b.setAttribute("aria-label", id === "letter" ? "First letter of the name" : id);
+        b.title = id === "letter" ? "First letter" : id[0].toUpperCase() + id.slice(1);
+        b.appendChild(profileAvatar({ id: "", name: name() || "A", icon: id, color: look.color }, true));
+        b.addEventListener("click", () => {
+          look.icon = id;
+          draw();
+          onChange();
+        });
+        icons.appendChild(b);
+      }
+      PROFILE_COLORS.forEach((color, i) => {
+        const b = el("button", `profile-swatch${look.color === i ? " active" : ""}`, null);
+        b.type = "button";
+        b.style.background = color;
+        b.setAttribute("role", "radio");
+        b.setAttribute("aria-checked", String(look.color === i));
+        b.setAttribute("aria-label", `Color ${i + 1}`);
+        b.addEventListener("click", () => {
+          look.color = i;
+          draw();
+          onChange();
+        });
+        colors.appendChild(b);
+      });
+    };
+    draw();
+    wrap.append(icons, colors);
+    return { wrap, redraw: draw };
+  }
+
+  function freeProfileColor() {
+    const used = new Set(state.profiles.list.map((p) => p.color).filter((c) => c !== null && c !== undefined));
+    for (let i = 0; i < PROFILE_COLORS.length; i += 1) if (!used.has(i)) return i;
+    return state.profiles.list.length % PROFILE_COLORS.length;
+  }
+
+  function showProfileAppearanceDialog(p) {
+    const look = { icon: p.icon || "letter", color: p.color ?? PROFILE_COLORS.indexOf(profileColor(p)) };
+    const preview = el("div", "profile-picker-preview");
+    const drawPreview = () => preview.replaceChildren(profileAvatar({ ...p, icon: look.icon, color: look.color }, true), el("span", null, p.name));
+    drawPreview();
+    const picker = profileAppearancePicker(look, () => p.name, drawPreview);
+    const body = el("div", "dlg-body");
+    body.append(preview, picker.wrap);
+    const dlg = showDialog({
+      title: "Profile icon",
+      note: "Shown on the profile chip, in the profile menu and here.",
+      body,
+      actions: [
+        mkButton("Cancel", "secondary", () => dlg.cancel()),
+        mkButton("Save", "primary", () => {
+          sendFn("profile_appearance_set", { id: p.id, icon: look.icon, color: look.color });
+          closeDialog();
+        }),
+      ],
+    });
   }
 
   function profilePopoverOpen() {
@@ -900,12 +998,16 @@
         state.profileForm.copy = v;
       }, false, "Import bookmarks from current profile"),
     );
+    if (!state.profileForm.look) state.profileForm.look = { icon: "person", color: freeProfileColor() };
+    const look = state.profileForm.look;
+    const picker = profileAppearancePicker(look, () => state.profileForm?.name || "", () => {});
+    name.addEventListener("input", () => picker.redraw());
     const body = el("div", "dlg-body");
-    body.append(name, copyRow);
+    body.append(name, picker.wrap, copyRow);
     const submit = () => {
       const value = state.profileForm.name.trim();
       if (!value) return;
-      sendFn("profile_create", { name: value, copy_bookmarks: state.profileForm.copy });
+      sendFn("profile_create", { name: value, copy_bookmarks: state.profileForm.copy, icon: look.icon, color: look.color });
       state.profileForm = null;
       closeDialog();
       renderCurrentPanel();
@@ -945,7 +1047,18 @@
           }, `Delete ${p.name}`));
         }
       }
-      card.appendChild(mkRow(p.name, hint, actions));
+      const row = mkRow(p.name, hint, actions);
+      const face = el("button", "profile-face", null);
+      face.type = "button";
+      face.title = "Change icon";
+      face.setAttribute("aria-label", `Change the icon of ${p.name}`);
+      face.appendChild(profileAvatar(p, true));
+      face.addEventListener("click", () => showProfileAppearanceDialog(p));
+      // The avatar sits with the name, so the row keeps its two sides: who, and what you can do.
+      const lead = el("div", "setting-row-lead");
+      lead.append(face, row.firstChild);
+      row.prepend(lead);
+      card.appendChild(row);
       if (state.profileDelete === p.id) showProfileDeleteDialog(p);
     }
     const addBtn = mkButton("New profile", "primary", () => {

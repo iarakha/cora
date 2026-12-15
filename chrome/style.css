@@ -2338,6 +2338,99 @@ body[data-private="true"] .profile-chip {
   font-size: 12px;
 }
 
+.profile-avatar svg {
+  width: 62%;
+  height: 62%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* U-24: icon and color picker. */
+.profile-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.profile-picker-icons {
+  display: grid;
+  grid-template-columns: repeat(9, 28px);
+  gap: var(--space-xs);
+}
+
+.profile-picker-colors {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+.profile-pick,
+.profile-swatch,
+.profile-face {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+}
+
+.profile-pick {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-md);
+}
+
+.profile-pick:hover {
+  background: var(--color-bg-hover);
+}
+
+.profile-pick.active {
+  border-color: var(--color-accent-default);
+  background: var(--color-bg-active);
+}
+
+.profile-swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+
+.profile-swatch.active {
+  outline: 2px solid var(--color-accent-default);
+  outline-offset: 2px;
+}
+
+.profile-pick:focus-visible,
+.profile-swatch:focus-visible,
+.profile-face:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.profile-face {
+  flex: none;
+  margin-right: var(--space-sm);
+  border-radius: 50%;
+}
+
+.setting-row-lead {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+}
+
+.profile-picker-preview {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  color: var(--color-text-primary);
+}
+
 .profile-popover {
   position: fixed;
   z-index: 100;

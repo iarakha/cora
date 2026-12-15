@@ -18,11 +18,44 @@ pub const MAX_PROFILE_NAME_CHARS: usize = 40;
 pub const MAX_PROFILES: usize = 16;
 const FILE_VERSION: u32 = 1;
 
+/// Icons a profile can show instead of its first letter (U-24). The chrome draws them.
+pub const PROFILE_ICONS: [&str; 16] = [
+    "person",
+    "briefcase",
+    "home",
+    "code",
+    "terminal",
+    "book",
+    "music",
+    "game",
+    "heart",
+    "star",
+    "coffee",
+    "globe",
+    "flask",
+    "leaf",
+    "camera",
+    "palette",
+];
+/// The first letter of the profile's name, as before U-24.
+pub const PROFILE_LETTER: &str = "letter";
+pub const PROFILE_COLORS: u8 = 8;
+
+fn letter() -> String {
+    PROFILE_LETTER.to_owned()
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Profile {
     pub id: String,
     pub name: String,
     pub created_at: i64,
+    /// One of [`PROFILE_ICONS`] or [`PROFILE_LETTER`]; profiles from before U-24 show the letter.
+    #[serde(default = "letter")]
+    pub icon: String,
+    /// One of the [`PROFILE_COLORS`] colors; `None` keeps the color picked from the id.
+    #[serde(default)]
+    pub color: Option<u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -47,6 +80,8 @@ pub enum ProfileError {
     DeleteDefault,
     #[error("switch to another profile before deleting this one")]
     DeleteActive,
+    #[error("that icon or color does not exist")]
+    InvalidAppearance,
 }
 
 fn default_profile() -> Profile {
@@ -54,6 +89,8 @@ fn default_profile() -> Profile {
         id: DEFAULT_PROFILE_ID.into(),
         name: DEFAULT_PROFILE_NAME.into(),
         created_at: 0,
+        icon: letter(),
+        color: None,
     }
 }
 
@@ -216,13 +253,35 @@ impl ProfileList {
         {
             return Err(ProfileError::DuplicateName);
         }
+        // A new profile shows a person in a color no other profile has, while one is free.
+        let used: Vec<u8> = self.profiles.iter().filter_map(|p| p.color).collect();
+        let color = (0..PROFILE_COLORS)
+            .find(|c| !used.contains(c))
+            .unwrap_or((self.profiles.len() % usize::from(PROFILE_COLORS)) as u8);
         let profile = Profile {
             id,
             name,
             created_at: now_ms,
+            icon: "person".to_owned(),
+            color: Some(color),
         };
         self.profiles.push(profile.clone());
         Ok(profile)
+    }
+
+    /// Change how a profile is shown: an icon (or the letter) and a color (U-24).
+    pub fn set_appearance(&mut self, id: &str, icon: &str, color: u8) -> Result<(), ProfileError> {
+        if (icon != PROFILE_LETTER && !PROFILE_ICONS.contains(&icon)) || color >= PROFILE_COLORS {
+            return Err(ProfileError::InvalidAppearance);
+        }
+        let profile = self
+            .profiles
+            .iter_mut()
+            .find(|p| p.id == id)
+            .ok_or(ProfileError::NotFound)?;
+        profile.icon = icon.to_owned();
+        profile.color = Some(color);
+        Ok(())
     }
 
     pub fn set_active(&mut self, id: &str) -> Result<(), ProfileError> {
@@ -380,5 +439,37 @@ mod tests {
         assert_eq!(repaired.profiles.len(), 2);
         assert!(repaired.get(DEFAULT_PROFILE_ID).is_some());
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn new_profiles_get_a_person_in_a_free_color_and_can_change_it() {
+        let mut list = ProfileList::default();
+        let a = list.create("Work", id(1), 1).unwrap();
+        let b = list.create("Home", id(2), 2).unwrap();
+        assert_eq!((a.icon.as_str(), a.color), ("person", Some(0)));
+        assert_eq!(b.color, Some(1));
+        list.set_appearance(&a.id, "code", 5).unwrap();
+        let c = list.create("Play", id(3), 3).unwrap();
+        assert_eq!(c.color, Some(0));
+        assert_eq!(
+            list.get(&a.id).map(|p| (p.icon.as_str(), p.color)),
+            Some(("code", Some(5)))
+        );
+        assert_eq!(
+            list.set_appearance(&a.id, "rocket", 1),
+            Err(ProfileError::InvalidAppearance)
+        );
+        assert_eq!(
+            list.set_appearance(&a.id, "letter", 8),
+            Err(ProfileError::InvalidAppearance)
+        );
+        list.set_appearance(DEFAULT_PROFILE_ID, "letter", 2)
+            .unwrap();
+        let old: ProfileList = serde_json::from_str(
+            r#"{"version":1,"active":"default","profiles":[{"id":"default","name":"Default","created_at":0}]}"#,
+        )
+        .unwrap();
+        assert_eq!(old.profiles[0].icon, "letter");
+        assert_eq!(old.profiles[0].color, None);
     }
 }
