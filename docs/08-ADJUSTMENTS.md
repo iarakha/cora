@@ -15,7 +15,7 @@ Tanggal: 2026-12-11. Versi: 1.0.0. Daftar kerja: hal yang perlu dibetulkan (adju
 | U-08 | Alamat link saat kursor di atas link | Muncul di bagian atas. Penyebab belum diperiksa | Tampil di kanan bawah | Adjust | Tinggi | Selesai (`76c7d2f`) |
 | U-09 | Notifikasi (toast) | Masih banyak bug; contoh kasus belum dicatat | Notifikasi tampil benar di semua keadaan | Adjust | Tinggi | Selesai (`e3148c1`, `fbb8d02`, `5053d6b`) |
 | U-10 | Halaman Settings | Tidak bisa di-scroll | Semua isi Settings bisa dijangkau | Adjust | Tinggi | Selesai (`3d18d21`) |
-| U-11 | Shortcut keyboard | Daftarnya belum lengkap; mengubah shortcut belum bisa | Shortcut lebih lengkap | Enhance | Rendah | Baru |
+| U-11 | Shortcut keyboard | Daftarnya belum lengkap; mengubah shortcut belum bisa | Shortcut lebih lengkap | Enhance | Rendah | Selesai |
 | U-12 | Ikon tab yang sedang tidur | Favicon tidak tampil | Favicon tetap tampil saat tab tidur | Adjust | Tinggi | Selesai (`6ecee5f`) |
 | U-13 | Isi halaman web saat jendela tidak layar penuh | Halaman tidak responsif | Halaman menyesuaikan ukuran jendela | Adjust | Tinggi | Dibangun (`0c9057a`), belum bisa direproduksi: cek manual (KY-01) |
 | U-14 | Lebar sidebar | Tetap 260 px (drag 220-360 tercatat P2 di FR-TAB-09) | Sidebar bisa diubah lebarnya | Enhance | Sedang | Selesai (`600606b`, `fa73468`, `5ea76cb`, `d3c54ce`) |
@@ -42,7 +42,7 @@ Ada di page `lethe`, section **UI · Usulan Adjustment U-08–U-27** (nama secti
 | U-08 | Pil alamat link di kanan bawah area halaman |
 | U-09 | Toast di kanan bawah, di atas pil alamat; maksimal 3; info dan sukses hilang setelah 5 detik, error menunggu ditutup |
 | U-10 | Navigasi diam, isi bisa di-scroll, judul tetap di atas |
-| U-11 | Daftar lengkap per kelompok. Baru: New Window, Reload Without Cache, Stop, Copy Page Link, Web Inspector, Hide Sidebar (⌃⌘S). Mengubah shortcut belum termasuk |
+| U-11 | Selesai: Settings > Shortcuts kini daftar lengkap dalam 3 kelompok (Windows and tabs, Page, Lethe). Baru di menu: New Window (⌘N), Reload Without Cache (⌘⇧R), Stop (⌘.), Copy Page Link (⌘⇧C). Hide Sidebar tetap ⌘S (keputusan pengguna); Web Inspector ikut U-17. Mengubah shortcut belum termasuk |
 | U-12 | Favicon tetap tampil 50% saat tidur; tanpa favicon dipakai huruf pertama |
 | U-13 | Halaman selalu mengisi kartu; ukuran jendela minimum 900×600 |
 | U-14 | Tarik tepi sidebar, 220 sampai 360; klik dua kali kembali ke 260. Ditarik lebih kecil lagi masuk mode ikon (U-20) |
