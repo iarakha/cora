@@ -843,6 +843,8 @@ pub enum Event {
         certificate: Option<CertificateView>,
         cookie_count: usize,
         zoom_pct: u16,
+        /// Settings > Sites default zoom: what "reset" goes back to (U-27).
+        default_zoom_pct: u16,
         blocker_enabled: bool,
         blocker_exempt: bool,
         permissions: Vec<SitePermissionView>,

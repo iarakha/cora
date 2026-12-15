@@ -1899,9 +1899,11 @@
     const zOut = el("button", "panel-btn ghost sm", "−");
     zOut.type = "button";
     zOut.addEventListener("click", () => sendFn("site_zoom_step", { delta_pct: -10 }));
-    const zReset = el("button", "panel-btn ghost sm", "100%");
+    const zDefault = info.default_zoom_pct || 100;
+    const zReset = el("button", "panel-btn ghost sm", `${zDefault}%`);
     zReset.type = "button";
-    zReset.disabled = info.zoom_pct === 100;
+    zReset.title = "Back to the default zoom";
+    zReset.disabled = info.zoom_pct === zDefault;
     zReset.addEventListener("click", () => sendFn("site_zoom_reset", {}));
     const zIn = el("button", "panel-btn ghost sm", "+");
     zIn.type = "button";
@@ -1955,20 +1957,21 @@
   // blocker exception, each with a detail view.
   const SITE_KINDS = [["camera", "Camera"], ["microphone", "Microphone"], ["location", "Location"]];
 
-  function siteSummary(site) {
+  function siteSummary(site, defaultZoom) {
     const parts = site.permissions.map((p) => {
       const kind = (SITE_KINDS.find(([k]) => k === p.permission) || [p.permission, p.permission])[1];
       return `${kind} ${p.decision === "allow" ? "allowed" : "blocked"}`;
     });
-    if (site.zoom_pct !== 100) parts.push(`Zoom ${site.zoom_pct}%`);
+    if (site.zoom_pct !== (defaultZoom || 100)) parts.push(`Zoom ${site.zoom_pct}%`);
     if (site.blocker_off) parts.push("Blocker off");
     return parts.join(" · ") || "No changes";
   }
 
   function renderSitesSection(col, s, patch) {
     const sites = state.sites || [];
+    const defaultZoom = (s.sites && s.sites.default_zoom) || 100;
     const detail = state.siteDetail && (sites.find((x) => x.origin === state.siteDetail)
-      || { origin: state.siteDetail, host: siteName(state.siteDetail), permissions: [], zoom_pct: 100, blocker_off: false });
+      || { origin: state.siteDetail, host: siteName(state.siteDetail), permissions: [], zoom_pct: defaultZoom, blocker_off: false });
     if (detail) {
       const head = el("div", "site-detail-head");
       const back = mkButton("‹ All sites", "ghost sm", () => {
@@ -1991,7 +1994,9 @@
         )));
       }
       const show = addSection(col, "Content");
-      show.appendChild(mkRow("Zoom", `${detail.zoom_pct}%`, mkButton("Reset to 100%", "ghost", () => sendFn("site_zoom_clear", { origin: detail.origin }), `Reset zoom for ${detail.host}`)));
+      const zoomReset = mkButton(`Reset to ${defaultZoom}%`, "ghost", () => sendFn("site_zoom_clear", { origin: detail.origin }), `Reset zoom for ${detail.host}`);
+      zoomReset.disabled = detail.zoom_pct === defaultZoom;
+      show.appendChild(mkRow("Zoom", `${detail.zoom_pct}%`, zoomReset));
       const blocking = s.privacy.content_blocking;
       const blk = mkSwitch(!detail.blocker_off, (v) => sendFn("site_blocker_set", { host: detail.host, enabled: v }), !blocking, `Block trackers and ads on ${detail.host}`);
       show.appendChild(mkRow("Block trackers and ads", blocking ? "Turn off only for a site that breaks with it." : "Turned off for every site in Privacy & Security.", blk));
@@ -2012,13 +2017,20 @@
         `${label} default`,
       )));
     }
+    const zoomSec = addSection(col, "Zoom");
+    zoomSec.appendChild(mkRow("Default zoom", "For every site that has no zoom of its own.", mkSelect(
+      [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300].map((p) => [String(p), `${p}%`]),
+      String(defaultZoom),
+      (v) => patch({ sites: { default_zoom: Number(v) } }),
+      "Default zoom",
+    )));
     const list = addSection(col, "Sites with their own settings");
     if (!sites.length) {
       list.appendChild(mkRow("No sites yet", "A site shows here once you answer its camera, microphone or location request, change its zoom, or turn the blocker off for it."));
       return;
     }
     for (const site of sites) {
-      list.appendChild(mkRow(site.host, siteSummary(site), mkButton("Details", "ghost", () => {
+      list.appendChild(mkRow(site.host, siteSummary(site, defaultZoom), mkButton("Details", "ghost", () => {
         state.siteDetail = site.origin;
         renderCurrentPanel();
       }, `Details for ${site.host}`)));
@@ -2037,7 +2049,8 @@
     zm.addEventListener("click", () => sendFn("site_zoom_step", { delta_pct: -10 }));
     const zr = el("button", "panel-btn ghost sm", `${zoom}%`);
     zr.type = "button";
-    zr.disabled = zoom === 100;
+    zr.title = "Back to the default zoom";
+    zr.disabled = zoom === ((state.siteInfo && state.siteInfo.default_zoom_pct) || 100);
     zr.addEventListener("click", () => sendFn("site_zoom_reset", {}));
     const zp = el("button", "panel-btn ghost sm", "+");
     zp.type = "button";

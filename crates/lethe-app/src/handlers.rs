@@ -99,7 +99,7 @@ pub fn load_palette_from_store(store: &Store, index: &mut SessionIndex) {
 }
 
 /// Settings > Sites (U-27): sites with a stored answer or zoom, and hosts with the blocker off.
-pub fn push_sites(win: &WindowState, store: Option<&Store>) {
+pub fn push_sites(win: &WindowState, store: Option<&Store>, default_zoom: f64) {
     let Some(store) = store else {
         win.push_event(&Event::SitesList { sites: Vec::new() });
         return;
@@ -124,7 +124,7 @@ pub fn push_sites(win: &WindowState, store: Option<&Store>) {
                         decision: r.decision.as_str().to_owned(),
                     })
                     .collect(),
-                zoom_pct: (zoom * 100.0).round() as u16,
+                zoom_pct: (zoom.unwrap_or(default_zoom) * 100.0).round() as u16,
                 blocker_off: exceptions.contains(&host),
                 origin,
                 host,
@@ -137,7 +137,7 @@ pub fn push_sites(win: &WindowState, store: Option<&Store>) {
                 origin: format!("https://{host}"),
                 host,
                 permissions: Vec::new(),
-                zoom_pct: 100,
+                zoom_pct: (default_zoom * 100.0).round() as u16,
                 blocker_off: true,
             });
         }
@@ -384,7 +384,8 @@ pub fn push_site_info(
         return;
     };
     let (origin, host) = origin_and_host(&tab.url);
-    let zoom = win.site_zoom(store, &origin);
+    let default_zoom = settings.sites.default_zoom_factor();
+    let zoom = win.site_zoom(store, &origin, default_zoom);
     let mut exempt = false;
     if let Some(s) = store {
         exempt = s.is_blocker_exempt(&host).unwrap_or(false);
@@ -413,6 +414,7 @@ pub fn push_site_info(
         certificate,
         cookie_count: cookie_count_override.unwrap_or(0),
         zoom_pct: (zoom * 100.0).round() as u16,
+        default_zoom_pct: (default_zoom * 100.0).round() as u16,
         blocker_enabled: settings.privacy.content_blocking && !exempt,
         blocker_exempt: exempt,
         permissions: perms,
@@ -835,8 +837,9 @@ pub fn push_history(win: &WindowState, store: Option<&Store>, query: &str) {
     win.push_event(&Event::HistoryList { entries });
 }
 
-/// Open tabs of `origin` in normal windows take the zoom changed from Settings.
-fn reapply_site_zoom(app: &App, origin: &str, zoom: f64) {
+/// Open tabs of `origin` in normal windows go back to the default zoom (its own zoom was removed).
+fn reset_site_zoom_in_tabs(app: &App, origin: &str) {
+    let zoom = app.settings.sites.default_zoom_factor();
     for win in app.windows.values().filter(|w| !w.private) {
         let (tabs, _) = win.tabs.snapshot();
         for tab in tabs {
@@ -847,9 +850,23 @@ fn reapply_site_zoom(app: &App, origin: &str, zoom: f64) {
     }
 }
 
+/// The default zoom changed: every open tab without its own zoom follows it.
+fn apply_default_zoom(app: &App) {
+    let default = app.settings.sites.default_zoom_factor();
+    for win in app.windows.values() {
+        let (tabs, _) = win.tabs.snapshot();
+        for tab in tabs {
+            let (origin, _) = origin_and_host(&tab.url);
+            let zoom = win.site_zoom(app.store.as_ref(), &origin, default);
+            let _ = win.views.set_tab_zoom(tab.id, zoom);
+        }
+    }
+}
+
 pub fn step_zoom(
     win: &mut WindowState,
     store: Option<&Store>,
+    default_pct: u16,
     target_pct: Option<u16>,
     delta: i16,
 ) {
@@ -858,7 +875,8 @@ pub fn step_zoom(
     };
     let (origin, _) = origin_and_host(&tab.url);
     let tab_id = tab.id;
-    let cur = win.site_zoom(store, &origin);
+    let default = f64::from(default_pct) / 100.0;
+    let cur = win.site_zoom(store, &origin, default);
     let cur_pct = (cur * 100.0).round() as i16;
     let next_pct = target_pct.unwrap_or((cur_pct + delta).clamp(50, 300) as u16);
     let next_zoom = f64::from(next_pct) / 100.0;
@@ -866,7 +884,7 @@ pub fn step_zoom(
         // A private window leaves no trace of which sites it showed.
         win.private_zoom.insert(origin, next_zoom);
     } else if let Some(s) = store {
-        let _ = s.set_site_zoom(&origin, next_zoom);
+        let _ = s.set_site_zoom_from(&origin, next_zoom, default);
     }
     let _ = win.views.set_tab_zoom(tab_id, next_zoom);
     win.push_event(&Event::Toast {
@@ -2209,7 +2227,7 @@ pub fn handle_m3_m4_command(
             let store = app.store.as_ref();
             let settings = &app.settings;
             if let Some(win) = app.windows.get_mut(&wid) {
-                step_zoom(win, store, None, delta_pct);
+                step_zoom(win, store, settings.sites.default_zoom, None, delta_pct);
                 push_site_info(win, store, settings, &app.permissions, None);
             }
             return Some(Ok(()));
@@ -2218,14 +2236,19 @@ pub fn handle_m3_m4_command(
             let store = app.store.as_ref();
             let settings = &app.settings;
             if let Some(win) = app.windows.get_mut(&wid) {
-                step_zoom(win, store, Some(100), 0);
+                let default_pct = settings.sites.default_zoom;
+                step_zoom(win, store, default_pct, Some(default_pct), 0);
                 push_site_info(win, store, settings, &app.permissions, None);
             }
             return Some(Ok(()));
         }
         Command::SitesQuery => {
             if let Some(win) = app.windows.get(&wid) {
-                push_sites(win, app.store.as_ref());
+                push_sites(
+                    win,
+                    app.store.as_ref(),
+                    app.settings.sites.default_zoom_factor(),
+                );
             }
             return Some(Ok(()));
         }
@@ -2239,9 +2262,13 @@ pub fn handle_m3_m4_command(
                     let _ = s.set_blocker_exempt(&host, false);
                 }
             }
-            reapply_site_zoom(app, &origin, 1.0);
+            reset_site_zoom_in_tabs(app, &origin);
             if let Some(win) = app.windows.get(&wid) {
-                push_sites(win, app.store.as_ref());
+                push_sites(
+                    win,
+                    app.store.as_ref(),
+                    app.settings.sites.default_zoom_factor(),
+                );
             }
             return Some(Ok(()));
         }
@@ -2260,17 +2287,26 @@ pub fn handle_m3_m4_command(
                 }
             }
             if let Some(win) = app.windows.get(&wid) {
-                push_sites(win, app.store.as_ref());
+                push_sites(
+                    win,
+                    app.store.as_ref(),
+                    app.settings.sites.default_zoom_factor(),
+                );
             }
             return Some(Ok(()));
         }
         Command::SiteZoomClear { origin } => {
+            let default = app.settings.sites.default_zoom_factor();
             if let Some(s) = &app.store {
-                let _ = s.set_site_zoom(&origin, 1.0);
+                let _ = s.set_site_zoom_from(&origin, default, default);
             }
-            reapply_site_zoom(app, &origin, 1.0);
+            reset_site_zoom_in_tabs(app, &origin);
             if let Some(win) = app.windows.get(&wid) {
-                push_sites(win, app.store.as_ref());
+                push_sites(
+                    win,
+                    app.store.as_ref(),
+                    app.settings.sites.default_zoom_factor(),
+                );
             }
             return Some(Ok(()));
         }
@@ -2439,6 +2475,13 @@ pub fn handle_m3_m4_command(
                     .is_some()
                 {
                     app.apply_developer_mode();
+                }
+                if patch
+                    .get("sites")
+                    .and_then(|x| x.get("default_zoom"))
+                    .is_some()
+                {
+                    apply_default_zoom(app);
                 }
                 if patch.get("privacy").is_some() {
                     let youtube = app.settings.privacy.youtube_ads_blocked();
@@ -2796,6 +2839,10 @@ fn apply_settings_patch(s: &mut Settings, patch: &serde_json::Value) {
         }
     }
     if let Some(sites) = patch.get("sites") {
+        if let Some(v) = sites.get("default_zoom").and_then(|x| x.as_u64()) {
+            s.sites.default_zoom =
+                lethe_core::settings::normalize_zoom_pct(u16::try_from(v).unwrap_or(u16::MAX));
+        }
         let get = |k: &str| sites.get(k).and_then(|x| x.as_bool());
         if let Some(b) = get("block_camera") {
             s.sites.block_camera = b;

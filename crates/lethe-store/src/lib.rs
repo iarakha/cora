@@ -579,6 +579,16 @@ impl Store {
         site_data::set_site_zoom(&self.conn, origin, zoom)
     }
 
+    /// The zoom saved for `origin`, or `None` when it follows the default zoom.
+    pub fn get_saved_site_zoom(&self, origin: &str) -> Result<Option<f64>, Error> {
+        site_data::get_saved_site_zoom(&self.conn, origin)
+    }
+
+    /// Save a zoom; one equal to `default` is removed instead, so the site follows the default.
+    pub fn set_site_zoom_from(&self, origin: &str, zoom: f64, default: f64) -> Result<f64, Error> {
+        site_data::set_site_zoom_from(&self.conn, origin, zoom, default)
+    }
+
     pub fn is_blocker_exempt(&self, host: &str) -> Result<bool, Error> {
         site_data::is_blocker_exempt(&self.conn, host)
     }
@@ -588,7 +598,7 @@ impl Store {
     }
 
     /// Sites with a stored answer or zoom: (origin, answers that are not Ask, zoom).
-    pub fn list_changed_sites(&self) -> Result<Vec<(String, Vec<SitePermissionRow>, f64)>, Error> {
+    pub fn list_changed_sites(&self) -> Result<Vec<site_data::ChangedSite>, Error> {
         site_data::list_changed_sites(&self.conn)
     }
 
@@ -671,7 +681,8 @@ mod tests {
         assert_eq!(sites[0].0, a);
         assert_eq!(sites[0].1.len(), 1);
         assert_eq!(sites[0].1[0].permission, PermissionKind::Camera);
-        assert!((sites[0].2 - 1.0).abs() < f64::EPSILON);
+        assert!(sites[0].2.is_none());
+        assert!((sites[1].2.unwrap() - 1.25).abs() < 0.001);
         assert_eq!(sites[1].0, "https://b.example");
         assert!(sites[1].1.is_empty());
         s.reset_site(a).unwrap();
@@ -785,6 +796,11 @@ mod tests {
 
         s.set_site_zoom("https://x.test", 1.25).unwrap();
         assert!((s.get_site_zoom("https://x.test").unwrap() - 1.25).abs() < 0.001);
+        // With a default of 125%, 100% is the site's own choice and 125% is the default.
+        s.set_site_zoom_from("https://x.test", 1.0, 1.25).unwrap();
+        assert_eq!(s.get_saved_site_zoom("https://x.test").unwrap(), Some(1.0));
+        s.set_site_zoom_from("https://x.test", 1.25, 1.25).unwrap();
+        assert_eq!(s.get_saved_site_zoom("https://x.test").unwrap(), None);
 
         s.set_blocker_exempt("x.test", true).unwrap();
         assert!(s.is_blocker_exempt("X.TEST").unwrap());

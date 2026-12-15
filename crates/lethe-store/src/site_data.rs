@@ -177,14 +177,41 @@ pub fn get_site_zoom(conn: &Connection, origin: &str) -> Result<f64, Error> {
     Ok(z.unwrap_or(1.0).clamp(0.25, 5.0))
 }
 
+/// A site in Settings > Sites: its origin, the answers that are not Ask, and its own zoom (`None`
+/// when it follows the default zoom).
+pub type ChangedSite = (String, Vec<SitePermissionRow>, Option<f64>);
+
+/// The zoom saved for `origin`, or `None` when it uses the default zoom.
+pub fn get_saved_site_zoom(conn: &Connection, origin: &str) -> Result<Option<f64>, Error> {
+    let z: Option<f64> = conn
+        .query_row(
+            "SELECT zoom FROM site_zoom WHERE origin = ?1",
+            params![origin.trim()],
+            |r| r.get(0),
+        )
+        .ok();
+    Ok(z.map(|z| z.clamp(0.25, 5.0)))
+}
+
 pub fn set_site_zoom(conn: &Connection, origin: &str, zoom: f64) -> Result<f64, Error> {
+    set_site_zoom_from(conn, origin, zoom, 1.0)
+}
+
+/// Save `zoom` for `origin`; a zoom equal to `default` (Settings > Sites) is not saved, so the site
+/// follows the default when it changes.
+pub fn set_site_zoom_from(
+    conn: &Connection,
+    origin: &str,
+    zoom: f64,
+    default: f64,
+) -> Result<f64, Error> {
     let clean = zoom.clamp(0.25, 5.0);
-    if (clean - 1.0).abs() < 0.001 {
+    if (clean - default).abs() < 0.001 {
         conn.execute(
             "DELETE FROM site_zoom WHERE origin = ?1",
             params![origin.trim()],
         )?;
-        return Ok(1.0);
+        return Ok(clean);
     }
     conn.execute(
         "INSERT INTO site_zoom (origin, zoom) VALUES (?1, ?2)
@@ -224,11 +251,9 @@ pub fn set_blocker_exempt(conn: &Connection, host: &str, exempt: bool) -> Result
     Ok(())
 }
 
-/// Sites with a stored answer or zoom (U-27 Sites): (origin, answers that are not Ask, zoom).
+/// Sites with a stored answer or zoom (U-27 Sites): (origin, answers that are not Ask, own zoom).
 /// Answers given to embedded sites ("<embedded>^<top>") are left to Site info.
-pub fn list_changed_sites(
-    conn: &Connection,
-) -> Result<Vec<(String, Vec<SitePermissionRow>, f64)>, Error> {
+pub fn list_changed_sites(conn: &Connection) -> Result<Vec<ChangedSite>, Error> {
     let mut st = conn.prepare(
         "SELECT origin FROM site_permissions WHERE instr(origin, '^') = 0
          UNION SELECT origin FROM site_zoom
@@ -243,7 +268,7 @@ pub fn list_changed_sites(
             .into_iter()
             .filter(|r| r.decision != PermissionDecision::Ask)
             .collect();
-        let zoom = get_site_zoom(conn, &origin)?;
+        let zoom = get_saved_site_zoom(conn, &origin)?;
         out.push((origin, answers, zoom));
     }
     Ok(out)

@@ -237,13 +237,14 @@ impl WindowState {
         }
     }
 
-    /// The zoom to use for `origin`: this private window's own choice, else the saved one.
-    pub(crate) fn site_zoom(&self, store: Option<&Store>, origin: &str) -> f64 {
+    /// The zoom to use for `origin`: this private window's own choice, else the saved one, else
+    /// the default zoom from Settings > Sites.
+    pub(crate) fn site_zoom(&self, store: Option<&Store>, origin: &str, default: f64) -> f64 {
         self.private_zoom
             .get(origin)
             .copied()
-            .or_else(|| store.and_then(|s| s.get_site_zoom(origin).ok()))
-            .unwrap_or(1.0)
+            .or_else(|| store.and_then(|s| s.get_saved_site_zoom(origin).ok().flatten()))
+            .unwrap_or(default)
     }
 
     /// Move tabs unused for `days` days into the archive (FR-TAB-16). Pinned tabs, the active tab,
@@ -1228,6 +1229,8 @@ impl App {
             return;
         };
         let focused = self.focused_window == Some(wid);
+        let default_pct =
+            lethe_core::settings::normalize_zoom_pct(self.settings.sites.default_zoom);
         match action {
             MenuAction::NewPrivateWindow => {
                 if let Err(e) = handlers::create_private_window(self, target) {
@@ -1432,19 +1435,25 @@ impl App {
             }
             MenuAction::ZoomIn => {
                 if let Some(win) = self.windows.get_mut(&wid) {
-                    handlers::step_zoom(win, self.store.as_ref(), None, 10);
+                    handlers::step_zoom(win, self.store.as_ref(), default_pct, None, 10);
                 }
                 return;
             }
             MenuAction::ZoomOut => {
                 if let Some(win) = self.windows.get_mut(&wid) {
-                    handlers::step_zoom(win, self.store.as_ref(), None, -10);
+                    handlers::step_zoom(win, self.store.as_ref(), default_pct, None, -10);
                 }
                 return;
             }
             MenuAction::ZoomReset => {
                 if let Some(win) = self.windows.get_mut(&wid) {
-                    handlers::step_zoom(win, self.store.as_ref(), Some(100), 0);
+                    handlers::step_zoom(
+                        win,
+                        self.store.as_ref(),
+                        default_pct,
+                        Some(default_pct),
+                        0,
+                    );
                 }
                 return;
             }
@@ -2854,6 +2863,7 @@ fn main() -> anyhow::Result<()> {
                     let is_private = app.windows.get(&wid).is_some_and(|w| w.private);
                     let content_blocking = app.settings.privacy.content_blocking;
                     let spellcheck = app.settings.general.spellcheck;
+                    let default_zoom = app.settings.sites.default_zoom_factor();
                     if let Some(win) = app.windows.get_mut(&wid) {
                         win.tab_errors.remove(&tab);
                         if !started {
@@ -2870,7 +2880,7 @@ fn main() -> anyhow::Result<()> {
                             }
                             let (origin, host) = handlers::origin_and_host(&url);
                             if let Some(ref s) = app.store {
-                                let zoom = win.site_zoom(Some(s), &origin);
+                                let zoom = win.site_zoom(Some(s), &origin, default_zoom);
                                 let _ = win.views.set_tab_zoom(tab, zoom);
                                 let exempt = s.is_blocker_exempt(&host).unwrap_or(false);
                                 let _ =

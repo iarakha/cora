@@ -282,11 +282,44 @@ pub struct UpdateSettings {
 
 /// What a site that was never answered gets for camera, microphone and location (U-27 Sites).
 /// Off asks, as before; on refuses without asking. A site's own answer always wins.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SiteDefaults {
     pub block_camera: bool,
     pub block_microphone: bool,
     pub block_location: bool,
+    /// Zoom, in percent, for every site without its own (U-27). 100 by default.
+    #[serde(default = "default_zoom_pct")]
+    pub default_zoom: u16,
+}
+
+/// The zoom choices offered for the default zoom, in percent.
+pub const ZOOM_LEVELS: [u16; 13] = [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300];
+
+fn default_zoom_pct() -> u16 {
+    100
+}
+
+impl Default for SiteDefaults {
+    fn default() -> Self {
+        Self {
+            block_camera: false,
+            block_microphone: false,
+            block_location: false,
+            default_zoom: default_zoom_pct(),
+        }
+    }
+}
+
+impl SiteDefaults {
+    /// The default zoom as a page zoom factor (1.0 is 100%).
+    pub fn default_zoom_factor(&self) -> f64 {
+        f64::from(normalize_zoom_pct(self.default_zoom)) / 100.0
+    }
+}
+
+/// A zoom percentage kept within what pages accept (50 to 300).
+pub fn normalize_zoom_pct(pct: u16) -> u16 {
+    pct.clamp(50, 300)
 }
 
 /// Password manager choices (FR-SEC-07). No secrets are kept here.
@@ -557,10 +590,8 @@ impl Settings {
             "block_microphone = {}\n",
             self.sites.block_microphone
         ));
-        out.push_str(&format!(
-            "block_location = {}\n\n",
-            self.sites.block_location
-        ));
+        out.push_str(&format!("block_location = {}\n", self.sites.block_location));
+        out.push_str(&format!("default_zoom = {}\n\n", self.sites.default_zoom));
 
         out.push_str("[performance]\n");
         out.push_str(&format!(
@@ -859,6 +890,10 @@ fn apply_kv(s: &mut Settings, section: &str, key: &str, val: &str, warnings: &mu
                 s.sites.block_microphone = b;
             }
         }
+        ("sites", "default_zoom") => match val.trim().parse::<u16>() {
+            Ok(v) => s.sites.default_zoom = normalize_zoom_pct(v),
+            Err(_) => warnings.push("invalid sites.default_zoom; using default".into()),
+        },
         ("sites", "block_location") => {
             if let Some(b) = parse_bool(val) {
                 s.sites.block_location = b;
@@ -1031,6 +1066,21 @@ mod tests {
         let bad = Settings::from_toml_str("[general]\ndeveloper_mode = \"yes\"\n");
         assert!(!bad.settings.general.developer_mode);
         assert!(!bad.warnings.is_empty());
+    }
+
+    #[test]
+    fn default_zoom_roundtrips_and_clamps() {
+        let mut s = Settings::default();
+        assert_eq!(s.sites.default_zoom, 100);
+        assert!((s.sites.default_zoom_factor() - 1.0).abs() < f64::EPSILON);
+        s.sites.default_zoom = 125;
+        let back = Settings::from_toml_str(&s.to_toml_string()).settings;
+        assert_eq!(back.sites.default_zoom, 125);
+        let wild = Settings::from_toml_str("[sites]\ndefault_zoom = 900\n").settings;
+        assert_eq!(wild.sites.default_zoom, 300);
+        let bad = Settings::from_toml_str("[sites]\ndefault_zoom = big\n");
+        assert_eq!(bad.settings.sites.default_zoom, 100);
+        assert!(ZOOM_LEVELS.contains(&100));
     }
 
     #[test]

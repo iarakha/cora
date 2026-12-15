@@ -407,6 +407,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 certificate: None,
                                 cookie_count: 1,
                                 zoom_pct: 125,
+                                default_zoom_pct: 100,
                                 blocker_enabled: true,
                                 blocker_exempt: false,
                                 permissions: vec![SitePermissionView {
@@ -436,7 +437,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     const modal = document.getElementById('panel-modal');
                                     const zoom125 = modal.textContent.includes('Zoom (125%)');
                                     // Certificate facts in Site info (FR-SEC-01).
-                                    window.lethe.onEvent({ type: 'site_info', origin: 'https://a.example', host: 'a.example', security: 'secure', cert_summary: 'Verified', certificate: { subject: 'a.example', issuer: 'Fixture CA', valid_from_ms: 1700000000000, valid_until_ms: 1800000000000, names: 3, fingerprint: 'AA:BB' }, cookie_count: 0, zoom_pct: 100, blocker_enabled: true, blocker_exempt: false, permissions: [] });
+                                    window.lethe.onEvent({ type: 'site_info', origin: 'https://a.example', host: 'a.example', security: 'secure', cert_summary: 'Verified', certificate: { subject: 'a.example', issuer: 'Fixture CA', valid_from_ms: 1700000000000, valid_until_ms: 1800000000000, names: 3, fingerprint: 'AA:BB' }, cookie_count: 0, zoom_pct: 100, default_zoom_pct: 100, blocker_enabled: true, blocker_exempt: false, permissions: [] });
                                     const certRows = modal.querySelectorAll('.cert-row').length;
                                     const certNames = modal.textContent.includes('a.example (+2 more)');
                                     const showFp = [...modal.querySelectorAll('.cert-block button')].find((b) => b.textContent === 'Show fingerprint');
