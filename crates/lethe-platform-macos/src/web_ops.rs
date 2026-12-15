@@ -277,13 +277,91 @@ pub fn save_html_to_downloads(title: &str, html: &str) -> Result<PathBuf, String
 }
 
 /// Chromium browsers Lethe can import from: id, name, data folder under Application Support.
-const CHROMIUM_BROWSERS: [(&str, &str, &str); 5] = [
+const CHROMIUM_BROWSERS: [(&str, &str, &str); 11] = [
     ("chrome", "Google Chrome", "Google/Chrome"),
     ("dia", "Dia", "Dia/User Data"),
     ("brave", "Brave", "BraveSoftware/Brave-Browser"),
     ("edge", "Microsoft Edge", "Microsoft Edge"),
     ("arc", "Arc", "Arc/User Data"),
+    ("vivaldi", "Vivaldi", "Vivaldi"),
+    // Opera keeps its one profile in the data folder itself.
+    ("opera", "Opera", "com.operasoftware.Opera"),
+    ("opera_gx", "Opera GX", "com.operasoftware.OperaGX"),
+    ("chromium", "Chromium", "Chromium"),
+    ("chrome_beta", "Google Chrome Beta", "Google/Chrome Beta"),
+    (
+        "chrome_canary",
+        "Google Chrome Canary",
+        "Google/Chrome Canary",
+    ),
 ];
+
+/// Gecko browsers (U-26): id, name, folder under Application Support that holds `Profiles`.
+const GECKO_BROWSERS: [(&str, &str, &str); 4] = [
+    ("firefox", "Firefox", "Firefox"),
+    ("zen", "Zen", "zen"),
+    ("librewolf", "LibreWolf", "librewolf"),
+    ("floorp", "Floorp", "Floorp"),
+];
+
+/// Safari and Safari Technology Preview: id, name, folder under Library.
+const SAFARI_BROWSERS: [(&str, &str, &str); 2] = [
+    ("safari", "Safari", "Safari"),
+    (
+        "safari_tp",
+        "Safari Technology Preview",
+        "SafariTechnologyPreview",
+    ),
+];
+
+fn gecko_browser(source: &str) -> Option<(&'static str, &'static str)> {
+    GECKO_BROWSERS
+        .iter()
+        .find(|(id, ..)| *id == source)
+        .map(|(_, name, folder)| (*name, *folder))
+}
+
+fn safari_browser(source: &str) -> Option<(&'static str, &'static str)> {
+    SAFARI_BROWSERS
+        .iter()
+        .find(|(id, ..)| *id == source)
+        .map(|(_, name, folder)| (*name, *folder))
+}
+
+/// Firefox, Zen and the like keep bookmarks and history in each profile's `places.sqlite`.
+pub fn is_gecko(source: &str) -> bool {
+    gecko_browser(source).is_some()
+}
+
+/// Safari and Safari Technology Preview share one history format.
+pub fn is_safari(source: &str) -> bool {
+    safari_browser(source).is_some()
+}
+
+fn gecko_places_in(lib: &std::path::Path, folder: &str) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(
+        lib.join("Application Support")
+            .join(folder)
+            .join("Profiles"),
+    ) else {
+        return Vec::new();
+    };
+    let mut found: Vec<PathBuf> = entries
+        .filter_map(Result::ok)
+        .map(|entry| entry.path().join("places.sqlite"))
+        .filter(|p| p.is_file())
+        .collect();
+    found.sort();
+    found
+}
+
+/// The `places.sqlite` of every profile of a Gecko browser.
+pub fn gecko_places_files(source: &str) -> Vec<PathBuf> {
+    match (library(), gecko_browser(source)) {
+        (Some(lib), Some((_, folder))) => gecko_places_in(&lib, folder),
+        _ => Vec::new(),
+    }
+}
 
 /// A place the Import screens can offer (`FR-BKM-03`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -291,6 +369,8 @@ pub struct ImportSource {
     pub id: &'static str,
     pub name: &'static str,
     pub detail: String,
+    /// macOS keeps Lethe out of its files; only an exported file can be imported.
+    pub blocked: bool,
 }
 
 /// Folder names from the top level down, title, address.
@@ -309,7 +389,8 @@ fn chromium_browser(source: &str) -> Option<(&'static str, &'static str)> {
 
 /// The `Default` and `Profile N` folders of a Chromium browser.
 fn profile_folders(lib: &std::path::Path, folder: &str) -> Vec<PathBuf> {
-    let Ok(entries) = std::fs::read_dir(lib.join("Application Support").join(folder)) else {
+    let root = lib.join("Application Support").join(folder);
+    let Ok(entries) = std::fs::read_dir(&root) else {
         return Vec::new();
     };
     let mut found: Vec<PathBuf> = entries
@@ -322,6 +403,10 @@ fn profile_folders(lib: &std::path::Path, folder: &str) -> Vec<PathBuf> {
         .map(|entry| entry.path())
         .collect();
     found.sort();
+    // Opera has no profile folders: its data folder is the profile.
+    if found.is_empty() && (root.join("Bookmarks").is_file() || root.join("History").is_file()) {
+        found.push(root);
+    }
     found
 }
 
@@ -372,23 +457,53 @@ fn import_sources_in(lib: &std::path::Path) -> Vec<ImportSource> {
             1 => "1 bookmark".to_owned(),
             n => format!("{n} bookmarks"),
         };
-        sources.push(ImportSource { id, name, detail });
+        sources.push(ImportSource {
+            id,
+            name,
+            detail,
+            blocked: false,
+        });
     }
-    // Opening is the test: macOS refuses without Full Disk Access although the file is there.
-    let safari = std::fs::File::open(lib.join("Safari/Bookmarks.plist")).is_ok();
-    sources.push(ImportSource {
-        id: "safari",
-        name: "Safari",
-        detail: if safari {
-            "Bookmarks".to_owned()
+    for (id, name, folder) in GECKO_BROWSERS {
+        let places = gecko_places_in(lib, folder);
+        if places.is_empty() {
+            continue;
+        }
+        let detail = if places.len() == 1 {
+            "Bookmarks and history".to_owned()
         } else {
-            "macOS blocks this: export from Safari, then pick the file".to_owned()
-        },
-    });
+            format!("Bookmarks and history from {} profiles", places.len())
+        };
+        sources.push(ImportSource {
+            id,
+            name,
+            detail,
+            blocked: false,
+        });
+    }
+    for (id, name, folder) in SAFARI_BROWSERS {
+        // Safari is always offered; the preview only when it is on this Mac.
+        if id != "safari" && !lib.join(folder).is_dir() {
+            continue;
+        }
+        // Opening is the test: macOS refuses without Full Disk Access although the file is there.
+        let readable = std::fs::File::open(lib.join(folder).join("Bookmarks.plist")).is_ok();
+        sources.push(ImportSource {
+            id,
+            name,
+            detail: if readable {
+                "Bookmarks".to_owned()
+            } else {
+                format!("macOS blocks this: export from {name}, then pick the file")
+            },
+            blocked: !readable,
+        });
+    }
     sources.push(ImportSource {
         id: "file",
         name: "Bookmarks file",
         detail: "HTML exported from any browser".to_owned(),
+        blocked: false,
     });
     sources
 }
@@ -405,7 +520,10 @@ pub struct BrowserProfile {
 }
 
 pub fn browser_name(source: &str) -> Option<&'static str> {
-    chromium_browser(source).map(|(name, _)| name)
+    chromium_browser(source)
+        .or_else(|| gecko_browser(source))
+        .or_else(|| safari_browser(source))
+        .map(|(name, _)| name)
 }
 
 /// The profiles of a Chromium browser that hold bookmarks or history.
@@ -475,18 +593,20 @@ pub fn import_bookmarks(source: &str) -> Result<Imported, String> {
         return chromium_bookmarks(&profile_folders(&lib, folder))
             .unwrap_or_else(|| Err(format!("{name} has no bookmarks on this Mac")));
     }
-    if source != "safari" {
+    let Some((name, folder)) = safari_browser(source) else {
         return Err(format!("Unsupported import source: {source}"));
-    }
-    const BLOCKED: &str = "macOS does not let Lethe read Safari's bookmarks. In Safari, export them \
-        from the File menu, then import that HTML file here";
-    let p = lib.join("Safari/Bookmarks.plist");
+    };
+    let blocked = format!(
+        "macOS does not let Lethe read {name}'s bookmarks. In {name}, export them from the File menu, \
+         then import that HTML file here"
+    );
+    let p = lib.join(folder).join("Bookmarks.plist");
     let out = Command::new("/usr/bin/plutil")
         .args(["-convert", "json", "-o", "-", p.to_string_lossy().as_ref()])
         .output()
         .map_err(|e| format!("plutil failed: {e}"))?;
     if !out.status.success() {
-        return Err(BLOCKED.into());
+        return Err(blocked);
     }
     let val: serde_json::Value =
         serde_json::from_slice(&out.stdout).map_err(|e| format!("invalid Safari JSON: {e}"))?;
@@ -500,8 +620,11 @@ pub fn history_files(source: &str) -> Vec<PathBuf> {
     let Some(lib) = library() else {
         return Vec::new();
     };
-    if source == "safari" {
-        return vec![lib.join("Safari/History.db")];
+    if let Some((_, folder)) = safari_browser(source) {
+        return vec![lib.join(folder).join("History.db")];
+    }
+    if let Some((_, folder)) = gecko_browser(source) {
+        return gecko_places_in(&lib, folder);
     }
     chromium_browser(source).map_or_else(Vec::new, |(_, folder)| {
         profile_folders(&lib, folder)
@@ -814,6 +937,30 @@ mod import_tests {
         );
         assert!(profile_path(&lib, "dia", "Default").is_some());
         assert!(profile_path(&lib, "dia", "../Default").is_none());
+        std::fs::remove_dir_all(&lib)?;
+        Ok(())
+    }
+
+    #[test]
+    fn opera_gecko_and_the_safari_preview_are_found() -> std::io::Result<()> {
+        let lib = std::env::temp_dir().join(format!("lethe-import-more-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&lib);
+        let opera = lib.join("Application Support/com.operasoftware.Opera");
+        std::fs::create_dir_all(&opera)?;
+        std::fs::write(opera.join("Bookmarks"), bookmarks(&["https://o.test/"]))?;
+        let zen = lib.join("Application Support/zen/Profiles/abc.Default (release)");
+        std::fs::create_dir_all(&zen)?;
+        std::fs::write(zen.join("places.sqlite"), b"")?;
+        std::fs::create_dir_all(lib.join("SafariTechnologyPreview"))?;
+        let sources = import_sources_in(&lib);
+        let ids: Vec<&str> = sources.iter().map(|s| s.id).collect();
+        assert_eq!(ids, ["opera", "zen", "safari", "safari_tp", "file"]);
+        assert_eq!(sources[0].detail, "1 bookmark");
+        assert!(sources[2].blocked && sources[3].blocked);
+        assert!(sources[3].detail.contains("Safari Technology Preview"));
+        assert!(!sources[1].blocked);
+        assert_eq!(gecko_places_in(&lib, "zen").len(), 1);
+        assert!(is_gecko("zen") && !is_gecko("chrome") && is_safari("safari_tp"));
         std::fs::remove_dir_all(&lib)?;
         Ok(())
     }

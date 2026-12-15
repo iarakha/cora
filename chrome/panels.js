@@ -971,7 +971,15 @@
         const withHistory = run.history !== null && run.history !== undefined;
         hint = `${run.imported} imported${run.already ? ` · ${run.already} already here` : ""}${withHistory ? ` · ${run.history} history entries` : ""}`;
       } else if (mine) hint = `Not imported: ${run.error}`;
-      const btn = mkButton(mine && run.status === "running" ? "Importing…" : "Import", "ghost", () => {
+      // macOS keeps Lethe out of Safari's files: the row offers the exported file instead (U-26).
+      const label = mine && run.status === "running" ? "Importing…" : src.blocked ? "Choose exported file…" : "Import";
+      const btn = mkButton(label, "ghost", () => {
+        if (src.blocked) {
+          state.importState = { source: "file", status: "running", imported: 0, error: null };
+          sendFn("bookmarks_import", { source: "file", history: false });
+          renderCurrentPanel();
+          return;
+        }
         if (src.profiles?.length) {
           showImportDialog(src);
           return;
@@ -983,7 +991,11 @@
       btn.disabled = Boolean(run && run.status === "running");
       const row = mkRow(src.name, hint, btn);
       if (mine && run.status === "failed") row.querySelector(".setting-row-hint")?.classList.add("danger");
+      if (src.blocked) row.classList.add("is-dim");
       from.appendChild(row);
+    }
+    if (state.importSources.length) {
+      from.appendChild(mkRow("Don’t see your browser?", "Export its bookmarks as an HTML file, then import it with Bookmarks file."));
     }
     const choice = historyChoice();
     choice.classList.add("settings-import-history");
@@ -2582,7 +2594,10 @@
       page.append(list, historyChoice());
       actions.append(
         plain("Skip for now", () => go(1)),
-        next("Import", () => startImport(state.onboardingSource)),
+        next("Import", () => {
+          const picked = state.importSources.find((s) => s.id === state.onboardingSource);
+          startImport(picked && picked.blocked ? "file" : state.onboardingSource);
+        }),
       );
       page.appendChild(actions);
     } else if (step === 3) {

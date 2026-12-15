@@ -1158,6 +1158,8 @@ fn import_from_browser(
             return;
         };
         read_bookmarks_file(&path)
+    } else if web_ops::is_gecko(source) {
+        read_gecko_bookmarks(app, source)
     } else {
         web_ops::import_bookmarks(source)
     };
@@ -1299,6 +1301,7 @@ fn push_import_sources(app: &App, wid: WindowId) {
                 id: s.id.to_owned(),
                 name: s.name.to_owned(),
                 detail: s.detail,
+                blocked: s.blocked,
                 profiles,
             }
         })
@@ -1491,8 +1494,39 @@ fn read_bookmarks_file(path: &Path) -> Result<Vec<(Vec<String>, String, String)>
         .collect())
 }
 
+/// Bookmarks of every profile of Firefox, Zen and the like (U-26), each address once.
+fn read_gecko_bookmarks(
+    app: &App,
+    source: &str,
+) -> Result<Vec<(Vec<String>, String, String)>, String> {
+    let name = web_ops::browser_name(source).unwrap_or(source);
+    let files = web_ops::gecko_places_files(source);
+    if files.is_empty() {
+        return Err(format!("{name} has no bookmarks on this Mac"));
+    }
+    // The copy holds browsing data, so it stays inside Lethe's own folder until removed.
+    let scratch = app.settings_path.with_file_name("import-tmp");
+    let mut items = Vec::new();
+    let mut read_any = false;
+    for file in files {
+        match lethe_store::import::read_firefox_bookmarks(&file, &scratch) {
+            Ok(found) => {
+                read_any = true;
+                items.extend(found);
+            }
+            Err(e) => tracing::warn!(%e, "gecko bookmarks not read"),
+        }
+    }
+    if !read_any {
+        return Err(format!("Could not read {name}'s bookmarks"));
+    }
+    let mut seen = std::collections::HashSet::new();
+    items.retain(|(_, _, url)| seen.insert(url.clone()));
+    Ok(items)
+}
+
 fn history_unreadable(source: &str) -> &'static str {
-    if source == "safari" {
+    if web_ops::is_safari(source) {
         "History could not be read (Safari needs Full Disk Access)"
     } else {
         "History could not be read"
@@ -1514,8 +1548,10 @@ fn add_history(
     scratch: &Path,
 ) -> Result<usize, String> {
     use lethe_store::import::{HistoryFormat, read_history};
-    let format = if source == "safari" {
+    let format = if web_ops::is_safari(source) {
         HistoryFormat::Safari
+    } else if web_ops::is_gecko(source) {
+        HistoryFormat::Firefox
     } else {
         HistoryFormat::Chromium
     };

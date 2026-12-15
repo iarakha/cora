@@ -563,6 +563,8 @@ pub struct ImportSourceView {
     pub id: String,
     pub name: String,
     pub detail: String,
+    /// macOS keeps Lethe out of this browser's files; only an exported file can be imported.
+    pub blocked: bool,
     /// Filled when the browser has several profiles that can go into profiles of their own.
     pub profiles: Vec<ImportProfileView>,
 }

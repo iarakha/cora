@@ -18,8 +18,10 @@ const APPLE_EPOCH_S: i64 = 978_307_200;
 pub enum HistoryFormat {
     /// Chrome, Arc and other Chromium browsers (`History`).
     Chromium,
-    /// Safari (`History.db`).
+    /// Safari and Safari Technology Preview (`History.db`).
     Safari,
+    /// Firefox, Zen and other Gecko browsers (`places.sqlite`).
+    Firefox,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -43,12 +45,8 @@ pub fn read_history(
     result
 }
 
-fn copy_and_read(
-    format: HistoryFormat,
-    file: &Path,
-    scratch: &Path,
-    now_ms: i64,
-) -> Result<Vec<ImportedVisit>, Error> {
+/// A copy of `file` with its logs, opened from `scratch`.
+fn open_copy(file: &Path, scratch: &Path) -> Result<Connection, Error> {
     fs::create_dir_all(scratch)?;
     let copy = scratch.join("history.db");
     fs::copy(file, &copy)?;
@@ -58,7 +56,16 @@ fn copy_and_read(
         log.push(suffix);
         let _ = fs::copy(&log, scratch.join(format!("history.db{suffix}")));
     }
-    let conn = Connection::open(&copy)?;
+    Ok(Connection::open(&copy)?)
+}
+
+fn copy_and_read(
+    format: HistoryFormat,
+    file: &Path,
+    scratch: &Path,
+    now_ms: i64,
+) -> Result<Vec<ImportedVisit>, Error> {
+    let conn = open_copy(file, scratch)?;
     let oldest_ms = now_ms.saturating_sub(MAX_AGE_DAYS * 86_400_000);
     let (sql, since) = match format {
         HistoryFormat::Chromium => (
@@ -73,6 +80,12 @@ fn copy_and_read(
              FROM history_visits v JOIN history_items i ON i.id = v.history_item
              WHERE v.visit_time >= ?1 ORDER BY v.visit_time DESC",
             oldest_ms / 1000 - APPLE_EPOCH_S,
+        ),
+        // Gecko keeps microseconds since the Unix epoch.
+        HistoryFormat::Firefox => (
+            "SELECT url, title, last_visit_date, visit_count FROM moz_places
+             WHERE hidden = 0 AND last_visit_date >= ?1 ORDER BY last_visit_date DESC",
+            oldest_ms.saturating_mul(1000),
         ),
     };
     let mut statement = conn.prepare(sql)?;
@@ -98,6 +111,7 @@ fn copy_and_read(
             visited_at_ms: match format {
                 HistoryFormat::Chromium => (at - CHROMIUM_EPOCH_US) / 1000,
                 HistoryFormat::Safari => (at + APPLE_EPOCH_S) * 1000,
+                HistoryFormat::Firefox => at / 1000,
             },
             visit_count: visit_count.max(1),
             url,
@@ -106,6 +120,101 @@ fn copy_and_read(
             break;
         }
     }
+    Ok(out)
+}
+
+/// Folder names from the top level down, title, address.
+pub type ImportedBookmark = (Vec<String>, String, String);
+
+/// Bookmarks of a Gecko browser's `places.sqlite` (U-26). The toolbar is the top level, as the
+/// bookmarks bar of other browsers; the menu, other and mobile bookmarks become folders.
+pub fn read_firefox_bookmarks(file: &Path, scratch: &Path) -> Result<Vec<ImportedBookmark>, Error> {
+    let _ = fs::remove_dir_all(scratch);
+    let result = open_copy(file, scratch).and_then(|conn| firefox_bookmarks(&conn));
+    let _ = fs::remove_dir_all(scratch);
+    result
+}
+
+fn firefox_bookmarks(conn: &Connection) -> Result<Vec<ImportedBookmark>, Error> {
+    struct Node {
+        id: i64,
+        parent: i64,
+        kind: i64,
+        title: String,
+        guid: String,
+        url: Option<String>,
+    }
+    let mut statement = conn.prepare(
+        "SELECT b.id, b.parent, b.type, COALESCE(b.title, ''), COALESCE(b.guid, ''), p.url
+         FROM moz_bookmarks b LEFT JOIN moz_places p ON p.id = b.fk
+         ORDER BY b.parent, b.position",
+    )?;
+    let nodes = statement
+        .query_map([], |r| {
+            Ok(Node {
+                id: r.get(0)?,
+                parent: r.get(1)?,
+                kind: r.get(2)?,
+                title: r.get(3)?,
+                guid: r.get(4)?,
+                url: r.get(5)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut children: std::collections::HashMap<i64, Vec<&Node>> = std::collections::HashMap::new();
+    for node in &nodes {
+        children.entry(node.parent).or_default().push(node);
+    }
+    fn walk(
+        id: i64,
+        children: &std::collections::HashMap<i64, Vec<&Node>>,
+        folders: &mut Vec<String>,
+        out: &mut Vec<ImportedBookmark>,
+    ) {
+        for node in children.get(&id).into_iter().flatten() {
+            match node.kind {
+                1 => {
+                    if let Some(url) = &node.url
+                        && (url.starts_with("http://") || url.starts_with("https://"))
+                        && url.len() <= 2048
+                    {
+                        let title = if node.title.trim().is_empty() {
+                            url.clone()
+                        } else {
+                            node.title.clone()
+                        };
+                        out.push((folders.clone(), title, url.clone()));
+                    }
+                }
+                2 => {
+                    let named = !node.title.trim().is_empty();
+                    if named {
+                        folders.push(node.title.clone());
+                    }
+                    walk(node.id, children, folders, out);
+                    if named {
+                        folders.pop();
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for (guid, folder) in [
+        ("toolbar_____", None),
+        ("menu________", Some("Bookmarks Menu")),
+        ("unfiled_____", Some("Other Bookmarks")),
+        ("mobile______", Some("Mobile Bookmarks")),
+    ] {
+        let Some(root) = nodes.iter().find(|n| n.guid == guid) else {
+            continue;
+        };
+        let mut folders: Vec<String> = folder.map(str::to_owned).into_iter().collect();
+        walk(root.id, &children, &mut folders, &mut out);
+    }
+    let mut seen = HashSet::new();
+    out.retain(|(_, _, url)| seen.insert(url.clone()));
     Ok(out)
 }
 
@@ -188,6 +297,71 @@ mod tests {
         assert_eq!(visits[0].visited_at_ms, NOW_MS - DAY_MS);
         assert_eq!(visits[1].title, "http://untitled.example/");
         assert!(!scratch.exists(), "the copy must not be left behind");
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    fn firefox_places(dir: &Path) -> PathBuf {
+        let file = dir.join("places.sqlite");
+        let conn = Connection::open(&file).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE moz_places (id INTEGER PRIMARY KEY, url TEXT, title TEXT,
+               visit_count INTEGER, hidden INTEGER, last_visit_date INTEGER);
+             CREATE TABLE moz_bookmarks (id INTEGER PRIMARY KEY, type INTEGER, fk INTEGER,
+               parent INTEGER, position INTEGER, title TEXT, guid TEXT);
+             INSERT INTO moz_bookmarks VALUES (1, 2, NULL, 0, 0, '', 'root________');
+             INSERT INTO moz_bookmarks VALUES (2, 2, NULL, 1, 0, 'menu', 'menu________');
+             INSERT INTO moz_bookmarks VALUES (3, 2, NULL, 1, 1, 'toolbar', 'toolbar_____');
+             INSERT INTO moz_bookmarks VALUES (4, 2, NULL, 1, 2, 'tags', 'tags________');
+             INSERT INTO moz_bookmarks VALUES (5, 2, NULL, 1, 3, 'unfiled', 'unfiled_____');
+             INSERT INTO moz_bookmarks VALUES (6, 2, NULL, 3, 0, 'Dev', 'aaaaaaaaaaaa');
+             INSERT INTO moz_bookmarks VALUES (7, 1, 1, 6, 0, 'Rust', 'bbbbbbbbbbbb');
+             INSERT INTO moz_bookmarks VALUES (8, 1, 2, 2, 0, NULL, 'cccccccccccc');
+             INSERT INTO moz_bookmarks VALUES (9, 1, 3, 5, 0, 'Place', 'dddddddddddd');
+             INSERT INTO moz_bookmarks VALUES (10, 1, 4, 3, 1, 'About', 'eeeeeeeeeeee');",
+        )
+        .unwrap();
+        for (id, url, title, age_days, hidden) in [
+            (1, "https://www.rust-lang.org/", "Rust", 1, 0),
+            (2, "https://menu.example/", "Menu", MAX_AGE_DAYS + 5, 0),
+            (3, "place:sort=8", "Recent", 1, 0),
+            (4, "about:config", "Config", 1, 0),
+            (5, "https://hidden.example/", "Hidden", 1, 1),
+        ] {
+            conn.execute(
+                "INSERT INTO moz_places VALUES (?1, ?2, ?3, 2, ?4, ?5)",
+                params![id, url, title, hidden, (NOW_MS - age_days * DAY_MS) * 1000],
+            )
+            .unwrap();
+        }
+        file
+    }
+
+    #[test]
+    fn reads_firefox_bookmarks_with_their_folders_and_recent_history() {
+        let dir = folder("firefox");
+        let file = firefox_places(&dir);
+        let scratch = dir.join("scratch");
+        let marks = read_firefox_bookmarks(&file, &scratch).unwrap();
+        assert_eq!(
+            marks,
+            [
+                (
+                    vec!["Dev".to_owned()],
+                    "Rust".to_owned(),
+                    "https://www.rust-lang.org/".to_owned()
+                ),
+                (
+                    vec!["Bookmarks Menu".to_owned()],
+                    "https://menu.example/".to_owned(),
+                    "https://menu.example/".to_owned()
+                ),
+            ]
+        );
+        assert!(!scratch.exists());
+        let visits = read_history(HistoryFormat::Firefox, &file, &scratch, NOW_MS).unwrap();
+        let urls: Vec<_> = visits.iter().map(|v| v.url.as_str()).collect();
+        assert_eq!(urls, ["https://www.rust-lang.org/"]);
+        assert_eq!(visits[0].visited_at_ms, NOW_MS - DAY_MS);
         let _ = fs::remove_dir_all(dir);
     }
 
