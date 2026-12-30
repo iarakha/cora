@@ -3163,9 +3163,14 @@ body[data-sidebar="collapsed"] #panel-overlay.is-page {
 
 .bkm-layout {
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
+  grid-template-columns: clamp(140px, 30%, 240px) minmax(0, 1fr);
   height: 100%;
 }
+
+/* A 720 pt window leaves about 450 pt for the page: less margin, and the Import menu may wrap. */
+.bkm-layout .page-column { width: min(720px, calc(100% - 32px)); }
+.bkm-layout .page-header { flex-wrap: wrap; }
+.bkm-layout .page-header > * { min-width: 0; max-width: 100%; }
 
 .bkm-nav {
   display: flex;

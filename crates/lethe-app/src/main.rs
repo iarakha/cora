@@ -7,7 +7,7 @@ use lethe_core::{
     DEFAULT_HOME_URL, archive,
     ipc::{
         Command, ErrorInfo, Event, IpcError, Request, SecurityState, TabId, TaskRow, ToastLevel,
-        internal_page_address,
+        internal_page_address, internal_page_panel,
     },
     palette::{self, PaletteAction, SessionIndex},
     settings::{
@@ -2009,6 +2009,15 @@ impl App {
             }
             Command::TabMoveToNewWindow { .. } => unreachable!(),
             Command::Navigate { input } => {
+                if let Some(panel) = internal_page_panel(&input) {
+                    win.send_response(req.id, None);
+                    let cmd = Command::OpenPanel {
+                        panel: panel.into(),
+                        section: None,
+                    };
+                    let _ = handlers::handle_m3_m4_command(self, wid, cmd, target);
+                    return;
+                }
                 let _ = win.leave_page_overlay();
                 let Some(raw_url) = lethe_core::resolve_to_url(&input, &tpl) else {
                     error = Some(ErrorInfo {
@@ -2198,6 +2207,17 @@ impl App {
             }
             Command::PaletteExecute { action, new_tab } => {
                 let _ = win.close_modal_overlay();
+                if let PaletteAction::Navigate { ref input } = action
+                    && let Some(panel) = internal_page_panel(input)
+                {
+                    win.send_response(req.id, None);
+                    let cmd = Command::OpenPanel {
+                        panel: panel.into(),
+                        section: None,
+                    };
+                    let _ = handlers::handle_m3_m4_command(self, wid, cmd, target);
+                    return;
+                }
                 if let PaletteAction::RunCommand { ref id } = action {
                     let mapped = match id.as_str() {
                         "open_settings" => Some(Command::OpenPanel {

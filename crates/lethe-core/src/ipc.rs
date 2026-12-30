@@ -961,6 +961,21 @@ pub fn internal_page_address(panel: &str) -> Option<&'static str> {
     }
 }
 
+/// The panel a typed Lethe address stands for, the reverse of [`internal_page_address`].
+pub fn internal_page_panel(input: &str) -> Option<&'static str> {
+    let typed = input.trim().trim_end_matches('/');
+    [
+        "history",
+        "clear_data",
+        "bookmarks",
+        "archived_tabs",
+        "task_manager",
+        "passwords",
+    ]
+    .into_iter()
+    .find(|panel| internal_page_address(panel).is_some_and(|a| a.eq_ignore_ascii_case(typed)))
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
@@ -1130,5 +1145,17 @@ mod tests {
         assert_eq!(internal_page_address("clear_data"), Some("lethe://data"));
         assert_eq!(internal_page_address("settings"), None);
         assert_eq!(internal_page_address("downloads"), None);
+    }
+
+    #[test]
+    fn typed_lethe_addresses_name_their_panel() {
+        assert_eq!(
+            internal_page_panel(" lethe://tasks/ "),
+            Some("task_manager")
+        );
+        assert_eq!(internal_page_panel("Lethe://Data"), Some("clear_data"));
+        for other in ["lethe://settings", "lethe://history.example", "history"] {
+            assert_eq!(internal_page_panel(other), None, "{other}");
+        }
     }
 }

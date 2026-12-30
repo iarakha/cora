@@ -712,6 +712,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 ("FR-SET-07-ABOUT-ARCH", &["aboutArch", "updateOff"][..]),
                                 ("FR-HIS-03-CLEAR-DATA-PAGE", &["clearRange", "clearSwitches", "clearDisabled", "dataPage"][..]),
                                 ("FR-TAB-15-PANEL", &["taskPanel"][..]),
+                                ("FR-BKM-02-NARROW-PAGE", &["bkmNarrow"][..]),
                                 ("FR-SEC-07-PAGE", &["pwPage", "pwAdd", "pwConfirm"][..]),
                                 ("FR-SEC-07-REVEAL-SHOWS-ONE-ROW", &["pwReveal"][..]),
                                 ("FR-SEC-07-DIALOGS", &["pwOffer", "pwFill"][..]),
@@ -797,6 +798,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     const menu = document.querySelector('select[aria-label="Import bookmarks from"]');
                                     const bkmImport = Array.from(menu?.options || []).map((o) => o.value).join('|') === '|dia|file|restore:dia|restore:file';
                                     if (menu) { menu.value = 'dia'; menu.dispatchEvent(new Event('change')); }
+
+                                    // The page area of a 720 pt window with a 260 pt sidebar.
+                                    modal().style.width = '444px';
+                                    const inside = (node) => Boolean(node)
+                                        && node.getBoundingClientRect().right <= modal().getBoundingClientRect().right + 0.5;
+                                    const bkmScroll = modal().querySelector('.page-scroll');
+                                    const bkmNarrow = inside(menu) && inside(modal().querySelector('.page-search'))
+                                        && bkmScroll.scrollWidth <= bkmScroll.clientWidth;
+                                    modal().style.width = '';
 
                                     window.lethe.onEvent({ type: 'open_panel', panel: 'onboarding' });
                                     const onbSkip = Boolean(button('Skip')) && Boolean(button('Get started'));
@@ -899,7 +909,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         && choice('Sidebar & Tabs', 'When closing the active tab');
                                     const unnamedControls = Array.from(unnamed).slice(0, 12);
                                     const labelled = unnamed.size === 0;
-                                    return JSON.stringify({ tabChoices, labelled, unnamedControls, pwPage, pwReveal, pwConfirm, pwAdd, pwOffer, pwFill, googleDefault, aboutArch, updateOff, settingsPrivacy, clearRange, clearSwitches, clearDisabled, dataPage, aboutLinks, onbSkip, onbPrivacy, onbPolicy, bkmImport, impRunning, impFailed, impDone, taskPanel, crashDialog });
+                                    return JSON.stringify({ tabChoices, labelled, unnamedControls, pwPage, pwReveal, pwConfirm, pwAdd, pwOffer, pwFill, googleDefault, aboutArch, updateOff, settingsPrivacy, clearRange, clearSwitches, clearDisabled, dataPage, aboutLinks, onbSkip, onbPrivacy, onbPolicy, bkmImport, bkmNarrow, impRunning, impFailed, impDone, taskPanel, crashDialog });
                                 })()"#,
                                 move |res| {
                                     *slot.lock().unwrap() = Some(res);

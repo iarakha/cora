@@ -297,14 +297,20 @@ pub fn query_palette(
 
     if !q.is_empty() {
         // Only show an address when the input is one: a search goes to the chosen engine.
+        let page = crate::ipc::internal_page_panel(q).is_some();
         let subtitle = match resolve_input(q) {
             Some(Target::Url(url)) => url,
+            _ if page => "Lethe page".to_owned(),
             _ => "Search with your default engine".to_owned(),
         };
         groups.push(PaletteGroup {
             label: "Search".into(),
             items: vec![PaletteItem {
-                title: format!("Search \"{q}\""),
+                title: if page {
+                    format!("Open {q}")
+                } else {
+                    format!("Search \"{q}\"")
+                },
                 subtitle,
                 shortcut: Some("↵".into()),
                 action: PaletteAction::Navigate {
@@ -520,5 +526,12 @@ mod tests {
         )
         .unwrap();
         assert_eq!(exact_scheme.suffix, "k");
+    }
+
+    #[test]
+    fn lethe_address_is_opened_not_searched() {
+        let groups = query_palette("lethe://tasks", &[], &[], &[]);
+        assert_eq!(groups[0].items[0].title, "Open lethe://tasks");
+        assert_eq!(groups[0].items[0].subtitle, "Lethe page");
     }
 }
