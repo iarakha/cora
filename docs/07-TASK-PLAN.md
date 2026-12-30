@@ -2,7 +2,7 @@
 
 > **Naming:** the product is **Lethe**: `lethe-*` crates, `lethe://`, `Lethe.app` and `LETHE_*`. The profile lives in `Lethe/` (database `lethe.db`); support for profiles, schemes and variables of the former name was removed on 2026-12-09. The bundle identifier is `app.lethebrowser.Lethe`. The Figma variable collection keeps its original name.
 
-Version: 1.0.0 | Date: 2026-12-10 | Owner: Kay | Status: Stages 0 to 4 built; release readiness (stage 5) open
+Version: 1.0.0 | Date: 2026-12-24 | Owner: Kay | Status: Stages 0 to 4 built; release readiness (stage 5) open
 Related: 02-PRD.md (requirements), 04 and 05 (test cases), 06-PROGRESS-TRACKER.md (status)
 
 This plan gives the order of the M5 work. The Status column is a summary asked for by Kay on 2026-12-10; evidence and detail stay in 06. No dates or effort estimates are set. "Done when" always includes: listed test cases in 04/05 pass and the tracker row is updated.
@@ -27,7 +27,7 @@ These unblock later tasks and can run alongside stage 1.
 
 | Task | Work | Refs | Depends on | Done when | Status 2026-12-10 |
 |---|---|---|---|---|---|
-| T-501 | Rename code and assets to Lethe and remove all support for the former name (profile directory, database, scheme, environment variables). Bundle identifier `app.lethebrowser.Lethe`. | NFR-DIST-02, B-10 | Baseline approval | Identity and brand tests in 04/05 pass | Built. Left: repository still named `cora`, old `Cora` data folder kept, Dock/About comparison |
+| T-501 | Rename code and assets to Lethe and remove all support for the former name (profile directory, database, scheme, environment variables). Bundle identifier `app.lethebrowser.Lethe`. | NFR-DIST-02, B-10 | Baseline approval | Identity and brand tests in 04/05 pass | Built. Left: repository still named `cora`, Dock/About comparison |
 | T-507 | Native macOS window controls. Closing the last window quits Lethe at once (B-17 decided 2026-12-10: keep the built behavior; no code change, no Dock reopen). Align again with the top address bar when T-303 ships. | FR-MENU-06, B-17 | T-501 phase approval | Native functional/UI tests in 04/05 pass; the Dock reopen case TC-FR-MENU-06-04 is N/A (B-17) | Built. Manual cases not run |
 
 ## Stage 1. Rework of built features
@@ -112,6 +112,9 @@ All on branch `feat/lethe-1.0.0`, not pushed. Defects are in 06 section 9.
 | Lighter browser | Hovered-link polling only when needed (`b1ea311`), at most four background tabs awake (`272bf0f`), compared with Chrome, Safari and Twig (see 06) |
 | Default browser and import | Import from every browser on the Mac or a file (`3ef17c8`); "Make default" asks macOS, HTML files open (`52744fe`); Bookmarks button in the sidebar (`31cfab2`) |
 | Bookmarks and pins | Nested folders and a restore choice (`0722b1a`, `f6fc8c5`), bookmark tree in the sidebar (`e8b2718`), pins that survive closing (`b3d9f4d`), import by browser profile (`898c5da`), remove empty folders (`14cf11d`) |
+
+## Adjustments (08)
+U-08 to U-27 live in 08-ADJUSTMENTS.md, which holds their status. Open on 2026-12-24: U-19 (spike done, Extensions page not built), U-13, U-20, U-21 and U-25 (built, a person still has to check them).
 
 ## Remaining work
 

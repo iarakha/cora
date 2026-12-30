@@ -23,9 +23,9 @@ Tanggal: 2026-12-11. Versi: 1.0.0. Daftar kerja: hal yang perlu dibetulkan (adju
 | U-16 | Picture in Picture | Ada lewat menu dan ⌥⌘P; tidak muncul sendiri | Kotak video kecil saat video diputar, seperti frame "Picture in picture" di Figma | Enhance | Rendah | Selesai |
 | U-17 | Developer mode | Hanya View Source; Web Inspector belum diaktifkan | Developer mode yang bisa dinyalakan atau dimatikan lewat flag | Enhance | Rendah | Selesai |
 | U-18 | Blokir iklan YouTube | Pemblokir bawaan sudah ada, iklan YouTube belum tertangani. Iklannya datang dari sumber yang sama dengan video, jadi daftar blokir saja kemungkinan tidak cukup | Iklan YouTube terblokir | Enhance | Rendah | Selesai |
-| U-19 | Ekstensi, termasuk ekstensi Chrome | Belum ada. WebKit menyediakan API ekstensi mulai macOS 15.4; banyak ekstensi Chrome mungkin bisa dimuat, tidak semua, dan tidak lewat tombol Chrome Web Store. Perlu uji coba | Bisa memasang ekstensi | Cek | Rendah (usulan) | Baru |
+| U-19 | Ekstensi, termasuk ekstensi Chrome | Belum ada. WebKit menyediakan API ekstensi mulai macOS 15.4; banyak ekstensi Chrome mungkin bisa dimuat, tidak semua, dan tidak lewat tombol Chrome Web Store. Perlu uji coba | Bisa memasang ekstensi | Cek | Rendah (usulan) | Dikerjakan: spike selesai (bagian 3), halaman Extensions belum dibangun |
 | U-20 | Sidebar hanya ikon | Sidebar hanya bisa tampil penuh atau disembunyikan | Saat ditarik sampai kecil, sidebar tinggal ikon (acuan: browser Search) | Enhance | Sedang (usulan) | Dibangun (`600606b`, `fa73468`, `5ea76cb`, `d3c54ce`): menu klik kanan tab dan popover profil di mode ikon belum dicek manual |
-| U-21 | Sudut jendela saat tidak layar penuh | Radius sudut belum mengikuti jendela macOS Tahoe | Radius sudut aplikasi seperti di macOS Tahoe | Adjust | Sedang (usulan) | Baru |
+| U-21 | Sudut jendela saat tidak layar penuh | Radius sudut belum mengikuti jendela macOS Tahoe | Radius sudut aplikasi seperti di macOS Tahoe | Adjust | Sedang (usulan) | Dibangun (belum di-commit): layar penuh dan macOS di bawah 26 belum dicek |
 | U-22 | Tombol Bookmarks di bawah sidebar | Ada | Dihapus | Adjust | Rendah (usulan) | Selesai (`600606b`) |
 | U-23 | Tombol Downloads di sebelah address bar | Ada | Dihapus | Adjust | Rendah (usulan) | Selesai (`600606b`); cincin progres di ikon sidebar dibangun (`472e2f5`), belum dilihat saat unduhan berjalan |
 | U-24 | Ikon profil | Profil hanya ditandai huruf awal namanya | Tiap profil bisa memakai ikon, dengan pilihan ikon yang menarik disediakan | Enhance | Sedang (usulan) | Selesai (`e55c19f`) |
@@ -139,3 +139,11 @@ Sengaja di luar lingkup saat ini (PRD bagian 9). Pindahkan ke bagian 1 bila ingi
 - Windows dan Linux
 
 **U-27 zoom bawaan (2026-12-15):** Settings > Sites > Zoom > "Default zoom" (50–300%, bawaan 100%, `[sites] default_zoom`). Situs tanpa zoom sendiri mengikutinya, juga tab yang sudah terbuka. Zoom yang sama dengan bawaan tidak disimpan, jadi situs itu ikut bila bawaan diubah; 100% pada situs tetap tersimpan bila bawaan bukan 100%. Tombol reset (popover situs, Page actions, rincian situs) kembali ke zoom bawaan. Dicek: build dan tes. Belum dicek di aplikasi.
+
+**U-15 lebar minimum (belum di-commit):** halaman Bookmarks terpotong di jendela 720 pt. Kolom folder kini menyusut (140 sampai 240) dan menu Import boleh turun baris. Cek: `FR-BKM-02-NARROW-PAGE` di `m3_m4_verify`. Alamat `lethe://history`, `data`, `bookmarks`, `archived`, `tasks` dan `passwords` yang diketik di address bar atau palette kini membuka halamannya.
+
+**U-13 catatan:** rancangan menyebut jendela minimum 900×600, sedangkan kode memakai 720×480 agar bisa ditempel di setengah layar 1440 pt.
+
+**U-21 Yang dibangun (belum di-commit):** hanya macOS 26 ke atas. Toolbar kosong `unified` memberi radius jendela 26 (diukur), kartu halaman 18, layar penuh kembali 12 dengan toolbar disembunyikan. Tombol jendela tetap di posisi PRD §13.4. Cek: `WINDOW-CORNERS-AND-BUTTONS`, `TITLE-BAR-AREA-TAKES-CLICKS`, `CARD-RADIUS-IN-THE-CHROME` di `layout_verify`.
+
+**U-19 hasil spike (macOS 26.7.1, di luar repo):** `WKWebExtension` memuat ekstensi Manifest V3 buatan sendiri; content script dan pesan ke service worker jalan. Syaratnya: aplikasi mengimplementasikan `WKWebExtensionTab` dan `WKWebExtensionWindow` (tanpa itu pesan gagal "Tab not found"), dan `hasAccessToPrivateData` untuk tab dengan data store non-persistent. `browser.*` dicek; `chrome.*` dengan callback dan ekstensi sungguhan dari Chrome belum dicoba.

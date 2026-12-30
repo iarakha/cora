@@ -176,7 +176,7 @@ Format: ID | Requirement | Priority | Figma frame.
 ## 8. Design system reference (summary)
 - bg/base #0E0E10, bg/sidebar #141416, bg/surface #1A1A1D, bg/elevated #222226; text primary #F4F4F5; accent #F4F4F5; semantic danger/success/warning.
 - Spacing 2/4/8/12/16/24/32; radius 4/6/8/12/16/full; text styles Display (28/34, error page titles), Title, Heading, Body, Body Medium, Caption, URL.
-- Sidebar 260px; content card radius 12 (`radius/lg`) inset 8px; frame 1512x982.
+- Sidebar 260px; content card radius 12 (`radius/lg`) inset 8px; frame 1512x982. On macOS 26 or later the window has the 26 pt corners of the system's own apps and the card radius is 18; full screen and older systems keep 12 (U-21).
 
 ## 9. Out of scope (MVP) and deferred
 AI assistant/features (FR-ADV-02 dropped), Spaces and tab folders, extensions, sync, light theme, accent colors, Windows/Linux (after 1.0.0), usage telemetry and analytics (NFR-SEC-02), DevTools UI beyond engine inspector, reading mode, translation engine, ad-blocking filter list management UI.
