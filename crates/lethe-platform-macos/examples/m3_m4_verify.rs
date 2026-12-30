@@ -595,6 +595,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                         && pop.textContent.includes('Manage profiles')
                                         && pop.textContent.includes('restarts Lethe');
                                     chip.click();
+                                    Array.from(document.querySelectorAll('#panel-modal .panel-nav-item')).find((b) => b.textContent === 'Profiles')?.click();
                                     const profSwitch = Boolean(document.querySelector('#panel-modal button[aria-label="Switch to Work"]'));
                                     const profNoDeleteActive = !document.querySelector('#panel-modal button[aria-label="Delete Default"]');
                                     document.querySelector('#panel-modal button[aria-label="Delete Work"]')?.click();
