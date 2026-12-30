@@ -60,6 +60,8 @@ pub fn set_window_buttons_hidden(window: &tao::window::Window, hidden: bool) -> 
     appearance::set_window_buttons_hidden(window, hidden)
 }
 
+pub use appearance::traffic_light_offset;
+
 /// Hide or show the title-bar container (see `appearance::set_titlebar_hidden`).
 pub fn set_titlebar_hidden(window: &tao::window::Window, hidden: bool) -> Result<(), Error> {
     appearance::set_titlebar_hidden(window, hidden)
@@ -130,6 +132,9 @@ pub fn set_sidebar_width(w: f64) -> bool {
 pub const TOPBAR_H: f64 = 48.0;
 pub const CARD_INSET: f64 = 8.0;
 pub const CARD_RADIUS: f64 = 12.0;
+/// Card corners inside a macOS 26 window, whose own corners are 26 pt (U-21). `tokens.css` and
+/// `sidebar_builder` carry the same value for the card edges the chrome draws.
+pub const TAHOE_CARD_RADIUS: f64 = 18.0;
 
 const CHROME_HTML: &str = include_str!("../../../chrome/index.html");
 const CHROME_TOKENS_CSS: &str = include_str!("../../../chrome/tokens.css");
@@ -664,7 +669,16 @@ fn sidebar_builder(
 ) -> WebViewBuilder<'static> {
     let ipc_tx = tx.clone();
     let load_tx = tx;
-    WebViewBuilder::new()
+    let builder = WebViewBuilder::new();
+    // A custom property on the root, so the full-screen rule in `tokens.css` still wins.
+    let builder = if appearance::is_tahoe() {
+        builder.with_initialization_script(format!(
+            "document.documentElement.style.setProperty('--card-radius', '{TAHOE_CARD_RADIUS}px')"
+        ))
+    } else {
+        builder
+    };
+    builder
         .with_transparent(true)
         .with_background_color((0, 0, 0, 0))
         .with_custom_protocol("lethe".into(), move |_id, req| {
@@ -995,6 +1009,9 @@ impl Views {
     }
 
     fn restyle_content_cards(&self) -> Result<(), Error> {
+        if let Some(bar) = &self.toolbar {
+            appearance::apply_card_style(bar, appearance::TOP_CORNERS)?;
+        }
         let corners = self.card_corners();
         let focused = self.focused_pane.get();
         for (id, view) in &self.tabs {
@@ -1937,6 +1954,8 @@ impl Views {
             tb.set_bounds(toolbar_rect(window))?;
         }
         self.apply_content_bounds(window)?;
+        // Entering and leaving full screen changes the card radius (U-21).
+        self.restyle_content_cards()?;
         Ok(())
     }
 }

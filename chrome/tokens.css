@@ -65,6 +65,8 @@
   --radius-md: 8px;
   --radius-lg: 12px;
   --radius-xl: 16px;
+  /* The page card. The app raises it on macOS 26 (U-21). */
+  --card-radius: 12px;
   --radius-full: 999px;
 
   /* Typography (DS-08, DS-09: SF Pro Rounded via ui-rounded) */
@@ -101,3 +103,6 @@
     --color-text-tertiary: #A1A1AA;
   }
 }
+
+/* Full screen has square window corners, so the card goes back to its own radius. */
+body[data-fullscreen="true"] { --card-radius: 12px; }

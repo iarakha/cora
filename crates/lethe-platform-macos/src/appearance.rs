@@ -1,12 +1,12 @@
 //! macOS window appearance & WKWebView content-card layer styling (DS-06, DS-10).
 
-use crate::{CARD_RADIUS, Error};
+use crate::{CARD_RADIUS, Error, TAHOE_CARD_RADIUS};
 use objc2::{
     MainThreadMarker, msg_send,
     rc::Retained,
     runtime::{AnyClass, AnyObject},
 };
-use objc2_foundation::{NSNumber, NSObjectNSKeyValueCoding, ns_string};
+use objc2_foundation::{NSNumber, NSObjectNSKeyValueCoding, NSProcessInfo, ns_string};
 use objc2_web_kit::WKWebView;
 use std::ffi::c_void;
 use tao::{platform::macos::WindowExtMacOS, window::Window};
@@ -34,6 +34,34 @@ pub(crate) fn ns_color_srgb(rgba: (f64, f64, f64, f64)) -> Option<Retained<AnyOb
     }
 }
 
+/// macOS 26 gives a window with a toolbar the larger corners of its own apps (U-21).
+pub(crate) fn is_tahoe() -> bool {
+    NSProcessInfo::processInfo()
+        .operatingSystemVersion()
+        .majorVersion
+        >= 26
+}
+
+/// How much lower the window buttons have to be asked for, to stay where PRD 13.4 puts them,
+/// once the shaping toolbar is there. Measured on macOS 26.7.
+pub fn traffic_light_offset() -> f64 {
+    if is_tahoe() { 24.0 } else { 0.0 }
+}
+
+/// An empty unified toolbar, only for the window shape; the content view stays above it.
+fn add_shaping_toolbar(window: &AnyObject) {
+    let Some(cls) = AnyClass::get(c"NSToolbar") else {
+        return;
+    };
+    // SAFETY: `+new`, `setToolbar:` and `setToolbarStyle:` (3 is unified, macOS 11) on the main
+    // thread, on a live `NSWindow`.
+    unsafe {
+        let toolbar: Retained<AnyObject> = msg_send![cls, new];
+        let _: () = msg_send![window, setToolbar: &*toolbar];
+        let _: () = msg_send![window, setToolbarStyle: 3_isize];
+    }
+}
+
 /// Apply `#141416` background color to `NSWindow` so the 8 px card inset matches the sidebar.
 pub(crate) fn apply_window_appearance(window: &Window) -> Result<(), Error> {
     MainThreadMarker::new().ok_or(Error::NotMainThread)?;
@@ -47,6 +75,10 @@ pub(crate) fn apply_window_appearance(window: &Window) -> Result<(), Error> {
             let win_obj = &*(ns_win as *const AnyObject);
             let _: () = msg_send![win_obj, setBackgroundColor: &*bg];
         }
+    }
+    if is_tahoe() {
+        // SAFETY: as above, a non-null `NSWindow *` on the main thread.
+        add_shaping_toolbar(unsafe { &*(ns_win as *const AnyObject) });
     }
     Ok(())
 }
@@ -103,6 +135,11 @@ pub(crate) fn set_titlebar_hidden(window: &Window, hidden: bool) -> Result<(), E
         let Some(titlebar) = titlebar else {
             return Ok(());
         };
+        // The shaping toolbar (U-21) would otherwise keep a strip of its own in full screen.
+        let toolbar: Option<Retained<AnyObject>> = msg_send![win_obj, toolbar];
+        if let Some(toolbar) = toolbar {
+            let _: () = msg_send![&*toolbar, setVisible: !hidden];
+        }
         let container: Option<Retained<AnyObject>> = msg_send![&*titlebar, superview];
         if let Some(container) = container {
             let _: () = msg_send![&*container, setHidden: hidden];
@@ -163,7 +200,26 @@ fn set_autoresizing(wv: &WebView, mask: usize) -> Result<(), Error> {
     Ok(())
 }
 
-/// Apply rounded `CALayer` (12 px radius, masksToBounds, 1 px `#242428` subtle border) to a card `WKWebView`.
+/// 18 pt in a macOS 26 window; 12 pt in full screen, where the window has square corners, and on
+/// older systems.
+fn card_radius(view: &AnyObject) -> f64 {
+    const FULL_SCREEN: usize = 1 << 14; // NSWindowStyleMaskFullScreen
+    // SAFETY: `window` and `styleMask` are plain getters on the main thread.
+    let full_screen = unsafe {
+        let window: Option<Retained<AnyObject>> = msg_send![view, window];
+        window.is_some_and(|w| {
+            let mask: usize = msg_send![&*w, styleMask];
+            mask & FULL_SCREEN != 0
+        })
+    };
+    if is_tahoe() && !full_screen {
+        TAHOE_CARD_RADIUS
+    } else {
+        CARD_RADIUS
+    }
+}
+
+/// Apply rounded `CALayer` ( masksToBounds, 1 px `#242428` subtle border) to a card `WKWebView`.
 /// `corners` picks which corners are rounded: the content card and the page-top toolbar (FR-NAV-09)
 /// each round only their outer corners when stacked.
 pub(crate) fn apply_card_style(wv: &WebView, corners: u64) -> Result<(), Error> {
@@ -175,7 +231,7 @@ pub(crate) fn apply_card_style(wv: &WebView, corners: u64) -> Result<(), Error> 
         let _: () = msg_send![&*wk, setWantsLayer: true];
         let layer: Option<Retained<AnyObject>> = msg_send![&*wk, layer];
         if let Some(layer) = layer {
-            let _: () = msg_send![&*layer, setCornerRadius: CARD_RADIUS];
+            let _: () = msg_send![&*layer, setCornerRadius: card_radius(&wk)];
             let _: () = msg_send![&*layer, setMasksToBounds: true];
             let _: () = msg_send![&*layer, setMaskedCorners: corners];
             let _: () = msg_send![&*layer, setBorderWidth: 1.0_f64];

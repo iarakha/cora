@@ -7,14 +7,41 @@ use lethe_platform_macos::{Ev, Mouse, Views, post_mouse};
 use std::{
     cell::Cell,
     rc::Rc,
+    sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
 use tao::{
-    dpi::LogicalSize,
+    dpi::{LogicalPosition, LogicalSize},
     event::Event,
     event_loop::{ControlFlow, EventLoopBuilder},
-    platform::run_return::EventLoopExtRunReturn,
+    platform::{
+        macos::{WindowBuilderExtMacOS, WindowExtMacOS},
+        run_return::EventLoopExtRunReturn,
+    },
 };
+
+/// The window's corner radius (a private getter, for this check only) and where the close button
+/// sits: left edge, and centre measured down from the top of the window.
+#[allow(unsafe_code)]
+fn window_shape(window: &tao::window::Window) -> (f64, f64, f64) {
+    use objc2::{msg_send, rc::Retained, runtime::AnyObject};
+    use objc2_foundation::NSRect;
+    // SAFETY: a live `NSWindow *` on the main thread; plain getters.
+    unsafe {
+        let win = &*(window.ns_window() as *const AnyObject);
+        let radius: f64 = msg_send![win, _cornerRadius];
+        let frame: NSRect = msg_send![win, frame];
+        let close: Retained<AnyObject> = msg_send![win, standardWindowButton: 0_isize];
+        let bounds: NSRect = msg_send![&*close, bounds];
+        let at: NSRect =
+            msg_send![&*close, convertRect: bounds, toView: std::ptr::null::<AnyObject>()];
+        (
+            radius,
+            at.origin.x,
+            frame.size.height - at.origin.y - at.size.height / 2.0,
+        )
+    }
+}
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut event_loop = EventLoopBuilder::<Ev>::with_user_event().build();
@@ -22,6 +49,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let window = hidden
         .with_title("Lethe Layout Verify")
         .with_inner_size(LogicalSize::new(1200.0, 800.0))
+        // The same frame as the app's window (`build_browser_window`).
+        .with_titlebar_transparent(true)
+        .with_title_hidden(true)
+        .with_fullsize_content_view(true)
+        .with_traffic_light_inset(LogicalPosition::new(
+            16.0,
+            28.0 + lethe_platform_macos::traffic_light_offset(),
+        ))
         .build(&event_loop)?;
     let mut views = Views::new(&window, Instant::now(), event_loop.create_proxy())?;
     views.open_tab(&window, TabId(1), "about:blank")?;
@@ -49,6 +84,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             (100.0, 400.0, "sidebar"),
             (700.0, 30.0, "toolbar"),
             (700.0, 400.0, "page"),
+        ],
+    );
+    // Clicks in the title bar's height still reach the chrome (U-21 makes it 66 pt tall).
+    check(
+        "TITLE-BAR-AREA-TAKES-CLICKS",
+        &views,
+        &[
+            (700.0, 14.0, "toolbar"),
+            (700.0, 50.0, "toolbar"),
+            (700.0, 60.0, "page"),
+            (240.0, 26.0, "sidebar"),
+            (100.0, 60.0, "sidebar"),
         ],
     );
     views.set_page_overlay(true);
@@ -188,6 +235,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     lethe_platform_macos::draw_unseen(&window);
     let pixel: Rc<Cell<Option<[f64; 4]>>> = Rc::default();
     let mut asked = false;
+    let card: Arc<Mutex<Option<String>>> = Arc::default();
     // A notice (U-09): its own view, bottom right above the page, gone once nothing is left. The
     // point is 24 pt in from the right and 56 pt up, inside the notice and over the page.
     views.show_toast(
@@ -215,6 +263,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         if !asked && started.elapsed() > Duration::from_millis(1500) {
             asked = true;
+            let slot = card.clone();
+            let _ = views.inspect_sidebar_cb(
+                "getComputedStyle(document.documentElement).getPropertyValue('--card-radius').trim()",
+                move |seen| *slot.lock().unwrap() = Some(seen),
+            );
             let slot = pixel.clone();
             views
                 .page_pixel(TabId(1), move |seen| slot.set(seen))
@@ -266,6 +319,29 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .get()
             .is_some_and(|[r, g, b, a]| a > 0.99 && r.min(g).min(b) > 0.99),
         format!("{:?}", pixel.get()),
+    );
+    // The macOS 26 window shape (U-21) must not move the window buttons off PRD 13.4.
+    window.set_traffic_light_inset(LogicalPosition::new(
+        16.0,
+        28.0 + lethe_platform_macos::traffic_light_offset(),
+    ));
+    window.set_title("Lethe Layout Verify");
+    let (radius, close_x, close_y) = window_shape(&window);
+    let tahoe = objc2_foundation::NSProcessInfo::processInfo()
+        .operatingSystemVersion()
+        .majorVersion
+        >= 26;
+    report(
+        "WINDOW-CORNERS-AND-BUTTONS",
+        (!tahoe || radius >= 24.0) && (close_x - 16.0).abs() < 1.0 && (close_y - 26.0).abs() < 1.0,
+        format!("radius={radius} close_x={close_x} close_y={close_y}"),
+    );
+    let want = if tahoe { "18px" } else { "12px" };
+    let got = card.lock().unwrap().clone();
+    report(
+        "CARD-RADIUS-IN-THE-CHROME",
+        got.as_deref().is_some_and(|g| g.contains(want)),
+        format!("{got:?}"),
     );
     let total = total + extra_total;
     let passed = passed + extra_passed;

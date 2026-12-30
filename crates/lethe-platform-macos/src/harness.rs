@@ -241,8 +241,12 @@ impl Views {
         let content = window.ns_view().cast::<AnyObject>();
         // SAFETY: tao's content view is a live `NSView` while `window` is borrowed; `hitTest:`
         // takes a point in its superview's coordinates and returns a view or nil.
-        let hit: Option<Retained<AnyObject>> =
-            unsafe { msg_send![content.as_ref().ok_or(Error::NotMainThread)?, hitTest: point] };
+        // Start at the window's frame view, so a title bar that would take the click shows up.
+        let hit: Option<Retained<AnyObject>> = unsafe {
+            let content = content.as_ref().ok_or(Error::NotMainThread)?;
+            let frame: Option<Retained<AnyObject>> = msg_send![content, superview];
+            msg_send![&*frame.ok_or(Error::NotMainThread)?, hitTest: point]
+        };
         let Some(hit) = hit else {
             return Ok("none");
         };

@@ -180,6 +180,12 @@ fn traffic_light_inset(sidebar_collapsed: bool, peeking: bool) -> LogicalPositio
     }
 }
 
+/// [`traffic_light_inset`] as tao has to be told it on this system (U-21).
+fn window_button_inset(sidebar_collapsed: bool, peeking: bool) -> LogicalPosition<f64> {
+    let at = traffic_light_inset(sidebar_collapsed, peeking);
+    LogicalPosition::new(at.x, at.y + lethe_platform_macos::traffic_light_offset())
+}
+
 /// The width of the open sidebar, as the chrome and `ui_prefs.json` carry it.
 fn live_sidebar_width() -> u32 {
     lethe_platform_macos::sidebar_width().round() as u32
@@ -192,7 +198,7 @@ pub(crate) fn build_browser_window(target: &EventLoopWindowTarget<Ev>) -> anyhow
         .with_titlebar_transparent(true)
         .with_title_hidden(true)
         .with_fullsize_content_view(true)
-        .with_traffic_light_inset(traffic_light_inset(false, false))
+        .with_traffic_light_inset(window_button_inset(false, false))
         .with_inner_size(LogicalSize::new(1200.0, 800.0))
         // Narrow enough for half of a 1440 pt screen, so macOS can tile the window beside another.
         .with_min_inner_size(LogicalSize::new(720.0, 480.0))
@@ -621,7 +627,7 @@ impl WindowState {
     /// tao stores the inset and only applies it on `drawRect:` (which the chrome web views never trigger) and after a
     /// title change, so re-set the title to apply it now.
     fn reapply_traffic_light_inset(&self) {
-        self.window.set_traffic_light_inset(traffic_light_inset(
+        self.window.set_traffic_light_inset(window_button_inset(
             self.sidebar_collapsed,
             self.sidebar_peeking,
         ));
@@ -651,7 +657,7 @@ impl WindowState {
         prefs_path: Option<&Path>,
     ) -> Result<(), ErrorInfo> {
         // The window buttons (below) apply the inset once they are visible again.
-        self.window.set_traffic_light_inset(traffic_light_inset(
+        self.window.set_traffic_light_inset(window_button_inset(
             self.sidebar_collapsed,
             self.sidebar_peeking,
         ));
